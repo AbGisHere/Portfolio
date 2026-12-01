@@ -6,6 +6,46 @@ in `CLAUDE.md` and `docs/parts/`. Measurements are production builds on an Apple
 Chromium unless noted. "GPU ms" is `?bench` (median of interleaved runs,
 budget 8.33 ms at 120 Hz); "idle" is main-thread ms per second at rest.
 
+## 0.6.0 — 2026-12-01
+
+Starts the `0.6.x` device-screen line with the procedural 3D WebGL2 live
+wallpaper and its dev-only `/mac` full-screen preview (`app/mac/page.jsx`,
+`components/mac/MacDesktop.jsx`, `components/mac/MacDesktop.module.css`,
+`components/mac/wallpaperShader.js`), plus BrowserStack opening-mount
+profiling recorded in `ROADMAP.md`.
+
+- **Sculpted 3D ribbon wallpaper (`wallpaperShader.js`):** 5 curved 3D glass
+  ribbons sweeping through a shared focal pinch with strict opaque
+  back-to-front depth hierarchy (zero overlap bleed-through; every sheet
+  enters and exits cleanly off-screen) and slow macOS-screensaver wave flow.
+  - **Night:** deep OLED obsidian with silky champagne-gold & cool
+    platinum-silver sheens and crisp glowing rims.
+  - **Day:** sunlit champagne-gold gradient backdrop with glossy
+    obsidian-espresso ribbons, a smoked-gunmetal titanium accent blade, and
+    molten-gold rims.
+- **Light GPU & VRAM footprint (`wallpaperShader.js`, `MacDesktop.jsx`):**
+  single 4× MSAA HDR render pass (zero mid-frame resolves, no depth
+  renderbuffer), shared static `140 × 8` indexed grid mesh, eighth-resolution
+  separable optical bloom, ACES filmic tonemap + IGN dither, `1600 px` max
+  internal preview width, and `precision highp int` across all 5 shaders.
+  `createWallpaper(gl)` accepts any WebGL2 context so it can render directly
+  into the laptop and tablet screen textures in later `0.6.x` releases.
+- **Pointer light reaction & dev preview (`MacDesktop.jsx`,
+  `app/mac/page.jsx`):** subtle damped cursor tracking shifts the studio
+  light angles and adds gentle depth parallax (paused under
+  `prefers-reduced-motion` and `?freeze=1`); initial pre-paint
+  `dataset.theme` sync prevents a white flash on night load. `/mac` returns
+  `notFound()` in production (`robots: noindex, nofollow`).
+- **Roadmap profiling note (`ROADMAP.md`):** recorded BrowserStack cold vs.
+  warm reload intro timings on Moto G71 5G, Galaxy Tab A9+, and OnePlus 11R
+  (`v0.5.45`), showing the 18-step heightmap bake is only `1.09–1.68 s`
+  (`10–27%` of hold) while `MistCanvas` mount accounts for `75–90%` — ruling
+  out a 56 MiB IndexedDB heightmap cache in favor of deferring non-opening
+  shaders and `loadHouseSub` after the intro lands.
+- **Verified:** `/mac` `1440×900@2` Night & Day renders clean with `0`
+  errors, **`115.4 fps`** (`p50 8.3 ms`, `p95 9.2 ms` on Apple M4 Battery
+  Power), `test:unit 88/88`, `test:adaptive 9/9`, and clean `npm run build`.
+
 ## 0.5.45 — 2026-11-27
 
 Eliminates the 0.5.37–0.5.39 scroll FPS regression (`MistCanvas.jsx`,

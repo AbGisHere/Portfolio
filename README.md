@@ -5,7 +5,7 @@ page of stacked sections.
 
 **Live:** [abgupta.me](https://abgupta.me)
 
-![Version 0.5.45](https://img.shields.io/badge/version-0.5.45-informational)
+![Version 0.6.0](https://img.shields.io/badge/version-0.6.0-informational)
 ![Next.js 16](https://img.shields.io/badge/Next.js-16-black?logo=next.js)
 ![License: all rights reserved](https://img.shields.io/badge/license-all%20rights%20reserved-lightgrey)
 
@@ -15,11 +15,11 @@ The whole site sits on a single full-bleed scene: mountain ridges under
 drifting haze, with a sun (or at night, a moon) in the sky. Every scroll delta
 stages the next beat of that scene instead of paging through sections.
 
-**Where it stands (0.5.45):** the atmosphere, the camera pull-back, the desk
-and the house with its pool are built, and `0.5.x` is rebuilding the opening
-hills in 3D: from 0.5.0 the page opens over real 3D peaks in valley mist,
-under a real sky, the mist drifting, with a timelapse dusk or dawn on the click. The device screen,
-header navigation and real content follow
+**Where it stands (0.6.0):** the atmosphere, the camera pull-back, the desk,
+the house with its pool, and the 3D opening peaks (`0.5.x`) are built. `0.6.x`
+(the device screen) is now underway, starting with the procedural 3D WebGL2
+live wallpaper (`/mac`, dev-only preview) that will sit inside the laptop and
+tablet screens. Header navigation and real content follow
 (see [Versioning](#versioning)). What each release changed and measured is in
 [`CHANGELOG.md`](./CHANGELOG.md).
 
@@ -299,8 +299,8 @@ page uses native scrolling; Lenis smooth scrolling is desktop only.
 
 The site is rebuilt layer by layer, and the version line tracks which layer:
 `0.1.x` the atmosphere (done), `0.2.x` the camera pull-back (done),
-`0.3.x` the desk (projects), `0.4.x` the house and pool (contact, current),
-`0.5.x` the opening hills in 3D (next), `0.6.x` the device screen, `0.7.x` header navigation, `0.8.x` real content,
+`0.3.x` the desk (done), `0.4.x` the house and pool (done),
+`0.5.x` the opening hills in 3D (done), `0.6.x` the device screen (current), `0.7.x` header navigation, `0.8.x` real content,
 and `1.0.0` to ship.
 The lines and the plan past the current one (which will change) are in
 [`ROADMAP.md`](./ROADMAP.md#version-lines); what each release changed is in

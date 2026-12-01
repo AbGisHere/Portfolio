@@ -677,6 +677,34 @@ scroll/settle mist, rock-detail, and horizon-shadow transition artifacts:
   during all 10 refine bands), `test:unit 88/88`, `test:adaptive 9/9`,
   `hygiene 21/21`.
 
+**0.6.0** (2026-12-01) starts the `0.6.x` device-screen line with the
+procedural 3D WebGL2 live wallpaper and dev-only `/mac` preview
+(`app/mac/page.jsx`, `components/mac/MacDesktop.jsx`,
+`components/mac/MacDesktop.module.css`, `components/mac/wallpaperShader.js`):
+- Builds 5 sculpted 3D curved glass ribbons converging cleanly through a
+  focal pinch with strict back-to-front opaque hierarchy (`cool blade < far-right
+  wing < upper-center sail < lower-left arch < front-right dome`, zero overlap
+  bleed-through), animated glacially like macOS screensaver ribbons.
+- **Night:** deep OLED obsidian with silky champagne-gold & cool
+  platinum-silver sheens and glowing hairline rims. **Day:** sunlit
+  champagne-gold backdrop with glossy obsidian-espresso ribbons, a contrasting
+  smoked-gunmetal titanium blade, and molten-gold rims.
+- Adds subtle exponentially damped pointer light-angle shift & depth parallax
+  (paused under `prefers-reduced-motion` / `?freeze=1`) and syncs initial
+  pre-paint `dataset.theme` to avoid a white flash on night load.
+- Ultra-light single 4× MSAA HDR render pass (no depth buffer, zero mid-frame
+  resolves), shared `140 × 8` indexed mesh, eighth-res optical bloom, ACES
+  tonemap + IGN dither, and `precision highp int` in all 5 shaders.
+  `createWallpaper(gl)` takes the caller's WebGL2 context so the same renderer
+  can target the laptop/tablet screens in `MistCanvas.jsx`. `/mac` returns
+  `notFound()` in production.
+- Also records BrowserStack cold/warm intro hold profiling on `v0.5.45` in
+  `ROADMAP.md` (bake is only `1.09–1.68 s` on Adreno 619; ruled out 56 MiB
+  IndexedDB heightmap caching in favor of future mount-time deferrals).
+- Verified: `/mac` `1440×900@2` Night & Day clean with `0` errors (`115.4 fps`,
+  `p50 8.3 ms`, `p95 9.2 ms` on M4 battery), `test:unit 88/88`,
+  `test:adaptive 9/9`, production `npm run build` clean.
+
 **0.5.45** (2026-11-27) eliminates the 0.5.37–0.5.39 scroll FPS regression
 (`MistCanvas.jsx`, `peaksShader.js`, `SmoothScroll.jsx`,
 `docs/parts/atmosphere.md`):

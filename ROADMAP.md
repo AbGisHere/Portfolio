@@ -14,8 +14,8 @@ as the site takes shape.
 | `0.2.x` | About me: the camera pulls back from the mountains as you scroll, tilting down slightly and rising a little, while the sky turns toward evening (see "The descent"). Done: `0.2.0` pull-back, `0.2.1` ridge conveyor (GL), `0.2.2` the look (GL), `0.2.3` the sun and moon at any scroll, `0.2.4` performance headroom (GL), `0.2.5` ridge light at rest (GL), `0.2.6` the fallback catches up, `0.2.7` the switch cut fix, `0.2.8` the audit's clean-up, `0.2.9` the fallback's tile dropout in Chrome, `0.2.10` the custom domain and a terrain reference (docs), `0.2.11` sharpness on large high-DPI displays and the per-part docs, `0.2.12` the design audit's fixes and `DESIGN.md`, `0.2.13` the audit's owner decisions (docs). Per-release history: `CHANGELOG.md`. |
 | `0.3.x` | The desk: `0.3.0` the camera, `0.3.1` the meadow and grass, `0.3.2` boot prints, `0.3.3` the mountains' foot, `0.3.4` the grass on Adreno phones, `0.3.5` flowers and trees, `0.3.6` the desk, `0.3.7` frame headroom, `0.3.8` the laptop, `0.3.9` the laptop made real, `0.3.10` the tablet, `0.3.11` the lamp, `0.3.12` the stationery and accessories, `0.3.13` a brighter lamp, `0.3.14` a closer final shot. The descent proper (both arcs of the S), from where `0.2` leaves the camera onto a desk in a meadow, ending at a laptop (a tablet on portrait viewports). Its project screen comes in `0.6.x`. |
 | `0.4.x` | Current line — contact / reach out: the camera turns from the desk to a house on the hill and comes down over its balcony pool, where the contact form is planned (see "0.4 — contact: the house and the pool"). Started 2026-10-24, ahead of the device screen (the owner): `0.4.0` the camera over grey boxes, `0.4.1` the house in 3D, `0.4.2` the house rebuilt room by room, its glass, the pool's water, `0.4.3` caustics, the mirrored house, grass on the hill, contact shadows, `0.4.4` real birds, sliding glass, curtains tied by day and closed by night; `0.4.5` clean frames, wishbone chairs, a marble table, hotel beds, `0.4.6` lighting by night, `0.4.7` the stair, the bookcases, birds by the desk, `0.4.8` books, pillows, marble counters, a glass balustrade, the planters, tied curtains, `0.4.9` limestone paving and steps, daylight indoors, the stair's handrail, `0.4.10` the camera on foot from the desk through the house to the pool (replaced), `0.4.11` the turn made looking straight down over the desk, `0.4.12` the meadow running on behind the house, the hill's lawn its grass, `0.4.13` no stall on the first turn to the house, `0.4.14` no flicker on the kitchen and pictures, the upstairs glass open, curtains untied by night, `0.4.15` CI's hygiene fixed, the house in perf (info), `0.4.16` flowers and grass to the house, twigs, the entrance planting, the land behind, `0.4.17` the roof built up, the olive's pot, the pool inside the glass, brass rails, the stair's rail and lights, `0.4.18` doors' grain, real handles and pulls, mirrors that reflect, `0.4.19` pillows and cushions at rest, the throw clear of the arm, braided ties, `0.4.20` the shelves styled, real frames and prints, the table laid, `0.4.21` garments on hangers, the coat rail, the wardrobe built, `0.4.22` the terrace's bar, sockets and switches, the Home display, `0.4.23` marble washrooms with toilets, wide mirrors and a walk-in shower, `0.4.24` butterflies, the walker designed, `0.4.25` the pool fitted to every frame, `0.4.26` no flicker from afar on frames, rails and the bar's lights, the roof paved, Calacatta veining, mirrors that see out, fireflies, roses on the table, a robe and towels by the pool, `0.4.27` light by room, a table for two, the art varied, the marble cut on purpose, `0.4.28` the house lit to the lighting brief: floating ceilings, a cascade through the stair's void, statement pieces, every corner lit; `0.4.30` the lights fixed on Adreno phones; `0.4.31` the lived-in styling; `0.4.32` full-quality loading and non-blocking parallel compile; `0.4.33` compilation pacing and pop-in removal; `0.4.34` compile concurrency limiter and queue deadlock resolution; `0.4.35` zero-delta spatial light reach pruning and glass-penetration culling; `0.4.36` phones and the turn to the pool; `0.4.37` a local indexed-house/loading checkpoint with unresolved visual parity; `0.4.38` sharing/preparation/readiness batch; next `0.4.39` image parity, pool-climb work and clean performance validation. |
-| `0.5.x` | The opening hills in 3D: the first scene's mountains rebuilt as real 3D terrain, meshed in code like the desk and the house, to the same quality (the owner, 2026-11-19; moved the device screen, the header and the content one line on). Starts at `0.5.0`. |
-| `0.6.x` | The device screen: the projects inside the laptop and the tablet (see "The device screen"; moved here from `0.3.15`+, the owner, 2026-10-24). |
+| `0.5.x` | The opening hills in 3D: the first scene's mountains rebuilt as real 3D terrain, meshed in code like the desk and the house, to the same quality (the owner, 2026-11-19; moved the device screen, the header and the content one line on). Done through `0.5.45`. |
+| `0.6.x` | Current line — the device screen: the projects inside the laptop and the tablet (see "The device screen"; moved here from `0.3.15`+, the owner, 2026-10-24). Started 2026-12-01 with `0.6.0` (the procedural 3D live wallpaper & `/mac` dev preview). |
 | `0.7.x` | A header on top of the site to navigate between the sections. |
 | `0.8.x` | Populating the site with the real content. |
 | `1.0.0` | Ship, once "Before 1.0.0" below is clear. |
@@ -1220,6 +1220,45 @@ the first prototype, not at the end). Full quality stays the rule.
 draws (it can't draw 3D: stills from the 3D scene, so parity changes),
 `sceneAt` staying the one pure source of each frame, the day/night switch
 with no cut, and the 0.2/0.3 cameras rebuilt as the descent above.
+
+## Later — faster opening mount on slow phones
+
+**Status:** recorded 2026-12-01 after BrowserStack cold/warm profiling on
+`v0.5.45` (`https://abgupta.me`). Deferred while `0.6.x` (the device screen)
+is underway.
+
+**Rejected idea — IndexedDB heightmap cache:** caching the three baked
+heightmaps (`near` 2048² RGBA16F = 32 MiB, `far` 1024² RGBA16F = 8 MiB,
+`outer` 2048² RG16F = 16 MiB → **56 MiB** raw) was ruled out after measuring
+the real compile vs. bake split on Adreno 619 and Adreno 730:
+
+| Device | Visit | `DOMContentLoaded` | `MistCanvas` mount | All 18 bake steps | Total `tiltAt` | Bake share |
+|---|---|---:|---:|---:|---:|---:|
+| Moto G71 5G (Adreno 619) | Cold / Warm | `0.96 / 1.27 s` | `9.46 / 4.73 s` | `1.13 / 1.09 s` | `11.00 / 6.28 s` | `10% / 17%` |
+| Galaxy Tab A9+ (Adreno 619) | Cold / Warm | `1.19 / 0.76 s` | `7.84 / 3.62 s` | `1.68 / 1.53 s` | `9.88 / 5.73 s` | `17% / 27%` |
+| OnePlus 11R (Adreno 730) | Cold / Warm | `0.33 / 0.27 s` | `3.08 / 1.34 s` | `0.22 / 0.24 s` | `3.74 / 1.96 s` | `6% / 12%` |
+
+The 18-step bake is only `1.09–1.68 s` on Adreno 619 (`0.22 s` on Adreno 730),
+so caching 56 MiB in IndexedDB would save at most `~0.5–1.0 s` net on slow
+return visits while adding storage bloat, readback overhead, and OOM risk.
+
+**Real bottleneck (75–90% of the wait, both cold and warm):** the `3.5–8.5 s`
+gap between `DOMContentLoaded` and `MistCanvas`'s `useEffect` finishing on
+Adreno 619 (`1.1–2.8 s` on Adreno 730). When picked up, profile that mount
+window and defer non-opening work until after the intro lands:
+
+- **Defer unused peaks shaders in `startPeaksPrograms()` (`MistCanvas.jsx`):**
+  do not compile/link all 10 programs upfront on mount (`behind`, `geoFar`,
+  and any non-intro passes are not needed until after landing / desk approach).
+- **Defer the 2D ridge shader (`createProgram(gl, VERTEX, FRAGMENT)`):**
+  currently compiled and linked synchronously on mount even though 3D peaks
+  cover the opening.
+- **Defer `loadHouseSub(true)` until after the intro lands:** currently starts
+  importing `houseSubsystem`, spawning `houseWorker`, and fetching the `7.5 MB`
+  `house.bin.gz` immediately on mount, competing with the intro hold for CPU,
+  network, and memory.
+- Also still open from `0.5.43`: OnePlus 11R intro tilt at `56 fps` against
+  its `90 Hz` screen (`p95 44 ms, max 56 ms`).
 
 ## Later — a notice for the fallback renderer
 
