@@ -83,14 +83,51 @@ function dictionary(width, max, what) {
   };
 }
 
+/** Octahedral unit-normal encoding to signed 16-bit pair (max angular error 0.0036°). */
+export function octEncode(nx, ny, nz) {
+  const len = Math.hypot(nx, ny, nz);
+  if (len < 1e-12) return [0, 0];
+  let x = nx / len;
+  let y = ny / len;
+  const z = nz / len;
+  const invL1 = 1 / (Math.abs(x) + Math.abs(y) + Math.abs(z));
+  x *= invL1;
+  y *= invL1;
+  if (z < 0) {
+    const ox = (1 - Math.abs(y)) * (x >= 0 ? 1 : -1);
+    const oy = (1 - Math.abs(x)) * (y >= 0 ? 1 : -1);
+    x = ox;
+    y = oy;
+  }
+  const qx = Math.max(-32767, Math.min(32767, Math.round(x * 32767)));
+  const qy = Math.max(-32767, Math.min(32767, Math.round(y * 32767)));
+  return [qx, qy];
+}
+
+export function octDecode(qx, qy) {
+  let x = qx / 32767;
+  let y = qy / 32767;
+  const z = 1 - Math.abs(x) - Math.abs(y);
+  if (z < 0) {
+    const ox = (1 - Math.abs(y)) * (x >= 0 ? 1 : -1);
+    const oy = (1 - Math.abs(x)) * (y >= 0 ? 1 : -1);
+    x = ox;
+    y = oy;
+  }
+  const inv = 1 / (Math.hypot(x, y, z) || 1);
+  return [x * inv, y * inv, z * inv];
+}
+
 /** A set of tables meshes are packed against (shared, so one set binds). */
 export function vertexTables() {
   return {
-    normals: dictionary(3, NORMAL_MAX, 'normals'),
+    normals: dictionary(1, NORMAL_MAX, 'normals'),
     parts: dictionary(1, PART_SLOTS, 'parts'),
     st: dictionary(1, ST_MAX, 'st values'),
   };
 }
+
+const octWord = new Uint32Array(1);
 
 /**
  * The indexed float vertices (`stride` floats each, the first nine the
@@ -108,29 +145,31 @@ export function packVertices(vertices, stride, tables) {
     out[o] = src[s];
     out[o + 1] = src[s + 1];
     out[o + 2] = src[s + 2];
-    out[o + 3] = (tables.normals.id(src, s + 3) | (tables.parts.id(src, s + 6) << NORMAL_BITS)) >>> 0;
+    const [qx, qy] = octEncode(vertices[s + 3], vertices[s + 4], vertices[s + 5]);
+    octWord[0] = ((qx & 0xffff) | ((qy & 0xffff) << 16)) >>> 0;
+    out[o + 3] = (tables.normals.id(octWord, 0) | (tables.parts.id(src, s + 6) << NORMAL_BITS)) >>> 0;
     out[o + 4] = (tables.st.id(src, s + 7) | (tables.st.id(src, s + 8) << 16)) >>> 0;
     for (let w = 0; w < extra; w++) out[o + PACKED_WORDS + w] = src[s + 9 + w];
   }
   return out;
 }
 
-/** The tables as the GPU's arrays: `{ normals, scalars }` (Float32Array). */
+/** The tables as the GPU's arrays: `{ normals: Int16Array, scalars: Float32Array }`. */
 export function tableData(tables) {
-  const normals = new Float32Array(tables.normals.keys().slice().buffer);
+  const packed = tables.normals.keys().slice();
+  const normals = new Int16Array(packed.buffer, packed.byteOffset, packed.length * 2);
   const scalars = new Float32Array(PART_SLOTS + tables.st.size);
   scalars.set(new Float32Array(tables.parts.keys().slice().buffer));
   scalars.set(new Float32Array(tables.st.keys().slice().buffer), PART_SLOTS);
   return { normals, scalars };
 }
 
-/** Packed words back to the float vertices, bit for bit (the tests). */
+/** Packed words back to float vertices (positions/parts/ST bit-exact, normals oct16). */
 export function unpackVertices(words, stride, { normals, scalars }) {
   const step = PACKED_WORDS + stride - 9;
   const n = words.length / step;
   const out = new Float32Array(n * stride);
   const bits = new Uint32Array(out.buffer);
-  const nb = new Uint32Array(normals.buffer, normals.byteOffset, normals.length);
   const sb = new Uint32Array(scalars.buffer, scalars.byteOffset, scalars.length);
   for (let i = 0; i < n; i++) {
     const o = i * step;
@@ -139,9 +178,10 @@ export function unpackVertices(words, stride, { normals, scalars }) {
     bits[d + 1] = words[o + 1];
     bits[d + 2] = words[o + 2];
     const ni = words[o + 3] & (NORMAL_MAX - 1);
-    bits[d + 3] = nb[ni * 3];
-    bits[d + 4] = nb[ni * 3 + 1];
-    bits[d + 5] = nb[ni * 3 + 2];
+    const [nx, ny, nz] = octDecode(normals[ni * 2], normals[ni * 2 + 1]);
+    out[d + 3] = nx;
+    out[d + 4] = ny;
+    out[d + 5] = nz;
     bits[d + 6] = sb[words[o + 3] >>> NORMAL_BITS];
     bits[d + 7] = sb[PART_SLOTS + (words[o + 4] & 0xffff)];
     bits[d + 8] = sb[PART_SLOTS + (words[o + 4] >>> 16)];
@@ -153,7 +193,7 @@ export function unpackVertices(words, stride, { normals, scalars }) {
 /** A table as a texture's data: whole rows of TABLE_WIDTH texels. */
 export function tableTexels(data, channels) {
   const height = Math.max(1, Math.ceil(data.length / channels / TABLE_WIDTH));
-  const out = new Float32Array(TABLE_WIDTH * height * channels);
+  const out = new data.constructor(TABLE_WIDTH * height * channels);
   out.set(data);
   return { width: TABLE_WIDTH, height, data: out };
 }
@@ -166,10 +206,15 @@ export function tableTexels(data, channels) {
 export const HOUSE_VERTEX_GLSL = `
 layout(location = ${ATTRIB_NP}) in uint aNP;     // (0.4.57) normal | part << ${NORMAL_BITS} (houseVertices.js)
 layout(location = ${ATTRIB_ST}) in uvec2 aSTi;   // s, t
-uniform highp sampler2D uVNormals;
+uniform highp isampler2D uVNormals;
 uniform highp sampler2D uVScalars;
 ivec2 hvTexel(uint i) { return ivec2(int(i & ${TABLE_WIDTH - 1}u), int(i >> ${Math.log2(TABLE_WIDTH)}u)); }
-vec3 hvNormal() { return texelFetch(uVNormals, hvTexel(aNP & ${NORMAL_MAX - 1}u), 0).xyz; }
+vec3 hvNormal() {
+  vec2 e = vec2(texelFetch(uVNormals, hvTexel(aNP & ${NORMAL_MAX - 1}u), 0).xy) * ${String(1 / 32767)};
+  vec3 v = vec3(e.x, e.y, 1.0 - abs(e.x) - abs(e.y));
+  if (v.z < 0.0) v.xy = (1.0 - abs(v.yx)) * vec2(v.x >= 0.0 ? 1.0 : -1.0, v.y >= 0.0 ? 1.0 : -1.0);
+  return normalize(v);
+}
 float hvPart() { return texelFetch(uVScalars, hvTexel(aNP >> ${NORMAL_BITS}u), 0).x; }
 vec2 hvST() {
   return vec2(texelFetch(uVScalars, hvTexel(${PART_SLOTS}u + (aSTi.x)), 0).x, texelFetch(uVScalars, hvTexel(${PART_SLOTS}u + aSTi.y), 0).x);
@@ -202,7 +247,7 @@ export function pointPacked(gl, extra = 0) {
  */
 export function uploadTables(gl, data, texs = null) {
   const t = texs ?? { normals: gl.createTexture(), scalars: gl.createTexture() };
-  const put = (unit, tex, table, channels, internal, format) => {
+  const put = (unit, tex, table, channels, internal, format, type) => {
     const { width, height, data: px } = tableTexels(table, channels);
     gl.activeTexture(gl.TEXTURE0 + unit);
     gl.bindTexture(gl.TEXTURE_2D, tex);
@@ -211,10 +256,10 @@ export function uploadTables(gl, data, texs = null) {
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
     gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
-    gl.texImage2D(gl.TEXTURE_2D, 0, internal, width, height, 0, format, gl.FLOAT, px);
+    gl.texImage2D(gl.TEXTURE_2D, 0, internal, width, height, 0, format, type, px);
   };
-  put(NORMAL_UNIT, t.normals, data.normals, 3, gl.RGB32F, gl.RGB);
-  put(SCALAR_UNIT, t.scalars, data.scalars, 1, gl.R32F, gl.RED);
+  put(NORMAL_UNIT, t.normals, data.normals, 2, gl.RG16I, gl.RG_INTEGER, gl.SHORT);
+  put(SCALAR_UNIT, t.scalars, data.scalars, 1, gl.R32F, gl.RED, gl.FLOAT);
   gl.activeTexture(gl.TEXTURE0);
   gl.vertexAttribI4ui(ATTRIB_NP, 0, 0, 0, 0);
   gl.vertexAttribI4ui(ATTRIB_ST, 0, 0, 0, 0);

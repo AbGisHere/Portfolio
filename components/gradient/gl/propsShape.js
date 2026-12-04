@@ -104,11 +104,17 @@ export const PROPS_SHADE_GLSL = (() => {
   return length(max(e, 0.0)) + min(max(e.x, e.y), 0.0);
 }
 float propRect(vec2 p, vec2 run, vec2 c, vec2 hs, vec2 cs, float h) {
+  // Fast 2D AABB reject before the 6-step rotated SDF sweep.
+  vec2 span = run * h;
+  float rad = hs.x + hs.y + 0.02 + 0.04 * h;
+  vec2 lo = min(c, c - span) - rad;
+  vec2 hi = max(c, c - span) + rad;
+  if (p.x < lo.x || p.x > hi.x || p.y < lo.y || p.y > hi.y) return 0.0;
   // A point's in the shadow when, back up the light, it meets the thing:
   // the outline swept along the light, close enough steps that a low
   // light's long shadow stays whole.
   float d = propBox(p, c, hs, cs);
-  for (int i = 1; i <= 5; i++) d = min(d, propBox(p + run * h * (float(i) / 5.0), c, hs, cs));
+  for (int i = 1; i <= 5; i++) d = min(d, propBox(p + span * (float(i) / 5.0), c, hs, cs));
   float s = 0.002 + 0.04 * h;
   return max((1.0 - smoothstep(-s, s, d)) * 0.75, exp(-max(d, 0.0) / 0.003) * 0.5);
 }

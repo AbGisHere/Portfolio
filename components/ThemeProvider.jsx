@@ -19,7 +19,10 @@ export default function ThemeProvider({ children }) {
 
   useEffect(() => {
     const q = new URLSearchParams(window.location.search).get('theme');
-    const stored = (q && themes[q]) ? q : window.localStorage.getItem('abg-theme');
+    let stored = (q && themes[q]) ? q : null;
+    if (!stored) {
+      try { stored = window.localStorage.getItem('abg-theme'); } catch {}
+    }
     if (stored && themes[stored] && stored !== DEFAULT_THEME) {
       want.current = stored;
       setTheme(stored);
@@ -34,7 +37,7 @@ export default function ThemeProvider({ children }) {
       ready.current = true;
     }
     document.documentElement.dataset.theme = theme;
-    window.localStorage.setItem('abg-theme', theme);
+    try { window.localStorage.setItem('abg-theme', theme); } catch {}
 
     // Browser chrome (mobile status bar, Safari's tinted toolbar) starts on the
     // opening sky; once the 3D WebGL scene is active, MistCanvas updates it

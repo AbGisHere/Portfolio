@@ -86,16 +86,14 @@ vec3 viewOf(vec3 q) {
   return vec3(q.x * uYaw.x - q.z * uYaw.y, q.y, q.x * uYaw.y + q.z * uYaw.x);
 }
 
+uniform vec3 uSky;
+uniform vec3 uShade;
+uniform vec2 uHazeAt;
+
 out vec2 vUV;          // across the head (-1 … 1); the stem: (side, t)
-flat out float vKind;  // 0 stem, 1 daisy, 2 buttercup, 3 pom-pom
-flat out float vVar;
-flat out float vDist;
-flat out float vFront;      // the head's face toward the camera (-1 … 1)
-flat out float vLit;        // the head's face toward the light (-1 … 1)
-flat out float vBack;       // how far the camera looks toward the light past it
-flat out float vPress;
-flat out float vSpin;
-flat out float vTree;   // in the lone tree's or the desk's shadow (0 … 1)
+flat out vec4 vInfo;   // (kind, var, front, lit)
+flat out vec4 vPost;   // rgb: combined var*press*tree multiplier, a: haze
+flat out vec2 vExtra;  // x: (0.15 + 0.4 * back) * (1 - press), y: spin
 
 uint pcg(uint v) {
   uint s = v * 747796405u + 2891336453u;
@@ -144,7 +142,7 @@ void main() {
   uint s = pcg(uint(at.x) * 7919u ^ pcg(uint(at.y) * 104729u ^ pcg(uint(ring * 8 + fi) + 51u)));
   vec2 pos = (vec2(at) + vec2(rnd(s), rnd(s))) * c;
   // (0.4.12) Up the hill too (it's meadow), none under the house's stone.
-  if (underHouse(pos)) {
+  if (uList == 0 && underHouse(pos)) {
     vLive = 0u;
     gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
     return;
@@ -223,8 +221,9 @@ ${PUSH_SUM}
     sw = 0.0;
   }
   vec3 w;
-  vFront = 1.0;
-  vLit = 0.0;
+  float outFront = 1.0;
+  float outLit = 0.0;
+  float outKind = 0.0;
   if (v < ${STEM_SEGS * 6}) {
     int seg = v / 6;
     int k = v - seg * 6;
@@ -239,7 +238,7 @@ ${PUSH_SUM}
     vec2 across = vec2(toCam.y, -toCam.x);
     w = vec3(pos.x + bd.x * off + across.x * sd * sw, y + gy, pos.y + bd.y * off + across.y * sd * sw);
     vUV = vec2(sd * 2.0, t);
-    vKind = 0.0;
+    outKind = 0.0;
   } else {
     int k = v - ${STEM_SEGS * 6};
     vec2 cn = vec2((k == 1 || k == 3 || k == 4) ? 1.0 : -1.0, (k == 2 || k == 4 || k == 5) ? 1.0 : -1.0);
@@ -270,18 +269,20 @@ ${PUSH_SUM}
     }
     w = tip + (a1 * cn.x + a2 * cn.y) * R;
     vUV = cn;
-    vKind = kind;
+    outKind = kind;
     vec3 toEye = normalize(uCam - tip);
-    vFront = dot(n, toEye);
-    vLit = dot(n, normalize(vec3(-uSunDir.x, 0.6, -uSunDir.y)));
+    outFront = dot(n, toEye);
+    outLit = dot(n, normalize(vec3(-uSunDir.x, 0.6, -uSunDir.y)));
   }
   gl_Position = project(w);
-  vVar = var;
-  vDist = d;
-  vTree = max(treeShade(pos, uTreeShadow), deskShade(pos));
-  vBack = clamp(dot(normalize(rel + vec2(1e-5)), uSunDir), 0.0, 1.0);
-  vPress = push.z;
-  vSpin = spin;
+  float pressC = clamp(push.z, 0.0, 1.0);
+  float treeSh = max(treeShade(pos, uTreeShadow), deskShade(pos));
+  float backDot = clamp(dot(normalize(rel + vec2(1e-5)), uSunDir), 0.0, 1.0);
+  vec3 skyMul = outKind == 0.0 ? mix(vec3(1.0), uSky, 0.25) : (0.9 + 0.12 * smoothstep(-0.1, 0.2, outLit)) * mix(vec3(1.0), uSky, 0.2);
+  vec3 postMul = skyMul * (0.9 + 0.2 * var) * (1.0 - 0.4 * pressC) * mix(vec3(1.0), uShade, treeSh * 0.8);
+  vInfo = vec4(outKind, var, outFront, outLit);
+  vPost = vec4(postMul, smoothstep(uHazeAt.x, uHazeAt.y, d));
+  vExtra = vec2((0.15 + 0.4 * backDot) * (1.0 - pressC), spin);
 }
 `;
 
@@ -305,39 +306,34 @@ uniform float uCssPerPx;
 uniform float uResY;
 
 in vec2 vUV;
-flat in float vKind;
-flat in float vVar;
-flat in float vDist;
-flat in float vFront;
-flat in float vLit;
-flat in float vBack;
-flat in float vPress;
-flat in float vTree;
-flat in float vSpin;
+flat in vec4 vInfo;
+flat in vec4 vPost;
+flat in vec2 vExtra;
 out vec4 outColor;
 
 void main() {
+  float kind = vInfo.x;
+  float vVar = vInfo.y;
+  float vFront = vInfo.z;
+  float vLit = vInfo.w;
   vec3 col;
-  float press = clamp(vPress, 0.0, 1.0);
-  if (vKind == 0.0) {
+  if (kind == 0.0) {
     // The stem: the grass's colours, a shade deeper.
     col = mix(uMid * 0.8, uTip * 0.85, vUV.y);
-    col *= mix(vec3(1.0), uSky, 0.25);
   } else {
     float r2 = dot(vUV, vUV);
     if (r2 > 1.0) discard;
     float r = sqrt(r2);
-    float ang = atan(vUV.y, vUV.x) + vSpin;
+    float ang = atan(vUV.y, vUV.x) + vExtra.y;
     float aa = fwidth(r);
     float back = step(vFront, 0.0);
-    float edge;
-    if (vKind == 1.0) {
+    if (kind == 1.0) {
       // The daisy: eleven to fifteen petals, rounded at the tips, round a
       // domed yellow eye.
       float np = floor(11.0 + vVar * 5.0);
       float petal = abs(cos(ang * np * 0.5));
       float rim = mix(0.42, 1.0, pow(petal, 0.35));
-      edge = rim - r;
+      if (rim - r < 0.0) discard;
       float eye = 0.3 - r;
       vec3 pc = mix(uFlower * 0.82, uFlower, smoothstep(0.3, 0.75, r));
       // A crease down each petal.
@@ -346,11 +342,11 @@ void main() {
       col = mix(pc, ec, smoothstep(-aa, aa, eye) * (1.0 - back));
       // From behind: green sepals at the middle, the petals' backs dimmer.
       col = mix(col, back > 0.5 ? (r < 0.32 ? uMid : col * 0.8) : col, back);
-    } else if (vKind == 2.0) {
+    } else if (kind == 2.0) {
       // The buttercup: five broad petals, glossy, a darker heart.
       float petal = abs(cos(ang * 2.5));
       float rim = mix(0.72, 1.0, pow(petal, 0.6));
-      edge = rim - r;
+      if (rim - r < 0.0) discard;
       col = mix(uBloom * 0.72, uBloom, smoothstep(0.1, 0.6, r));
       col = mix(col, uMid * 0.9 + uBloom * 0.2, (1.0 - smoothstep(0.12, 0.2, r)));
       // The gloss: a bright streak on the petals toward the light.
@@ -360,23 +356,17 @@ void main() {
     } else {
       // The pom-pom: a fringed ball, lit as a sphere, green at its foot.
       float fringe = 0.86 + 0.14 * abs(sin(ang * 9.0 + vVar * 20.0)) * abs(cos(ang * 4.0));
-      edge = fringe - r;
+      if (fringe - r < 0.0) discard;
       float nz = sqrt(max(0.0, 1.0 - r * r));
       float lit = 0.5 + 0.5 * dot(normalize(vec3(vUV * vec2(1.0, -1.0), nz)), normalize(vec3(0.3, -0.5, 0.8)));
       col = uPetal * mix(0.72, 1.08, smoothstep(0.35, 0.75, lit));
       col = mix(col, uMid, (1.0 - smoothstep(-0.85, -0.45, vUV.y)) * 0.8);
     }
-    if (edge < 0.0) discard;
-    // The face toward the light a little brighter (a step, not a ramp).
-    col *= 0.9 + 0.12 * smoothstep(-0.1, 0.2, vLit);
-    col *= mix(vec3(1.0), uSky, 0.2);
   }
   // The body's light glowing through from behind, as on the blades.
-  col = mix(col, col * uSun * 1.6, (0.15 + 0.4 * vBack) * (vKind == 0.0 ? vUV.y * vUV.y : 0.6) * (1.0 - press));
-  col *= 0.9 + 0.2 * vVar;
-  col *= 1.0 - 0.4 * press;
-  col *= mix(vec3(1.0), uShade, vTree * 0.8);
-  col = mix(col, uHaze, smoothstep(uHazeAt.x, uHazeAt.y, vDist));
+  col = mix(col, col * uSun * 1.6, vExtra.x * (kind == 0.0 ? vUV.y * vUV.y : 0.6));
+  col *= vPost.rgb;
+  col = mix(col, uHaze, vPost.a);
   if (uGrainA > 0.0) {
     ivec2 g = ivec2(mod(floor(vec2(gl_FragCoord.x, uResY - gl_FragCoord.y) * uCssPerPx), 256.0));
     float n = texelFetch(uGrain, g, 0).r;

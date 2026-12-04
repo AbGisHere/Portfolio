@@ -167,19 +167,29 @@ function paintFalloff(c, falloff) {
   x.fillRect(0, 0, c.width, c.height);
   x.drawImage(falloff, 0, 0);
 }
+const tintImgs = new WeakMap();
 function paintTint(c, lit, base, reach) {
   const cols = Math.ceil(reach * 16);
   if (c.width !== cols) c.width = cols;
   const x = redraw(c, `${lit}|${base}|${reach}`);
   if (!x) return;
-  const g = x.createLinearGradient(0, 0, cols, 0);
+  let img = tintImgs.get(c);
+  if (!img || img.width !== cols) {
+    img = x.createImageData(cols, 1);
+    tintImgs.set(c, img);
+  }
+  const d = img.data;
+  const r0 = lit[0], g0 = lit[1], b0 = lit[2];
   for (let i = 0; i < cols; i++) {
     const u = -reach + (2 * reach * (i + 0.5)) / cols;
     const k = base + (1 - base) * Math.exp(-u * u);
-    g.addColorStop((i + 0.5) / cols, `rgb(${lit.map(v => +(v * k).toFixed(2)).join(',')})`);
+    const o = i * 4;
+    d[o] = Math.round(r0 * k);
+    d[o + 1] = Math.round(g0 * k);
+    d[o + 2] = Math.round(b0 * k);
+    d[o + 3] = 255;
   }
-  x.fillStyle = g;
-  x.fillRect(0, 0, cols, 1);
+  x.putImageData(img, 0, 0);
 }
 
 // The moon's face (moonFace.js) as an image, multiplied into the disc.
@@ -454,8 +464,8 @@ export default function LayeredScene({ recipe }) {
       veilKey = key;
       const scale = veilSpeedScale(r.speed);
       slots.forEach((s, i) => {
-        // No Web Animations (before Safari 13.1): the veils hold still.
-        if (still || i >= count || !s.drift.animate) {
+        // No Web Animations (before Safari 13.1), or hidden slot: hold still.
+        if (still || i >= count || !s.drift.animate || s.haze.style.display === 'none') {
           s.anims?.drift.cancel();
           s.anims?.breathe.cancel();
           s.anims = null;

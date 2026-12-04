@@ -91,6 +91,7 @@ export default function Dock({ onLaunch, windows }) {
 
   const restRef = useRef(null);
   const trackT = useRef(0);
+  const rmMql = useRef(null);
   const enter = (e) => {
     if (e.pointerType !== "mouse") return;
     clearTimeout(trackT.current);
@@ -101,7 +102,8 @@ export default function Dock({ onLaunch, windows }) {
   };
   const magnify = (e) => {
     if (e.pointerType !== "mouse") return;
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches || osReduceMotion()) return settle();
+    const mql = rmMql.current || (rmMql.current = window.matchMedia("(prefers-reduced-motion: reduce)"));
+    if (mql.matches || osReduceMotion()) return settle();
     const list = listRef.current;
     if (!list) return;
     // The rest layout, kept until the OS's size (a slot's height) changes.

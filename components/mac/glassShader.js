@@ -237,11 +237,13 @@ export function createGlass(gl) {
      */
     draw(panes, night, dpr, target = null) {
       const n = Math.min(panes.length, MAX);
+      let bx0 = W, by0 = H, bx1 = 0, by1 = 0;
       for (let i = 0; i < n; i++) {
         const q = panes[i];
         const o = i * 4;
+        const gy = H - q.y - q.h;
         rects[o] = q.x;
-        rects[o + 1] = H - q.y - q.h;
+        rects[o + 1] = gy;
         rects[o + 2] = q.w;
         rects[o + 3] = q.h;
         opts[o] = q.radius;
@@ -250,16 +252,34 @@ export function createGlass(gl) {
         opts[o + 3] = q.refract ?? 1;
         frost[i] = q.frost || 0;
         tint[i] = q.tint || 0;
+        const pad = q.shadow ? Math.ceil(52 * dpr) : Math.ceil(4 * dpr);
+        bx0 = Math.min(bx0, Math.floor(q.x) - pad);
+        by0 = Math.min(by0, Math.floor(gy) - pad);
+        bx1 = Math.max(bx1, Math.ceil(q.x + q.w) + pad);
+        by1 = Math.max(by1, Math.ceil(gy + q.h) + pad);
       }
       gl.activeTexture(gl.TEXTURE0);
       gl.bindTexture(gl.TEXTURE_2D, tex);
       gl.generateMipmap(gl.TEXTURE_2D);
-      gl.bindFramebuffer(gl.FRAMEBUFFER, target);
+      bx0 = Math.max(0, bx0);
+      by0 = Math.max(0, by0);
+      bx1 = Math.min(W, bx1);
+      by1 = Math.min(H, by1);
+      const bw = Math.max(0, bx1 - bx0);
+      const bh = Math.max(0, by1 - by0);
+      const useScissor = n > 0 && bw > 0 && bh > 0 && bw * bh < W * H * 0.75;
+      if (useScissor) {
+        gl.bindFramebuffer(gl.READ_FRAMEBUFFER, fb);
+        gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, target);
+        gl.blitFramebuffer(0, 0, W, H, 0, 0, W, H, gl.COLOR_BUFFER_BIT, gl.NEAREST);
+        gl.enable(gl.SCISSOR_TEST);
+        gl.scissor(bx0, by0, bw, bh);
+      } else {
+        gl.bindFramebuffer(gl.FRAMEBUFFER, target);
+      }
       gl.viewport(0, 0, W, H);
       gl.useProgram(prog);
       gl.bindVertexArray(vao);
-      gl.activeTexture(gl.TEXTURE0);
-      gl.bindTexture(gl.TEXTURE_2D, tex);
       gl.uniform1i(loc.uSrc, 0);
       gl.uniform2f(loc.uRes, W, H);
       gl.uniform1i(loc.uCount, n);
@@ -270,6 +290,7 @@ export function createGlass(gl) {
       gl.uniform1f(loc.uNight, night);
       gl.uniform1f(loc.uDpr, dpr);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
+      if (useScissor) gl.disable(gl.SCISSOR_TEST);
       gl.bindVertexArray(null);
     },
     dispose() {

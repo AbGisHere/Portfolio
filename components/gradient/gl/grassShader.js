@@ -251,15 +251,14 @@ vec3 viewOf(vec3 q) {
   return vec3(q.x * uYaw.x - q.z * uYaw.y, q.y, q.x * uYaw.y + q.z * uYaw.x);
 }
 
+uniform vec3 uSky;
+uniform vec3 uShade;
+uniform vec2 uHazeAt;
+
 out float vT;
-flat out float vVar;
-flat out float vPress;
-flat out float vSheen;
-flat out float vDist;
-flat out float vFace;   // how far the blade faces the light (-1 … 1)
-flat out float vHue;    // the blade's own lean in colour: -1 bluer … 1 yellower
-flat out float vBack;   // how far the camera looks toward the light past it (0 … 1)
-flat out float vTree;   // in the lone tree's or the desk's shadow (0 … 1)
+flat out vec4 vBase;   // rgb: per-blade base multiplier, a: 1 - press
+flat out vec4 vPost;   // rgb: post-sun shade*press multiplier, a: haze factor
+flat out vec2 vTipK;   // x: (0.25 + 0.45 * back) * (1 - press), y: sheen * uWindA * 0.4
 
 uint pcg(uint v) {
   uint s = v * 747796405u + 2891336453u;
@@ -295,7 +294,7 @@ void main() {
   vec2 pos = (vec2(at) + vec2(rnd(s), rnd(s))) * c;
   // (0.4.2) The ground rises under the house's lawn (none grows under its
   // stone base).
-  if (underHouse(pos)) {
+  if (uList == 0 && underHouse(pos)) {
     vLive = 0u;
     gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
     return;
@@ -326,13 +325,27 @@ void main() {
   float widen = clamp(sqrt(${f(GRASS.cap)} / max(want, 1.0)), 1.0, 3.0);
   // A blade under about a pixel tall on screen is left out: it would only
   // shimmer, and the ground's far colour already reads as grass there.
-  vec3 q0 = viewOf(vec3(rel.x, gy - uCam.y, rel.y));
-  float z0 = -q0.y * uPitch.y + q0.z * uPitch.x;
-  // (0.4.64) And one wholly behind the eye (a blade is at most 0.42 m).
-  if (z0 < -0.5 || (z0 > 0.0 && 0.16 * uPitch.w * uPitch.z / z0 < uPxCss)) {
-    vLive = 0u;
-    gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
-    return;
+  if (uList == 0) {
+    vec3 q0 = viewOf(vec3(rel.x, gy - uCam.y, rel.y));
+    float z0 = -q0.y * uPitch.y + q0.z * uPitch.x;
+    // (0.4.64) And one wholly behind the eye (a blade is at most 0.42 m).
+    if (z0 < -0.5 || (z0 > 0.0 && 0.16 * uPitch.w * uPitch.z / z0 < uPxCss)) {
+      vLive = 0u;
+      gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+      return;
+    }
+    if (uLive == 1 && z0 > 0.5) {
+      float fz0 = uPitch.w * uPitch.z;
+      float vp0 = -q0.y * uPitch.x - q0.z * uPitch.y;
+      float cx0 = (uScreen.x / uScreen.z * 2.0 - 1.0) * z0 + 2.0 * fz0 * q0.x / uScreen.z;
+      float cy0 = (1.0 - uScreen.y / uScreen.w * 2.0) * z0 - 2.0 * fz0 * vp0 / uScreen.w;
+      float pad = 0.5 * fz0 * 2.0 / min(uScreen.z, uScreen.w) + z0 * 1.05;
+      if (abs(cx0) > pad || abs(cy0) > pad) {
+        vLive = 0u;
+        gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+        return;
+      }
+    }
   }
 
   vLive = 1u;
@@ -394,7 +407,7 @@ ${PUSH_SUM}
   // The twist turns the ribbon along its length.
   float tw = twist * t;
   across = vec2(across.x * cos(tw) - across.y * sin(tw), across.x * sin(tw) + across.y * cos(tw));
-  float wdt = 0.022 * widen * wide * pow(1.0 - t, taper);
+  float wdt = side == 0.0 ? 0.0 : 0.022 * widen * wide * pow(1.0 - t, taper);
   // The tip leans off the centre line (skew), so no two points match.
   float lean = skew * 0.022 * widen * wide * t * t;
   vec3 w = vec3(pos.x + bd.x * off + across.x * (side * wdt + lean), gy + y, pos.y + bd.y * off + across.y * (side * wdt + lean));
@@ -414,14 +427,17 @@ ${PUSH_SUM}
     zp);
 
   vT = t;
-  vVar = var;
-  vHue = hue;
-  vFace = dot(bd, -uSunDir);
-  vBack = clamp(dot(normalize(rel + vec2(1e-5)), uSunDir), 0.0, 1.0);
-  vPress = press;
-  vSheen = sheen * uWindA;
-  vDist = d;
-  vTree = max(treeShade(pos, uTreeShadow), deskShade(pos));
+  float pressC = clamp(press, 0.0, 1.0);
+  float oneMinusPress = 1.0 - pressC;
+  float faceDot = dot(bd, -uSunDir);
+  float backDot = clamp(dot(normalize(rel + vec2(1e-5)), uSunDir), 0.0, 1.0);
+  float treeSh = max(treeShade(pos, uTreeShadow), deskShade(pos));
+  vec3 hueCol = hue > 0.0 ? mix(vec3(1.0), vec3(1.07, 1.05, 0.86), hue) : mix(vec3(1.0), vec3(0.93, 1.0, 1.08), -hue);
+  vec3 baseMul = (0.9 + 0.2 * var) * hueCol * mix(vec3(1.0), uSky, 0.25) * (0.9 + 0.1 * faceDot);
+  vec3 postMul = (1.0 - 0.45 * pressC) * mix(vec3(1.0), uShade, treeSh * 0.8);
+  vBase = vec4(baseMul, oneMinusPress);
+  vPost = vec4(postMul, smoothstep(uHazeAt.x, uHazeAt.y, d));
+  vTipK = vec2((0.25 + 0.45 * backDot) * oneMinusPress, sheen * uWindA * 0.4);
 }
 `;
 
@@ -443,37 +459,24 @@ uniform float uCssPerPx;  // CSS px per device px (the grain's texels)
 uniform float uResY;      // canvas height, device px (the grain runs y down)
 
 in float vT;
-flat in float vVar;
-flat in float vPress;
-flat in float vTree;
-flat in float vSheen;
-flat in float vDist;
-flat in float vFace;
-flat in float vBack;
-flat in float vHue;
+flat in vec4 vBase;
+flat in vec4 vPost;
+flat in vec2 vTipK;
 out vec4 outColor;
 
 void main() {
   // Root to tip in one soft run, so the blades merge into the ground (the
   // root's colour) and into each other. A pressed blade loses its tip's
   // light: it lies in the foot's shade.
-  float press = clamp(vPress, 0.0, 1.0);
   vec3 col = mix(uRoot, uMid, smoothstep(0.0, 0.55, vT));
-  col = mix(col, uTip, smoothstep(0.45, 1.0, vT) * (1.0 - press));
-  // Each blade a touch lighter or darker, yellower or bluer: the palette
-  // holds, no two blades quite match.
-  col *= 0.9 + 0.2 * vVar;
-  col *= vHue > 0.0 ? mix(vec3(1.0), vec3(1.07, 1.05, 0.86), vHue) : mix(vec3(1.0), vec3(0.93, 1.0, 1.08), -vHue);
-  // The scene's light: the sky's tint everywhere, the side facing the body
-  // a little brighter, and the tips glowing in its colour when the light is
-  // behind them (the low evening sun through the grass, the moon's rim).
-  col *= mix(vec3(1.0), uSky, 0.25) * (0.9 + 0.1 * vFace);
-  col = mix(col, col * uSun * 1.7, vT * vT * (0.25 + 0.45 * vBack) * (1.0 - press));
+  col = mix(col, uTip, smoothstep(0.45, 1.0, vT) * vBase.a);
+  col *= vBase.rgb;
+  float t2 = vT * vT;
+  col = mix(col, col * uSun * 1.7, t2 * vTipK.x);
   // Wind sheen on the tips; pressed blades in shade.
-  col = mix(col, min(col * 1.25, vec3(1.0)), vSheen * vT * vT * 0.4);
-  col *= 1.0 - 0.45 * press;
-  col *= mix(vec3(1.0), uShade, vTree * 0.8);
-  col = mix(col, uHaze, smoothstep(uHazeAt.x, uHazeAt.y, vDist));
+  col = mix(col, min(col * 1.25, vec3(1.0)), t2 * vTipK.y);
+  col *= vPost.rgb;
+  col = mix(col, uHaze, vPost.a);
   // The scene's grain (mistShader.js), when it's drawn in GL.
   if (uGrainA > 0.0) {
     ivec2 g = ivec2(mod(floor(vec2(gl_FragCoord.x, uResY - gl_FragCoord.y) * uCssPerPx), 256.0));

@@ -1137,19 +1137,20 @@ void lightParts(G g, vec3 rd, vec2 uv, vec3 f, vec3 r, vec3 u, float lens, out v
     TM = texelFetch(uConsts, ivec2(13, 0), 0).rgb;
     LITS = texelFetch(uConsts, ivec2(14, 0), 0).rgb;
     LITM = texelFetch(uConsts, ivec2(15, 0), 0).rgb;
-    if (g.hit <= 0.) {
+    if (g.hit < .999) {
       MOON_TINT = texelFetch(uConsts, ivec2(16, 0), 0).rgb;
       CLD_SUN = texelFetch(uConsts, ivec2(17, 0), 0).rgb;
       CLD_MOON = texelFetch(uConsts, ivec2(18, 0), 0).rgb;
       CLD_ZEN = texelFetch(uConsts, ivec2(19, 0), 0).rgb;
     }
   } else frameConsts();
-  if (g.hit > 0.) base = ground(g, rd);
+  if (g.hit >= .999) base = ground(g, rd);
   else {
-    base = sky(rd);
-    if (uNight > .65) base += stars(rd) * smoothstep(.65, 1., uNight);
-    base = drawSun(base, uv, f, r, u, lens);
-    base = drawMoon(base, uv, f, r, u, lens);
+    vec3 skyC = sky(rd);
+    if (uNight > .65) skyC += stars(rd) * smoothstep(.65, 1., uNight);
+    skyC = drawSun(skyC, uv, f, r, u, lens);
+    skyC = drawMoon(skyC, uv, f, r, u, lens);
+    base = g.hit > 0. ? mix(skyC, ground(g, rd), smoothstep(.12, .88, g.hit)) : skyC;
   }
   mist = g.T < .9999 ? mistLit(g, rd) : vec3(0.);
 }
@@ -1355,11 +1356,73 @@ G readG(vec3 rd) {
       return s;
     }
   }
-  ivec2 px = ivec2(gl_FragCoord.xy * uGeoScale);
-  vec4 a = texelFetch(uG0, px, 0), b = texelFetch(uG1, px, 0);
+  vec4 a, b;
+  float hit;
+  if (uGeoScale >= .999) {
+    ivec2 px = ivec2(gl_FragCoord.xy * uGeoScale);
+    a = texelFetch(uG0, px, 0);
+    b = texelFetch(uG1, px, 0);
+    hit = a.x > 0. ? 1. : 0.;
+  } else {
+    // Depth-aware 2x2 bilateral upsample + smooth silhouette edge coverage
+    // while moving: removes nearest-neighbor square blocks without blurring
+    // across ridge depth jumps or altering resting 1.0x frames.
+    vec2 gc = gl_FragCoord.xy * uGeoScale - .5;
+    ivec2 maxPx = max(ivec2(0), ivec2(uRes * uGeoScale) - 1);
+    ivec2 p0 = clamp(ivec2(floor(gc)), ivec2(0), maxPx);
+    ivec2 p1 = min(p0 + 1, maxPx);
+    vec2 fr = clamp(gc - vec2(p0), 0., 1.);
+    vec4 a00 = texelFetch(uG0, p0, 0);
+    vec4 a10 = texelFetch(uG0, ivec2(p1.x, p0.y), 0);
+    vec4 a01 = texelFetch(uG0, ivec2(p0.x, p1.y), 0);
+    vec4 a11 = texelFetch(uG0, p1, 0);
+    float w00 = (1. - fr.x) * (1. - fr.y);
+    float w10 = fr.x * (1. - fr.y);
+    float w01 = (1. - fr.x) * fr.y;
+    float w11 = fr.x * fr.y;
+    float cov = w00 * (a00.x > 0. ? 1. : 0.) + w10 * (a10.x > 0. ? 1. : 0.)
+      + w01 * (a01.x > 0. ? 1. : 0.) + w11 * (a11.x > 0. ? 1. : 0.);
+    if (cov <= .02) {
+      a = vec4(-1., 0., 0., 0.);
+      b = texelFetch(uG1, p0, 0) * w00 + texelFetch(uG1, ivec2(p1.x, p0.y), 0) * w10
+        + texelFetch(uG1, ivec2(p0.x, p1.y), 0) * w01 + texelFetch(uG1, p1, 0) * w11;
+      hit = 0.;
+    } else {
+      vec4 aC = fr.x >= .5 ? (fr.y >= .5 ? a11 : a10) : (fr.y >= .5 ? a01 : a00);
+      float tRef = aC.x;
+      if (tRef <= 0.) {
+        tRef = 1e9;
+        if (a00.x > 0.) tRef = min(tRef, a00.x);
+        if (a10.x > 0.) tRef = min(tRef, a10.x);
+        if (a01.x > 0.) tRef = min(tRef, a01.x);
+        if (a11.x > 0.) tRef = min(tRef, a11.x);
+      }
+      float invRef = 1. / max(tRef, .05);
+      float d00 = (a00.x - tRef) * invRef;
+      float d10 = (a10.x - tRef) * invRef;
+      float d01 = (a01.x - tRef) * invRef;
+      float d11 = (a11.x - tRef) * invRef;
+      float k00 = a00.x > 0. ? w00 * exp(-d00 * d00 * 80.) : 0.;
+      float k10 = a10.x > 0. ? w10 * exp(-d10 * d10 * 80.) : 0.;
+      float k01 = a01.x > 0. ? w01 * exp(-d01 * d01 * 80.) : 0.;
+      float k11 = a11.x > 0. ? w11 * exp(-d11 * d11 * 80.) : 0.;
+      float ks = k00 + k10 + k01 + k11;
+      if (ks > 1e-5) {
+        float invK = 1. / ks;
+        a = (a00 * k00 + a10 * k10 + a01 * k01 + a11 * k11) * invK;
+        b = (texelFetch(uG1, p0, 0) * k00 + texelFetch(uG1, ivec2(p1.x, p0.y), 0) * k10
+          + texelFetch(uG1, ivec2(p0.x, p1.y), 0) * k01 + texelFetch(uG1, p1, 0) * k11) * invK;
+      } else {
+        a = aC;
+        b = texelFetch(uG1, ivec2(gl_FragCoord.xy * uGeoScale), 0);
+      }
+      hit = cov >= .999 ? 1. : cov;
+      if (hit < .999) b.x = mix(1., b.x, smoothstep(.12, .88, hit));
+    }
+  }
   G g;
   g.t = a.x * 1000.; g.n = vec3(a.y, sqrt(max(1. - a.y * a.y - a.z * a.z, 0.)), a.z); g.snow = a.w;
-  g.T = b.x; g.mh = b.y; g.ao = b.z; g.hit = a.x > 0. ? 1. : 0.; g.strata = b.w;
+  g.T = b.x; g.mh = b.y; g.ao = b.z; g.hit = hit; g.strata = b.w;
   g.hor = g.hit > 0. ? texture(uG2, min(gl_FragCoord.xy / uRes * uGeoScale * uFrameScale, uHorMax)) : vec4(-1.);
   return g;
 }`;

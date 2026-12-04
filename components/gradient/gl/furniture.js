@@ -9,7 +9,8 @@
  */
 
 import { HOUSE_PART } from './houseShape';
-import { add, axes, ball, barPull, box, grid, lathe, lever, obox, scale, soft, sweep, tube } from './meshKit';
+import { LEMON, PILLOW, RUG_STEM, getInstanceSink } from './leafInstances';
+import { add, axes, ball, barPull, basis, box, grid, lathe, lever, obox, scale, soft, sweep, tube, unit } from './meshKit';
 
 const P = HOUSE_PART;
 /** A part with a variant (0 … 0.9): houseShader.js reads the fraction. */
@@ -56,8 +57,13 @@ export function pillow(out, c, half, part, ax = [[1, 0, 0], [0, 1, 0], [0, 0, 1]
     const y = sgn * hh * (fill * (1 + 0.08 * Math.sin(u * 4.1 + w * 2.3)) + crease * fill * 0.6) + sgn * 0.0015;
     return add(add(add(c, ax[0], x), ax[1], y), ax[2], z);
   };
-  for (const sgn of [1, -1]) {
-    grid(out, 26, 26, (a, b) => ({ p: at(a * 2 - 1, b * 2 - 1, sgn), part, s: a, t: b }), sgn > 0 ? ax[1] : scale(ax[1], -1));
+  const sink = getInstanceSink();
+  if (sink) {
+    sink.add(PILLOW, c, ax[0], ax[2], hw, hd, hh, 0.0015, part);
+  } else {
+    for (const sgn of [1, -1]) {
+      grid(out, 26, 26, (a, b) => ({ p: at(a * 2 - 1, b * 2 - 1, sgn), part, s: a, t: b }), sgn > 0 ? ax[1] : scale(ax[1], -1));
+    }
   }
   // The welt round its seam.
   const ring = [];
@@ -378,6 +384,13 @@ export function waterTumbler(out, c) {
 
 /** (0.4.31) A real lemon with tapered ends, dimpled peel and small nubs. */
 export function lemon(out, c, ax = [[1, 0, 0], [0, 1, 0], [0, 0, 1]]) {
+  const sink = getInstanceSink();
+  if (sink) {
+    // rigidTemplate swaps [v[1], v[0], v[2]] (dir=+y, side=+x), so pass (ax[1], ax[0])
+    // to map soft()'s long x-axis (0.042) onto ax[0] (horizontal) and short y onto ax[1].
+    sink.add(LEMON, c, ax[1], ax[0], 1, 0.045, 0, 0, P.fruit);
+    return;
+  }
   soft(out, c, [0.042, 0.027, 0.027], P.fruit, { e1: 0.65, e2: 0.65, ax, nu: 14, nv: 8 });
   for (const s of [-1, 1]) {
     ball(out, add(c, scale(ax[0], s * 0.04)), 0.004, P.fruit, 6, 4);
@@ -431,10 +444,19 @@ export function coffeeTable(out, c, yaw) {
  * and a fringe (houseShader.js reads the pattern from s, t). */
 export function rug(out, a, b, y, variant = 0) {
   grid(out, 6, 6, (u, w) => ({ p: [a[0] + (b[0] - a[0]) * u, y + 0.012, a[1] + (b[1] - a[1]) * w], part: v(P.rug, variant), s: u, t: w }));
+  const sink = getInstanceSink();
   for (const z of [a[1], b[1]]) {
     for (let i = 0; i < 40; i++) {
       const x = a[0] + ((b[0] - a[0]) * (i + 0.5)) / 40;
-      tube(out, [x, y + 0.005, z], [x + 0.004 * Math.sin(i * 3), y + 0.004, z + Math.sign(z - (a[1] + b[1]) / 2) * 0.07], 0.004, v(P.rug, variant), 4);
+      const p0 = [x, y + 0.005, z];
+      const p1 = [x + 0.004 * Math.sin(i * 3), y + 0.004, z + Math.sign(z - (a[1] + b[1]) / 2) * 0.07];
+      if (sink) {
+        const d = add(p1, p0, -1);
+        const axis = unit(d);
+        sink.add(RUG_STEM, p0, axis, basis(axis)[0], Math.hypot(...d), 0.004, 0, 0, v(P.rug, variant));
+      } else {
+        tube(out, p0, p1, 0.004, v(P.rug, variant), 4);
+      }
     }
   }
 }

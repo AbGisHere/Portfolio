@@ -147,7 +147,8 @@ uniform float uMorph;
 out vec3 vWorld;
 out vec3 vNorm;
 out vec2 vST;
-out vec4 vLight;
+out vec3 vLight;
+out float vViewZ;
 flat out int vPart;
 flat out float vVar;
 flat out int vFitting;
@@ -180,13 +181,16 @@ void main() {
   vFitting = int(floor(st.x + 0.5));
   // Looked up a little off the surface, so it never shades itself; further
   // off where the light grazes it, where the map's texels stretch.
+  // Orthographic shadow VP has w === 1.0, so map to [0, 1] in the vertex shader.
   vec3 Lv = normalize(vec3(uSunDir.x, 0.55, uSunDir.y));
-  vLight = uLightVP * vec4(pos + nrm * mix(0.03, 0.14, 1.0 - abs(dot(nrm, Lv))), 1.0);
+  vLight = (uLightVP * vec4(pos + nrm * mix(0.03, 0.14, 1.0 - abs(dot(nrm, Lv))), 1.0)).xyz * 0.5 + 0.5;
   // Mirrored in the water, it's lit where it really is but seen where its
   // reflection is.
   vec3 at = pos;
   if (uMirror.x > 0.5) at.y = 2.0 * uMirror.y - at.y;
-  gl_Position = project(at);
+  vec4 clip = project(at);
+  vViewZ = clip.w;
+  gl_Position = clip;
 }
 `;
 
@@ -296,17 +300,18 @@ bool inBox(vec3 p, vec3 lo, vec3 hi) {
 }
 
 // How much of the sun reaches here (0 … 1).
-float sunShadow(vec4 lp) {
+float sunShadow(vec3 q) {
   if (uShadowOn < 0.5) return 1.0;
-  vec3 q = lp.xyz / lp.w * 0.5 + 0.5;
   if (any(lessThan(q, vec3(0.0))) || any(greaterThan(q, vec3(1.0)))) return 1.0;
   // 8 taps on a rotated disc (a Poisson set), turned per pixel so the
   // map's texels don't show as steps. (0.4.32) Reuses AO_DISC to eliminate duplicate array.
   float a = ign(gl_FragCoord.xy) * 6.2832;
-  mat2 rot = mat2(cos(a), sin(a), -sin(a), cos(a));
+  float ca = cos(a) * ${f(1.6 / 2048)};
+  float sa = sin(a) * ${f(1.6 / 2048)};
+  mat2 rot = mat2(ca, sa, -sa, ca);
   float s = 0.0;
-  for (int i = 0; i < 8; i++) s += texture(uShadow, vec3(q.xy + rot * AO_DISC[i] * ${f(1.6 / 2048)}, q.z));
-  return s / 8.0;
+  for (int i = 0; i < 8; i++) s += texture(uShadow, vec3(q.xy + rot * AO_DISC[i], q.z));
+  return s * 0.125;
 }
 
 // Which room a point is in (houseLights.js ZONE_BOXES): 0 outside.
@@ -417,8 +422,7 @@ vec3 lampAt(int i, vec3 p, vec3 N, vec3 V, float a, int room, float w, bool own,
   int kind = int(lk.y + 0.5);
   int at = int(lk.z + 0.5);
   if (!own && !lampSees(l, p, room, at)) return vec3(0.0);
-  float r = sqrt(r2);
-  vec3 Ld = d / r;
+  vec3 Ld = d * inversesqrt(max(r2, 1e-12));
   float k = lk.x * w;
   float fall = sq(clamp(1.0 - (r2 * r2) / (reach * reach * reach * reach), 0.0, 1.0)) / (1.0 + r2 * 0.08);
   // (0.4.28) A lamp's light leaves its whole shade, not a point: close to,
@@ -533,7 +537,6 @@ ${useFrame ? `    vec4 lp = L_P(i);
     if (w > 0.0) sum += lampAt(i, p, N, V, a, room, w, true, L_P(i), lk, lw);`}
   }
   if (room == 0 && uNight > 0.0 && p.z <= ${f(FRONT_LAMPS_MAX_Z + 0.01)}) {
-    lq = -1;
     for (int j = lr.x == 0 ? jb : 0; j < cn; j++) {
       if (((c0 + j) >> 2) != lq) { lq = (c0 + j) >> 2; lt = ldAt(${LIST_ROW}, lq); }
       int i = listPick(lt, (c0 + j) & 3);
@@ -622,7 +625,7 @@ out vec4 outColor;
 float hash2(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 void main() {
   // (Where the lawn frays into the meadow, as the shading pass leaves it.)
-  if (vPart == ${HOUSE_PART.lawn} && vWorld.y < 1.0 * pow(hash2(floor(gl_FragCoord.xy)), 0.7)) discard;
+  if (vPart == ${HOUSE_PART.lawn} && vWorld.y < 1.0 && vWorld.y < 1.0 * pow(hash2(floor(gl_FragCoord.xy)), 0.7)) discard;
   outColor = vec4(vZ, 0.0, 0.0, 1.0);
 }
 `;
@@ -652,7 +655,8 @@ ${PROBE_GLSL}
 in vec3 vWorld;
 in vec3 vNorm;
 in vec2 vST;
-in vec4 vLight;
+in vec3 vLight;
+in float vViewZ;
 flat in int vPart;
 flat in float vVar;
 flat in int vFitting;
@@ -713,24 +717,35 @@ float detail(float p, vec2 q) {
 // ~22 cm in the world, turned per pixel): neighbours standing just in front
 // of it (within 30 cm: in contact, not merely nearer) are what shade a
 // corner, a seam, the floor under a sofa.
+const vec2 AO_TAP[8] = vec2[](
+  vec2(-0.326, -0.406) * 0.25,
+  vec2(-0.84, -0.074) * (0.25 + 0.75 * 0.618),
+  vec2(-0.696, 0.457) * (0.25 + 0.75 * 0.236),
+  vec2(-0.203, 0.621) * (0.25 + 0.75 * 0.854),
+  vec2(0.962, -0.195) * (0.25 + 0.75 * 0.472),
+  vec2(0.473, -0.48) * (0.25 + 0.75 * 0.090),
+  vec2(0.519, 0.767) * (0.25 + 0.75 * 0.708),
+  vec2(0.185, -0.893) * (0.25 + 0.75 * 0.326)
+);
 float ambientAt(int room) {
   if (uAOOn < 0.5) return 1.0;
-  vec3 q = viewOf(vWorld - uCam);
-  float z = -q.y * uPitch.y + q.z * uPitch.x;
+  float z = vViewZ;
   // (Out of doors and far off, contact shadows are too small to see.)
   if (room == 0 && z > 14.0) return 1.0;
   vec2 uv = gl_FragCoord.xy / uAORes;
   float r = 0.22 * uPitch.w * uPitch.z / max(z, 0.05) / uScreen.z;
   float a = ign(gl_FragCoord.xy + 17.0) * 6.2832;
-  mat2 rot = mat2(cos(a), sin(a), -sin(a), cos(a));
+  float ca = cos(a) * r;
+  float sa = sin(a) * r;
+  mat2 rot = mat2(ca, sa, -sa, ca);
   vec2 asp = vec2(1.0, uScreen.z / uScreen.w);
   float occ = 0.0;
   for (int i = 0; i < 8; i++) {
-    vec2 o = rot * AO_DISC[i] * r * (0.25 + 0.75 * fract(float(i) * 0.618)) * asp;
+    vec2 o = (rot * AO_TAP[i]) * asp;
     float dz = z - texture(uAO, uv + o).r;
     occ += smoothstep(0.015, 0.05, dz) * (1.0 - smoothstep(0.12, 0.3, dz));
   }
-  return 1.0 - 0.75 * occ / 8.0;
+  return 1.0 - 0.09375 * occ;
 }
 
 // The pool's tiles (25 cm, pale aqua, white grout).
@@ -745,10 +760,11 @@ const vec3 BOOKS[10] = vec3[](vec3(0.55, 0.16, 0.12), vec3(0.15, 0.24, 0.38), ve
   vec3(0.1, 0.1, 0.11), vec3(0.7, 0.45, 0.18), vec3(0.85, 0.82, 0.76), vec3(0.42, 0.22, 0.3), vec3(0.3, 0.42, 0.48), vec3(0.6, 0.3, 0.2));
 
 void main() {
+  int room = roomOf(vWorld);
 #ifdef HS_MIRROR
   // (Only what stands above the water is mirrored in it, and never the
   // rooms behind the glass: too dim to show in it.)
-  if (uMirror.x > 0.5 && (vWorld.y < uMirror.y || roomOf(vWorld) != 0)) discard;
+  if (uMirror.x > 0.5 && (vWorld.y < uMirror.y || room != 0)) discard;
 #endif
   // (0.4.55) Directions, the material and its own light at mediump (phone
   // GPUs: fewer registers); positions, depth, shadow lookups, hashes and
@@ -775,7 +791,7 @@ void main() {
     // left out), so there's no line round it. (0.4.12) Over its first metre
     // of height, finely dithered, so the meadow gives way to it over metres
     // of ground rather than at a ragged edge.
-    if (vWorld.y < 1.0 * pow(hash2(floor(gl_FragCoord.xy)), 0.7)) discard;
+    if (vWorld.y < 1.0 && vWorld.y < 1.0 * pow(hash2(floor(gl_FragCoord.xy)), 0.7)) discard;
     // (0.4.12) The meadow's own colour, as the ground under the camera
     // takes it (mistShader.js): between the blades near, the grass from
     // afar farther; unmown, so no stripes.
@@ -1118,7 +1134,7 @@ void main() {
       // the room; the walls' slabs floor to ceiling (no join across them),
       // one centred on the room's middle, or a bookmatch's join on what
       // it's behind (MATCH_AXES).
-      vec3 mid = zoneMid(roomOf(vWorld));
+      vec3 mid = zoneMid(room);
       float fl = vWorld.y > ${f(TERRACE - 0.1)} ? ${f(TERRACE + 0.07)} : ${f(FLOOR + 0.02)};
       vec2 slab = abs(N.y) > 0.5 ? vec2(1.2) : vec2(1.2, 3.4);
       int mk = int(floor((vVar - 0.6) * 50.0 + 0.5));
@@ -1430,7 +1446,7 @@ void main() {
     alb = vec3(0.92, 0.9, 0.85);
     rough = 0.6;
     // (0.4.27, 0.4.37) As its own light is set, by night and by day (flat per triangle).
-    emit = fittingGlow(vFitting, vWorld, roomOf(vWorld)) * 2.4;
+    emit = fittingGlow(vFitting, vWorld, room) * 2.4;
     // (0.4.26) A strip of light (variant .5, about a centimetre) smaller
     // than a pixel is in only some of them, and which ones changes as the
     // camera moves: it's given what the pixel would average to (its share
@@ -1478,7 +1494,6 @@ void main() {
   N = normalize(mix(N, V, smoothstep(0.3, 1.0, length(dN)) * 0.85));
 
   // ---- The light.
-  int room = roomOf(vWorld);
 #ifdef HS_SHADOW
   float shade = 1.0;
 #else

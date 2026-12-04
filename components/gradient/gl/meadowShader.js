@@ -201,9 +201,13 @@ vec3 broad(vec2 gm, vec2 gx, vec2 gy, float px) {
   k *= (1.0 + c * (tf - 0.3)) * (1.0 + 0.35 * (m1.b - 0.5)) * (1.0 + 0.3 * (m2.b - 0.5));
   k *= mix(vec3(1.0), vec3(1.04, 1.06, 0.92), smoothstep(0.35, 0.7, tf));
   k *= mix(vec3(1.0), uShade, smoothstep(0.5, 0.62, sky.r));
-  float far = (0.5 + 0.5 * sin(dot(gm, wd) * 0.11 - t * 0.5)) * smoothstep(0.35, 0.7, sky.a) * (1.0 - smoothstep(4.0, 16.0, px));
-  float near = (0.5 + 0.5 * sin(dot(gm, wd) * 1.3 - t * 1.6)) * smoothstep(0.3, 0.8, sky.a) * (1.0 - smoothstep(0.3, 1.2, px));
-  return k * mix(vec3(1.0), vec3(1.16, 1.18, 1.08), max(far, near) * 0.55 * uWindA);
+  if (uWindA > 0.0 && sky.a > 0.3) {
+    float far = px < 16.0 ? (0.5 + 0.5 * sin(dot(gm, wd) * 0.11 - t * 0.5)) * smoothstep(0.35, 0.7, sky.a) * (1.0 - smoothstep(4.0, 16.0, px)) : 0.0;
+    float near = px < 1.2 ? (0.5 + 0.5 * sin(dot(gm, wd) * 1.3 - t * 1.6)) * smoothstep(0.3, 0.8, sky.a) * (1.0 - smoothstep(0.3, 1.2, px)) : 0.0;
+    float sh = max(far, near);
+    if (sh > 0.0) k *= mix(vec3(1.0), vec3(1.16, 1.18, 1.08), sh * 0.55 * uWindA);
+  }
+  return k;
 }
 
 // The undergrowth, as a tint on the ground's own colour: clumps toward the
@@ -376,9 +380,13 @@ vec3 broad(vec2 gm, vec2 gx, vec2 gy, float px) {
   k *= (1.0 + c * (tf - 0.3)) * (1.0 + 0.35 * (m1.b - 0.5)) * (1.0 + 0.3 * (m2.b - 0.5));
   k *= mix(vec3(1.0), vec3(1.04, 1.06, 0.92), smoothstep(0.35, 0.7, tf));
   k *= mix(vec3(1.0), uShade, smoothstep(0.5, 0.62, sky.r));
-  float far = (0.5 + 0.5 * sin(dot(gm, wd) * 0.11 - t * 0.5)) * smoothstep(0.35, 0.7, sky.a) * (1.0 - smoothstep(4.0, 16.0, px));
-  float near = (0.5 + 0.5 * sin(dot(gm, wd) * 1.3 - t * 1.6)) * smoothstep(0.3, 0.8, sky.a) * (1.0 - smoothstep(0.3, 1.2, px));
-  return k * mix(vec3(1.0), vec3(1.16, 1.18, 1.08), max(far, near) * 0.55 * uWindA);
+  if (uWindA > 0.0 && sky.a > 0.3) {
+    float far = px < 16.0 ? (0.5 + 0.5 * sin(dot(gm, wd) * 0.11 - t * 0.5)) * smoothstep(0.35, 0.7, sky.a) * (1.0 - smoothstep(4.0, 16.0, px)) : 0.0;
+    float near = px < 1.2 ? (0.5 + 0.5 * sin(dot(gm, wd) * 1.3 - t * 1.6)) * smoothstep(0.3, 0.8, sky.a) * (1.0 - smoothstep(0.3, 1.2, px)) : 0.0;
+    float sh = max(far, near);
+    if (sh > 0.0) k *= mix(vec3(1.0), vec3(1.16, 1.18, 1.08), sh * 0.55 * uWindA);
+  }
+  return k;
 }
 vec3 under(vec2 gm, vec2 gx, vec2 gy) {
   vec4 m = meadowTex(1.3, vec2(0.53), gm, gx, gy);
@@ -413,7 +421,7 @@ vec3 boots(vec2 gm, float px) {
 void main() {
   // Match the lawn's frayed edge (HOUSE_FRAGMENT / HOUSE_DEPTH_FRAGMENT) so
   // frayed ground pixels already tinted by MEADOW_PAINT_FLAT aren't double-tinted.
-  if (vWorld.y < 1.0 * pow(hash2(floor(gl_FragCoord.xy)), 0.7)) discard;
+  if (vWorld.y < 1.0 && vWorld.y < 1.0 * pow(hash2(floor(gl_FragCoord.xy)), 0.7)) discard;
   vec2 gm = vWorld.xz;
   float dist = length(vWorld - uCamM);
   vec2 gx = dFdx(gm);
@@ -429,6 +437,54 @@ void main() {
   vec3 m = mix(near, far, smoothstep(uHazeAt.x, uHazeAt.y, dist));
   if (uPaintNear.y > 0.0) m = mix(m, vec3(1.0), max(smoothstep(uPaintNear.x, uPaintNear.y, dist), smoothstep(${f(SHELF.r * 0.97)}, ${f(SHELF.r * 1.02)}, rimDm(gm))));
   outColor = vec4(clamp(m * 0.5, 0.0, 1.0), 1.0);
+}
+`;
+
+// Mesh-based painted flowers over the house's lawn triangles: preserves 100%
+// hardware Early-Z when lawnSeen is true (no gl_FragDepth / 32-step raymarch).
+export const MEADOW_LAWN_FLOWERS = `#version 300 es
+precision highp float;
+precision highp int;
+uniform sampler2D uMeadow;
+uniform float uMeadowA;
+uniform vec3 uCamM;
+uniform vec2 uHazeAt;
+uniform vec2 uFlowerNear;
+uniform vec3 uGrassGround;
+uniform vec3 uGrassMid;
+uniform vec3 uFlower;
+uniform vec3 uBloom;
+in vec3 vWorld;
+out vec4 outColor;
+uint pcg(uint v) {
+  v = v * 747796405u + 2891336453u;
+  v = ((v >> ((v >> 28u) + 4u)) ^ v) * 277803737u;
+  return (v >> 22u) ^ v;
+}
+float hash2(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+void main() {
+  if (vWorld.y < 1.0 && vWorld.y < 1.0 * pow(hash2(floor(gl_FragCoord.xy)), 0.7)) discard;
+  vec2 gm = vWorld.xz;
+  float dist = length(vWorld - uCamM);
+  vec2 gx = dFdx(gm);
+  vec2 gy = dFdy(gm);
+  float px = length(abs(gx) + abs(gy));
+  float fl = (1.0 - smoothstep(0.012, 0.03, px)) * (1.0 - smoothstep(uHazeAt.x, uHazeAt.y, dist)) * smoothstep(uFlowerNear.x, uFlowerNear.y, dist);
+  if (fl <= 0.0) discard;
+  vec2 c = floor(gm / 0.35);
+  uint hs = pcg(uint(int(c.x) + 70000) * 4099u ^ pcg(uint(int(c.y) + 70000)));
+  float drift = textureGrad(uMeadow, gm / 30.0, gx / 30.0, gy / 30.0).a;
+  if (float(hs) / 4294967295.0 >= 0.16 * smoothstep(0.45, 0.7, drift)) discard;
+  uint h2 = pcg(hs);
+  vec2 at = (c + 0.2 + 0.6 * vec2(float(h2 & 1023u), float((h2 >> 10) & 1023u)) / 1023.0) * 0.35;
+  float r = 0.012 + 0.01 * float((h2 >> 20) & 15u) / 15.0;
+  float d = length(gm - at);
+  float a = (1.0 - smoothstep(r - px * 0.5, r + px * 0.5, d)) * fl * uMeadowA;
+  if (a <= 0.0) discard;
+  vec3 fc = ((h2 >> 24) & 3u) == 0u ? uBloom : uFlower;
+  fc = mix(fc * 0.7, fc, smoothstep(r * 0.2, r * 0.45, d));
+  vec3 base = mix(uGrassGround, uGrassMid, 0.4);
+  outColor = vec4(max(fc - base, 0.0) * a, 1.0);
 }
 `;
 

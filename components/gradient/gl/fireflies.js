@@ -44,13 +44,19 @@ export function fireflyMesh() {
   return { data, count: 6 };
 }
 
+const FIREFLY_BUF = new Float32Array(FIREFLIES * BIRD_INSTANCE);
+
 /** Every firefly at time t (seconds), by night (0 … 1): BIRD_INSTANCE
  * floats each (x, y, z, ·, ·, ·, flash, ·, show, seed). */
 export function firefliesAt(t, night) {
-  const out = new Float32Array(FIREFLIES * BIRD_INSTANCE);
-  if (night < 0.05) return out;
+  const out = FIREFLY_BUF;
+  if (night < 0.05) {
+    out.fill(0);
+    return out;
+  }
   let k = 0;
-  PLACES.forEach(([cx, cz, r, n], g) => {
+  for (let g = 0; g < PLACES.length; g++) {
+    const [cx, cz, r, n] = PLACES[g];
     for (let i = 0; i < n; i++, k++) {
       const s = g * 13.1 + i * 7.37 + 5;
       const x = cx + r * (noise(t * 0.05 + s) - 0.5) * 2 + 0.5 * Math.sin(t * 0.3 + s);
@@ -63,8 +69,20 @@ export function firefliesAt(t, night) {
       const flash = on * on * night;
       // Each comes out with the night, some later than others.
       const show = night > 0.2 + 0.5 * hash(s + 3) ? 1 : 0;
-      out.set([x, y, z, 0, 0, 0, flash, 0, show, s, 0, 0], k * BIRD_INSTANCE);
+      const o = k * BIRD_INSTANCE;
+      out[o] = x;
+      out[o + 1] = y;
+      out[o + 2] = z;
+      out[o + 3] = 0;
+      out[o + 4] = 0;
+      out[o + 5] = 0;
+      out[o + 6] = flash;
+      out[o + 7] = 0;
+      out[o + 8] = show;
+      out[o + 9] = s;
+      out[o + 10] = 0;
+      out[o + 11] = 0;
     }
-  });
+  }
   return out;
 }

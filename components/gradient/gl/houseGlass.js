@@ -138,6 +138,7 @@ ${CAMERA_GLSL}
 out vec3 vWorld;
 out vec3 vNorm;
 out vec2 vST;
+out vec4 vClip;
 flat out int vPart;
 flat out float vWide;
 
@@ -148,7 +149,9 @@ void main() {
   vST = aST;
   vWorld = aPos;
   vNorm = aNorm;
-  gl_Position = project(aPos);
+  vec4 clip = project(aPos);
+  vClip = clip;
+  gl_Position = clip;
 }
 `;
 
@@ -163,13 +166,16 @@ ${CAMERA_GLSL}
 uniform sampler2D uWater;
 uniform float uWaterOn;
 out vec3 vWorld;
+out vec4 vClip;
 
 ${PROJECT_GLSL}
 void main() {
   vec3 p = aPos;
   p.y += textureLod(uWater, aST, 0.0).r * uWaterOn;
   vWorld = p;
-  gl_Position = project(p);
+  vec4 clip = project(p);
+  vClip = clip;
+  gl_Position = clip;
 }
 `;
 
@@ -206,22 +212,28 @@ float fresnel(float ci, float n) {
 // The sky and what's round it, mirrored along R, and the body's glint.
 vec3 mirrored(vec3 R, float a) {
   vec3 Ls = normalize(vec3(uSunDir.x, 0.55, uSunDir.y));
-  vec3 c = envAt(R);
-  float facing = smoothstep(-0.1, 0.35, R.z);
-  // (0.6.8) The band's top is under 0.105 (envNoise is under 1): above it
-  // neither ridge reaches, so no atan or noise there.
-  if (R.y > 0.0 && R.y < 0.105 && facing > 0.0) {
-    float az = atan(R.x, R.z);
-    float far = 0.035 + 0.05 * envNoise(vec2(az * 5.0, 1.0)) + 0.02 * envNoise(vec2(az * 17.0, 3.0));
-    float near = 0.015 + 0.04 * envNoise(vec2(az * 3.3 + 7.0, 5.0)) + 0.015 * envNoise(vec2(az * 11.0, 9.0));
-    vec3 farCol = mix(uEnvLow, uEnvTop, 0.35) * 0.82;
-    vec3 nearCol = mix(uEnvTop * 0.55, uWood * 0.7, 0.35);
-    if (R.y < far) c = mix(c, farCol, facing);
-    if (R.y < near) c = mix(c, nearCol, facing);
+  vec3 c;
+  if (R.y > 0.0) {
+    c = envAt(R);
+    float facing = smoothstep(-0.1, 0.35, R.z);
+    // (0.6.8) The band's top is under 0.105 (envNoise is under 1): above it
+    // neither ridge reaches, so no atan or noise there.
+    if (R.y < 0.105 && facing > 0.0) {
+      float az = atan(R.x, R.z);
+      float far = 0.035 + 0.05 * envNoise(vec2(az * 5.0, 1.0)) + 0.02 * envNoise(vec2(az * 17.0, 3.0));
+      float near = 0.015 + 0.04 * envNoise(vec2(az * 3.3 + 7.0, 5.0)) + 0.015 * envNoise(vec2(az * 11.0, 9.0));
+      vec3 farCol = mix(uEnvLow, uEnvTop, 0.35) * 0.82;
+      vec3 nearCol = mix(uEnvTop * 0.55, uWood * 0.7, 0.35);
+      if (R.y < far) c = mix(c, farCol, facing);
+      if (R.y < near) c = mix(c, nearCol, facing);
+    }
+  } else {
+    c = mix(uWood * 0.8, mix(uEnvLow, uWood, 0.6), exp(R.y * 12.0));
   }
-  if (R.y <= 0.0) c = mix(uWood * 0.8, mix(uEnvLow, uWood, 0.6), exp(R.y * 12.0));
   c *= mix(1.0, 0.35, uNight);
-  return c + uSun * pow(max(dot(R, Ls), 0.0), 1.0 / max(a, 1e-3)) * 3.0 * (1.0 - 0.7 * uNight);
+  float rdL = dot(R, Ls);
+  if (rdL > 0.94) c += uSun * pow(rdL, 1.0 / max(a, 1e-3)) * 3.0 * (1.0 - 0.7 * uNight);
+  return c;
 }
 `;
 
@@ -230,14 +242,16 @@ precision highp float;
 precision highp int;
 
 ${GLASS_SHARED_FS}
-uniform sampler2D uWater;    // the water's field (r: height, metres)
+uniform sampler2D uWater;    // water heightfield (or baked slopeTex when uSlopeOn > 0.5)
 uniform float uWaterOn;
+uniform float uSlopeOn;
 uniform float uWaterT;
 uniform sampler2D uReflect;  // the house mirrored in the water (a: there)
 uniform float uReflectOn;
 uniform vec2 uReflectUV;
 
 in vec3 vWorld;
+in vec4 vClip;
 out vec4 outColor;
 
 ${WAVES_GLSL}
@@ -245,43 +259,61 @@ ${WAVES_GLSL}
 void main() {
   vec3 V = normalize(uCam - vWorld);
   vec3 I = -V;
-  vec2 here = screenOf(vWorld);
+  vec2 here = clamp(vClip.xy / max(vClip.w, 1e-4) * 0.5 + 0.5, vec2(0.001), vec2(0.999));
   vec2 uv = (vWorld.xz - ${v2(PMIN)}) / ${v2([POOL.w, POOL.d])};
-  vec2 e = vec2(1.0 / ${WATER.nx}.0, 1.0 / ${WATER.nz}.0);
   vec2 slope = vec2(0.0);
-  if (uWaterOn > 0.5) {
-    slope = vec2(texture(uWater, uv + vec2(e.x, 0.0)).r - texture(uWater, uv - vec2(e.x, 0.0)).r,
-      texture(uWater, uv + vec2(0.0, e.y)).r - texture(uWater, uv - vec2(0.0, e.y)).r) / (2.0 * e * ${v2([POOL.w, POOL.d])}) * uWaterOn;
+  if (uSlopeOn > 0.5) {
+    // Reuse caustic pass's baked (h, gx, gy) linearly — includes both sim grad and waveSlope.
+    slope = texture(uWater, uv).gb;
+  } else {
+    if (uWaterOn > 0.5) {
+      vec2 e = vec2(1.0 / ${WATER.nx}.0, 1.0 / ${WATER.nz}.0);
+      slope = vec2(texture(uWater, uv + vec2(e.x, 0.0)).r - texture(uWater, uv - vec2(e.x, 0.0)).r,
+        texture(uWater, uv + vec2(0.0, e.y)).r - texture(uWater, uv - vec2(0.0, e.y)).r) / (2.0 * e * ${v2([POOL.w, POOL.d])}) * uWaterOn;
+    }
+    slope += waveSlope(vWorld.xz - ${v2(PMIN)}, uWaterT);
   }
-  slope += waveSlope(vWorld.xz - ${v2(PMIN)}, uWaterT);
   vec2 w = vWorld.xz * 6.0 + uWaterT * vec2(0.3, 0.2);
   slope += (vec2(noise2(w), noise2(w + 17.0)) - 0.5) * 0.012;
   vec3 N = normalize(vec3(-slope.x, 1.0, -slope.y));
   float ci = max(dot(N, V), 1e-3);
+  float sin2i = max(0.0, 1.0 - ci * ci);
+  float dFloorY = ${f(FLOOR_Y)} - vWorld.y;
+  vec2 dMax = ${v2(PMAX)} - vWorld.xz;
+  vec2 dMin = ${v2(PMIN)} - vWorld.xz;
+  vec3 envMid = (uEnvTop + uEnvLow) * 0.5;
+  float nightGlow = mix(1.0, 0.6, uNight);
   vec3 through;
   vec3 Fr;
   for (int c = 0; c < 3; c++) {
     float n = c == 0 ? ${f(IOR.water[0])} : c == 1 ? ${f(IOR.water[1])} : ${f(IOR.water[2])};
-    vec3 d = refract(I, N, 1.0 / n);
-    float t = (${f(FLOOR_Y)} - vWorld.y) / min(d.y, -1e-3);
-    if (d.x > 1e-4) t = min(t, (${f(PMAX[0])} - vWorld.x) / d.x);
-    if (d.x < -1e-4) t = min(t, (${f(PMIN[0])} - vWorld.x) / d.x);
-    if (d.z > 1e-4) t = min(t, (${f(PMAX[1])} - vWorld.z) / d.z);
-    if (d.z < -1e-4) t = min(t, (${f(PMIN[1])} - vWorld.z) / d.z);
-    vec3 hit = vWorld + d * max(t, 0.0);
+    float eta = 1.0 / n;
+    // Fused refract + Fresnel (air -> water has no TIR): 1 sqrt/channel instead of 3.
+    float ct = sqrt(max(0.0, 1.0 - eta * eta * sin2i));
+    vec3 d = eta * I + (eta * ci - ct) * N;
+    float t = dFloorY / min(d.y, -1e-3);
+    if (d.x > 1e-4) t = min(t, dMax.x / d.x);
+    else if (d.x < -1e-4) t = min(t, dMin.x / d.x);
+    if (d.z > 1e-4) t = min(t, dMax.y / d.z);
+    else if (d.z < -1e-4) t = min(t, dMin.y / d.z);
+    float tp = max(t, 0.0);
+    vec3 hit = vWorld + d * tp;
     float s = texture(uScene, screenOf(hit) * uFrameUV)[c];
     float a = c == 0 ? 0.34 : c == 1 ? 0.056 : 0.012;
     float path = t + (vWorld.y - hit.y);
     float keep = exp(-a * path * 1.6);
-    float glow = (c == 0 ? 0.02 : c == 1 ? 0.1 : 0.13) * (1.0 - exp(-path * 0.5)) * mix(1.0, 0.6, uNight);
-    through[c] = s * keep + glow * (uEnvTop[c] * 0.5 + uEnvLow[c] * 0.5);
-    Fr[c] = fresnel(ci, n);
+    float glow = (c == 0 ? 0.02 : c == 1 ? 0.1 : 0.13) * (1.0 - exp(-path * 0.5)) * nightGlow;
+    through[c] = s * keep + glow * envMid[c];
+    float rs = (ci - n * ct) / (ci + n * ct);
+    float rp = (n * ci - ct) / (n * ci + ct);
+    Fr[c] = 0.5 * (rs * rs + rp * rp);
   }
-  vec3 R = reflect(I, N);
-  vec3 refl = mirrored(R, 0.0025);
+  vec3 refl;
   if (uReflectOn > 0.5) {
     vec4 m = texture(uReflect, (here + slope * 0.03) * uReflectUV);
-    refl = mix(refl, m.rgb, m.a);
+    refl = m.a >= 0.999 ? m.rgb : mix(mirrored(reflect(I, N), 0.0025), m.rgb, m.a);
+  } else {
+    refl = mirrored(reflect(I, N), 0.0025);
   }
   outColor = vec4(mix(through, refl, Fr), 1.0);
 }
@@ -295,6 +327,7 @@ ${GLASS_SHARED_FS}
 in vec3 vWorld;
 in vec3 vNorm;
 in vec2 vST;
+in vec4 vClip;
 flat in int vPart;
 flat in float vWide;
 out vec4 outColor;
@@ -303,7 +336,7 @@ void main() {
   vec3 N = normalize(vNorm);
   vec3 V = normalize(uCam - vWorld);
   vec3 I = -V;
-  vec2 here = screenOf(vWorld);
+  vec2 here = clamp(vClip.xy / max(vClip.w, 1e-4) * 0.5 + 0.5, vec2(0.001), vec2(0.999));
   bool rail = vPart >= 2;
   int axis = vPart % 2;
   bool face = axis == 0 ? abs(N.x) > 0.5 : abs(N.z) > 0.5;
@@ -320,6 +353,8 @@ void main() {
     float si = sqrt(max(0.0, 1.0 - ci * ci));
     vec3 tang = I - dot(I, Ng) * Ng;
     vec3 side = length(tang) > 1e-5 ? normalize(tang) : vec3(0.0);
+    // Project direction once instead of 3 full project() calls inside the RGB loop.
+    vec4 dClip = project(vWorld - side) - vClip;
     vec3 through;
     vec3 Rs;
     for (int c = 0; c < 3; c++) {
@@ -328,7 +363,8 @@ void main() {
       float ct = sqrt(max(1e-4, 1.0 - st * st));
       float shift = ${f(GLASS_THICK)} * si * (1.0 - ci / (n * ct));
       float path = ${f(GLASS_THICK)} / ct;
-      vec2 at = here + (screenOf(vWorld - side * shift) - here) + vec2(0.0, wave * 0.35);
+      vec4 hc = vClip + dClip * shift;
+      vec2 at = clamp(hc.xy / max(hc.w, 1e-4) * 0.5 + 0.5, vec2(0.001), vec2(0.999)) + vec2(0.0, wave * 0.35);
       float s = texture(uScene, at * uFrameUV)[c];
       float a = c == 0 ? 3.2 : c == 1 ? 1.1 : 2.4;
       float rs = (ci - n * ct) / (ci + n * ct);

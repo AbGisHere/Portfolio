@@ -195,24 +195,50 @@ test('(0.4.47) runs pick the first variant holding all their materials, and merg
   assert.deepEqual(houseRanges(runs, () => true, { rooms: [] }), [[0, 6, 1], [6, 3, -1], [9, 3, 1]]);
 });
 
-test('(0.4.57) packed vertices keep every bit, share one set of tables and refuse overflow', async () => {
+test('(0.4.57) packed vertices keep pos/part/st bit-exact, oct16 normals within 1.5e-4, and refuse overflow', async () => {
   const { PACKED_WORDS, PART_SLOTS, packVertices, tableData, unpackVertices, vertexTables } = await import('../components/gradient/gl/houseVertices.js');
   const tables = vertexTables();
   const house = new Float32Array(4 * 9);
-  for (let v = 0; v < 4; v++) for (let w = 0; w < 9; w++) house[v * 9 + w] = v * 0.37 + w * 1.1;
-  // Signed zero and NaN payloads stay distinct entries.
-  new Uint32Array(house.buffer)[3] = 0x80000000;
+  for (let v = 0; v < 4; v++) {
+    house[v * 9] = v * 0.37;
+    house[v * 9 + 1] = v * 0.37 + 1.1;
+    house[v * 9 + 2] = v * 0.37 + 2.2;
+    const nx = v - 1.5, ny = 0.7 + v * 0.2, nz = -0.5 + v * 0.3;
+    const inv = 1 / Math.hypot(nx, ny, nz);
+    house[v * 9 + 3] = nx * inv;
+    house[v * 9 + 4] = ny * inv;
+    house[v * 9 + 5] = nz * inv;
+    house[v * 9 + 6] = v + 0.25;
+    house[v * 9 + 7] = v * 0.5 + 7.7;
+    house[v * 9 + 8] = v * 0.5 + 8.8;
+  }
   new Uint32Array(house.buffer)[9 + 7] = 0x7fc00001;
   house[2 * 9 + 6] = 12.85;
   const curtains = new Float32Array(2 * 15).map((_, i) => i * 0.5 - 3);
+  for (let v = 0; v < 2; v++) {
+    const inv = 1 / Math.hypot(1, v + 0.5, -0.3);
+    curtains[v * 15 + 3] = inv;
+    curtains[v * 15 + 4] = (v + 0.5) * inv;
+    curtains[v * 15 + 5] = -0.3 * inv;
+  }
   const hw = packVertices(house, 9, tables);
   const cw = packVertices(curtains, 15, tables);
   assert.equal(hw.length, 4 * PACKED_WORDS);
   assert.equal(cw.length, 2 * (PACKED_WORDS + 6));
   const data = tableData(tables);
   assert.equal(data.scalars.length, PART_SLOTS + tables.st.size);
-  assert.deepEqual(new Uint32Array(unpackVertices(hw, 9, data).buffer), new Uint32Array(house.buffer));
-  assert.deepEqual(new Uint32Array(unpackVertices(cw, 15, data).buffer), new Uint32Array(curtains.buffer));
+  assert.ok(data.normals instanceof Int16Array);
+  const check = (got, want, stride) => {
+    const gb = new Uint32Array(got.buffer);
+    const wb = new Uint32Array(want.buffer);
+    for (let i = 0; i < want.length; i += stride) {
+      for (const w of [0, 1, 2, 6, 7, 8]) assert.equal(gb[i + w], wb[i + w]);
+      for (let w = 9; w < stride; w++) assert.equal(gb[i + w], wb[i + w]);
+      for (let w = 3; w < 6; w++) assert.ok(Math.abs(got[i + w] - want[i + w]) < 1.5e-4, `normal diff ${got[i + w]} vs ${want[i + w]}`);
+    }
+  };
+  check(unpackVertices(hw, 9, data), house, 9);
+  check(unpackVertices(cw, 15, data), curtains, 15);
   const many = new Float32Array((PART_SLOTS + 1) * 9);
   for (let v = 0; v <= PART_SLOTS; v++) many[v * 9 + 6] = v + 0.5;
   assert.throws(() => packVertices(many, 9, vertexTables()), RangeError);

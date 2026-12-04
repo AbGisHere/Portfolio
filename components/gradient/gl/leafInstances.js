@@ -18,7 +18,14 @@
  * before, to float rounding.
  */
 
-import { ball } from './meshKit';
+import { ball, grid, soft } from './meshKit';
+import { HOUSE_VARIANTS } from './houseShape';
+
+// Shared active instance sink (set by houseMesh.js via collectLeaves so
+// plantMesh.js and furniture.js both collect repeated meshes into instances).
+let activeSink = null;
+export const setInstanceSink = s => { activeSink = s; };
+export const getInstanceSink = () => activeSink;
 
 /** Template vertex: u, v, h (½ the outline at u), then its grid
  * neighbours' along u (uA, uB, hA, hB) and across (vC, vD): meshKit.js
@@ -48,6 +55,12 @@ export const LEAF_SHAPES = {
 export function leafTemplate(name, nu, nv) {
   if (name === 'whorl') return rigidTemplate(out => ball(out, [0, 0, 0], 1, 0, nu, nv));
   if (name === 'stem') return stemTemplate(nu);
+  if (name === 'lemon') return rigidTemplate(out => {
+    soft(out, [0, 0, 0], [0.042, 0.027, 0.027], 0, { e1: 0.65, e2: 0.65, nu: 14, nv: 8 });
+    ball(out, [-0.04, 0, 0], 0.004, 0, 6, 4);
+    ball(out, [0.04, 0, 0], 0.004, 0, 6, 4);
+  });
+  if (name === 'pillow') return pillowTemplate(nu, nv);
   const shape = LEAF_SHAPES[name];
   const h = i => 0.5 * shape(i / nu);
   const verts = [];
@@ -111,21 +124,69 @@ function rigidTemplate(make) {
 }
 
 /**
- * The templates every leaf uses: [name, nu, nv] each, in a fixed order
- * (a leaf names its template by index). plantMesh.js `leaf` cuts a small
- * leaf (under 8 cm) 3 × 2, others 6 × 4.
+ * Scaled-rigid pillow-face template: two sewn faces (sgn = +1 / -1) built at
+ * unit half-sizes (hw=hd=hh=1) with aLeafV = (29, sgn) so LEAF_GLSL scales by
+ * (hw, hd, hh) + sgn * 0.0015 along face (ax[1]) and inverse-transpose scales
+ * the unit normal identically to furniture.js `pillow`.
  */
-export const LEAF_TEMPLATES = [...['lance', 'fiddle', 'oval'].flatMap(name => [[name, 6, 4], [name, 3, 2]]), ['whorl', 5, 3], ['stem', 4, 0]];
-/** (0.6.10) The lavender's flower whorls (plantMesh.js `lavender`): a
- * rigid template, meshKit.js `ball` of radius 1, 5 round and 3 from pole
- * to pole; an instance is its centre (`p`), the frame (dir up, side +x)
- * and its radius (`len`). */
-export const WHORL = LEAF_TEMPLATES.length - 2;
-/** (0.6.11) The lavender's stems (meshKit.js `tube`, 4 round): a template
- * that stretches, its profile linear in the stem's length (`len`) and
- * radius (`wid`); an instance is its foot (`p`), its way (`dir`, unit) and
- * meshKit.js `basis(dir)`'s first vector (`side`). */
-export const STEM = LEAF_TEMPLATES.length - 1;
+function pillowTemplate(nu, nv) {
+  const smooth01 = x => {
+    const t = Math.min(1, Math.max(0, x));
+    return t * t * (3 - 2 * t);
+  };
+  const at = (u, w, sgn) => {
+    const x = u * (1 - 0.07 * (1 - w * w));
+    const z = w * (1 - 0.07 * (1 - u * u));
+    const fill = Math.pow(Math.max(0, 1 - u * u), 0.42) * Math.pow(Math.max(0, 1 - w * w), 0.42);
+    const edge = Math.max(Math.abs(u), Math.abs(w));
+    const crease = 0.12 * Math.sin(Math.atan2(w, u) * 11 + u * 3) * smooth01((edge - 0.45) / 0.5) * (1 - smooth01((edge - 0.97) / 0.03));
+    const y = sgn * (fill * (1 + 0.08 * Math.sin(u * 4.1 + w * 2.3)) + crease * fill * 0.6);
+    return [x, y, z];
+  };
+  const verts = [];
+  const seen = new Map();
+  const indices = [];
+  for (const sgn of [1, -1]) {
+    const raw = [];
+    grid(raw, nu, nv, (a, b) => ({ p: at(a * 2 - 1, b * 2 - 1, sgn), part: 0, s: a, t: b }), [0, sgn, 0]);
+    for (let i = 0; i < raw.length / 9; i++) {
+      const o = i * 9;
+      // Map local (x along dir=ax[0], z along side=ax[2], y along face=ax[1]).
+      const v = [raw[o], raw[o + 2], raw[o + 1], raw[o + 3], raw[o + 5], raw[o + 4], 0, 29, sgn];
+      const key = `${sgn}|${v[0]},${v[1]},${v[2]},${v[3]},${v[4]},${v[5]}`;
+      let k = seen.get(key);
+      if (k === undefined) {
+        k = verts.length;
+        seen.set(key, k);
+        verts.push(v);
+      }
+      indices.push(k);
+    }
+  }
+  const data = new Float32Array(verts.length * LEAF_TEMPLATE_STRIDE);
+  verts.forEach((v, i) => data.set(v, i * LEAF_TEMPLATE_STRIDE));
+  return { data, indices: Uint16Array.from(indices) };
+}
+
+/**
+ * The templates every leaf/instanced prop uses: [name, nu, nv] each, in a fixed
+ * order (an instance names its template by index).
+ */
+export const LEAF_TEMPLATES = [
+  ...['lance', 'fiddle', 'oval'].flatMap(name => [[name, 6, 4], [name, 3, 2]]),
+  ['whorl', 5, 3],
+  ['stem', 4, 0],
+  ['whorl', 8, 5],
+  ['stem', 4, 0],
+  ['lemon', 0, 0],
+  ['pillow', 26, 26],
+];
+export const WHORL = 6;
+export const STEM = 7;
+export const CONE = 8;
+export const RUG_STEM = 9;
+export const LEMON = 10;
+export const PILLOW = 11;
 
 /** meshKit.js `tube`'s profile as [radius·r, y·len, y·r] (r = 1, len = 1). */
 function tubeProfile() {
@@ -185,10 +246,23 @@ export function leafSink() {
   return {
     add(t, p, dir, side, len, wid, cup, droop, part) {
       // Its bounds: all of it within this of `p`.
-      const r = len * (1 + Math.abs(droop)) + 0.6 * wid * (1 + Math.abs(cup));
+      const r = t === PILLOW
+        ? Math.hypot(len, wid, cup) + Math.abs(droop) + 0.02
+        : len * (1 + Math.abs(droop)) + 0.6 * wid * (1 + Math.abs(cup));
       lists[t].push({ v: [...p, ...dir, ...side, len, wid, cup, droop, part], lo: p.map(x => x - r), hi: p.map(x => x + r) });
     },
     pack() {
+      const variantFor = list => {
+        const parts = new Set();
+        for (const l of list) parts.add(Math.floor(l.v[13] + 0.001));
+        for (let vi = 1; vi < HOUSE_VARIANTS.length; vi++) {
+          const allow = HOUSE_VARIANTS[vi];
+          let ok = true;
+          for (const id of parts) if (!allow.includes(id)) { ok = false; break; }
+          if (ok) return vi;
+        }
+        return -1;
+      };
       return lists.map((list, t) => {
         const data = new Float32Array(list.length * LEAF_INSTANCE_STRIDE);
         list.forEach((l, i) => data.set(l.v, i * LEAF_INSTANCE_STRIDE));
@@ -210,7 +284,7 @@ export function leafSink() {
             }
           }
         }
-        return { template: t, count: list.length, data, runs: { first, count, box } };
+        return { template: t, variant: list.length ? variantFor(list) : -1, count: list.length, data, runs: { first, count, box } };
       }).filter(l => l.count > 0);
     },
   };
@@ -235,9 +309,12 @@ vec3 leafFace() { return normalize(cross(aLeafSide, aLeafDir)); }
 // (0.6.10) A rigid template (leafInstances.js rigidTemplate): scaled by len.
 bool leafRigid() { return aLeafV.x > 4.0 && aLeafV.x < 14.0; }
 // (0.6.11) A stretching one (stemTemplate): a tube, len long and wid round.
-bool leafStem() { return aLeafV.x > 14.0; }
+bool leafStem() { return aLeafV.x > 14.0 && aLeafV.x < 24.0; }
+// Scaled-rigid template (pillow faces): 3-axis scale (len, wid, cup) + face seam offset droop * aLeafV.y.
+bool leafScaled() { return aLeafV.x > 24.0; }
 vec3 stemRad(vec3 face) { return aLeafSide * aLeafU.x + face * aLeafU.y; }
 vec3 leafPos(vec3 face) {
+  if (leafScaled()) return aLeafP + aLeafDir * (aLeafShape.x * aLeafAt.x) + aLeafSide * (aLeafShape.y * aLeafAt.y) + face * (aLeafShape.z * aLeafAt.z + aLeafV.y * aLeafShape.w);
   if (leafStem()) return aLeafP + stemRad(face) * (aLeafShape.y * aLeafAt.x) + aLeafDir * (aLeafShape.x * aLeafAt.y + aLeafShape.y * aLeafAt.z);
   if (leafRigid()) return aLeafP + aLeafDir * (aLeafShape.x * aLeafAt.x) + aLeafSide * (aLeafShape.x * aLeafAt.y) + face * (aLeafShape.x * aLeafAt.z);
   float u = aLeafAt.x, v = aLeafAt.y;
@@ -247,6 +324,7 @@ vec3 leafPos(vec3 face) {
   return q + face * (aLeafShape.z * half_ * v * v - aLeafShape.w * len * u * u);
 }
 vec3 leafNorm(vec3 face) {
+  if (leafScaled()) return normalize(aLeafDir * (aLeafU.x / aLeafShape.x) + aLeafSide * (aLeafU.y / aLeafShape.y) + face * (aLeafU.z / aLeafShape.z));
   if (leafRigid()) return normalize(mat3(aLeafDir, aLeafSide, face) * aLeafU.xyz);
   if (leafStem()) {
     // meshKit.js lathe: the profile's tangent t, the normal (t.y, −t.x).

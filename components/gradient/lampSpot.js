@@ -13,7 +13,18 @@ export const getLampSpot = () => spot;
 
 export function publishLampSpot(next) {
   if (spot === next) return;
-  if (spot && next && Math.abs(spot.x - next.x) < 0.01 && Math.abs(spot.y - next.y) < 0.01 && Math.abs(spot.r - next.r) < 0.01) return;
+  if (
+    spot && next &&
+    Math.abs(spot.x - next.x) < 0.01 &&
+    Math.abs(spot.y - next.y) < 0.01 &&
+    Math.abs(spot.r - next.r) < 0.01 &&
+    Math.abs((spot.w ?? 0) - (next.w ?? 0)) < 0.01 &&
+    Math.abs((spot.h ?? 0) - (next.h ?? 0)) < 0.01 &&
+    spot.path === next.path &&
+    spot.pose?.yaw === next.pose?.yaw &&
+    spot.pose?.s === next.pose?.s &&
+    spot.pose?.y === next.pose?.y
+  ) return;
   spot = next;
   for (const fn of listeners) fn(spot);
 }

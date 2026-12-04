@@ -272,14 +272,32 @@ export function lightmapHashOf(lights, gpu, version, ua, extra = '') {
   ]);
 }
 
+// Pack non-negative RGBA16F lightmap texels in-place into core-WebGL2
+// R11F_G11F_B10F (4 MB VRAM vs 8 MB, linearly filterable, 0 extra JS heap).
+function packRgba16fToR11G11B10(data) {
+  const n = data.length >>> 2;
+  const out = (data.byteOffset & 3) === 0 ? new Uint32Array(data.buffer, data.byteOffset, n) : new Uint32Array(n);
+  for (let i = 0; i < n; i++) {
+    const o = i << 2;
+    const hr = data[o];
+    const hg = data[o + 1];
+    const hb = data[o + 2];
+    const r11 = hr & 0x8000 ? 0 : Math.min(0x7bf, (hr + 8) >>> 4);
+    const g11 = hg & 0x8000 ? 0 : Math.min(0x7bf, (hg + 8) >>> 4);
+    const b10 = hb & 0x8000 ? 0 : Math.min(0x3df, (hb + 16) >>> 5);
+    out[i] = (r11 | (g11 << 11) | (b10 << 22)) >>> 0;
+  }
+  return out;
+}
+
 /**
- * (0.4.57) The lightmap from a stored bake (`data`, half floats' bits):
- * the same texture `makeLightmap` draws, or null where it would be.
+ * (0.4.57) The lightmap from a stored bake (`data`, either pre-packed
+ * R11F_G11F_B10F Uint32Array or RGBA16F Uint16Array): uploaded as
+ * R11F_G11F_B10F (half the VRAM & bandwidth, core linearly filterable).
  */
 export function uploadLightmap(gl, unit, data) {
-  if (!gl.getExtension('EXT_color_buffer_float') && !gl.getExtension('EXT_color_buffer_half_float')) return null;
-  if (!validLightmap(data, W, H)) return null;
-  gl.getExtension('OES_texture_half_float_linear');
+  const isR11 = data instanceof Uint32Array && data.length === W * H;
+  if (!isR11 && !validLightmap(data, W, H)) return null;
   // (Plain rows: no flip, no premultiply, nothing bound to unpack from.)
   const keep = [gl.UNPACK_FLIP_Y_WEBGL, gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, gl.UNPACK_ALIGNMENT, gl.UNPACK_ROW_LENGTH, gl.UNPACK_SKIP_ROWS, gl.UNPACK_SKIP_PIXELS].map(k => [k, gl.getParameter(k)]);
   const unpackBuf = gl.getParameter(gl.PIXEL_UNPACK_BUFFER_BINDING);
@@ -290,7 +308,15 @@ export function uploadLightmap(gl, unit, data) {
   gl.pixelStorei(gl.UNPACK_ROW_LENGTH, 0);
   gl.pixelStorei(gl.UNPACK_SKIP_ROWS, 0);
   gl.pixelStorei(gl.UNPACK_SKIP_PIXELS, 0);
-  const tex = lightmapTexture(gl, unit, data);
+  const packed = isR11 ? data : packRgba16fToR11G11B10(data);
+  const tex = gl.createTexture();
+  gl.activeTexture(gl.TEXTURE0 + unit);
+  gl.bindTexture(gl.TEXTURE_2D, tex);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.R11F_G11F_B10F, W, H, 0, gl.RGB, gl.UNSIGNED_INT_10F_11F_11F_REV, packed);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
   for (const [k, v] of keep) gl.pixelStorei(k, v);
   gl.bindBuffer(gl.PIXEL_UNPACK_BUFFER, unpackBuf);
   gl.activeTexture(gl.TEXTURE0);

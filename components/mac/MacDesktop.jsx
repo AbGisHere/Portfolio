@@ -79,12 +79,24 @@ export default function MacDesktop({ embed = null, paused = false }) {
     };
   }, [embed]);
 
+  const screenRectRef = useRef(null);
+  useEffect(() => {
+    if (!embed) return undefined;
+    const clear = () => { screenRectRef.current = null; };
+    window.addEventListener('resize', clear, { passive: true });
+    window.addEventListener('scroll', clear, { passive: true });
+    return () => {
+      window.removeEventListener('resize', clear);
+      window.removeEventListener('scroll', clear);
+    };
+  }, [embed]);
+
   const onEmbedMove = useMemo(
     () =>
       embed
         ? e => {
             if (osReduceMotion()) return;
-            const r = screenRef.current?.getBoundingClientRect();
+            const r = screenRectRef.current || (screenRectRef.current = screenRef.current?.getBoundingClientRect() ?? null);
             if (!r || !r.width || !r.height) return;
             const px = Math.max(-1, Math.min(1, ((e.clientX - r.left) / r.width) * 2 - 1));
             const py = Math.max(-1, Math.min(1, 1 - ((e.clientY - r.top) / r.height) * 2));
@@ -93,7 +105,10 @@ export default function MacDesktop({ embed = null, paused = false }) {
         : undefined,
     [embed],
   );
-  const onEmbedLeave = useMemo(() => (embed ? () => setScreenPointer(0, 0) : undefined), [embed]);
+  const onEmbedLeave = useMemo(
+    () => (embed ? () => { screenRectRef.current = null; setScreenPointer(0, 0); } : undefined),
+    [embed],
+  );
 
   return (
     <div

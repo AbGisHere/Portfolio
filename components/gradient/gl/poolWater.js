@@ -143,11 +143,12 @@ function makeCaustics(gl, pre) {
   gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
   let ok = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE;
   // (0.5.28) Precompute (h, gx, gy) once per grid vertex instead of 3× per RGB pass.
+  // LINEAR filtering lets GLASS_WATER_FRAGMENT reuse this baked slope directly.
   const slopeTex = gl.createTexture();
   gl.bindTexture(gl.TEXTURE_2D, slopeTex);
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, sw, sh, 0, gl.RGBA, gl.HALF_FLOAT, null);
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
   const slopeFbo = gl.createFramebuffer();
@@ -164,11 +165,8 @@ function makeCaustics(gl, pre) {
     gl.deleteFramebuffer(slopeFbo);
     return null;
   }
-  // The grid: two triangles a cell, in the water's uv. (0.4.65) Indexed:
-  // each corner shaded once, not up to six times (the same uv, bit for bit).
-  const pts = new Float32Array(sw * sh * 2);
-  for (let j = 0, k = 0; j <= gz; j++) for (let i = 0; i <= gx; i++) { pts[k++] = i / gx; pts[k++] = j / gz; }
-  // (0.5.10) 16-bit indices where the grid fits them.
+  // (0.5.10) 16-bit indices where the grid fits them. UVs are derived from
+  // gl_VertexID in CAUSTIC_VERTEX, so no vertex buffer fetch is needed.
   const short = sw * sh <= 65536;
   const idx = new (short ? Uint16Array : Uint32Array)(gx * gz * 6);
   for (let j = 0, k = 0; j < gz; j++) {
@@ -177,23 +175,18 @@ function makeCaustics(gl, pre) {
       idx[k++] = a; idx[k++] = b; idx[k++] = c; idx[k++] = a; idx[k++] = c; idx[k++] = d;
     }
   }
-  const buf = gl.createBuffer();
   const ibuf = gl.createBuffer();
   const vao = gl.createVertexArray();
   gl.bindVertexArray(vao);
-  gl.bindBuffer(gl.ARRAY_BUFFER, buf);
-  gl.bufferData(gl.ARRAY_BUFFER, pts, gl.STATIC_DRAW);
-  gl.enableVertexAttribArray(0);
-  gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 8, 0);
   gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ibuf);
   gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, idx, gl.STATIC_DRAW);
   gl.bindVertexArray(null);
   const u = name => gl.getUniformLocation(prog, name);
   const su = name => gl.getUniformLocation(slopeProg, name);
   return {
-    prog, slopeProg, tex, fbo, slopeTex, slopeFbo, sw, sh, vao, buf, ibuf,
+    prog, slopeProg, tex, fbo, slopeTex, slopeFbo, sw, sh, vao, ibuf,
     count: idx.length, type: short ? gl.UNSIGNED_SHORT : gl.UNSIGNED_INT,
-    u: { slope: u('uSlope'), light: u('uLight'), size: u('uSize'), ior: u('uIor') },
+    u: { slope: u('uSlope'), light: u('uLight'), size: u('uSize'), invIor: u('uInvIor'), flat0: u('uFlat0') },
     su: { field: su('uField'), size: su('uSize'), texel: su('uTexel'), t: su('uT') },
   };
 }
@@ -306,7 +299,8 @@ export function makeWater(gl, unit, pre = null) {
         gl.bindVertexArray(caus.vao);
         CAUSTICS.ior.forEach((n, c) => {
           gl.colorMask(c === 0, c === 1, c === 2, false);
-          gl.uniform1f(caus.u.ior, n);
+          gl.uniform1f(caus.u.invIor, 1 / n);
+          gl.uniform2f(caus.u.flat0, 0, 0);
           gl.drawElements(gl.TRIANGLES, 3, caus.type, 0);
         });
         gl.colorMask(true, true, true, true);
@@ -410,8 +404,16 @@ export function makeWater(gl, unit, pre = null) {
       gl.uniform3f(caus.u.size, POOL.w, POOL.d, POOL.deep);
       gl.bindVertexArray(caus.vao);
       CAUSTICS.ior.forEach((n, c) => {
+        const invN = 1 / n;
+        // Precompute flat-water refraction offset once per pass instead of 2× per vertex.
+        const ndi = -L[1];
+        const k = 1 - invN * invN * (1 - ndi * ndi);
+        const rx = k < 0 ? 0 : -invN * L[0];
+        const ry = k < 0 ? 0 : -invN * L[1] - (invN * ndi + Math.sqrt(k));
+        const scale = POOL.deep / Math.max(-ry, 1e-3);
         gl.colorMask(c === 0, c === 1, c === 2, false);
-        gl.uniform1f(caus.u.ior, n);
+        gl.uniform1f(caus.u.invIor, invN);
+        gl.uniform2f(caus.u.flat0, rx * scale, ry * scale);
         gl.drawElements(gl.TRIANGLES, caus.count, caus.type, 0);
       });
       gl.colorMask(true, true, true, true);
@@ -425,6 +427,13 @@ export function makeWater(gl, unit, pre = null) {
       gl.activeTexture(gl.TEXTURE0);
       return true;
     },
+    bindSlope() {
+      if (!caus) return false;
+      gl.activeTexture(gl.TEXTURE0 + unit);
+      gl.bindTexture(gl.TEXTURE_2D, caus.slopeTex);
+      gl.activeTexture(gl.TEXTURE0);
+      return true;
+    },
     dispose() {
       if (caus) {
         gl.deleteTexture(caus.tex);
@@ -434,7 +443,6 @@ export function makeWater(gl, unit, pre = null) {
         gl.deleteProgram(caus.prog);
         gl.deleteProgram(caus.slopeProg);
         gl.deleteVertexArray(caus.vao);
-        gl.deleteBuffer(caus.buf);
         gl.deleteBuffer(caus.ibuf);
       }
       for (const t of targets) {
@@ -497,27 +505,28 @@ void main() {
 // how much brighter is the area it had over the area it has (Evan
 // Wallace's method). Flat water lands every triangle as it was: 1.
 const CAUSTIC_VERTEX = `#version 300 es
-layout(location = 0) in vec2 aUv;
 uniform sampler2D uSlope;
 uniform vec3 uLight;     // toward the light (unit)
 uniform vec3 uSize;      // the pool: width, length (metres), depth to the floor
-uniform float uIor;
-out vec3 vOld;
+uniform float uInvIor;
+uniform vec2 uFlat0;
+out vec2 vOld;
 out vec3 vNew;
 vec3 down(vec3 n) {
-  vec3 r = refract(-uLight, n, 1.0 / uIor);
+  vec3 r = refract(-uLight, n, uInvIor);
   return r * (uSize.z / max(-r.y, 1e-3));
 }
 void main() {
-  vec3 hs = texelFetch(uSlope, ivec2(gl_VertexID % ${CAUSTICS.grid[0] + 1}, gl_VertexID / ${CAUSTICS.grid[0] + 1}), 0).rgb;
+  int ix = gl_VertexID % ${CAUSTICS.grid[0] + 1};
+  int iy = gl_VertexID / ${CAUSTICS.grid[0] + 1};
+  vec3 hs = texelFetch(uSlope, ivec2(ix, iy), 0).rgb;
   float h = hs.x;
   vec2 g = hs.yz;
-  vec3 p = vec3(aUv * uSize.xy, 0.0);
-  vOld = p + down(vec3(0.0, 1.0, 0.0));
-  vNew = p + down(normalize(vec3(-g.x, 1.0, -g.y))) * (1.0 - h / uSize.z);
+  vec2 pxy = vec2(float(ix) * ${(1 / CAUSTICS.grid[0]).toFixed(8)}, float(iy) * ${(1 / CAUSTICS.grid[1]).toFixed(8)}) * uSize.xy;
+  vOld = pxy;
+  vNew = vec3(pxy, 0.0) + down(normalize(vec3(-g.x, 1.0, -g.y))) * (1.0 - h / uSize.z);
   // Laid out on the floor where the flat water would have put it.
-  vec3 flat0 = down(vec3(0.0, 1.0, 0.0));
-  vec2 at = (vNew.xy - flat0.xy) / uSize.xy;
+  vec2 at = (vNew.xy - uFlat0) / uSize.xy;
   gl_Position = vec4(at * 2.0 - 1.0, 0.0, 1.0);
 }
 `;
@@ -525,13 +534,16 @@ void main() {
 const CAUSTIC_FRAGMENT = `#version 300 es
 precision highp float;
 precision highp int;
-in vec3 vOld;
+in vec2 vOld;
 in vec3 vNew;
 out vec4 outColor;
 void main() {
-  float before = length(dFdx(vOld)) * length(dFdy(vOld));
-  float after = length(dFdx(vNew)) * length(dFdy(vNew));
-  outColor = vec4(vec3(before / max(after, 1e-12)), 1.0);
+  vec2 ox = dFdx(vOld);
+  vec2 oy = dFdy(vOld);
+  vec3 nx = dFdx(vNew);
+  vec3 ny = dFdy(vNew);
+  float ratio = sqrt(dot(ox, ox) * dot(oy, oy)) * inversesqrt(max(dot(nx, nx) * dot(ny, ny), 1e-24));
+  outColor = vec4(vec3(ratio), 1.0);
 }
 `;
 

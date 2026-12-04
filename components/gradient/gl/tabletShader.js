@@ -56,6 +56,7 @@ export function tabletMesh() {
     });
   half(0, [SQ, SQ, RC, RC], D / 4);
   half(UP, [RC, RC, SQ, SQ], (3 * D) / 4);
+  const duoCount = out.length / TABLET_STRIDE;
   BOOKS.forEach((b, i) => {
     const c = Math.cos(b.yaw);
     const s = Math.sin(b.yaw);
@@ -66,7 +67,7 @@ export function tabletMesh() {
     ]);
   });
   const data = new Float32Array(out);
-  return { data, count: data.length / TABLET_STRIDE };
+  return { data, count: data.length / TABLET_STRIDE, duoCount };
 }
 
 /** The bottom half's back's texture (texels): its plan, ~4 a mm. */
@@ -167,7 +168,7 @@ void main() {
   vPart = int(aPart + 0.5);
   vec3 p = aWorld;
   vec3 nrm = aWorldN;
-  if (vPart == ${UP}) {
+  if (vPart == ${UP} && uShut > 0.0) {
     // Turned about the fold, a line across the screen's face at half
     // height, toward the camera and down over the bottom half.
     const vec3 U = vec3(${TABLET_U.map(f).join(', ')});
@@ -184,7 +185,7 @@ void main() {
     float nn = dot(nrm, N);
     nrm = vec3(nrm.x, 0.0, 0.0) + U * (nu * c - nn * s) + N * (nu * s + nn * c);
   }
-  if (vPart == 0 || vPart == ${UP}) {
+  if ((vPart == 0 || vPart == ${UP}) && (uLie > 0.0 || uTurn > 0.0 || uShut > 0.0)) {
     // Its pose (DUO_POSE_GLSL): lying in the desk's middle, turned, then
     // stood against the books.
     p = duoPlace(p, 1.0, uLie, uTurn, uShut);
@@ -375,11 +376,13 @@ void main() {
   }
   // (0.3.11) The lamp's light, and the bulb caught as a highlight; the
   // tablet shades the books behind it, the books the tablet.
-  vec3 ll = lampLight(vWorld, N);
-  if (ll.r > 0.0) {
-    vec3 Lb = lampFrom(vWorld);
-    float occ = duo ? lampBlockBooks(vWorld) : tabletAlong(vWorld - uAt, Lb, lampFar(vWorld));
-    col += ll * (1.0 - occ) * (kd * 0.9 + ggx(max(dot(N, normalize(Lb + V)), 0.0), duo ? 0.25 : 0.6) * 0.05);
+  if (uLamp.r > 0.0) {
+    vec3 ll = lampLight(vWorld, N);
+    if (ll.r > 0.0) {
+      vec3 Lb = lampFrom(vWorld);
+      float occ = duo ? lampBlockBooks(vWorld) : tabletAlong(vWorld - uAt, Lb, lampFar(vWorld));
+      col += ll * (1.0 - occ) * (kd * 0.9 + ggx(max(dot(N, normalize(Lb + V)), 0.0), duo ? 0.25 : 0.6) * 0.05);
+    }
   }
   if (uGrainA > 0.0) {
     ivec2 g = ivec2(mod(floor(vec2(gl_FragCoord.x, uResY - gl_FragCoord.y) * uCssPerPx), 256.0));

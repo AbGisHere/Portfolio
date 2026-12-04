@@ -21,11 +21,11 @@ precision highp int;
 
 in vec2 aUV;
 
-uniform vec3 uP[4];       // cubic Bezier control points (x screen-fraction [-1..1], y [-1..1], z depth)
-uniform vec3 uWidth;      // (startW, pinchW, endW)
-uniform vec2 uPinch;      // (pinchU, spread)
-uniform vec3 uTwist;      // (baseAngle, turnsAlongU, flowAmp)
-uniform vec2 uCamber;     // (archDepth, edgeAsym)
+uniform vec3 uP[20];      // 5 ribbons × 4 cubic Bezier control points
+uniform vec3 uWidth[5];   // (startW, pinchW, endW)
+uniform vec2 uPinch[5];   // (pinchU, spread)
+uniform vec3 uTwist[5];   // (baseAngle, turnsAlongU, flowAmp)
+uniform vec2 uCamber[5];  // (archDepth, edgeAsym)
 uniform float uAspect;
 uniform float uTime;
 uniform vec2 uPointer;
@@ -34,24 +34,27 @@ out vec3 vPos;
 out vec3 vN;
 out vec3 vT;
 out vec2 vUV;
+flat out int vIdx;
 
-vec3 bez(float u) {
+vec3 bez(int base, float u) {
   float a = 1. - u;
-  return a * a * a * uP[0] + 3. * a * a * u * uP[1] + 3. * a * u * u * uP[2] + u * u * u * uP[3];
+  return a * a * a * uP[base] + 3. * a * a * u * uP[base + 1] + 3. * a * u * u * uP[base + 2] + u * u * u * uP[base + 3];
 }
 
-vec3 dbez(float u) {
+vec3 dbez(int base, float u) {
   float a = 1. - u;
-  return 3. * a * a * (uP[1] - uP[0]) + 6. * a * u * (uP[2] - uP[1]) + 3. * u * u * (uP[3] - uP[2]);
+  return 3. * a * a * (uP[base + 1] - uP[base]) + 6. * a * u * (uP[base + 2] - uP[base + 1]) + 3. * u * u * (uP[base + 3] - uP[base + 2]);
 }
 
 void main() {
+  int idx = gl_InstanceID;
+  int base = idx * 4;
   float u = aUV.x;
   float v = aUV.y;
 
   float ax = max(uAspect, 0.85);
-  vec3 c = bez(u);
-  vec3 d = dbez(u);
+  vec3 c = bez(base, u);
+  vec3 d = dbez(base, u);
   c.x *= ax;
   d.x *= ax;
 
@@ -65,23 +68,27 @@ void main() {
   vec3 Z1 = cross(T, S0);
 
   // Smooth glacial macOS-screensaver wave traveling along the ribbon.
-  float wave = sin(u * 4.7124 - uTime * 0.13) * uTwist.z;
-  float th = uTwist.x + uTwist.y * u + wave + uPointer.x * 0.055;
+  vec3 tw = uTwist[idx];
+  float wave = sin(u * 4.7124 - uTime * 0.13) * tw.z;
+  float th = tw.x + tw.y * u + wave + uPointer.x * 0.055;
   vec3 S = cos(th) * S0 + sin(th) * Z1;
   vec3 B = normalize(cross(T, S));
 
   // Wide sweeping sails toward frame edges, sleek pinch at uPinch.x.
-  float du = (u - uPinch.x) / max(uPinch.y, 0.05);
+  vec2 pi = uPinch[idx];
+  vec3 wi = uWidth[idx];
+  float du = (u - pi.x) / max(pi.y, 0.05);
   float pinchEnv = 1. - exp(-du * du);
-  float edgeW = mix(uWidth.x, uWidth.z, smoothstep(0., 1., u));
-  float w = mix(uWidth.y, edgeW, pinchEnv);
+  float edgeW = mix(wi.x, wi.z, smoothstep(0., 1., u));
+  float w = mix(wi.y, edgeW, pinchEnv);
 
   // Smooth 3D cross-section camber for buttery curved highlights.
-  float arch = uCamber.x * w * (1. - v * v);
-  float asym = uCamber.y * w * (v * v * v - v);
+  vec2 cb = uCamber[idx];
+  float arch = cb.x * w * (1. - v * v);
+  float asym = cb.y * w * (v * v * v - v);
   vec3 p = c + S * (v * w) + B * (arch + asym);
 
-  float dBdv = uCamber.x * w * (-2. * v) + uCamber.y * w * (3. * v * v - 1.);
+  float dBdv = cb.x * w * (-2. * v) + cb.y * w * (3. * v * v - 1.);
   vec3 dPdv = normalize(S * w + B * dBdv);
   vec3 N = normalize(cross(T, dPdv));
 
@@ -89,6 +96,7 @@ void main() {
   vN = N;
   vT = T;
   vUV = vec2(u, v);
+  vIdx = idx;
 
   float depth = 4.2 - p.z;
   gl_Position = vec4(p.x * 4.2 / ax, p.y * 4.2, (depth - 4.2) * 0.1, depth);
@@ -103,30 +111,25 @@ in vec3 vPos;
 in vec3 vN;
 in vec3 vT;
 in vec2 vUV;
+flat in int vIdx;
 
-uniform vec3 uKey;       // primary silky studio strip light direction
-uniform vec3 uKeyCol;    // luminous champagne-gold or cool silver tint (night)
-uniform vec4 uStyle;     // (gain, bodyOpacity, softSide, rimBoost)
-uniform vec4 uEdges;     // (leftRimMul, rightRimMul, hotU, hotSpread)
-uniform float uCool;     // 0 = primary ribbon, 1 = contrasting cool blade
+uniform vec3 uL1[5];       // precomputed primary strip light direction + basis
+uniform vec3 uA1[5];
+uniform vec3 uB1[5];
+uniform vec3 uL2[5];       // precomputed secondary strip light direction + basis
+uniform vec3 uA2[5];
+uniform vec3 uB2[5];
+uniform float uHotShift[5];
+uniform vec3 uKeyCol[5];   // luminous champagne-gold or cool silver tint (night)
+uniform vec4 uStyle[5];    // (gain, bodyOpacity, softSide, rimBoost)
+uniform vec4 uEdges[5];    // (leftRimMul, rightRimMul, hotU, hotSpread)
+uniform float uCool[5];    // 0 = primary ribbon, 1 = contrasting cool blade
 uniform float uNight;
-uniform float uTime;
-uniform vec2 uPointer;
 
 out vec4 outColor;
 
-// Silky broad studio strip reflection (smooth luminous gradients, zero harsh zebra stripes).
-float stripLight(vec3 R, vec3 L, float wx, float wy) {
-  vec3 up = abs(L.y) < 0.92 ? vec3(0., 1., 0.) : vec3(1., 0., 0.);
-  vec3 a = normalize(cross(L, up));
-  vec3 b = cross(a, L);
-  float x = dot(R, a);
-  float y = dot(R, b);
-  float front = smoothstep(-0.10, 0.24, dot(R, L));
-  return exp(-(x * x / wx + y * y / wy)) * front;
-}
-
 void main() {
+  int idx = vIdx;
   vec3 V = normalize(vec3(0., 0., 4.2) - vPos);
   vec3 N = normalize(vN);
   if (dot(N, V) < 0.) N = -N;
@@ -134,33 +137,33 @@ void main() {
 
   float u = vUV.x;
   float v = vUV.y;
-  float gain      = uStyle.x;
-  float bodyOp    = uStyle.y;
-  float softSide  = uStyle.z;
-  float rimBoost  = uStyle.w;
-  float leftMul   = uEdges.x;
-  float rightMul  = uEdges.y;
-  float hotU      = uEdges.z;
-  float hotSpread = uEdges.w;
+  vec4 st = uStyle[idx];
+  vec4 ed = uEdges[idx];
+  float gain      = st.x;
+  float bodyOp    = st.y;
+  float softSide  = st.z;
+  float rimBoost  = st.w;
+  float leftMul   = ed.x;
+  float rightMul  = ed.y;
+  float hotU      = ed.z;
+  float hotSpread = ed.w;
+  vec3 keyCol     = uKeyCol[idx];
+  float cool      = uCool[idx];
 
-  // Gentle animated light drift + subtle cursor tilt so gold shimmers as pointer moves.
-  vec3 L1 = normalize(uKey + vec3(
-    uPointer.x * 0.22 + 0.055 * sin(uTime * 0.16),
-    uPointer.y * 0.18 + 0.045 * cos(uTime * 0.13),
-    0.03 * sin(uTime * 0.11)
-  ));
-  vec3 L2 = normalize(vec3(-L1.x * 0.70 + 0.18, -L1.y * 0.45 + 0.34, 0.78) + vec3(uPointer.x * 0.10, -uPointer.y * 0.10, 0.));
+  vec3 L1 = uL1[idx];
+  vec3 a1 = uA1[idx];
+  vec3 b1 = uB1[idx];
+  vec3 L2 = uL2[idx];
+  vec3 a2 = uA2[idx];
+  vec3 b2 = uB2[idx];
 
   float nv = clamp(dot(N, V), 0., 1.);
   float invNv = 1. - nv;
   float invNv2 = invNv * invNv;
   float fresnel = invNv2 * invNv2;
-  float graze   = pow(invNv, 7.5);
+  float graze   = fresnel * invNv2 * invNv * sqrt(max(invNv, 0.));
   vec3 R = reflect(-V, N);
 
-  vec3 up1 = abs(L1.y) < 0.92 ? vec3(0., 1., 0.) : vec3(1., 0., 0.);
-  vec3 a1 = normalize(cross(L1, up1));
-  vec3 b1 = cross(a1, L1);
   float x1 = dot(R, a1);
   float y1 = dot(R, b1);
   float x1sq = x1 * x1;
@@ -168,15 +171,27 @@ void main() {
   float front1 = smoothstep(-0.10, 0.24, dot(R, L1));
   float core1 = exp(-(x1sq / 0.0085 + y1sq / 0.17)) * front1;
   float wide1 = exp(-(x1sq / 0.046 + y1sq / 0.38)) * front1;
-  float core2 = stripLight(R, L2, 0.015, 0.22);
+
+  float x2 = dot(R, a2);
+  float y2 = dot(R, b2);
+  float front2 = smoothstep(-0.10, 0.24, dot(R, L2));
+  float core2 = exp(-(x2 * x2 / 0.015 + y2 * y2 / 0.22)) * front2;
 
   vec3 H1 = normalize(L1 + V);
   float nh1 = max(dot(N, H1), 0.);
-  float th1 = dot(T, H1);
-  float aniso = pow(max(0., 1. - th1 * th1), 3.2) * pow(nh1, 26.);
+  float aniso = 0.;
+  float nh1_9 = 0.;
+  if (nh1 > 0.) {
+    float n2 = nh1 * nh1;
+    float n4 = n2 * n2;
+    float n8 = n4 * n4;
+    nh1_9 = n8 * nh1;
+    float n26 = n8 * n8 * n8 * n2;
+    float th1 = dot(T, H1);
+    aniso = pow(max(0., 1. - th1 * th1), 3.2) * n26;
+  }
 
-  float hotShift = 0.032 * sin(uTime * 0.18 + uKey.x * 3.0) + uPointer.x * 0.04;
-  float hotD = (u - (hotU + hotShift)) / max(hotSpread, 0.09);
+  float hotD = (u - (hotU + uHotShift[idx])) / max(hotSpread, 0.09);
   float hot = 0.28 + 1.25 * exp(-(hotD * hotD));
 
   float av = abs(v);
@@ -199,7 +214,7 @@ void main() {
   float innerBevel = bevelR + bevelL;
 
   float belly = 1. - av * av;
-  float rimLit = (0.14 + 1.55 * core1 + 0.88 * wide1 + 0.50 * core2 + 0.45 * pow(nh1, 9.)) * hot;
+  float rimLit = rimMask > 0.0 ? (0.14 + 1.55 * core1 + 0.88 * wide1 + 0.50 * core2 + 0.45 * nh1_9) * hot : 0.0;
 
   float finalA = clamp(bodyOp * feather, 0., 1.) * edgeAA;
   vec3 nightPremul = vec3(0.);
@@ -207,9 +222,9 @@ void main() {
     // =========================================================================
     // NIGHT: Deep obsidian smoked glass + silky luminous champagne-gold & silver
     // =========================================================================
-    vec3 warmDeep = uKeyCol * vec3(0.44, 0.22, 0.08);
-    vec3 warmMid  = uKeyCol;
-    vec3 warmHot  = mix(uKeyCol, vec3(1.0, 0.96, 0.88), 0.80);
+    vec3 warmDeep = keyCol * vec3(0.44, 0.22, 0.08);
+    vec3 warmMid  = keyCol;
+    vec3 warmHot  = mix(keyCol, vec3(1.0, 0.96, 0.88), 0.80);
 
     vec3 nightSpec = warmDeep * (0.012 + 0.045 * wide1 * hot) * (0.35 + 0.65 * belly)
                    + warmDeep * (wide1 * 0.38 * gain * hot) * (0.30 + 0.70 * av)
@@ -225,11 +240,11 @@ void main() {
     // =========================================================================
     // DAY: Champagne-Gold BG + Glossy Obsidian & Smoked-Gunmetal Titanium
     // =========================================================================
-    vec3 dayDeep   = mix(vec3(0.010, 0.007, 0.004), vec3(0.022, 0.026, 0.034), uCool);
-    vec3 dayMid    = mix(vec3(0.072, 0.044, 0.020), vec3(0.100, 0.115, 0.145), uCool);
-    vec3 daySilk   = mix(vec3(0.380, 0.240, 0.100), vec3(0.380, 0.420, 0.480), uCool);
-    vec3 dayHot    = mix(vec3(1.850, 1.540, 0.980), vec3(1.780, 1.820, 1.920), uCool);
-    vec3 dayRimDk  = mix(vec3(0.900, 0.600, 0.220), vec3(0.720, 0.760, 0.840), uCool);
+    vec3 dayDeep   = mix(vec3(0.010, 0.007, 0.004), vec3(0.022, 0.026, 0.034), cool);
+    vec3 dayMid    = mix(vec3(0.072, 0.044, 0.020), vec3(0.100, 0.115, 0.145), cool);
+    vec3 daySilk   = mix(vec3(0.380, 0.240, 0.100), vec3(0.380, 0.420, 0.480), cool);
+    vec3 dayHot    = mix(vec3(1.850, 1.540, 0.980), vec3(1.780, 1.820, 1.920), cool);
+    vec3 dayRimDk  = mix(vec3(0.900, 0.600, 0.220), vec3(0.720, 0.760, 0.840), cool);
 
     float curve = smoothstep(0.04, 0.90, nv);
     vec3 dayBody = mix(dayDeep, dayMid, 0.28 + 0.72 * curve);
@@ -307,9 +322,12 @@ uniform sampler2D uSrc;
 uniform vec2 uDir;
 out vec4 outColor;
 void main() {
-  vec3 c = texture(uSrc, vUv).rgb * .227027;
-  c += (texture(uSrc, vUv + uDir * 1.384615).rgb + texture(uSrc, vUv - uDir * 1.384615).rgb) * .316216;
-  c += (texture(uSrc, vUv + uDir * 3.230769).rgb + texture(uSrc, vUv - uDir * 3.230769).rgb) * .070270;
+  // Single-pass 9-tap (5 bilinear fetch) Gaussian matching two cascaded 5-tap blurs.
+  vec3 c = texture(uSrc, vUv).rgb * 0.180;
+  c += (texture(uSrc, vUv + uDir * 1.42).rgb + texture(uSrc, vUv - uDir * 1.42).rgb) * 0.280;
+  c += (texture(uSrc, vUv + uDir * 3.31).rgb + texture(uSrc, vUv - uDir * 3.31).rgb) * 0.108;
+  c += (texture(uSrc, vUv + uDir * 5.21).rgb + texture(uSrc, vUv - uDir * 5.21).rgb) * 0.020;
+  c += (texture(uSrc, vUv + uDir * 7.10).rgb + texture(uSrc, vUv - uDir * 7.10).rgb) * 0.002;
   outColor = vec4(c, 1.);
 }
 `;
@@ -617,29 +635,83 @@ export function createWallpaper(gl) {
 
       const pinchDx = 0.024 * Math.sin(time * 0.13);
       const pinchDy = 0.018 * Math.cos(time * 0.11);
+      const s16 = 0.055 * Math.sin(time * 0.16);
+      const c13 = 0.045 * Math.cos(time * 0.13);
+      const s11 = 0.03 * Math.sin(time * 0.11);
 
-      for (let i = 0; i < RIBBONS.length; i++) {
+      const nR = RIBBONS.length;
+      const allPts = res._pts || (res._pts = new Float32Array(nR * 12));
+      const allW = res._w || (res._w = new Float32Array(nR * 3));
+      const allPinch = res._pi || (res._pi = new Float32Array(nR * 2));
+      const allTwist = res._tw || (res._tw = new Float32Array(nR * 3));
+      const allCamber = res._cb || (res._cb = new Float32Array(nR * 2));
+      const allL1 = res._l1 || (res._l1 = new Float32Array(nR * 3));
+      const allA1 = res._a1 || (res._a1 = new Float32Array(nR * 3));
+      const allB1 = res._b1 || (res._b1 = new Float32Array(nR * 3));
+      const allL2 = res._l2 || (res._l2 = new Float32Array(nR * 3));
+      const allA2 = res._a2 || (res._a2 = new Float32Array(nR * 3));
+      const allB2 = res._b2 || (res._b2 = new Float32Array(nR * 3));
+      const allHot = res._hot || (res._hot = new Float32Array(nR));
+      const allCol = res._col || (res._col = new Float32Array(nR * 3));
+      const allStyle = res._st || (res._st = new Float32Array(nR * 4));
+      const allEdges = res._ed || (res._ed = new Float32Array(nR * 4));
+      const allCool = res._cl || (res._cl = new Float32Array(nR));
+
+      const setBasis = (L, A, B, o, lx, ly, lz) => {
+        const inv = 1 / (Math.hypot(lx, ly, lz) || 1);
+        const nx = lx * inv, ny = ly * inv, nz = lz * inv;
+        L[o] = nx; L[o + 1] = ny; L[o + 2] = nz;
+        const ux = Math.abs(ny) < 0.92 ? 0 : 1;
+        const uy = Math.abs(ny) < 0.92 ? 1 : 0;
+        let ax = -nz * uy, ay = nz * ux, az = nx * uy - ny * ux;
+        const ia = 1 / (Math.hypot(ax, ay, az) || 1);
+        ax *= ia; ay *= ia; az *= ia;
+        A[o] = ax; A[o + 1] = ay; A[o + 2] = az;
+        B[o] = ay * nz - az * ny; B[o + 1] = az * nx - ax * nz; B[o + 2] = ax * ny - ay * nx;
+      };
+
+      for (let i = 0; i < nR; i++) {
         const r = RIBBONS[i];
+        const po = i * 12;
         for (let k = 0; k < 4; k++) {
           const ph = i * 1.7 + k * 2.1;
           const pw = r.pinchWeight[k];
           const freeAmp = 1 - pw * 0.72;
-          pts[k * 3]     = r.p[k][0] + pinchDx * pw + 0.026 * freeAmp * Math.sin(time * 0.09 + ph);
-          pts[k * 3 + 1] = r.p[k][1] + pinchDy * pw + 0.022 * freeAmp * Math.cos(time * 0.08 + ph * 1.2);
-          pts[k * 3 + 2] = r.p[k][2] + 0.032 * Math.sin(time * 0.07 + ph * 0.8);
+          allPts[po + k * 3]     = r.p[k][0] + pinchDx * pw + 0.026 * freeAmp * Math.sin(time * 0.09 + ph);
+          allPts[po + k * 3 + 1] = r.p[k][1] + pinchDy * pw + 0.022 * freeAmp * Math.cos(time * 0.08 + ph * 1.2);
+          allPts[po + k * 3 + 2] = r.p[k][2] + 0.032 * Math.sin(time * 0.07 + ph * 0.8);
         }
-        gl.uniform3fv(ribbon.loc.uP, pts);
-        gl.uniform3f(ribbon.loc.uWidth, r.width[0], r.width[1], r.width[2]);
-        gl.uniform2f(ribbon.loc.uPinch, r.pinch[0], r.pinch[1]);
-        gl.uniform3f(ribbon.loc.uTwist, r.twist[0] + 0.11 * Math.sin(time * 0.06 + i * 1.3), r.twist[1], r.twist[2]);
-        gl.uniform2f(ribbon.loc.uCamber, r.camber[0], r.camber[1]);
-        gl.uniform3fv(ribbon.loc.uKey, keys[i]);
-        gl.uniform3f(ribbon.loc.uKeyCol, r.col[0], r.col[1], r.col[2]);
-        gl.uniform1f(ribbon.loc.uCool, r.cool);
-        gl.uniform4f(ribbon.loc.uStyle, r.style[0], r.style[1], r.style[2], r.style[3]);
-        gl.uniform4f(ribbon.loc.uEdges, r.edges[0], r.edges[1], r.edges[2], r.edges[3]);
-        gl.drawElements(gl.TRIANGLES, indexCount, gl.UNSIGNED_SHORT, 0);
+        const o3 = i * 3, o2 = i * 2, o4 = i * 4;
+        allW[o3] = r.width[0]; allW[o3 + 1] = r.width[1]; allW[o3 + 2] = r.width[2];
+        allPinch[o2] = r.pinch[0]; allPinch[o2 + 1] = r.pinch[1];
+        allTwist[o3] = r.twist[0] + 0.11 * Math.sin(time * 0.06 + i * 1.3); allTwist[o3 + 1] = r.twist[1]; allTwist[o3 + 2] = r.twist[2];
+        allCamber[o2] = r.camber[0]; allCamber[o2 + 1] = r.camber[1];
+        const kk = keys[i];
+        setBasis(allL1, allA1, allB1, o3, kk[0] + px * 0.22 + s16, kk[1] + py * 0.18 + c13, kk[2] + s11);
+        setBasis(allL2, allA2, allB2, o3, -allL1[o3] * 0.70 + 0.18 + px * 0.10, -allL1[o3 + 1] * 0.45 + 0.34 - py * 0.10, 0.78);
+        allHot[i] = 0.032 * Math.sin(time * 0.18 + kk[0] * 3.0) + px * 0.04;
+        allCol[o3] = r.col[0]; allCol[o3 + 1] = r.col[1]; allCol[o3 + 2] = r.col[2];
+        allStyle[o4] = r.style[0]; allStyle[o4 + 1] = r.style[1]; allStyle[o4 + 2] = r.style[2]; allStyle[o4 + 3] = r.style[3];
+        allEdges[o4] = r.edges[0]; allEdges[o4 + 1] = r.edges[1]; allEdges[o4 + 2] = r.edges[2]; allEdges[o4 + 3] = r.edges[3];
+        allCool[i] = r.cool;
       }
+      gl.uniform3fv(ribbon.loc.uP, allPts);
+      gl.uniform3fv(ribbon.loc.uWidth, allW);
+      gl.uniform2fv(ribbon.loc.uPinch, allPinch);
+      gl.uniform3fv(ribbon.loc.uTwist, allTwist);
+      gl.uniform2fv(ribbon.loc.uCamber, allCamber);
+      gl.uniform3fv(ribbon.loc.uL1, allL1);
+      gl.uniform3fv(ribbon.loc.uA1, allA1);
+      gl.uniform3fv(ribbon.loc.uB1, allB1);
+      gl.uniform3fv(ribbon.loc.uL2, allL2);
+      gl.uniform3fv(ribbon.loc.uA2, allA2);
+      gl.uniform3fv(ribbon.loc.uB2, allB2);
+      gl.uniform1fv(ribbon.loc.uHotShift, allHot);
+      gl.uniform3fv(ribbon.loc.uKeyCol, allCol);
+      gl.uniform4fv(ribbon.loc.uStyle, allStyle);
+      gl.uniform4fv(ribbon.loc.uEdges, allEdges);
+      gl.uniform1fv(ribbon.loc.uCool, allCool);
+      gl.drawElementsInstanced(gl.TRIANGLES, indexCount, gl.UNSIGNED_SHORT, 0, nR);
 
       gl.disable(gl.BLEND);
 
@@ -651,7 +723,7 @@ export function createWallpaper(gl) {
       // tiled GPU needn't write them back to memory.
       gl.invalidateFramebuffer(gl.READ_FRAMEBUFFER, discard);
 
-      // Eighth-res soft optical bloom.
+      // Eighth-res soft optical bloom (1 H + 1 V 9-tap separable pass).
       full(bright, res.ba.fb, res.bw, res.bh);
       gl.activeTexture(gl.TEXTURE0);
       gl.bindTexture(gl.TEXTURE_2D, res.copy.t);
@@ -659,19 +731,16 @@ export function createWallpaper(gl) {
       gl.uniform1f(bright.loc.uNight, night);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
 
-      for (let pass = 0; pass < 2; pass++) {
-        const step = 1 + pass * 0.85;
-        full(blur, res.bb.fb, res.bw, res.bh);
-        gl.bindTexture(gl.TEXTURE_2D, res.ba.t);
-        gl.uniform1i(blur.loc.uSrc, 0);
-        gl.uniform2f(blur.loc.uDir, step / res.bw, 0);
-        gl.drawArrays(gl.TRIANGLES, 0, 3);
+      full(blur, res.bb.fb, res.bw, res.bh);
+      gl.bindTexture(gl.TEXTURE_2D, res.ba.t);
+      gl.uniform1i(blur.loc.uSrc, 0);
+      gl.uniform2f(blur.loc.uDir, 1 / res.bw, 0);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
 
-        full(blur, res.ba.fb, res.bw, res.bh);
-        gl.bindTexture(gl.TEXTURE_2D, res.bb.t);
-        gl.uniform2f(blur.loc.uDir, 0, step / res.bh);
-        gl.drawArrays(gl.TRIANGLES, 0, 3);
-      }
+      full(blur, res.ba.fb, res.bw, res.bh);
+      gl.bindTexture(gl.TEXTURE_2D, res.bb.t);
+      gl.uniform2f(blur.loc.uDir, 0, 1 / res.bh);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
 
       // Final filmic tonemap + IGN dither.
       full(compose, target, outW, outH);

@@ -6,6 +6,58 @@ in `CLAUDE.md` and `docs/parts/`. Measurements are production builds on an Apple
 Chromium unless noted. "GPU ms" is `?bench` (median of interleaved runs,
 budget 8.33 ms at 120 Hz); "idle" is main-thread ms per second at rest.
 
+## 0.6.15 — 2026-12-04
+
+A lighter, quicker house and cheaper frames. Pushed on the owner's call
+without `qa` or house parity (`test:unit` 96/96 earlier in the batch; a
+clean production build). Some changes trade exactness for speed and are
+not bit-identical: the lightmap at `R11F_G11F_B10F`, the pool's water from
+the caustics slope grid, the wallpaper's one-pass bloom.
+
+- **The house's download** (`houseBlob.js`, `houseVertices.js`): normals as
+  oct16 (an `RG16I` table), the lightmap in a lossless planar-predicted codec
+  (LMB2); the worker fetches the prebuilt house first and the shipped
+  lightmap alongside, the builder lazy-loaded (`houseWorker.js`).
+- **Memory at load:** the lightmap decoded straight to `R11F_G11F_B10F`
+  (`decodeLightmapR11`, upload 7.2 → 1.5 ms); the trees' layout left to
+  `treeWorker` on live visits (`treeProgram(frozen)`); the desk's warm-up held
+  back on a direct house entry, desktop warm-up capped at 3 compiles and 2
+  probe faces a slot.
+- **Frames:** grass, flower and house shaders with multipliers worked out
+  per vertex; the house's AO taps precomputed; the pool's tiles and mirror
+  scissored; birds culled; the laptop and Duo screens drawn only on a change;
+  the wallpaper's ribbons instanced; the dock's glass scissored to its
+  dirty rect.
+- **Fixes in the batch:** the house's depth-solid pass back on
+  `HOUSE_DEPTH_VERTEX` (an own vertex shader broke Metal's early-Z invariance:
+  black blocks on ceilings and floors), the caustics' `invIor`/`flat0` in
+  `prepare()`.
+- **`scripts/compare.mjs`** (`npm run compare -- --bases label=url,…`):
+  downloads, loading (desktop and phone), frames at rest and GPU time per
+  view, builds side by side.
+
+Measured against 0.6.14 (`npm run compare`, median of 3, interleaved):
+
+| | 0.6.14 | 0.6.15 |
+|---|---|---|
+| house + lightmap (gz) | 2.69 MB | 1.84 MB |
+| first-load JS (gz) | 151.0 KB | 151.1 KB |
+| house ready at the pool | 2.35 s | 1.91 s |
+| same, 393×852@3 touch | 2.04 s | 1.61 s |
+| intro done | 3.10 s | 2.74 s |
+| JS heap, house ready | 42.6 MB | 14.5 MB |
+| rest: opening (calls) | 13.2/s (5) | 10.2/s (8) |
+| rest: laptop (calls), screen redraws | 24/s (24), 24/s | 24/s (11), 8/s |
+| rest: pool by day | 59.9/s | 47.1/s |
+| GPU ms: laptop night | 8.6 | 3.6 |
+| GPU ms: desk day | 6.9 | 5.0 |
+| GPU ms: pool night / day | 17.4 / 15.0 | 15.5 / 15.3 |
+| GPU ms: Duo 393×852@3 | 4.7 | 2.8 |
+
+Open: the opening at rest draws 8 calls a frame (5 in 0.6.14); the dock's
+shadow scissor pads 52·dpr where the shadow reaches 96·dpr; the slope grid's
+UV is half a texel off.
+
 ## 0.6.14 — 2026-12-04
 
 Two WebGL errors gone; the same picture. Pushed on the owner's call without

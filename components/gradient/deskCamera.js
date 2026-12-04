@@ -152,16 +152,13 @@ export const CONTACT_PATH = {
   ],
 };
 
-/** Monotone cubic (Fritsch–Carlson) through (xs, ys), flat at both ends. */
-function monotone(xs, ys, x) {
+/** Precompute Fritsch–Carlson monotone cubic tangents (flat at both ends). */
+function compileMonotone(xs, ys) {
   const n = xs.length;
-  if (x <= xs[0]) return ys[0];
-  if (x >= xs[n - 1]) return ys[n - 1];
-  const dk = [];
-  for (let i = 0; i < n - 1; i++) dk.push((ys[i + 1] - ys[i]) / (xs[i + 1] - xs[i]));
-  const m = [0];
-  for (let i = 1; i < n - 1; i++) m.push(dk[i - 1] * dk[i] <= 0 ? 0 : (dk[i - 1] + dk[i]) / 2);
-  m.push(0);
+  const dk = new Float64Array(n - 1);
+  for (let i = 0; i < n - 1; i++) dk[i] = (ys[i + 1] - ys[i]) / (xs[i + 1] - xs[i]);
+  const m = new Float64Array(n);
+  for (let i = 1; i < n - 1; i++) m[i] = dk[i - 1] * dk[i] <= 0 ? 0 : (dk[i - 1] + dk[i]) / 2;
   for (let i = 0; i < n - 1; i++) {
     if (dk[i] === 0) {
       m[i] = 0;
@@ -177,15 +174,15 @@ function monotone(xs, ys, x) {
       m[i + 1] = t * b * dk[i];
     }
   }
-  let i = 0;
-  while (x > xs[i + 1]) i++;
-  const h = xs[i + 1] - xs[i];
-  const t = (x - xs[i]) / h;
-  const t2 = t * t;
-  const t3 = t2 * t;
-  return (
-    (2 * t3 - 3 * t2 + 1) * ys[i] + (t3 - 2 * t2 + t) * h * m[i] + (-2 * t3 + 3 * t2) * ys[i + 1] + (t3 - t2) * h * m[i + 1]
-  );
+  return { ys, m };
+}
+
+/** Evaluate a compiled monotone spline at `x` with pre-located segment `i, h, t, t2, t3`. */
+function evalMonotone(xs, sp, x, i, h, t, t2, t3) {
+  const { ys, m } = sp;
+  if (x <= xs[0]) return ys[0];
+  if (x >= xs[xs.length - 1]) return ys[xs.length - 1];
+  return (2 * t3 - 3 * t2 + 1) * ys[i] + (t3 - 2 * t2 + t) * h * m[i] + (-2 * t3 + 3 * t2) * ys[i + 1] + (t3 - t2) * h * m[i + 1];
 }
 
 /** A path's keys, any without `d` and `y` filled in from where 0.2 leaves
@@ -195,29 +192,71 @@ function keysFrom(path, end, device) {
   return path.keys.map(k => ({ fit: 0, yaw: 0, x: 0, poolFit: 0, ...(k.d == null ? { ...k, d: DESK_PATH.d0, y } : k), ...(device === 'tablet' ? k.tablet : null) }));
 }
 
+const splineCache = new WeakMap();
+function compiledPath(path, end, device) {
+  let map = splineCache.get(path);
+  if (!map) {
+    map = new Map();
+    splineCache.set(path, map);
+  }
+  const cacheKey = `${device === 'tablet' ? 't' : 'l'}:${end.rise}`;
+  let compiled = map.get(cacheKey);
+  if (!compiled) {
+    const keys = keysFrom(path, end, device);
+    const xs = Float64Array.from(keys, k => k.at);
+    const ch = key => compileMonotone(xs, Float64Array.from(keys, k => k[key]));
+    compiled = {
+      xs,
+      d: ch('d'),
+      logY: compileMonotone(xs, Float64Array.from(keys, k => Math.log(k.y))),
+      pitch: ch('pitch'),
+      yaw: ch('yaw'),
+      centre: ch('centre'),
+      zoom: ch('zoom'),
+      fit: ch('fit'),
+      poolFit: ch('poolFit'),
+      x: ch('x'),
+    };
+    if (map.size >= 8) map.clear();
+    map.set(cacheKey, compiled);
+  }
+  return compiled;
+}
+
 /** The camera at `x` along a path (deskCameraAt's fields). */
 function cameraOn(path, x, end, device) {
-  const keys = keysFrom(path, end, device);
-  const xs = keys.map(k => k.at);
-  const at = key => monotone(xs, keys.map(k => k[key]), x);
-  const d = at('d');
-  const y = Math.exp(monotone(xs, keys.map(k => Math.log(k.y)), x));
+  const sp = compiledPath(path, end, device);
+  const xs = sp.xs;
+  let i = 0;
+  let h = 1;
+  let t = 0;
+  let t2 = 0;
+  let t3 = 0;
+  if (x > xs[0] && x < xs[xs.length - 1]) {
+    while (x > xs[i + 1]) i++;
+    h = xs[i + 1] - xs[i];
+    t = (x - xs[i]) / h;
+    t2 = t * t;
+    t3 = t2 * t;
+  }
+  const d = evalMonotone(xs, sp.d, x, i, h, t, t2, t3);
+  const y = Math.exp(evalMonotone(xs, sp.logY, x, i, h, t, t2, t3));
   const deskBack = end.back + DESK_PATH.d0 / WORLD_M;
   return {
     ...end,
     back: deskBack - d / WORLD_M,
     rise: y / WORLD_M - 1,
-    pitch: (at('pitch') * Math.PI) / 180,
-    yaw: (at('yaw') * Math.PI) / 180,
-    centre: at('centre'),
-    zoom: at('zoom'),
-    fit: at('fit'),
-    poolFit: at('poolFit'),
+    pitch: (evalMonotone(xs, sp.pitch, x, i, h, t, t2, t3) * Math.PI) / 180,
+    yaw: (evalMonotone(xs, sp.yaw, x, i, h, t, t2, t3) * Math.PI) / 180,
+    centre: evalMonotone(xs, sp.centre, x, i, h, t, t2, t3),
+    zoom: evalMonotone(xs, sp.zoom, x, i, h, t, t2, t3),
+    fit: evalMonotone(xs, sp.fit, x, i, h, t, t2, t3),
+    poolFit: evalMonotone(xs, sp.poolFit, x, i, h, t, t2, t3),
     eye: y / WORLD_M,
     // How far ahead of the camera the desk is (toward the mountains).
     ahead: -d / WORLD_M,
     // (0.4.10) Across, metres.
-    x: at('x'),
+    x: evalMonotone(xs, sp.x, x, i, h, t, t2, t3),
     end,
   };
 }
@@ -549,23 +588,40 @@ export function grassOf(recipe, { prev = null, e = 1 } = {}) {
  * desk, turning).
  */
 export function boxSeen(P, cm, w, h, lo, hi) {
-  const F = [P.ys * P.cos, -P.sin, P.yc * P.cos];
-  const R = [P.yc, 0, -P.ys];
-  const U = [P.sin * P.ys, P.cos, P.sin * P.yc];
+  const fx = P.ys * P.cos;
+  const fy = -P.sin;
+  const fz = P.yc * P.cos;
+  const rx = P.yc;
+  const rz = -P.ys;
+  const ux = P.sin * P.ys;
+  const uy = P.cos;
+  const uz = P.sin * P.yc;
   const f = P.f * P.zoom;
-  const out = [0, 0, 0, 0, 0];
+  const sx = P.sx;
+  const sy = P.sy;
+  const wsx = w - sx;
+  const hsy = h - sy;
+  const lx = lo[0] - cm.x;
+  const ly = lo[1] - cm.y;
+  const lz = lo[2] - cm.z;
+  const hx = hi[0] - cm.x;
+  const hy = hi[1] - cm.y;
+  const hz = hi[2] - cm.z;
+  let o0 = 0, o1 = 0, o2 = 0, o3 = 0, o4 = 0;
   for (let k = 0; k < 8; k++) {
-    const v = [(k & 1 ? hi : lo)[0] - cm.x, (k & 2 ? hi : lo)[1] - cm.y, (k & 4 ? hi : lo)[2] - cm.z];
-    const x = v[0] * R[0] + v[2] * R[2];
-    const y = v[0] * U[0] + v[1] * U[1] + v[2] * U[2];
-    const z = v[0] * F[0] + v[1] * F[1] + v[2] * F[2];
-    if (z < 0.05) out[0]++;
-    if (x * f + P.sx * z < 0) out[1]++;
-    if ((w - P.sx) * z - x * f < 0) out[2]++;
-    if (P.sy * z - y * f < 0) out[3]++;
-    if ((h - P.sy) * z + y * f < 0) out[4]++;
+    const vx = k & 1 ? hx : lx;
+    const vy = k & 2 ? hy : ly;
+    const vz = k & 4 ? hz : lz;
+    const x = vx * rx + vz * rz;
+    const y = vx * ux + vy * uy + vz * uz;
+    const z = vx * fx + vy * fy + vz * fz;
+    if (z < 0.05) o0++;
+    if (x * f + sx * z < 0) o1++;
+    if (wsx * z - x * f < 0) o2++;
+    if (sy * z - y * f < 0) o3++;
+    if (hsy * z + y * f < 0) o4++;
   }
-  return out.every(n => n < 8);
+  return o0 < 8 && o1 < 8 && o2 < 8 && o3 < 8 && o4 < 8;
 }
 
 export const cameraMetres = cam => ({ x: cam.x ?? 0, y: cam.eye * WORLD_M, z: -cam.ahead * WORLD_M });

@@ -23,7 +23,7 @@
 
 import { HOUSE_PART } from './houseShape';
 import { add, ball, basis, cross, grid, scale, soft, sweep, tube, unit } from './meshKit';
-import { LEAF_SHAPES, STEM, WHORL, templateOf } from './leafInstances';
+import { CONE, LEAF_SHAPES, STEM, WHORL, setInstanceSink, templateOf } from './leafInstances';
 
 const LEAF = HOUSE_PART.leaf;
 const BARK = HOUSE_PART.bark;
@@ -39,6 +39,7 @@ function seeded(seed) {
 let sink = null;
 export const collectLeaves = s => {
   sink = s;
+  setInstanceSink(s);
 };
 
 /**
@@ -196,7 +197,9 @@ export function coneflower(out, c, h, seed) {
     }
     const top = pts[6];
     const up = unit(add(pts[6], pts[5], -1));
-    ball(out, add(top, up, 0.008), 0.017, LEAF + 0.97, 8, 5);
+    const coneAt = add(top, up, 0.008);
+    if (sink) sink.add(CONE, coneAt, [0, 1, 0], [1, 0, 0], 0.017, 0.017, 0, 0, LEAF + 0.97);
+    else ball(out, coneAt, 0.017, LEAF + 0.97, 8, 5);
     const n = 13;
     const az0 = rnd() * Math.PI * 2;
     for (let k = 0; k < n; k++) {
@@ -227,7 +230,11 @@ export function grassClump(out, c, h, seed) {
   for (let i = 0; i < 9; i++) {
     const a = rnd() * Math.PI * 2;
     const top = add(c, [Math.cos(a) * 0.08, h * (1.3 + 0.3 * rnd()), Math.sin(a) * 0.08]);
-    tube(out, c, top, 0.0025, LEAF + 0.6, 4);
+    if (sink) {
+      const d = add(top, c, -1);
+      const axis = unit(d);
+      sink.add(STEM, c, axis, basis(axis)[0], Math.hypot(...d), 0.0025, 0, 0, LEAF + 0.6);
+    } else tube(out, c, top, 0.0025, LEAF + 0.6, 4);
     for (let k = 0; k < 10; k++) {
       const at = add(c, add(top, c, -1).map(x => x * (0.78 + 0.22 * (k / 9))));
       const sd = unit([Math.cos(a + k * 2.4), 1.6, Math.sin(a + k * 2.4)]);

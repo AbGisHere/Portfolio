@@ -104,8 +104,10 @@ export default memo(function Window({ win, focused, area }) {
     const o = { x: win.x, y: win.y, w: win.w, h: win.h };
     const [kx, ky] = screenScale();
     const el = e.currentTarget;
+    const winEl = ref.current;
     el.setPointerCapture(e.pointerId);
     setDragging(true);
+    let last = { x: o.x, y: o.y, w: o.w, h: o.h };
     const move = ev => {
       const dx = (ev.clientX - sx) * kx;
       const dy = (ev.clientY - sy) * ky;
@@ -121,14 +123,23 @@ export default memo(function Window({ win, focused, area }) {
         r.h = o.h + o.y - top;
         r.y = top;
       }
-      resizeApp(app, {
+      last = {
         x: Math.round(r.x),
         y: Math.round(r.y),
         w: Math.round(r.w),
         h: Math.round(r.h),
-      });
+      };
+      if (winEl) {
+        winEl.style.left = `${last.x}px`;
+        winEl.style.top = `${last.y}px`;
+        winEl.style.width = `${last.w}px`;
+        winEl.style.height = `${last.h}px`;
+      }
     };
     const up = () => {
+      if (last.x !== o.x || last.y !== o.y || last.w !== o.w || last.h !== o.h) {
+        resizeApp(app, last);
+      }
       setDragging(false);
       el.removeEventListener('pointermove', move);
       el.removeEventListener('pointerup', up);

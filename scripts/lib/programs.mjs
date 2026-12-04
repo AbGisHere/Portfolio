@@ -22,7 +22,7 @@ import { PROPS_FRAGMENT, PROPS_VERTEX, STEAM_FRAGMENT, STEAM_VERTEX } from '../.
 import { PEAKS_ALL_FS, PEAKS_BAKE_FS, PEAKS_COARSE_FS, PEAKS_CONSTS_FS, PEAKS_FAR_VS, PEAKS_FS, PEAKS_GEO_FS, PEAKS_HOR_FS, PEAKS_LIT_FS, PEAKS_MIX_FS, PEAKS_VS } from '../../components/gradient/gl/peaksShader.js';
 import { WALLPAPER_PROGRAMS } from '../../components/mac/wallpaperShader.js';
 import { GLASS_PROGRAMS } from '../../components/mac/glassShader.js';
-import { MEADOW_FLOWERS, MEADOW_FLOWERS_FLAT, MEADOW_FOOT, MEADOW_LAWN_FRAGMENT, MEADOW_LAWN_VERTEX, MEADOW_PAINT, MEADOW_PAINT_FLAT, MEADOW_VERTEX } from '../../components/gradient/gl/meadowShader.js';
+import { MEADOW_FLOWERS, MEADOW_FLOWERS_FLAT, MEADOW_FOOT, MEADOW_LAWN_FLOWERS, MEADOW_LAWN_FRAGMENT, MEADOW_LAWN_VERTEX, MEADOW_PAINT, MEADOW_PAINT_FLAT, MEADOW_VERTEX } from '../../components/gradient/gl/meadowShader.js';
 
 export const PROGRAMS = [
   ['scene', VERTEX, FRAGMENT],
@@ -64,6 +64,7 @@ export const PROGRAMS = [
   ['meadow paint', MEADOW_VERTEX, MEADOW_PAINT],
   ['meadow paint flat', MEADOW_VERTEX, MEADOW_PAINT_FLAT],
   ['meadow lawn', MEADOW_LAWN_VERTEX, MEADOW_LAWN_FRAGMENT],
+  ['meadow lawn flowers', MEADOW_LAWN_VERTEX, MEADOW_LAWN_FLOWERS],
   ['painted flowers', MEADOW_VERTEX, MEADOW_FLOWERS],
   ['painted flowers flat', MEADOW_VERTEX, MEADOW_FLOWERS_FLAT],
   ['foot mist', MEADOW_VERTEX, MEADOW_FOOT],

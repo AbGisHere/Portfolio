@@ -153,9 +153,10 @@ export function makeBloom(gl, unit, pre = null) {
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     gl.activeTexture(gl.TEXTURE0);
   };
-  const run = (prog, to, from, set) => {
+  const run = (prog, to, from, set, dropDefault = false) => {
     gl.bindFramebuffer(gl.FRAMEBUFFER, to ? to.fbo : null);
     if (to) gl.invalidateFramebuffer(gl.FRAMEBUFFER, [gl.COLOR_ATTACHMENT0]);
+    else if (dropDefault) gl.invalidateFramebuffer(gl.FRAMEBUFFER, [gl.COLOR, gl.DEPTH]);
     gl.useProgram(prog);
     gl.activeTexture(gl.TEXTURE0 + unit);
     gl.bindTexture(gl.TEXTURE_2D, from);
@@ -245,7 +246,7 @@ export function makeBloom(gl, unit, pre = null) {
           gl.bindTexture(gl.TEXTURE_2D, base);
           gl.activeTexture(gl.TEXTURE0 + unit);
         }
-      });
+      }, Boolean(base));
       gl.disable(gl.BLEND);
       gl.bindVertexArray(null);
       gl.activeTexture(gl.TEXTURE0);

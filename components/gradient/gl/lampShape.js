@@ -75,22 +75,41 @@ const TILT = (() => {
  * `side` across), the joints (`pivot`, `elbow`, `head`), the shade's
  * `axis` (from its neck toward the pool), its `neck` and the `bulb`.
  */
+let lastLampYaw = NaN;
+let lastLampS = NaN;
+let lastLampY = NaN;
+let lastLampAt = null;
+const COS_TILT = Math.cos(TILT);
+const SIN_TILT = Math.sin(TILT);
+
 export function lampAt(pose = LAMP_POSE) {
-  const u = [Math.cos(pose.yaw), 0, Math.sin(pose.yaw)];
-  const side = [-u[2], 0, u[0]];
-  const inPlane = (s, y) => [LAMP.at[0] + u[0] * s, H + y, LAMP.at[2] + u[2] * s];
-  const p0 = [0, LAMP.pivot];
-  const j = [pose.s, pose.y];
-  const d = [j[0] - p0[0], j[1] - p0[1]];
-  const l = Math.hypot(...d);
-  const m = [(p0[0] + j[0]) / 2, (p0[1] + j[1]) / 2];
-  const up = Math.sqrt(Math.max(0, LAMP.arm * LAMP.arm - (l / 2) ** 2));
+  if (lastLampAt && pose.yaw === lastLampYaw && pose.s === lastLampS && pose.y === lastLampY) return lastLampAt;
+  const ux = Math.cos(pose.yaw);
+  const uz = Math.sin(pose.yaw);
+  const u = [ux, 0, uz];
+  const side = [-uz, 0, ux];
+  const ax = LAMP.at[0];
+  const az = LAMP.at[2];
+  const dx = pose.s;
+  const dy = pose.y - LAMP.pivot;
+  const l = Math.hypot(dx, dy);
+  const mx = pose.s * 0.5;
+  const my = (LAMP.pivot + pose.y) * 0.5;
+  const up = Math.sqrt(Math.max(0, LAMP.arm * LAMP.arm - (l * 0.5) * (l * 0.5)));
   // The elbow: the arms' meeting point above the line, back toward the base.
-  const e = [m[0] - (d[1] / l) * up, m[1] + (d[0] / l) * up];
-  const head = inPlane(...j);
-  const axis = [u[0] * Math.cos(TILT), -Math.sin(TILT), u[2] * Math.cos(TILT)];
-  const neck = add(head, axis, 0.012);
-  return { u, side, pivot: inPlane(...p0), elbow: inPlane(...e), head, axis, neck, bulb: add(neck, axis, 0.055) };
+  const es = mx - (dy / l) * up;
+  const ey = my + (dx / l) * up;
+  const pivot = [ax, H + LAMP.pivot, az];
+  const elbow = [ax + ux * es, H + ey, az + uz * es];
+  const head = [ax + ux * pose.s, H + pose.y, az + uz * pose.s];
+  const axis = [ux * COS_TILT, -SIN_TILT, uz * COS_TILT];
+  const neck = [head[0] + axis[0] * 0.012, head[1] + axis[1] * 0.012, head[2] + axis[2] * 0.012];
+  const bulb = [neck[0] + axis[0] * 0.055, neck[1] + axis[1] * 0.055, neck[2] + axis[2] * 0.055];
+  lastLampYaw = pose.yaw;
+  lastLampS = pose.s;
+  lastLampY = pose.y;
+  lastLampAt = { u, side, pivot, elbow, head, axis, neck, bulb };
+  return lastLampAt;
 }
 
 /** The pose a drag gives when it takes the head's joint to the world point
@@ -140,8 +159,13 @@ export const LAMP_KEEP_OUT = (() => {
   return { laptop: [base, lid, ...PROPS_KEEP_OUT], tablet: [slab, books, ...PROPS_KEEP_OUT] };
 })();
 
-/** How far a point is outside a box (0 inside). */
-const outside = ([lo, hi], p) => Math.hypot(...p.map((v, i) => Math.max(lo[i] - v, 0, v - hi[i])));
+/** Squared distance a point is outside a box (0 inside). */
+function outside2(lo, hi, px, py, pz) {
+  const dx = lo[0] > px ? lo[0] - px : px > hi[0] ? px - hi[0] : 0;
+  const dy = lo[1] > py ? lo[1] - py : py > hi[1] ? py - hi[1] : 0;
+  const dz = lo[2] > pz ? lo[2] - pz : pz > hi[2] ? pz - hi[2] : 0;
+  return dx * dx + dy * dy + dz * dz;
+}
 
 /**
  * Whether a pose keeps the lamp clear of the device's boxes and above the
@@ -150,18 +174,48 @@ const outside = ([lo, hi], p) => Math.hypot(...p.map((v, i) => Math.max(lo[i] - 
  */
 export function lampClear(pose, device = 'laptop') {
   const at = lampAt(pose);
-  const pts = [];
-  const along = (a, b, r, n) => {
-    for (let i = 0; i <= n; i++) pts.push([add(a, add(b, a, -1), i / n), r]);
+  const boxes = LAMP_KEEP_OUT[device];
+  const minH = H + 0.002;
+  const armR = LAMP.twin + LAMP.rod;
+  const armR2 = armR * armR;
+  const checkSeg = (a, b) => {
+    const dx = b[0] - a[0];
+    const dy = b[1] - a[1];
+    const dz = b[2] - a[2];
+    for (let i = 0; i <= 8; i++) {
+      const t = i / 8;
+      const px = a[0] + dx * t;
+      const py = a[1] + dy * t;
+      const pz = a[2] + dz * t;
+      if (py - armR < minH) return false;
+      for (let bi = 0; bi < boxes.length; bi++) {
+        if (outside2(boxes[bi][0], boxes[bi][1], px, py, pz) < armR2) return false;
+      }
+    }
+    return true;
   };
-  along(at.pivot, at.elbow, LAMP.twin + LAMP.rod, 8);
-  along(at.elbow, at.head, LAMP.twin + LAMP.rod, 8);
+  if (!checkSeg(at.pivot, at.elbow) || !checkSeg(at.elbow, at.head)) return false;
+  const nx = at.neck[0];
+  const ny = at.neck[1];
+  const nz = at.neck[2];
+  const ax = at.axis[0] * LAMP.shade.len;
+  const ay = at.axis[1] * LAMP.shade.len;
+  const az = at.axis[2] * LAMP.shade.len;
+  const r0 = LAMP.shade.neck;
+  const dr = LAMP.shade.mouth - r0;
   for (let i = 0; i <= 8; i++) {
     const t = i / 8;
-    pts.push([add(at.neck, at.axis, LAMP.shade.len * t), LAMP.shade.neck + (LAMP.shade.mouth - LAMP.shade.neck) * t]);
+    const px = nx + ax * t;
+    const py = ny + ay * t;
+    const pz = nz + az * t;
+    const r = r0 + dr * t;
+    if (py - r < minH) return false;
+    const r2 = r * r;
+    for (let bi = 0; bi < boxes.length; bi++) {
+      if (outside2(boxes[bi][0], boxes[bi][1], px, py, pz) < r2) return false;
+    }
   }
-  if (pts.some(([p, r]) => p[1] - r < H + 0.002)) return false;
-  return !LAMP_KEEP_OUT[device].some(b => pts.some(([p, r]) => outside(b, p) < r));
+  return true;
 }
 
 /**
@@ -258,9 +312,21 @@ vec3 lampLight(vec3 w, vec3 N) {
 
 /** The moving parts the lamp's shadow is cast from, for `uLampSeg` (pairs
  * of ends): the lower arm, the upper arm (each pair of rods as one), the
- * shade. */
+ * shade. Cached on `at` so repeated per-frame uploads don't allocate. */
 export function lampSegments(at) {
-  return new Float32Array([...at.pivot, ...at.elbow, ...at.elbow, ...at.head, ...at.neck, ...add(at.neck, at.axis, LAMP.shade.len * 0.75)]);
+  if (at._segs) return at._segs;
+  const s = new Float32Array(18);
+  const tip = LAMP.shade.len * 0.75;
+  s[0] = at.pivot[0]; s[1] = at.pivot[1]; s[2] = at.pivot[2];
+  s[3] = at.elbow[0]; s[4] = at.elbow[1]; s[5] = at.elbow[2];
+  s[6] = at.elbow[0]; s[7] = at.elbow[1]; s[8] = at.elbow[2];
+  s[9] = at.head[0]; s[10] = at.head[1]; s[11] = at.head[2];
+  s[12] = at.neck[0]; s[13] = at.neck[1]; s[14] = at.neck[2];
+  s[15] = at.neck[0] + at.axis[0] * tip;
+  s[16] = at.neck[1] + at.axis[1] * tip;
+  s[17] = at.neck[2] + at.axis[2] * tip;
+  at._segs = s;
+  return s;
 }
 const SEG_R = [LAMP.twin * 0.9, LAMP.twin * 0.9, (LAMP.shade.neck + LAMP.shade.mouth) * 0.48];
 

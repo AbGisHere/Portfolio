@@ -107,57 +107,77 @@ export function butterflyMesh() {
   return { data, count: data.length / BIRD_STRIDE };
 }
 
+const BUTTERFLY_BUF = new Float32Array(BUTTERFLIES * BIRD_INSTANCE);
+
 /** Every butterfly at time t (seconds), thinned by `weight`: BIRD_INSTANCE
  * floats each (x, y, z, yaw, climb, bank, beat, sweep, scale, seed). */
 export function butterfliesAt(t, weight) {
-  const out = new Float32Array(BUTTERFLIES * BIRD_INSTANCE);
+  const out = BUTTERFLY_BUF;
+  const e = 0.03;
+  const inv2e = 1 / (2 * e);
   let k = 0;
-  PLACES.forEach(([cx, cz, r, n], g) => {
+  for (let g = 0; g < PLACES.length; g++) {
+    const [cx, cz, r, n] = PLACES[g];
     for (let i = 0; i < n; i++, k++) {
       const s = g * 17.3 + i * 5.71 + 3;
-      // A visit: every so often it rests on a flower for a while.
       const cycle = 9 + 6 * hash(s);
-      const u = (t + hash(s + 1) * cycle) / cycle;
+      const h1 = hash(s + 1) * cycle;
+      const u = (t + h1) / cycle;
       const phase = u - Math.floor(u);
       const resting = phase > 0.72;
-      const pathAt = tt => {
-        const a = tt * (0.35 + 0.2 * hash(s + 2)) + s;
-        const x = cx + r * (noise(tt * 0.22 + s) - 0.5) * 2 + 0.6 * Math.sin(a * 1.7);
-        const z = cz + r * (noise(tt * 0.19 + s * 2) - 0.5) * 2 + 0.6 * Math.cos(a * 1.3);
-        const bob = 0.12 * Math.sin(tt * 6.3 + s) + 0.08 * Math.sin(tt * 2.3 + s * 3);
-        return [x, moundY(x, z) + 0.45 + 0.5 * noise(tt * 0.5 + s * 5) + bob, z];
-      };
-      // At rest: where its flight left it, down on a flower's head.
-      const tRest = (Math.floor(u) + 0.72) * cycle - hash(s + 1) * cycle;
-      const tt = resting ? tRest : t;
-      const p = pathAt(tt);
-      const e = 0.03;
-      const a = pathAt(tt - e);
-      const b = pathAt(tt + e);
-      const vx = (b[0] - a[0]) / (2 * e);
-      const vy = (b[1] - a[1]) / (2 * e);
-      const vz = (b[2] - a[2]) / (2 * e);
+      const w = 0.35 + 0.2 * hash(s + 2);
+      const tt = resting ? (Math.floor(u) + 0.72) * cycle - h1 : t;
+
+      const a0 = tt * w + s;
+      const px = cx + r * (noise(tt * 0.22 + s) - 0.5) * 2 + 0.6 * Math.sin(a0 * 1.7);
+      const pz = cz + r * (noise(tt * 0.19 + s * 2) - 0.5) * 2 + 0.6 * Math.cos(a0 * 1.3);
+      const py = moundY(px, pz) + 0.45 + 0.5 * noise(tt * 0.5 + s * 5) + 0.12 * Math.sin(tt * 6.3 + s) + 0.08 * Math.sin(tt * 2.3 + s * 3);
+
+      const ta = tt - e;
+      const aa = ta * w + s;
+      const ax = cx + r * (noise(ta * 0.22 + s) - 0.5) * 2 + 0.6 * Math.sin(aa * 1.7);
+      const az = cz + r * (noise(ta * 0.19 + s * 2) - 0.5) * 2 + 0.6 * Math.cos(aa * 1.3);
+      const ay = moundY(ax, az) + 0.45 + 0.5 * noise(ta * 0.5 + s * 5) + 0.12 * Math.sin(ta * 6.3 + s) + 0.08 * Math.sin(ta * 2.3 + s * 3);
+
+      const tb = tt + e;
+      const ab = tb * w + s;
+      const bx = cx + r * (noise(tb * 0.22 + s) - 0.5) * 2 + 0.6 * Math.sin(ab * 1.7);
+      const bz = cz + r * (noise(tb * 0.19 + s * 2) - 0.5) * 2 + 0.6 * Math.cos(ab * 1.3);
+      const by = moundY(bx, bz) + 0.45 + 0.5 * noise(tb * 0.5 + s * 5) + 0.12 * Math.sin(tb * 6.3 + s) + 0.08 * Math.sin(tb * 2.3 + s * 3);
+
+      const vx = (bx - ax) * inv2e;
+      const vy = (by - ay) * inv2e;
+      const vz = (bz - az) * inv2e;
       const sp = Math.hypot(vx, vz) || 1e-6;
       let yaw = Math.atan2(vx, vz);
       let climb = Math.atan2(vy, sp) * 0.5;
       let beat;
-      let y = p[1];
+      let y = py;
       if (resting) {
-        // Settled on a flower (~0.3 m up), wings slowly opening and
-        // closing over its back.
-        y = moundY(p[0], p[2]) + 0.28 + 0.06 * hash(s + 4);
+        y = moundY(px, pz) + 0.28 + 0.06 * hash(s + 4);
         beat = 1.05 + 0.4 * Math.sin(t * 1.6 + s);
         climb = 0;
         yaw += 0.3 * Math.sin(s);
       } else {
-        // Fluttering: fast beats, a full stroke, now and then a glide.
         const hz = 8 + 3 * hash(s + 3);
         const glide = noise(t * 0.8 + s * 7) > 0.78;
         beat = glide ? 0.2 : 0.55 + 0.85 * Math.sin(t * 6.2832 * hz + s * 11);
       }
       const show = hash(s + 9) < weight ? 1.25 : 0;
-      out.set([p[0], y, p[2], yaw, climb, 0, beat, 0, show, s, 0, 0], k * BIRD_INSTANCE);
+      const o = k * BIRD_INSTANCE;
+      out[o] = px;
+      out[o + 1] = y;
+      out[o + 2] = pz;
+      out[o + 3] = yaw;
+      out[o + 4] = climb;
+      out[o + 5] = 0;
+      out[o + 6] = beat;
+      out[o + 7] = 0;
+      out[o + 8] = show;
+      out[o + 9] = s;
+      out[o + 10] = 0;
+      out[o + 11] = 0;
     }
-  });
+  }
   return out;
 }

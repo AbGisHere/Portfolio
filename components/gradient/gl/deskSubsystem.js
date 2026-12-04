@@ -7,15 +7,20 @@
  * pass that needs it waits (null) until it's in. Small constants stay
  * imported where they're used.
  */
-export { GRASS_FRAGMENT, GRASS_VERTEX } from './grassShader';
-export { FLOWER_FRAGMENT, FLOWER_VERTEX } from './flowerShader';
-export { TREE_FRAGMENT, TREE_OPAQUE_FRAGMENT, TREE_VERTEX } from './treeShader';
-export { DESK_FRAGMENT, DESK_VERTEX, deskLayout } from './deskShader';
-export { LAPTOP_FRAGMENT, LAPTOP_VERTEX, laptopMesh, laptopTexels } from './laptopShader';
-export { TABLET_FRAGMENT, TABLET_VERTEX, tabletMesh, tabletTexels } from './tabletShader';
-export { LAMP_FRAGMENT, LAMP_VERTEX, lampMesh } from './lampShader';
-export { PROPS_FRAGMENT, PROPS_VERTEX, STEAM_FRAGMENT, STEAM_VERTEX, propsMesh } from './propsShader';
-export { MEADOW_FLOWERS, MEADOW_FLOWERS_FLAT, MEADOW_FOOT, MEADOW_LAWN_FRAGMENT, MEADOW_LAWN_VERTEX, MEADOW_PAINT, MEADOW_PAINT_FLAT, MEADOW_VERTEX } from './meadowShader';
-export { meadowTexels } from './meadowTexture';
+export { GRASS_FRAGMENT, GRASS_VERTEX, GRASS_VERTS, grassRanges } from './grassShader';
+export { FLOWER_FRAGMENT, FLOWER_VERTEX, FLOWER_VERTS, flowerRanges } from './flowerShader';
+export { LONE_SHADOW, TREE_FRAGMENT, TREE_OPAQUE_FRAGMENT, TREE_STRIDE, TREE_VERTEX, treeLayout, treeRanges } from './treeShader';
+export { DESK_FRAGMENT, DESK_STRIDE, DESK_VERTEX, deskLayout } from './deskShader';
+export { LAPTOP_FRAGMENT, LAPTOP_STRIDE, LAPTOP_TEX, LAPTOP_VERTEX, laptopMesh, laptopTexels } from './laptopShader';
+export { TABLET_FRAGMENT, TABLET_STRIDE, TABLET_TEX, TABLET_VERTEX, tabletMesh, tabletTexels } from './tabletShader';
+export { LAMP_FRAGMENT, LAMP_STRIDE, LAMP_VERTEX, lampMesh } from './lampShader';
+export { PROPS_FRAGMENT, PROPS_STRIDE, PROPS_VERTEX, STEAM_FRAGMENT, STEAM_VERTEX, STEAM_WISPS, propsMesh } from './propsShader';
+export { MEADOW_FLOWERS, MEADOW_FLOWERS_FLAT, MEADOW_FOOT, MEADOW_LAWN_FLOWERS, MEADOW_LAWN_FRAGMENT, MEADOW_LAWN_VERTEX, MEADOW_PAINT, MEADOW_PAINT_FLAT, MEADOW_VERTEX } from './meadowShader';
+export { MEADOW_SIZE, meadowTexels } from './meadowTexture';
+export { BIRD_FRAGMENT, BIRD_VERTEX, jointsOf } from './birdShader';
+export { BIRD_STRIDE, birdMesh } from './birdShape';
+export { BIRD_BOUNDS, BIRD_INSTANCE, birdsAt } from './birdFlight';
+export { butterfliesAt, butterflyMesh } from './butterflies';
+export { firefliesAt, fireflyMesh } from './fireflies';
 export { createWallpaper } from '../../mac/wallpaperShader';
 export { createGlass } from '../../mac/glassShader';

@@ -1,6 +1,6 @@
 'use client';
 
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { AppIcon } from './apps';
 import { kickGlass, useGlass } from './glassStore';
 import { useWindows } from './windowStore';
@@ -34,6 +34,7 @@ function FrostButton({ over, className, children, ...rest }) {
   // While the pill changes shape, keep the WebGL glass re-reading its box
   // each frame (the GL loop only redraws when kicked).
   const raf = useRef(0);
+  useEffect(() => () => cancelAnimationFrame(raf.current), []);
   const follow = () => {
     cancelAnimationFrame(raf.current);
     const end = performance.now() + 560;

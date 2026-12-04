@@ -72,8 +72,8 @@ export default function LampToggle({ recipe }) {
   }, [theme, recipe]);
 
   // A point on the page, in the scene's CSS px.
-  const local = e => {
-    const r = button.current.parentElement.getBoundingClientRect();
+  const local = (e, rect) => {
+    const r = rect || button.current.parentElement.getBoundingClientRect();
     return [e.clientX - r.left, e.clientY - r.top];
   };
 
@@ -82,9 +82,10 @@ export default function LampToggle({ recipe }) {
     if (!spot || (e.pointerType === 'mouse' && e.button !== 0)) return;
     const { P, cm } = spot.cam;
     const head = lampAt(spot.pose).head;
-    const [x, y] = local(e);
+    const rect = button.current.parentElement.getBoundingClientRect();
+    const [x, y] = local(e, rect);
     const at = screenToWorld(P, cm, head, x, y);
-    drag.current = { x0: e.clientX, y0: e.clientY, head, grab: head.map((v, i) => v - at[i]), moved: false, id: e.pointerId };
+    drag.current = { x0: e.clientX, y0: e.clientY, head, grab: head.map((v, i) => v - at[i]), moved: false, id: e.pointerId, rect };
     button.current.setPointerCapture?.(e.pointerId);
   };
 
@@ -97,7 +98,7 @@ export default function LampToggle({ recipe }) {
     d.moved = true;
     button.current.dataset.dragging = '';
     const { P, cm } = spot.cam;
-    const [x, y] = local(e);
+    const [x, y] = local(e, d.rect);
     const w = screenToWorld(P, cm, d.head, x, y).map((v, i) => v + d.grab[i]);
     // As far as it goes before it meets the device or the desk.
     setLampPose(poseFree(spot.pose, w, spot.device));

@@ -54,11 +54,19 @@ export default function LaptopScreen() {
   const [live, setLive] = useState(false);
 
   useEffect(() => {
+    let wasShown = false;
+    let wasSeen = false;
     const place = spot => {
       const el = ref.current;
       const show = Boolean(spot && spot.ui > 0.001);
-      setLive(show);
-      if (show) setSeen(true);
+      if (show !== wasShown) {
+        wasShown = show;
+        setLive(show);
+      }
+      if (show && !wasSeen) {
+        wasSeen = true;
+        setSeen(true);
+      }
       if (!el) return;
       if (!show) {
         el.style.visibility = 'hidden';

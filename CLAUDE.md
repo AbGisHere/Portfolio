@@ -781,6 +781,15 @@ byte-identical); seven dead exports removed. The checks catch up with
 open laptop in `perf`'s rests, `device-profile` (replacing `devices`)
 with the screen, the rests' state and stills per GPU; new unit tests.
 
+**0.6.15** (2026-12-04) makes the house lighter and the frames cheaper:
+oct16 normals and a planar-predicted lightmap codec (LMB2, `houseBlob.js`),
+the lightmap uploaded as `R11F_G11F_B10F`, the house worker fetching the
+prebuilt house first, the trees' layout left to `treeWorker`, paced desktop
+warm-up, the pool's water read from the caustics slope grid, instanced
+wallpaper ribbons and a one-pass bloom, the dock's glass scissored to what
+changed; `scripts/compare.mjs` (`npm run compare`) puts builds side by side.
+Pushed without `qa` on the owner's call.
+
 **0.6.14** (2026-12-04) clears two WebGL errors: the desk's warm-up
 draws take the screen's unit-9 guard, and programs torn down mid-link are
 deleted once linked (`passPreparation.js` `deleteWhenLinked`).

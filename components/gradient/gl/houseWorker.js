@@ -20,8 +20,9 @@
  * (lightmapBaked.js; the message's `baked`, its URL, or null), fetched and
  * unzipped here; any failure leaves the page to bake.
  */
-import { buildHouse } from './houseBuild';
-import { decodeHouseStream, decodeLightmap } from './houseBlob';
+// Lazy-imported on fallback only so prebuilt production visits never parse
+// or download the 193 KB procedural house builder graph inside the worker.
+import { decodeHouseStream, decodeLightmapR11 } from './houseBlob';
 import { loadStoredLightmap } from './lightmapCache';
 import { houseLightData } from './houseShader';
 import { lightmapHashOf } from './houseLightmap';
@@ -65,10 +66,15 @@ const write = (db, key, value) => {
 // where the browser can unzip a stream. Any failure builds. The query is
 // this worker's own URL (its content hash), so a new house is fetched
 // fresh past any HTTP cache.
-const prebuilt = async () => {
-  if (process.env.NODE_ENV !== 'production' || typeof DecompressionStream === 'undefined') return null;
+const canPrebuilt = () => {
+  if (process.env.NODE_ENV !== 'production' || typeof DecompressionStream === 'undefined') return false;
   const c = self.navigator?.connection;
-  if (c && (c.saveData || (c.effectiveType && c.effectiveType !== '4g'))) return null;
+  if (c && (c.saveData || (c.effectiveType && c.effectiveType !== '4g'))) return false;
+  return true;
+};
+
+const prebuilt = async () => {
+  if (!canPrebuilt()) return null;
   const res = await fetch(`/house/house.bin.gz?w=${encodeURIComponent(self.location.pathname)}`);
   if (!res.ok || !res.body) return null;
   // (0.6.7) Decoded as it unzips, into each array's own buffer.
@@ -77,14 +83,7 @@ const prebuilt = async () => {
 };
 
 const build = async () => {
-  if (self.__noPrebuilt !== true) {
-    try {
-      const m = await prebuilt();
-      if (m) return m;
-    } catch {
-      // built below
-    }
-  }
+  const { buildHouse } = await import('./houseBuild');
   return buildHouse();
 };
 
@@ -99,7 +98,7 @@ const shippedLightmap = async url => {
     const res = await fetch(url);
     if (!res.ok || !res.body) return null;
     const buf = await new Response(res.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
-    return decodeLightmap(buf);
+    return decodeLightmapR11(buf);
   } catch {
     return null;
   }
@@ -118,9 +117,11 @@ if (typeof self !== 'undefined') {
     // (Not in dev: the stored house could be stale against edited code.)
     const useCache = e.data?.cache !== false && typeof indexedDB !== 'undefined' && process.env.NODE_ENV === 'production';
     const key = self.location.href;
-    // (0.6.7) The lights' data, the stored bake's key and the shipped bake's
-    // URL worked out here, not on the page (`lights`; ~80 ms of its main
-    // thread as the house started loading): the data goes back with the mesh.
+    const tryPrebuilt = e.data?.prebuilt !== false && canPrebuilt();
+    // Kick off immutable prebuilt house fetch immediately BEFORE CPU light
+    // generation or IDB open so network & decode overlap with houseLightData().
+    const prebuiltPromise = tryPrebuilt ? prebuilt().catch(() => null) : null;
+
     let lights = null;
     let lmKey = e.data?.lightmap ?? null;
     let baked = e.data?.baked ?? null;
@@ -134,9 +135,23 @@ if (typeof self !== 'undefined') {
         lights = null;
       }
     }
-    // (Read beside the mesh; null on any failure.)
-    const kept = lmKey ? loadStoredLightmap(`${key}#${lmKey}`).catch(() => null) : Promise.resolve(null);
-    const lightmap = kept.then(d => d ?? shippedLightmap(baked));
+    // Start shipped lightmap fetch in parallel with IDB lookup rather than
+    // waiting on a cold IDB database open before fetching.
+    const keptPromise = lmKey ? loadStoredLightmap(`${key}#${lmKey}`).catch(() => null) : Promise.resolve(null);
+    const shippedPromise = baked ? shippedLightmap(baked) : Promise.resolve(null);
+    const lightmap = keptPromise.then(d => d ?? shippedPromise);
+
+    // Fast path: prebuilt immutable HTTP-cached binary decodes in ~25 ms
+    // without cold IDB open or 14.6 MB structured-clone write stalls.
+    if (prebuiltPromise) {
+      const pre = await prebuiltPromise;
+      if (pre) {
+        send(pre, false, key, await lightmap, lights);
+        self.postMessage({ stored: true });
+        return;
+      }
+    }
+
     let db = null;
     if (useCache) {
       try {
@@ -159,7 +174,6 @@ if (typeof self !== 'undefined') {
         db = null;
       }
     }
-    self.__noPrebuilt = e.data?.prebuilt === false;
     let meshes;
     try {
       meshes = await build();

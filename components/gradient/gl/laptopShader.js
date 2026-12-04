@@ -321,7 +321,16 @@ vec3 envAt(vec3 R) {
     sky = mix(sky, uEnvTop, smoothstep(0.12, 0.8, R.y));
     sky *= 0.8 + 0.4 * envNoise(vec2(atan(R.z, R.x) * 2.5, R.y * 5.0));
     vec3 Ls = normalize(vec3(uSunDir.x, 0.55, uSunDir.y));
-    return sky + uSun * (pow(max(dot(R, Ls), 0.0), 8.0) * 0.6 + pow(max(dot(R, Ls), 0.0), 60.0) * 1.5);
+    float rdL = dot(R, Ls);
+    if (rdL > 0.0) {
+      float r2 = rdL * rdL;
+      float r4 = r2 * r2;
+      float r8 = r4 * r4;
+      float r16 = r8 * r8;
+      float r32 = r16 * r16;
+      sky += uSun * (r8 * 0.6 + r32 * r16 * r8 * r4 * 1.5);
+    }
+    return sky;
   }
   return mix(uEnvLow * 0.5, uWood * 0.45, smoothstep(0.0, -0.25, R.y));
 }
@@ -340,9 +349,11 @@ vec3 shine(vec3 N, vec3 V, vec3 L, float a, float f0) {
   float nl = max(dot(N, L), 0.0);
   float nv = max(dot(N, V), 0.0);
   float lh = max(dot(L, H), 0.0);
-  float fl = f0 + (1.0 - f0) * pow(1.0 - lh, 5.0);
+  float u1 = 1.0 - lh; float u12 = u1 * u1;
+  float fl = f0 + (1.0 - f0) * (u12 * u12 * u1);
   float spec = ggx(max(dot(N, H), 0.0), a) * fl * 0.25 / max(lh * lh, 0.1) * nl;
-  float fv = f0 + (1.0 - f0) * pow(1.0 - nv, 5.0) * (1.0 - 0.7 * a);
+  float u2 = 1.0 - nv; float u22 = u2 * u2;
+  float fv = f0 + (1.0 - f0) * (u22 * u22 * u2) * (1.0 - 0.7 * a);
   vec3 R = reflect(-V, N);
   vec3 env = mix(envAt(R), (uEnvTop + uEnvLow) * 0.5, a * 0.8);
   env = mix(vec3(dot(env, vec3(0.299, 0.587, 0.114))), env, gSat);
@@ -483,7 +494,7 @@ void main() {
   bool isScreen = vPart > 0.5 && vLocalN.y < -0.9;
   vec3 spill = vec3(0.0);
   if (!isScreen) {
-    spill = uGlow * laptopGlow(q, N);
+    if (uGlow.r + uGlow.g + uGlow.b > 0.0) spill = uGlow * laptopGlow(q, N);
     // Anodised space black: a dark dye under a fine bead blast. The rounded
     // edges are smoother, so they carry crisp lines of light.
     float edge = vPart < 0.5
@@ -504,9 +515,11 @@ void main() {
     col = uMetal * (lit * (0.5 + 0.06 * mot) + spill * 5.0) + tint * shine(N, V, L, rough, mix(0.22, 0.55, edge));
     gSat = 1.0;
     gSpec = 0.12;
-    if (vPart < 0.5) {
+    if (vPart < 0.5 && uWake > 0.0 && uScreenReady > 0.5) {
       vec4 sr = screenIn(q, reflect(-V, N), rough);
-      col += tint * sr.rgb * sr.a * (0.22 + 0.5 * pow(1.0 - max(dot(N, V), 0.0), 5.0));
+      float u3 = 1.0 - max(dot(N, V), 0.0);
+      float u32 = u3 * u3;
+      col += tint * sr.rgb * sr.a * (0.22 + 0.5 * u32 * u32 * u3);
     }
     vec3 Hs = normalize(L + V);
     col += uSun * tint * ggx(max(dot(N, Hs), 0.0), 0.7) * 0.35 * max(dot(N, L), 0.0) * (0.85 + 0.3 * mot);
@@ -533,37 +546,36 @@ void main() {
   if (vPart < 0.5 && vLocalN.y > 0.9) {
     // The deck: the keys in their well, the grilles, the trackpad.
     vec4 t = texture(uDeck, uv);
-    // Each cap's bevel, from its sides' slope in the texture.
-    vec2 e = vec2(1.0 / ${f(LAPTOP_TEX.w)}, 1.0 / ${f(LAPTOP_TEX.h)});
-    float dx = texture(uDeck, uv + vec2(e.x, 0.0)).r - texture(uDeck, uv - vec2(e.x, 0.0)).r;
-    float dz = texture(uDeck, uv - vec2(0.0, e.y)).r - texture(uDeck, uv + vec2(0.0, e.y)).r;
-    vec3 Nk = normalize(vec3(-dx * 0.45, 1.0, -dz * 0.45));
     float cap = smoothstep(0.0, 0.4, t.r);
-    float lamK = dot(Nk, L);
-    vec3 litK = mix(0.5, 1.15, smoothstep(-0.45, 0.65, lamK)) * mix(vec3(1.0), uSky, 0.3) * mix(1.0, 0.42, uNight);
-    float flat_ = smoothstep(0.85, 1.0, t.r);
     float wellW = t.g * (1.0 - cap);
     if (wellW > 0.0) {
       vec3 well = vec3(0.012) * (lit + spill * 4.0) + shine(N, V, L, 0.6, 0.03) * 0.25;
       col = mix(col, well, wellW);
     }
     if (cap > 0.0) {
+      // Each cap's bevel, from its sides' slope in the texture.
+      vec2 e = vec2(1.0 / ${f(LAPTOP_TEX.w)}, 1.0 / ${f(LAPTOP_TEX.h)});
+      float dx = texture(uDeck, uv + vec2(e.x, 0.0)).r - texture(uDeck, uv - vec2(e.x, 0.0)).r;
+      float dz = texture(uDeck, uv - vec2(0.0, e.y)).r - texture(uDeck, uv + vec2(0.0, e.y)).r;
+      vec3 Nk = normalize(vec3(-dx * 0.45, 1.0, -dz * 0.45));
+      float lamK = dot(Nk, L);
+      vec3 litK = mix(0.5, 1.15, smoothstep(-0.45, 0.65, lamK)) * mix(vec3(1.0), uSky, 0.3) * mix(1.0, 0.42, uNight);
+      float flat_ = smoothstep(0.85, 1.0, t.r);
       vec3 caps = vec3(0.075) * (litK + spill * 5.0) + shine(Nk, V, L, mix(0.5, 0.62, flat_), 0.04) * 0.8;
       col = mix(col, caps, cap);
+      float ink = t.b * cap;
+      col = mix(col, vec3(0.32) * litK, ink * 0.6);
+      col += uBacklight * (ink + cap * 0.025);
     }
     // The trackpad's glass: smoother than the deck round it.
     float tpW = t.b * (1.0 - cap);
     if (tpW > 0.0) {
       col = mix(col, uMetal * (lit * 0.75 + spill * 3.0) + shine(N, V, L, 0.24, 0.05), tpW);
     }
-    // The legends: pale ink by day; by night the backlight shines through
-    // them, and leaks round each key (blurred caps, read from a coarser mip,
-    // less the caps themselves).
-    float ink = t.b * cap;
-    col = mix(col, vec3(0.32) * litK, ink * 0.6);
-    col += uBacklight * ink;
-    float leak = textureLod(uDeck, uv, 2.2).r * (1.0 - cap) * t.g;
-    col += uBacklight * (leak * 0.55 + cap * 0.025);
+    if (uBacklight.b > 0.0 && wellW > 0.0) {
+      float leak = textureLod(uDeck, uv, 2.2).r * wellW;
+      col += uBacklight * (leak * 0.55);
+    }
     // In the open lid's shadow, and in close to the hinge.
     col *= 1.0 - 0.55 * laptopLid(q);
     col *= 1.0 - 0.3 * uLid.y * exp(-max(${f(HINGE_Z)} - vLocal.z, 0.0) * 60.0);
@@ -614,11 +626,13 @@ void main() {
   }
   // (0.3.11) The lamp's light: on the black finish, and the bulb caught
   // as a highlight; the open lid shades what's behind it.
-  vec3 ll = lampLight(vWorld, N);
-  if (ll.r > 0.0) {
-    vec3 Lb = lampFrom(vWorld);
-    float occ = laptopLidAlong(vWorld - uAt, Lb, lampFar(vWorld));
-    col += ll * (1.0 - occ) * (uMetal * 0.9 + ggx(max(dot(N, normalize(Lb + V)), 0.0), 0.3) * 0.05);
+  if (uLamp.r > 0.0) {
+    vec3 ll = lampLight(vWorld, N);
+    if (ll.r > 0.0) {
+      vec3 Lb = lampFrom(vWorld);
+      float occ = laptopLidAlong(vWorld - uAt, Lb, lampFar(vWorld));
+      col += ll * (1.0 - occ) * (uMetal * 0.9 + ggx(max(dot(N, normalize(Lb + V)), 0.0), 0.3) * 0.05);
+    }
   }
   if (uGrainA > 0.0) {
     ivec2 g = ivec2(mod(floor(vec2(gl_FragCoord.x, uResY - gl_FragCoord.y) * uCssPerPx), 256.0));

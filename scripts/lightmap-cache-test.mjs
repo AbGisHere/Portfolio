@@ -89,12 +89,45 @@ test('the lights\' data from the worker stands in for the page\'s', () => {
 test('encodeLightmap/decodeLightmap round-trips bit for bit and shipped lightmap decodes', async () => {
   const { readFileSync } = await import('node:fs');
   const { gunzipSync } = await import('node:zlib');
-  const { encodeLightmap, decodeLightmap } = await import('../components/gradient/gl/houseBlob.js');
+  const { encodeLightmap, decodeLightmap, decodeLightmapR11 } = await import('../components/gradient/gl/houseBlob.js');
   const { LIGHTMAP_BOUNDS } = await import('../components/gradient/gl/houseShader.js');
   const sample = new Uint16Array([0, 0x3c00, 0x3800, 0x3c00, 0x1234, 0x5678, 0x9abc, 0x3c00, 0xffff, 0x0001, 0x4000, 0x3c00]);
   const enc = encodeLightmap(sample);
   const dec = decodeLightmap(enc.buffer.slice(enc.byteOffset, enc.byteOffset + enc.byteLength));
   assert.deepEqual(dec, sample);
+  // Explicit LMB2 round-trip on multi-band 16x32 atlas with R<G, R>G, and empty gap.
+  const lmb2Sample = new Uint16Array(16 * 32 * 4);
+  for (let i = 3; i < lmb2Sample.length; i += 4) lmb2Sample[i] = 0x3c00;
+  for (let y = 2; y < 8; y++) {
+    for (let x = 3; x < 12; x++) {
+      const o = (y * 16 + x) * 4;
+      lmb2Sample[o] = 0x3400 + x * 17 + y * 5;
+      lmb2Sample[o + 1] = 0x3500 + x * 9 - y * 3;
+      lmb2Sample[o + 2] = 0x3100 + x * 13 + y * 11;
+    }
+  }
+  for (let y = 22; y < 29; y++) {
+    for (let x = 1; x < 15; x++) {
+      const o = (y * 16 + x) * 4;
+      lmb2Sample[o] = 0x7bff - x * 31;
+      lmb2Sample[o + 1] = 0x0001 + y * 7;
+      lmb2Sample[o + 2] = 0x3c00 + x * 19;
+    }
+  }
+  const enc2 = encodeLightmap(lmb2Sample, 16, 32);
+  assert.equal(new DataView(enc2.buffer, enc2.byteOffset, enc2.byteLength).getUint32(0, true), 0x32424d4c);
+  const dec2 = decodeLightmap(enc2.buffer.slice(enc2.byteOffset, enc2.byteOffset + enc2.byteLength));
+  assert.deepEqual(dec2, lmb2Sample);
+  const r11 = decodeLightmapR11(enc2.buffer.slice(enc2.byteOffset, enc2.byteOffset + enc2.byteLength));
+  assert.equal(r11.length, 16 * 32);
+  for (let i = 0; i < r11.length; i++) {
+    const o = i << 2;
+    const hr = dec2[o], hg = dec2[o + 1], hb = dec2[o + 2];
+    const want = ((hr & 0x8000 ? 0 : Math.min(0x7bf, (hr + 8) >>> 4))
+      | ((hg & 0x8000 ? 0 : Math.min(0x7bf, (hg + 8) >>> 4)) << 11)
+      | ((hb & 0x8000 ? 0 : Math.min(0x3df, (hb + 16) >>> 5)) << 22)) >>> 0;
+    assert.equal(r11[i], want);
+  }
   const raw = gunzipSync(readFileSync('public/lightmap/lightmap.bin.gz'));
   const shipped = decodeLightmap(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.byteLength));
   const [W, H] = LIGHTMAP_BOUNDS.size;

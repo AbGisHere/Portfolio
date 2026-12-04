@@ -18,10 +18,24 @@ const a = packMeshes({ house: { ...floats.house }, curtains: { ...floats.curtain
 
 const bytes = v => Buffer.from(v.buffer, v.byteOffset, v.byteLength);
 
-test('the house packs to 20 bytes a vertex and unpacks exactly', () => {
+test('the house packs to 20 bytes a vertex with bit-exact pos/part/st and oct16 normals', () => {
   assert.equal(a.house.vertices.length, (before.house.length / HOUSE_STRIDE) * PACKED_WORDS);
-  assert.ok(bytes(unpackVertices(a.house.vertices, HOUSE_STRIDE, a.house.tables)).equals(bytes(before.house)));
-  assert.ok(bytes(unpackVertices(a.curtains.vertices, CURTAIN_STRIDE, a.house.tables)).equals(bytes(before.curtains)));
+  const check = (got, want, stride) => {
+    const gb = new Uint32Array(got.buffer, got.byteOffset, got.length);
+    const wb = new Uint32Array(want.buffer, want.byteOffset, want.length);
+    let maxErr = 0;
+    for (let i = 0; i < want.length; i += stride) {
+      for (const w of [0, 1, 2, 6, 7, 8]) assert.equal(gb[i + w], wb[i + w]);
+      for (let w = 9; w < stride; w++) assert.equal(gb[i + w], wb[i + w]);
+      const len = Math.hypot(want[i + 3], want[i + 4], want[i + 5]);
+      if (len > 1e-6) {
+        for (let w = 0; w < 3; w++) maxErr = Math.max(maxErr, Math.abs(got[i + 3 + w] - want[i + 3 + w] / len));
+      }
+    }
+    assert.ok(maxErr < 1.5e-4, `max oct16 normal error ${maxErr}`);
+  };
+  check(unpackVertices(a.house.vertices, HOUSE_STRIDE, a.house.tables), before.house, HOUSE_STRIDE);
+  check(unpackVertices(a.curtains.vertices, CURTAIN_STRIDE, a.house.tables), before.curtains, CURTAIN_STRIDE);
 });
 
 test('houseBlob round-trips the built house exactly', () => {
