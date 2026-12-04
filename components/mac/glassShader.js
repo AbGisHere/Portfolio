@@ -189,6 +189,8 @@ export function createGlass(gl) {
         H = h;
         const levels = 1 + Math.floor(Math.log2(Math.max(w, h)));
         tex = gl.createTexture();
+        // Unit 0, not whichever is active (the scene's units hold its own).
+        gl.activeTexture(gl.TEXTURE0);
         gl.bindTexture(gl.TEXTURE_2D, tex);
         gl.texStorage2D(gl.TEXTURE_2D, Math.min(levels, 6), gl.RGBA8, w, h);
         gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
@@ -215,6 +217,7 @@ export function createGlass(gl) {
         opts.set([q.radius, q.amt, q.shadow || 0, q.refract ?? 1], i * 4);
         frost[i] = q.frost || 0;
       }
+      gl.activeTexture(gl.TEXTURE0);
       gl.bindTexture(gl.TEXTURE_2D, tex);
       gl.generateMipmap(gl.TEXTURE_2D);
       gl.bindFramebuffer(gl.FRAMEBUFFER, target);

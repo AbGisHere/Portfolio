@@ -6,6 +6,33 @@ in `CLAUDE.md` and `docs/parts/`. Measurements are production builds on an Apple
 Chromium unless noted. "GPU ms" is `?bench` (median of interleaved runs,
 budget 8.33 ms at 120 Hz); "idle" is main-thread ms per second at rest.
 
+## 0.6.3 — 2026-12-04
+
+- **Fixed:** the closed laptop on the desk (the top view) drew as a black
+  slab since 0.6.1: with the OS screen not drawn, texture unit 9 could
+  hold another pass's integer texture, and the whole laptop draw failed
+  ("Mismatch between texture format and sampler type"). A 1×1 float
+  texture now sits there (`bindScreenUnit`). The OS's wallpaper and glass
+  also create their textures on unit 0, not whichever unit is active (they
+  were overwriting the laptop's keys and logo on 6).
+- **Battery** left of the clock: the visitor's own level (Battery Status
+  API; full where the browser doesn't tell), green, yellow under Reduce
+  Motion; no outline. Its menu, on real WebGL glass (lightly smoked to
+  read; CSS frost over a window): the level, "Power Source:" where the site
+  runs (worked out in `next.config.mjs` at build: the host from its
+  variables, e.g. Vercel; else the machine, e.g. "MacBook Pro"), and
+  Energy Mode with **Reduce Motion** in place of Low Power.
+- **Reduce Motion** really works (`motionStore.js`): the wallpaper's clock
+  eases to a stop (on `/mac` and the laptop), the dock stops magnifying,
+  and keyframes, transforms and sizes snap while colours and fades still
+  ease.
+- **Easter eggs:** seven quick clicks overclock the battery to 101% (gold);
+  remarks at 42%, 1%, 5% and below, and full.
+- **Control Centre** icon between the battery and the clock (opens nothing
+  yet).
+
+Pushed without `qa` or `devices`, on the owner's call.
+
 ## 0.6.2 — 2026-12-04
 
 The OS's next pass, on `/mac` and the desk laptop:

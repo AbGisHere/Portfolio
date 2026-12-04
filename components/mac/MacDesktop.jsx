@@ -1,5 +1,6 @@
 'use client';
 
+import { osReduceMotion } from './motionStore';
 import { useEffect, useRef, useState } from 'react';
 import { useTheme } from '../ThemeProvider';
 import { createWallpaper } from './wallpaperShader';
@@ -128,7 +129,7 @@ export default function MacDesktop({ embed = null, paused = false }) {
     const ptrTarget = [0, 0];
     const ptr = [0, 0];
     const onPointerMove = e => {
-      if (motion.matches || frozen) return;
+      if (motion.matches || frozen || osReduceMotion()) return;
       const r = canvas.getBoundingClientRect();
       ptrTarget[0] = Math.max(-1, Math.min(1, ((e.clientX - r.left) / r.width) * 2 - 1));
       ptrTarget[1] = Math.max(-1, Math.min(1, 1 - ((e.clientY - r.top) / r.height) * 2));
@@ -191,12 +192,18 @@ export default function MacDesktop({ embed = null, paused = false }) {
     let night = nightRef.current;
     let last = performance.now();
     let elapsed = 0;
+    let rate = 1; // the wallpaper's clock: eases to 0 under the OS's Reduce Motion
     const frame = now => {
       raf = 0;
       const dt = Math.min((now - last) / 1000, 0.1);
       last = now;
-      if (!motion.matches && !frozen) elapsed += dt;
       const instant = motion.matches || frozen;
+      const calm = osReduceMotion();
+      const want = instant || calm ? 0 : 1;
+      rate = instant ? want : rate + (want - rate) * (1 - Math.exp(-dt * 2.4));
+      if (Math.abs(want - rate) < 0.001) rate = want;
+      elapsed += dt * rate;
+      if (calm) ptrTarget[0] = ptrTarget[1] = 0;
       const themeAlpha = instant ? 1 : 1 - Math.exp(-dt * 3.5);
       night += (nightRef.current - night) * themeAlpha;
       const ptrAlpha = instant ? 1 : 1 - Math.exp(-dt * 3.2);

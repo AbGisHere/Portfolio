@@ -123,6 +123,188 @@
 }
 
 
+/* (0.6.3) The battery and Control Centre: icons at the menu text's size. */
+.statusIcon {
+  display: inline-flex;
+  align-items: center;
+  padding: 0 calc(var(--mm) * 1.6);
+}
+
+.battery svg {
+  display: block;
+  height: calc(var(--mm) * 3.3);
+  width: auto;
+  overflow: visible;
+}
+
+.batEmpty {
+  fill: currentColor;
+  fill-opacity: 0.38;
+}
+
+/* Green, as macOS; yellow while Reduce Motion (its power saving) is on. */
+.batFill {
+  fill: #34c759;
+}
+
+.batFill[data-saver] {
+  fill: #f2c94c;
+}
+
+/* Overclocked (seven quick clicks): gold, breathing. */
+.batFill[data-over] {
+  fill: #e8b04a;
+  animation: overclock 1.4s ease-in-out infinite alternate;
+}
+
+@keyframes overclock {
+  to {
+    fill: #ffd98a;
+  }
+}
+
+.batFill[data-low] {
+  fill: #ff5a4e;
+}
+
+.batCap {
+  fill: currentColor;
+  fill-opacity: 0.45;
+}
+
+.batText {
+  fill: #18120a;
+  font: 700 9.4px -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Helvetica Neue', system-ui, sans-serif;
+  letter-spacing: -0.2px;
+}
+
+.ccIcon {
+  display: block;
+  width: calc(var(--mm) * 3.5);
+  height: calc(var(--mm) * 3.5);
+  fill: currentColor;
+}
+
+.ccKnob {
+  fill: var(--os-ccknob, #0c0a08);
+}
+
+[data-tone='day'] .ccKnob {
+  fill: #f5efe2;
+}
+
+/* (0.6.3) Status menus (the battery): a dropdown opening to the left. */
+.panelRight {
+  right: 0;
+  left: auto;
+  min-width: calc(var(--mm) * 58);
+  padding: calc(var(--mm) * 2) calc(var(--mm) * 2.4);
+}
+
+/* Real glass under it (WebGL): the CSS frost and shadow step aside. */
+.dropdown[data-glass] {
+  /* Still glass, but smoked (milked by day) enough to read on any wallpaper. */
+  background: color-mix(in srgb, var(--os-glass-strong) 55%, transparent);
+  backdrop-filter: none;
+  box-shadow: none;
+  text-shadow: none;
+}
+
+.panelRight .divider {
+  margin: calc(var(--mm) * 1.6) 0;
+}
+
+.panelTitle {
+  display: flex;
+  justify-content: space-between;
+  margin: 0 0 calc(var(--mm) * 1.2);
+  font-weight: 700;
+}
+
+.panelLevel {
+  font-weight: 500;
+  color: var(--os-ink-dim);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Overclocked: the level glows gold, the only colour in the menu. */
+.panelLevel[data-over] {
+  font-weight: 700;
+  color: var(--os-gold);
+}
+
+.panelDim,
+.panelHead {
+  margin: 0 0 calc(var(--mm) * 0.6);
+  color: var(--os-ink-dim);
+}
+
+.panelHead {
+  margin-bottom: calc(var(--mm) * 1.4);
+  font-weight: 600;
+}
+
+.mode {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--mm) * 1.8);
+  width: calc(100% + var(--mm) * 2.4);
+  margin: 0 calc(var(--mm) * -1.2);
+  padding: calc(var(--mm) * 0.9) calc(var(--mm) * 1.2);
+  border: 0;
+  border-radius: calc(var(--mm) * 2.6);
+  background: none;
+  transition: background 0.2s ease;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: default;
+}
+
+.modeIcon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: calc(var(--mm) * 5.2);
+  height: calc(var(--mm) * 5.2);
+  border-radius: 50%;
+  color: var(--os-ink);
+  background: color-mix(in srgb, var(--os-ink) 14%, transparent);
+  transition: background 0.25s ease, color 0.25s ease;
+}
+
+/* Hover: the row lifts a soft pill (the menus' rows), the disc brightens. */
+.mode:hover {
+  background: color-mix(in srgb, var(--os-ink) 10%, transparent);
+}
+
+.mode:hover .modeIcon:not([data-on]) {
+  background: color-mix(in srgb, var(--os-ink) 22%, transparent);
+}
+
+.mode:active .modeIcon {
+  transform: scale(0.92);
+}
+
+.modeIcon {
+  transition: background 0.25s ease, color 0.25s ease, transform 0.15s ease;
+}
+
+.modeIcon[data-on] {
+  color: #fff;
+  background: #f2a93b;
+}
+
+.modeIcon svg {
+  width: 58%;
+}
+
+.mode:focus-visible {
+  outline: 2px solid var(--os-gold);
+  outline-offset: 2px;
+  border-radius: calc(var(--mm) * 2);
+}
+
 .clock {
   white-space: pre;
   font-variant-numeric: tabular-nums;

@@ -721,6 +721,12 @@ concentric radii (`--os-r-dock` 5 mm, `--os-r-menu` 3.6 mm), stops the
 island's announcements and restores the OS's CSS blurs (the build kept
 only `-webkit-backdrop-filter`). Pushed without `qa`, on the owner's call.
 
+**0.6.3** (2026-12-04) draws the closed laptop again (unit 9 held an
+integer texture, failing the draw: `bindScreenUnit`), adds the battery
+(its menu on real glass, Power Source from `next.config.mjs`, Reduce
+Motion that stills the OS: `mac/motionStore.js`, easter eggs) and a
+Control Centre icon.
+
 **0.5.45** (2026-11-27) eliminates the 0.5.37–0.5.39 scroll FPS regression
 (`MistCanvas.jsx`, `peaksShader.js`, `SmoothScroll.jsx`,
 `docs/parts/atmosphere.md`):

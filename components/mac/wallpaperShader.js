@@ -498,6 +498,10 @@ export function createWallpaper(gl) {
 
   const tex = (w, h) => {
     const t = gl.createTexture();
+    // Unit 0, never whichever is active: on the site this shares the
+    // scene's context, whose units hold its own textures (the laptop's
+    // keys and logo on 6, 0.6.3).
+    gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, t);
     gl.texStorage2D(gl.TEXTURE_2D, 1, fmt, w, h);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);

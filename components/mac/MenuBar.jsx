@@ -1,9 +1,10 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { APPS, DESKTOP_MENUS } from './apps';
 import { closeApp, focusApp, minimiseApp, toggleZoom, useWindows } from './windowStore';
 import { useGlass } from './glassStore';
+import { setOsReduceMotion } from './motionStore';
 import DynamicIsland from './DynamicIsland';
 import Notifications from './Notifications';
 import styles from './MenuBar.module.css';
@@ -33,6 +34,110 @@ function useClock() {
     return () => clearTimeout(t);
   }, []);
   return now;
+}
+
+/**
+ * (0.6.3) The visitor's own battery where the browser tells it (Chrome's
+ * Battery Status API; null elsewhere, and the item shows full).
+ */
+function useBattery() {
+  const [bat, setBat] = useState(null);
+  useEffect(() => {
+    let b = null;
+    const read = () => setBat({ level: b.level, charging: b.charging });
+    navigator.getBattery?.().then(x => {
+      b = x;
+      read();
+      b.addEventListener('levelchange', read);
+      b.addEventListener('chargingchange', read);
+    }).catch(() => {});
+    return () => {
+      b?.removeEventListener('levelchange', read);
+      b?.removeEventListener('chargingchange', read);
+    };
+  }, []);
+  return bat;
+}
+
+/** The battery as macOS draws it: a pill with the percentage inside, filled to its level. */
+const POWER_SOURCE = process.env.NEXT_PUBLIC_POWER_SOURCE || 'Battery';
+
+/** (0.6.3) A line for the levels worth a remark: the battery's easter eggs. */
+function batteryNote(pct, charging, over) {
+  if (over) return `Overclocked. Please don't tell ${/Mac|iMac/.test(POWER_SOURCE) ? 'Apple' : /^a /.test(POWER_SOURCE) ? 'anyone' : POWER_SOURCE}.`;
+  if (pct >= 100 && charging) return 'Fully charged. Unlike the developer.';
+  if (pct === 42) return "Don't panic.";
+  if (pct === 1) return 'One percent. Living dangerously.';
+  if (pct <= 5) return 'Running on fumes and good intentions.';
+  if (pct === 100) return 'Full. For now.';
+  if (charging) return 'Charging.';
+  return null;
+}
+
+function Battery({ bat, saver, over }) {
+  const pct = over ? 101 : Math.round((bat?.level ?? 1) * 100);
+  const low = pct <= 20 && !bat?.charging && !saver;
+  return (
+    <span className={styles.battery} role="img" aria-label={`Battery ${pct}%${bat?.charging ? ', charging' : ''}`}>
+      <svg viewBox="0 0 30 14" aria-hidden="true">
+        <clipPath id="bat-body">
+          <rect x="0" y="0.5" width="26" height="13" rx="4" />
+        </clipPath>
+        <g clipPath="url(#bat-body)">
+          <rect x="0" y="0.5" width="26" height="13" className={styles.batEmpty} />
+          <rect x="0" y="0.5" width={26 * Math.min(pct, 100) / 100} height="13" className={styles.batFill} data-low={low || undefined} data-saver={saver || undefined} data-over={over || undefined} />
+        </g>
+        <path d="M27.4 4.9v4.2a2.1 2.1 0 0 0 0-4.2z" className={styles.batCap} />
+        <text x="13" y="10.6" textAnchor="middle" className={styles.batText}>
+          {pct}
+        </text>
+      </svg>
+    </span>
+  );
+}
+
+/**
+ * (0.6.3) A status menu of real glass (the dock's and the notifications'),
+ * falling back to CSS frost while a window runs under it (WebGL sees only
+ * the wallpaper).
+ */
+function GlassPanel({ windows, className, children, ...rest }) {
+  const [over, setOver] = useState(false);
+  const glassRef = useGlass({ refract: 0.7, frost: 0.35, layer: 1 }, !over);
+  const box = useRef(null);
+  useLayoutEffect(() => {
+    const el = box.current;
+    const screen = el?.closest('[data-screen]');
+    if (!el || !screen) return;
+    let top = 0;
+    let left = 0;
+    for (let n = el; n && n !== screen; n = n.offsetParent) {
+      top += n.offsetTop;
+      left += n.offsetLeft;
+    }
+    const w = el.offsetWidth;
+    const h = el.offsetHeight;
+    setOver(
+      windows.some(v => {
+        if (v.min) return false;
+        const r = v.max ? { x: 0, y: 0, w: screen.offsetWidth, h: screen.offsetHeight } : v;
+        return r.x < left + w && r.x + r.w > left && r.y < top + h && r.y + r.h > top;
+      }),
+    );
+  }, [windows]);
+  return (
+    <div
+      ref={el => {
+        box.current = el;
+        glassRef(el);
+      }}
+      className={className}
+      data-glass={!over || undefined}
+      {...rest}
+    >
+      {children}
+    </div>
+  );
 }
 
 /** The items of one menu, for the app in front (null: the desktop). */
@@ -103,6 +208,35 @@ function GlassButton({ active, className, children, ...rest }) {
 export default function MenuBar({ embedded = false, onLaunch }) {
   const { windows, focus } = useWindows();
   const now = useClock();
+  const bat = useBattery();
+  // (0.6.3) The OS's energy mode: Reduce Motion, in place of Low Power.
+  const [saver, setSaver] = useState(false);
+  // Seven quick clicks on the battery overclock it to 101% (an easter egg).
+  const [over, setOver] = useState(false);
+  const taps = useRef([]);
+  const tapBattery = () => {
+    const t = performance.now();
+    taps.current = [...taps.current.filter(x => t - x < 1800), t];
+    if (taps.current.length >= 7) {
+      taps.current = [];
+      setOver(v => !v);
+    }
+  };
+  const pct = over ? 101 : Math.round((bat?.level ?? 1) * 100);
+  const note = batteryNote(pct, bat?.charging, over);
+  // It really reduces motion: the wallpaper eases to a stop, the dock stops
+  // magnifying, and slides and bounces become fades (motionStore.js, CSS).
+  useEffect(() => {
+    setOsReduceMotion(saver);
+    const screen = barRef.current?.closest('[data-screen]');
+    if (!screen) return () => setOsReduceMotion(false);
+    if (saver) screen.dataset.reduceMotion = '';
+    else delete screen.dataset.reduceMotion;
+    return () => {
+      setOsReduceMotion(false);
+      delete screen.dataset.reduceMotion;
+    };
+  }, [saver]);
   const [open, setOpen] = useState(null);
   const barRef = useRef(null);
 
@@ -178,6 +312,69 @@ export default function MenuBar({ embedded = false, onLaunch }) {
       <DynamicIsland embedded={embedded} />
 
       <div className={styles.status}>
+        {/* (0.6.3) The battery and Control Centre, left of the clock. */}
+        <div className={styles.menu}>
+          <GlassButton
+            active={open === '@battery'}
+            className={`${styles.title} ${styles.statusIcon}`}
+            aria-label="Battery"
+            aria-haspopup="menu"
+            aria-expanded={open === '@battery'}
+            onClick={() => {
+              tapBattery();
+              setOpen(open === '@battery' ? null : '@battery');
+            }}
+            onPointerEnter={() => open && open !== '@notes' && setOpen('@battery')}
+          >
+            <Battery bat={bat} saver={saver} over={over} />
+          </GlassButton>
+          {open === '@battery' && (
+            <GlassPanel windows={windows} className={`${styles.dropdown} ${styles.panelRight}`} role="menu" aria-label="Battery">
+              {/* As macOS lays it out: the title with the level on its right,
+                  then the status lines; a remark reads as one more of them. */}
+              <p className={styles.panelTitle}>
+                Battery
+                <span className={styles.panelLevel} data-over={over || undefined}>
+                  {pct}%
+                </span>
+              </p>
+              <p className={styles.panelDim}>Power Source: {POWER_SOURCE}</p>
+              {note && <p className={styles.panelDim}>{note}</p>}
+              <div role="separator" className={styles.divider} />
+              <p className={styles.panelHead}>Energy Mode</p>
+              <button
+                type="button"
+                role="menuitemcheckbox"
+                aria-checked={saver}
+                className={styles.mode}
+                onClick={() => setSaver(v => !v)}
+              >
+                <span className={styles.modeIcon} data-on={saver || undefined} aria-hidden="true">
+                  <svg viewBox="0 0 30 14">
+                    <rect x="1" y="1" width="23" height="12" rx="3.6" fill="none" stroke="currentColor" strokeWidth="1.6" />
+                    <rect x="3.6" y="3.6" width="12" height="6.8" rx="1.6" fill="currentColor" />
+                    <path d="M26.2 5v4a2 2 0 0 0 0-4z" fill="currentColor" />
+                  </svg>
+                </span>
+                Reduce Motion
+              </button>
+            </GlassPanel>
+          )}
+        </div>
+        <GlassButton
+          active={open === '@cc'}
+          className={`${styles.title} ${styles.statusIcon}`}
+          aria-label="Control Centre"
+          aria-expanded={open === '@cc'}
+          onClick={() => setOpen(open === '@cc' ? null : '@cc')}
+        >
+          <svg viewBox="0 0 20 20" className={styles.ccIcon} aria-hidden="true">
+            <rect x="2" y="3" width="16" height="6" rx="3" />
+            <circle cx="15" cy="6" r="2.1" className={styles.ccKnob} />
+            <rect x="2" y="11" width="16" height="6" rx="3" />
+            <circle cx="5" cy="14" r="2.1" className={styles.ccKnob} />
+          </svg>
+        </GlassButton>
         {/* (0.6.2) The clock opens Notification Centre. */}
         <GlassButton
           active={open === '@notes'}

@@ -1,5 +1,6 @@
 'use client';
 
+import { osReduceMotion } from '../../mac/motionStore';
 import { PEAKS_ALL_FS, PEAKS_BAKE_FS, PEAKS_COARSE_FS, PEAKS_CONSTS_FS, PEAKS_FAR_VS, PEAKS_FS, PEAKS_GEO_FS, PEAKS_HOR_FS, PEAKS_LIT_FS, PEAKS_MIX_FS, PEAKS_VS, flowNoise } from './peaksShader';
 import { BAKE as PEAKS_BAKE, BEARINGS as PEAKS_BEARINGS, SHELF as PEAKS_SHELF } from '../peaks';
 import { useEffect, useRef } from 'react';
@@ -4979,10 +4980,29 @@ export default function MistCanvas({ recipe, onFail }) {
     let screenGlass = null;
     let screenOut = null;
     let screenElapsed = 0;
+    let screenRate = 1; // eases to 0 under the OS's Reduce Motion (0.6.3)
     let screenLastAt = 0;
     const screenPtr = [0, 0];
     const screenPaneList = [];
     let screenReady = false;
+    // (0.6.3) Unit 9 must always hold a float texture for the laptop's and
+    // tablet's `uScreenTex`: with the screen not drawn (the lid shut, the
+    // OS not yet up) another pass's integer texture could sit there, and
+    // the draw failed whole ("Mismatch between texture format and sampler
+    // type"): the closed laptop vanished from the top view.
+    let screenBlank = null;
+    const bindScreenUnit = () => {
+      gl.activeTexture(gl.TEXTURE9);
+      if (screenReady && screenOut) {
+        gl.bindTexture(gl.TEXTURE_2D, screenOut.tex);
+        return;
+      }
+      if (!screenBlank) {
+        screenBlank = gl.createTexture();
+        gl.bindTexture(gl.TEXTURE_2D, screenBlank);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
+      } else gl.bindTexture(gl.TEXTURE_2D, screenBlank);
+    };
     let screenFading = false;
     let screenGlassDirty = false;
     let screenFailed = false;
@@ -4992,6 +5012,8 @@ export default function MistCanvas({ recipe, onFail }) {
         gl.deleteTexture(screenOut.tex);
         screenOut = null;
       }
+      if (screenBlank) gl.deleteTexture(screenBlank);
+      screenBlank = null;
       screenGlass?.dispose();
       screenWp?.dispose();
       screenGlass = null;
@@ -5061,8 +5083,12 @@ export default function MistCanvas({ recipe, onFail }) {
       const dt = screenLastAt ? Math.min((nowMs - screenLastAt) / 1000, 0.1) : 0;
       screenLastAt = nowMs;
       const instant = motion.matches || frozen;
-      if (!instant) screenElapsed += dt;
-      const pt = getScreenPointer();
+      const calm = osReduceMotion();
+      const wantRate = instant || calm ? 0 : 1;
+      screenRate = instant ? wantRate : screenRate + (wantRate - screenRate) * (1 - Math.exp(-dt * 2.4));
+      if (Math.abs(wantRate - screenRate) < 0.001) screenRate = wantRate;
+      screenElapsed += dt * screenRate;
+      const pt = calm ? [0, 0] : getScreenPointer();
       const ptrAlpha = instant ? 1 : 1 - Math.exp(-dt * 3.2);
       screenPtr[0] += ((isTablet ? 0 : pt[0]) - screenPtr[0]) * ptrAlpha;
       screenPtr[1] += ((isTablet ? 0 : pt[1]) - screenPtr[1]) * ptrAlpha;
@@ -5156,6 +5182,7 @@ export default function MistCanvas({ recipe, onFail }) {
       gl.uniform1f(g.u('uNight'), shine.night);
       lampUniforms(g);
       gl.uniform1i(g.u('uDeck'), 6);
+      bindScreenUnit();
       gl.uniform1i(g.u('uScreenTex'), 9);
       gl.uniform1f(g.u('uScreenReady'), screenReady ? 1 : 0);
       gl.uniform1i(g.u('uGrain'), 2);
@@ -5196,6 +5223,7 @@ export default function MistCanvas({ recipe, onFail }) {
       gl.uniform1f(g.u('uNight'), shine.night);
       lampUniforms(g);
       gl.uniform1i(g.u('uBack'), 7);
+      bindScreenUnit();
       gl.uniform1i(g.u('uScreenTex'), 9);
       gl.uniform1f(g.u('uScreenReady'), screenReady ? 1 : 0);
       gl.uniform1i(g.u('uGrain'), 2);

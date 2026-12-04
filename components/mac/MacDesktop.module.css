@@ -81,3 +81,18 @@
   position: absolute;
   inset: 0;
 }
+
+/*
+ * (0.6.3) The battery's energy mode, Reduce Motion, as macOS means it:
+ * nothing moves, scales or bounces (keyframe animations end at once, and
+ * transforms, sizes and positions snap), but colours and fades still ease,
+ * so switching it on or off, and everything after, stays smooth.
+ */
+.screen[data-reduce-motion] *,
+.screen[data-reduce-motion] *::before,
+.screen[data-reduce-motion] *::after {
+  animation-duration: 1ms !important;
+  animation-delay: 0s !important;
+  animation-iteration-count: 1 !important;
+  transition-property: opacity, color, background-color, border-color, fill, stroke, box-shadow, filter !important;
+}

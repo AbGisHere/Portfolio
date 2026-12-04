@@ -3,6 +3,7 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { APPS, AppIcon, DOCK } from "./apps";
 import { kickGlass, useGlass } from "./glassStore";
+import { osReduceMotion } from "./motionStore";
 import styles from "./Dock.module.css";
 
 /**
@@ -50,7 +51,7 @@ export default function Dock({ onLaunch, windows }) {
 
   const magnify = (e) => {
     if (e.pointerType !== "mouse") return;
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches || osReduceMotion()) return settle();
     const items = listRef.current?.querySelectorAll("[data-slot]");
     if (!items?.length) return;
     const unit = items[0].querySelector("button").getBoundingClientRect().width || 1;

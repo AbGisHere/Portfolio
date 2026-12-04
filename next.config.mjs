@@ -1,4 +1,34 @@
 /** @type {import('next').NextConfig} */
+import { execFileSync } from 'node:child_process';
+
+// (0.6.3) The OS's "Power Source" (the battery menu): what the site is
+// running on, worked out where it's built or served. A host first, from
+// the variables it sets; else the machine itself (on a Mac, its model
+// name, e.g. "MacBook Pro"); never a hostname or anything personal.
+function powerSource() {
+  const e = process.env;
+  if (e.VERCEL) return 'Vercel';
+  if (e.NETLIFY) return 'Netlify';
+  if (e.CF_PAGES) return 'Cloudflare Pages';
+  if (e.RENDER) return 'Render';
+  if (e.RAILWAY_ENVIRONMENT) return 'Railway';
+  if (e.FLY_APP_NAME) return 'Fly.io';
+  if (e.AWS_APP_ID) return 'AWS Amplify';
+  if (e.GITHUB_ACTIONS) return 'GitHub Actions';
+  if (e.CI) return 'a CI runner';
+  if (process.platform === 'darwin') {
+    try {
+      const out = execFileSync('system_profiler', ['SPHardwareDataType'], { encoding: 'utf8', timeout: 4000 });
+      const m = out.match(/Model Name:\s*(.+)/);
+      if (m) return m[1].trim();
+    } catch {}
+    return 'a Mac';
+  }
+  if (process.platform === 'win32') return 'a Windows PC';
+  if (process.platform === 'linux') return 'a Linux machine';
+  return 'a computer';
+}
+
 // (0.5.44) Security headers on every route. Inline scripts are the theme
 // script, Next's bootstrap and the JSON-LD; Vercel Analytics loads from the
 // site's own origin (/_vercel/insights), so 'self' covers it. The renderer
@@ -19,6 +49,7 @@ const CSP = [
 ].join('; ');
 
 const nextConfig = {
+  env: { NEXT_PUBLIC_POWER_SOURCE: powerSource() },
   // The local harness builds into its own directory (NEXT_DIST_DIR), so a
   // production build never touches a running `next dev`'s cache.
   ...(process.env.NEXT_DIST_DIR ? { distDir: process.env.NEXT_DIST_DIR } : {}),
