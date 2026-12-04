@@ -19,7 +19,7 @@
  * Everything is in device pixels, GL's origin (bottom-left).
  */
 
-const MAX = 16;
+const MAX = 24; // (0.6.5) room for menus' gold-glass panes mid-crossfade
 
 const VERT = `#version 300 es
 in vec2 aPos;
@@ -40,6 +40,7 @@ uniform int uCount;
 uniform vec4 uRect[${MAX}];  // x, y (bottom-left), w, h
 uniform vec4 uOpt[${MAX}];   // radius, amount (0..1), shadow, refraction scale
 uniform float uFrost[${MAX}]; // 0 clear glass … 1 matte frosted
+uniform float uTint[${MAX}];  // (0.6.5) 0 clear … 1 gold glass (a control that's on)
 uniform float uNight;
 uniform float uDpr;
 out vec4 outColor;
@@ -116,6 +117,14 @@ void main() {
     vec3 milk = mix(vec3(1., .985, .955), vec3(.30, .26, .21), uNight);
     g = mix(g, milk, fr * mix(.26, .5, uNight));
     g *= mix(1.02, .94, uNight);
+    // (0.6.5) Gold glass: the scene through it filtered gold, a body of
+    // gold in it, so it stays glass (bent, dispersed, lit) and reads gold.
+    float tn = uTint[i];
+    if (tn > .001) {
+      vec3 au = mix(vec3(.80, .58, .25), vec3(.85, .66, .34), uNight);
+      vec3 gg = mix(g * au * 1.25, au, .55);
+      g = mix(g, gg, tn * .92);
+    }
 
     // Reflection: Fresnel off the bevel, the mirrored scene from above.
     float fres = pow(t, 3.);
@@ -156,7 +165,7 @@ export function createGlass(gl) {
   gl.linkProgram(prog);
   if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(`glass: ${gl.getProgramInfoLog(prog)}`);
   const loc = {};
-  for (const n of ['uSrc', 'uRes', 'uCount', 'uRect', 'uOpt', 'uFrost', 'uNight', 'uDpr']) loc[n] = gl.getUniformLocation(prog, n);
+  for (const n of ['uSrc', 'uRes', 'uCount', 'uRect', 'uOpt', 'uFrost', 'uTint', 'uNight', 'uDpr']) loc[n] = gl.getUniformLocation(prog, n);
 
   const vao = gl.createVertexArray();
   const buf = gl.createBuffer();
@@ -179,6 +188,7 @@ export function createGlass(gl) {
   const rects = new Float32Array(MAX * 4);
   const opts = new Float32Array(MAX * 4);
   const frost = new Float32Array(MAX);
+  const tint = new Float32Array(MAX);
 
   return {
     /** The target the wallpaper composes into, sized to the canvas. */
@@ -216,6 +226,7 @@ export function createGlass(gl) {
         rects.set([q.x, H - q.y - q.h, q.w, q.h], i * 4);
         opts.set([q.radius, q.amt, q.shadow || 0, q.refract ?? 1], i * 4);
         frost[i] = q.frost || 0;
+        tint[i] = q.tint || 0;
       }
       gl.activeTexture(gl.TEXTURE0);
       gl.bindTexture(gl.TEXTURE_2D, tex);
@@ -232,6 +243,7 @@ export function createGlass(gl) {
       gl.uniform4fv(loc.uRect, rects);
       gl.uniform4fv(loc.uOpt, opts);
       gl.uniform1fv(loc.uFrost, frost);
+      gl.uniform1fv(loc.uTint, tint);
       gl.uniform1f(loc.uNight, night);
       gl.uniform1f(loc.uDpr, dpr);
       gl.drawArrays(gl.TRIANGLES, 0, 3);

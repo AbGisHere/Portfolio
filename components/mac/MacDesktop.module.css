@@ -21,30 +21,59 @@
   -webkit-font-smoothing: antialiased;
   user-select: none;
 
-  --os-ink: #f3e9d6;
-  --os-ink-dim: rgb(243 233 214 / 62%);
-  --os-gold: #d9ae62;
-  --os-gold-soft: rgb(217 174 98 / 22%);
-  --os-glass-strong: rgb(18 14 10 / 72%);
-  --os-line: rgb(232 200 140 / 16%);
-  --os-shadow: 0 24px 60px rgb(0 0 0 / 55%), 0 2px 8px rgb(0 0 0 / 40%);
-  --os-window: #15110d;
-  --os-titlebar: #211b14;
-  --os-text-shadow: 0 1px 2px rgb(0 0 0 / 45%);
+  /* (0.6.5) Night (1) to day (0), eased with the wallpaper: the
+     renderer sets --os-n each frame of a switch, so the text and glass
+     change at the wallpaper's pace; the tone gives it at rest. */
+  --os-n: 1;
+  --os-k: calc(var(--os-n) * 100%);
+  --os-ink: color-mix(in srgb, #f3e9d6 var(--os-k), #1d170f);
+  --os-ink-dim: color-mix(in srgb, rgb(243 233 214 / 62%) var(--os-k), rgb(29 23 15 / 58%));
+  --os-gold: color-mix(in srgb, #d9ae62 var(--os-k), #a8782f);
+  --os-gold-soft: color-mix(in srgb, rgb(217 174 98 / 22%) var(--os-k), rgb(168 120 47 / 18%));
+  --os-glass-strong: color-mix(in srgb, rgb(18 14 10 / 72%) var(--os-k), rgb(255 251 243 / 70%));
+  --os-line: color-mix(in srgb, rgb(232 200 140 / 16%) var(--os-k), rgb(120 88 40 / 18%));
+  --os-shadow:
+    0 24px 60px color-mix(in srgb, rgb(0 0 0 / 55%) var(--os-k), rgb(70 50 20 / 26%)),
+    0 2px 8px color-mix(in srgb, rgb(0 0 0 / 40%) var(--os-k), rgb(70 50 20 / 16%));
+  --os-window: color-mix(in srgb, #15110d var(--os-k), #fdfaf4);
+  --os-titlebar: color-mix(in srgb, #211b14 var(--os-k), #f3ecdf);
+  --os-text-shadow: 0 1px 2px color-mix(in srgb, rgb(0 0 0 / 45%) var(--os-k), rgb(255 248 235 / 55%));
 }
 
 .desktop[data-tone='day'],
 .embedded[data-tone='day'] {
-  --os-ink: #1d170f;
-  --os-ink-dim: rgb(29 23 15 / 58%);
-  --os-gold: #a8782f;
-  --os-gold-soft: rgb(168 120 47 / 18%);
-  --os-glass-strong: rgb(255 251 243 / 70%);
-  --os-line: rgb(120 88 40 / 18%);
-  --os-shadow: 0 24px 60px rgb(70 50 20 / 26%), 0 2px 8px rgb(70 50 20 / 16%);
-  --os-window: #fdfaf4;
-  --os-titlebar: #f3ecdf;
-  --os-text-shadow: 0 1px 2px rgb(255 248 235 / 55%);
+  --os-n: 0;
+}
+
+/* No color-mix (Safari before 16.2): the tones as they were, a step. */
+@supports not (color: color-mix(in srgb, red 50%, blue)) {
+  .desktop,
+  .embedded {
+    --os-ink: #f3e9d6;
+    --os-ink-dim: rgb(243 233 214 / 62%);
+    --os-gold: #d9ae62;
+    --os-gold-soft: rgb(217 174 98 / 22%);
+    --os-glass-strong: rgb(18 14 10 / 72%);
+    --os-line: rgb(232 200 140 / 16%);
+    --os-shadow: 0 24px 60px rgb(0 0 0 / 55%), 0 2px 8px rgb(0 0 0 / 40%);
+    --os-window: #15110d;
+    --os-titlebar: #211b14;
+    --os-text-shadow: 0 1px 2px rgb(0 0 0 / 45%);
+  }
+
+  .desktop[data-tone='day'],
+  .embedded[data-tone='day'] {
+    --os-ink: #1d170f;
+    --os-ink-dim: rgb(29 23 15 / 58%);
+    --os-gold: #a8782f;
+    --os-gold-soft: rgb(168 120 47 / 18%);
+    --os-glass-strong: rgb(255 251 243 / 70%);
+    --os-line: rgb(120 88 40 / 18%);
+    --os-shadow: 0 24px 60px rgb(70 50 20 / 26%), 0 2px 8px rgb(70 50 20 / 16%);
+    --os-window: #fdfaf4;
+    --os-titlebar: #f3ecdf;
+    --os-text-shadow: 0 1px 2px rgb(255 248 235 / 55%);
+  }
 }
 
 /* On the laptop (LaptopScreen.jsx): just the panel, placed by its parent. */
@@ -107,5 +136,4 @@
   background: #000;
   opacity: var(--os-dim, 0);
   pointer-events: none;
-  transition: opacity 0.12s linear;
 }

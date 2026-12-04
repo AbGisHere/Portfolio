@@ -5,21 +5,21 @@ page of stacked sections.
 
 **Live:** [abgupta.me](https://abgupta.me)
 
-![Version 0.6.4](https://img.shields.io/badge/version-0.6.4-informational)
+![Version 0.6.5](https://img.shields.io/badge/version-0.6.5-informational)
 ![Next.js 16](https://img.shields.io/badge/Next.js-16-black?logo=next.js)
 ![License: all rights reserved](https://img.shields.io/badge/license-all%20rights%20reserved-lightgrey)
 
-![The opening: a snow-capped 3D peak rising out of valley mist under a bright, high sun](./app/opengraph-image.jpg)
+![Abhinav Gupta — software engineer. Sculpted obsidian, platinum-silver and champagne-gold 3D ribbons weaving across ABHINAV GUPTA](./app/opengraph-image.jpg)
 
 The whole site sits on a single full-bleed scene: mountain ridges under
 drifting haze, with a sun (or at night, a moon) in the sky. Every scroll delta
 stages the next beat of that scene instead of paging through sections.
 
-**Where it stands (0.6.4):** the atmosphere, the camera pull-back, the desk,
+**Where it stands (0.6.5):** the atmosphere, the camera pull-back, the desk,
 the house with its pool, and the 3D opening peaks (`0.5.x`) are built. `0.6.x`
-(the device screen) is now underway, starting with the procedural 3D WebGL2
-live wallpaper (`/mac`, dev-only preview) that will sit inside the laptop and
-tablet screens. Header navigation and real content follow
+(the device screen) is underway: the laptop on the desk runs an OS of the
+site's own (live wallpaper, real glass, menu bar, Notification and Control
+Centres), and on portrait screens an iPhone Duo takes the tablet's place. Header navigation and real content follow
 (see [Versioning](#versioning)). What each release changed and measured is in
 [`CHANGELOG.md`](./CHANGELOG.md).
 

@@ -6,6 +6,60 @@ in `CLAUDE.md` and `docs/parts/`. Measurements are production builds on an Apple
 Chromium unless noted. "GPU ms" is `?bench` (median of interleaved runs,
 budget 8.33 ms at 120 Hz); "idle" is main-thread ms per second at rest.
 
+## 0.6.5 — 2026-12-04
+
+- **The iPhone Duo** replaces the 13-inch tablet on portrait frames
+  (`gradient/gl/tabletShape.js`, `tabletShader.js`; the names stay the
+  tablet's). It's built to Apple's specs (164.6 × 117.8 × 5.2 mm open,
+  the inner screen 7.6", the outer 5.4") in Night Sky titanium, in two
+  halves meeting at a soft crease, with its camera bar and logo on the
+  back.
+  - It moves with the scroll, timed off the laptop's lid (`duoPose`,
+    `DUO_POSE_GLSL`). In the top-down view it lies shut in the middle of
+    the desk, upright as a phone, its fold on the left. It turns a quarter
+    onto its side as it unfolds like a book, still lying, then stands up
+    against the books. The shadow follows every step.
+  - The stack is three books (76 mm), so it rests just under the fold.
+  - At 393×852 the screen is ~85% of the frame's width (the tablet's
+    ~40%): `TABLET_END` closer, `SCREEN_FIT.tablet` re-measured.
+  - The outer screen stays dark while shut, as the inner one does
+    (`drawDeviceScreen` draws no picture with the lid shut).
+- **The laptop framed closer** at the reading position: its screen ~78%
+  of a 16:10 frame's width, lawn over the lid, half the F-key row below
+  (`READ` pitch 16.5°, zoom 3.0). Frames wider than ~1.85:1 (a phone on
+  its side) come closer still, the screen ~92% of the height.
+- **Control Centre:**
+  - Wi-Fi and Bluetooth as on macOS: the disc switches it; the rest of
+    the card grows into its menu (its real box animates, so the glass
+    follows): a switch, the networks or devices to join, a chevron on
+    hover. Easter eggs in `EasterEggs.md`.
+  - Everything that's on is gold glass (a per-pane `tint` in
+    `glassShader.js`, eased in the frame loop), not gold paint over it:
+    the toggles' discs, the round buttons, the menus' switches and rows,
+    and the battery menu's Reduce Motion (now Control Centre's icon).
+  - The sliders move at once (the wash and value set directly, the value
+    handed on once a frame; no transitions on the wash or the dimming).
+  - The glass pass takes 24 panes (was 16).
+- **The OS's colours switch at the wallpaper's pace**, not at once:
+  `--os-n` (0 day … 1 night), set each frame by the wallpaper's renderer,
+  blends every OS colour with `color-mix` (older Safari steps).
+- The battery menu is clear glass like Control Centre's cards, its
+  headings stronger; its percentage label is centred in the icon.
+- Unit tests updated for the closer framing (16.5°, lawn at the frame's
+  top).
+- **A new mark and share image.** The favicon and Apple touch icon are
+  "AbG" in Unbounded over the OS's night wallpaper (`app/icon.svg`,
+  `app/apple-icon.png`). The favicon's image is now 256 px, sharp at
+  every size a browser draws it. The share image is the dark wallpaper's
+  ribbons across the name (`app/opengraph-image.jpg` and its alt text).
+- Review fixes: the screen loop reads the OS's root from the cached
+  screen element (no per-frame `querySelector`); the Wi-Fi and Bluetooth
+  menus measure their height only when it can change, and under Reduce
+  Motion their glass shows at once; the Duo's screen light moves with it
+  as it turns, unfolds and stands.
+- `qa` not run for this push, on the owner's call; the production build
+  passed.
+
 ## 0.6.4 — 2026-12-04
 
 - **Control Centre** opens from its icon in the menu bar

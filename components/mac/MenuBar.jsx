@@ -89,7 +89,7 @@ function Battery({ bat, saver, over }) {
           <rect x="0" y="0.5" width={26 * Math.min(pct, 100) / 100} height="13" className={styles.batFill} data-low={low || undefined} data-saver={saver || undefined} data-over={over || undefined} />
         </g>
         <path d="M27.4 4.9v4.2a2.1 2.1 0 0 0 0-4.2z" className={styles.batCap} />
-        <text x="13" y="10.6" textAnchor="middle" className={styles.batText}>
+        <text x="13.1" y="7.1" textAnchor="middle" dominantBaseline="central" className={styles.batText}>
           {pct}
         </text>
       </svg>
@@ -102,9 +102,20 @@ function Battery({ bat, saver, over }) {
  * falling back to CSS frost while a window runs under it (WebGL sees only
  * the wallpaper).
  */
+/** (0.6.5) Reduce Motion's disc: glass over the menu's, gold glass when on. */
+function ModeIcon({ on, children }) {
+  const ref = useGlass({ refract: 0.7, frost: 0, layer: 2, tint: on ? 1 : 0 });
+  return (
+    <span ref={ref} className={styles.modeIcon} data-on={on || undefined} aria-hidden="true">
+      {children}
+    </span>
+  );
+}
+
 function GlassPanel({ windows, className, children, ...rest }) {
   const [over, setOver] = useState(false);
-  const glassRef = useGlass({ refract: 0.7, frost: 0.35, layer: 1 }, !over);
+  // (0.6.5) Clear, as Control Centre's cards: no frost.
+  const glassRef = useGlass({ refract: 0.7, frost: 0, layer: 1 }, !over);
   const box = useRef(null);
   useLayoutEffect(() => {
     const el = box.current;
@@ -359,13 +370,14 @@ export default function MenuBar({ embedded = false, onLaunch }) {
                 className={styles.mode}
                 onClick={() => setSaver(v => !v)}
               >
-                <span className={styles.modeIcon} data-on={saver || undefined} aria-hidden="true">
-                  <svg viewBox="0 0 30 14">
-                    <rect x="1" y="1" width="23" height="12" rx="3.6" fill="none" stroke="currentColor" strokeWidth="1.6" />
-                    <rect x="3.6" y="3.6" width="12" height="6.8" rx="1.6" fill="currentColor" />
-                    <path d="M26.2 5v4a2 2 0 0 0 0-4z" fill="currentColor" />
+                {/* (0.6.5) Control Centre's Reduce Motion mark, the same
+                    switch in both places. */}
+                <ModeIcon on={saver}>
+                  <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round">
+                    <circle cx="10" cy="10" r="6.5" />
+                    <path d="M8.2 7v6M11.8 7v6" />
                   </svg>
-                </span>
+                </ModeIcon>
                 Reduce Motion
               </button>
             </GlassPanel>

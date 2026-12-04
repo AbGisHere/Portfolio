@@ -732,6 +732,14 @@ separate clear-glass cards, no backdrop (Wi-Fi, Bluetooth, Focus, Reduce
 Motion, Dark Mode, Now Playing, Display dimming the screen, Sound to 11).
 Every easter egg is logged in `EasterEggs.md`.
 
+**0.6.5** (2026-12-04) puts an iPhone Duo in the tablet's place on
+portrait frames (`tabletShape.js`/`tabletShader.js`, names kept): shut on
+the desk in the top-down view, turning and unfolding, then propped on the
+books (`duoPose`, `DUO_POSE_GLSL`, off the lid's angle). The laptop is
+framed closer (`READ`), wide short frames closer still. Control Centre's
+Wi-Fi and Bluetooth cards grow into menus; anything on is gold glass (a
+glass `tint`); the OS's colours blend with the wallpaper (`--os-n`).
+
 **0.5.45** (2026-11-27) eliminates the 0.5.37–0.5.39 scroll FPS regression
 (`MistCanvas.jsx`, `peaksShader.js`, `SmoothScroll.jsx`,
 `docs/parts/atmosphere.md`):
@@ -1123,7 +1131,7 @@ components/
     gl/flowerShader.js, gl/treeShader.js — the wildflowers in the grass; the lone tree and copses, their shadows (0.3.5)
     gl/deskShader.js — the desk: a trestle table built in code, its grain and shadow (0.3.6)
     gl/laptopShader.js, gl/laptopShape.js — the laptop: meshed in code, its lid, keys, logo and screen, its shine (0.3.9); its size, finish, shadow and screen light (0.3.8)
-    gl/tabletShader.js, gl/tabletShape.js — the tablet on portrait frames, leaning on its books; their size, shadow and screen light (0.3.10)
+    gl/tabletShader.js, gl/tabletShape.js — the device on portrait frames (0.3.10; an iPhone Duo from 0.6.5), its books; its pose, shadow and screen light
     gl/lampShader.js, gl/lampShape.js — the desk lamp: its mesh from a pose; its light, shadow, flicker, on-screen outline and drag (0.3.11)
     lampSpot.js, lampPose.js — the lamp's outline on screen and its dragged pose, outside React (0.3.11)
     treeSeed.js — the copses' seed: kept per browser, new on a hard refresh (0.3.11)

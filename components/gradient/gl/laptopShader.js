@@ -40,7 +40,7 @@ export const LAPTOP_STRIDE = 7;
  * rounded over (`rt`, `rb`). Triangles, `LAPTOP_STRIDE` floats a vertex
  * (the tablet and its books, 0.3.10, take them too).
  */
-export function slab({ h, rt, rb, part, w: W = LAPTOP.w, d: D = LAPTOP.d, rc: RC = LAPTOP.corner }) {
+export function slab({ h, rt, rb, part, w: W = LAPTOP.w, d: D = LAPTOP.d, rc: RCS = LAPTOP.corner }) {
   const NC = 10; // segments per corner
   const NE = 4; // per rounded edge
   // The profile, bottom to top: inset from the outline, height, normal.
@@ -55,7 +55,9 @@ export function slab({ h, rt, rb, part, w: W = LAPTOP.w, d: D = LAPTOP.d, rc: RC
   }
   const ring = ([o, y, nh, ny]) => {
     const pts = [];
-    for (const [sx, sz, a0] of [[1, 1, 0], [-1, 1, 0.5], [-1, -1, 1], [1, -1, 1.5]]) {
+    // (0.6.5) `rc` may be one radius per corner (+x+z, −x+z, −x−z, +x−z).
+    for (const [sx, sz, a0, k] of [[1, 1, 0, 0], [-1, 1, 0.5, 1], [-1, -1, 1, 2], [1, -1, 1.5, 3]]) {
+      const RC = Array.isArray(RCS) ? RCS[k] : RCS;
       const cx = sx * (W / 2 - RC);
       const cz = sz * (D / 2 - RC);
       for (let j = 0; j <= NC; j++) {

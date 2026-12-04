@@ -1,8 +1,9 @@
 'use client';
 
-import { useLayoutEffect, useRef, useState } from 'react';
+import { createContext, useCallback, useContext, useLayoutEffect, useRef, useState } from 'react';
 import { useTheme } from '../ThemeProvider';
-import { useGlass } from './glassStore';
+import { kickGlass, useGlass } from './glassStore';
+import { osReduceMotion } from './motionStore';
 import { useWindows } from './windowStore';
 import styles from './ControlCentre.module.css';
 
@@ -18,38 +19,167 @@ import styles from './ControlCentre.module.css';
  */
 
 // The networks and devices are the scene's own (no Apple names: no AirDrop).
-const WIFI = 'Meadow';
-const BLUETOOTH = 'Desk Lamp';
+// (0.6.5) Their menus list the rest: the other networks in range, and the
+// things on the desk to pair with (EasterEggs.md).
+const KNOWN = ['Meadow'];
+const NETWORKS = ['Pool House', 'Firefly Guest', 'Birdsong 5G', 'FBI Surveillance Van'];
+const DEVICES = ['Desk Lamp', 'Tea Mug', 'Reading Glasses', "The Developer's Headphones"];
+// Always busy.
+const HEADPHONES = "The Developer's Headphones";
+
+// (0.6.5) While a menu is open, the grid's glass is off (it's faded out).
+const Away = createContext(false);
+function useCCGlass(opts, on) {
+  const away = useContext(Away); // always called: hooks keep their order
+  return useGlass(opts, on && !away);
+}
 
 function Module({ over, className = '', wide, children, ...rest }) {
-  const ref = useGlass({ refract: 0.7, frost: 0 }, !over);
+  const ref = useCCGlass({ refract: 0.7, frost: 0 }, !over);
   return (
-    <div
-      ref={ref}
-      className={`${styles.module} ${className}`}
-      data-over={over || undefined}
-      data-wide={wide || undefined}
-      {...rest}
-    >
+    <div ref={ref} className={`${styles.module} ${className}`} data-over={over || undefined} data-wide={wide || undefined} {...rest}>
       {children}
     </div>
   );
 }
 
-/** A round toggle with its label beside it (Wi-Fi, Bluetooth, Focus). */
-function Toggle({ over, on, onClick, label, sub, children }) {
+/**
+ * A round toggle with its label beside it (Wi-Fi, Bluetooth, Focus). (0.6.5)
+ * As macOS: the disc switches it; the rest of the card opens its menu
+ * (`onOpen`), a chevron showing on hover. Without a menu (Focus), the
+ * card switches it too.
+ */
+function Toggle({ over, on, onClick, onOpen, label, sub, children }) {
   // The glyph's disc is glass of its own, over the card's (layer 1).
-  const disc = useGlass({ refract: 0.7, frost: 0, layer: 1 }, !over);
+  // (0.6.5) On, it's gold glass (the glass pass tints it), not paint.
+  const disc = useCCGlass({ refract: 0.7, frost: 0, layer: 1, tint: on ? 1 : 0 }, !over);
   return (
-    <button type="button" className={styles.toggle} role="switch" aria-checked={on} onClick={onClick}>
-      <span ref={disc} className={styles.disc} data-on={on || undefined} data-over={over || undefined} aria-hidden="true">
+    <div className={styles.toggle}>
+      <button
+        type="button"
+        ref={disc}
+        className={styles.disc}
+        role="switch"
+        aria-checked={on}
+        aria-label={label}
+        data-on={on || undefined}
+        data-over={over || undefined}
+        onClick={onClick}
+      >
         {children}
-      </span>
-      <span className={styles.label}>
-        <span>{label}</span>
-        <span className={styles.sub}>{sub}</span>
-      </span>
-    </button>
+      </button>
+      <button type="button" className={styles.more} onClick={onOpen ?? onClick} aria-haspopup={onOpen ? 'true' : undefined} tabIndex={onOpen ? 0 : -1}>
+        <span className={styles.label}>
+          <span>{label}</span>
+          <span className={styles.sub}>{sub}</span>
+        </span>
+        {onOpen && (
+          <svg viewBox="0 0 20 20" className={styles.chev} aria-hidden="true">
+            <path d="M8 5l5 5-5 5" />
+          </svg>
+        )}
+      </button>
+    </div>
+  );
+}
+
+/**
+ * (0.6.5) A toggle's menu, in Control Centre's place: its name and switch,
+ * then its list (networks, devices), each a row to join or connect.
+ * `sections`: [{ name, items: [{ id, label, on, note }] }].
+ */
+/** (0.6.5) A switch's track and a row's disc: glass over the menu's
+ * (layer 1), gold glass when on. */
+function GoldGlass({ as: Tag = 'span', over, on, show = true, className, children, ...rest }) {
+  const ref = useCCGlass({ refract: 0.7, frost: 0, layer: 1, tint: on ? 1 : 0 }, !over && show);
+  return (
+    <Tag ref={ref} className={className} data-on={on || undefined} data-over={over || undefined} {...rest}>
+      {children}
+    </Tag>
+  );
+}
+
+function Detail({ over, from, to, closing, title, on, onToggle, onBack, off, sections, onPick, icon }) {
+  const ref = useCCGlass({ refract: 0.7, frost: 0 }, !over);
+  const box = useRef(null);
+  const inner = useRef(null);
+  // (0.6.5) It grows out of the card that opened it: its box starts on the
+  // card's and moves to the grid's, its height the list's; closing, back.
+  // Its real box moves (not a transform), so the glass follows it.
+  const [grown, setGrown] = useState(false);
+  const [h, setH] = useState(from.height);
+  // Measured only when what sets its height changes: on/off, the rows.
+  const rows = sections.reduce((n, sec) => n + sec.items.length, 0);
+  useLayoutEffect(() => {
+    const el = box.current;
+    const cs = getComputedStyle(el);
+    setH(inner.current.offsetHeight + parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom));
+  }, [on, rows]);
+  useLayoutEffect(() => {
+    if (closing) return setGrown(false);
+    const f = requestAnimationFrame(() => setGrown(true));
+    return () => cancelAnimationFrame(f);
+  }, [closing]);
+  // The rows' glass (the gold discs, the switch) once it's grown, not
+  // while it grows: WebGL panes don't fade with the CSS.
+  const [settled, setSettled] = useState(false);
+  useLayoutEffect(() => {
+    if (!grown) return setSettled(false);
+    // Under Reduce Motion (the OS's or the visitor's) the box snaps open,
+    // so the glass needn't wait.
+    const still = osReduceMotion() || window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (still) return setSettled(true);
+    const t = setTimeout(() => setSettled(true), 300);
+    return () => clearTimeout(t);
+  }, [grown]);
+  const at = grown ? { ...to, height: h } : from;
+  const attach = useCallback(
+    el => {
+      box.current = el;
+      ref(el);
+    },
+    [ref],
+  );
+  return (
+    <div
+      ref={attach}
+      className={`${styles.module} ${styles.detail}`}
+      data-over={over || undefined}
+      data-grown={grown || undefined}
+      style={{ left: at.left, top: at.top, width: at.width, height: at.height }}
+    >
+      <div ref={inner} className={styles.detailInner} style={{ '--to-w': `${to.width}px` }}>
+        <div className={styles.detailHead}>
+          <button type="button" className={styles.back} onClick={onBack} aria-label="Back to Control Centre">
+            <svg viewBox="0 0 20 20" aria-hidden="true">
+              <path d="M12 5l-5 5 5 5" />
+            </svg>
+          </button>
+          <span className={styles.detailTitle}>{title}</span>
+          <GoldGlass as="button" type="button" over={over} show={settled} on={on} className={styles.switch} role="switch" aria-checked={on} aria-label={title} onClick={onToggle}>
+            <span />
+          </GoldGlass>
+        </div>
+        {on ? (
+          sections.map(sec => (
+            <div key={sec.name} className={styles.section}>
+              <p className={styles.sectionName}>{sec.name}</p>
+              {sec.items.map(it => (
+                <button key={it.id} type="button" className={styles.row} aria-pressed={it.on} onClick={() => onPick(it.id)}>
+                  <GoldGlass over={over} show={settled} on={it.on} className={styles.rowDisc} aria-hidden="true">
+                    {icon}
+                  </GoldGlass>
+                  <span className={styles.rowLabel}>{it.label}</span>
+                  {it.note && <span className={styles.rowNote}>{it.note}</span>}
+                </button>
+              ))}
+            </div>
+          ))
+        ) : (
+          <p className={styles.offNote}>{off}</p>
+        )}
+      </div>
+    </div>
   );
 }
 
@@ -58,18 +188,53 @@ function Toggle({ over, on, onClick, label, sub, children }) {
  * the left like a level, a bright edge riding its front; the glyph and name
  * on the left, the value on the right. Drag anywhere on the card. Layout
  * offsets, not the projected box (the OS may sit under a matrix3d).
+ *
+ * (0.6.5) A drag moves the wash itself, straight away (its --v and the
+ * value's text, no transition), and hands the value on once a frame, so
+ * nothing waits on a render.
  */
 function Slider({ over, label, name, value, onChange, onEnd, icon }) {
-  const ref = useGlass({ refract: 0.7, frost: 0 }, !over);
-  const set = e => {
-    const el = e.currentTarget;
-    if (e.target !== el) return;
-    const t = (e.nativeEvent.offsetX ?? 0) / el.offsetWidth;
-    onChange(Math.min(1, Math.max(0, t)));
+  const ref = useCCGlass({ refract: 0.7, frost: 0 }, !over);
+  const box = useRef(null);
+  const num = useRef(null);
+  const live = useRef(value);
+  const raf = useRef(0);
+  const dragging = useRef(false);
+  // At rest, follow the value (keys, or another change).
+  useLayoutEffect(() => {
+    if (dragging.current) return;
+    live.current = value;
+    box.current?.style.setProperty('--v', value);
+    if (num.current) num.current.textContent = `${Math.round(value * 100)}%`;
+  }, [value]);
+  const show = v => {
+    live.current = v;
+    box.current.style.setProperty('--v', v);
+    num.current.textContent = `${Math.round(v * 100)}%`;
+    box.current.setAttribute('aria-valuenow', Math.round(v * 100));
+    if (!raf.current)
+      raf.current = requestAnimationFrame(() => {
+        raf.current = 0;
+        onChange(live.current);
+      });
   };
+  const set = e => {
+    const el = box.current;
+    // Layout offsets of the pointer in the card, wherever it's captured.
+    const t = e.target === el ? e.nativeEvent.offsetX / el.offsetWidth : null;
+    if (t == null || !Number.isFinite(t)) return;
+    show(Math.min(1, Math.max(0, t)));
+  };
+  const attach = useCallback(
+    el => {
+      box.current = el;
+      ref(el);
+    },
+    [ref],
+  );
   return (
     <div
-      ref={ref}
+      ref={attach}
       className={`${styles.module} ${styles.level}`}
       data-over={over || undefined}
       role="slider"
@@ -81,16 +246,27 @@ function Slider({ over, label, name, value, onChange, onEnd, icon }) {
       style={{ '--v': value }}
       onPointerDown={e => {
         e.currentTarget.setPointerCapture(e.pointerId);
+        dragging.current = true;
         set(e);
       }}
-      onPointerMove={e => e.buttons & 1 && set(e)}
-      onPointerUp={() => onEnd?.()}
+      onPointerMove={e => dragging.current && set(e)}
+      onPointerUp={() => {
+        dragging.current = false;
+        cancelAnimationFrame(raf.current);
+        raf.current = 0;
+        onChange(live.current);
+        onEnd?.(live.current);
+      }}
+      onPointerCancel={() => {
+        dragging.current = false;
+      }}
       onKeyDown={e => {
         const d = e.key === 'ArrowRight' || e.key === 'ArrowUp' ? 0.1 : e.key === 'ArrowLeft' || e.key === 'ArrowDown' ? -0.1 : 0;
         if (!d) return;
         e.preventDefault();
-        onChange(Math.min(1, Math.max(0, value + d)));
-        onEnd?.();
+        const v = Math.min(1, Math.max(0, value + d));
+        onChange(v);
+        onEnd?.(v);
       }}
     >
       <span className={styles.wash} aria-hidden="true" />
@@ -100,7 +276,7 @@ function Slider({ over, label, name, value, onChange, onEnd, icon }) {
       <span className={styles.levelName} aria-hidden="true">
         {label}
       </span>
-      <span className={styles.levelValue} aria-hidden="true">
+      <span ref={num} className={styles.levelValue} aria-hidden="true">
         {Math.round(value * 100)}%
       </span>
     </div>
@@ -109,7 +285,7 @@ function Slider({ over, label, name, value, onChange, onEnd, icon }) {
 
 /** A round glass button, icon only (Wi-Fi, Bluetooth, Reduce Motion, Night). */
 function Round({ over, on, label, onClick, children }) {
-  const ref = useGlass({ refract: 0.7, frost: 0 }, !over);
+  const ref = useCCGlass({ refract: 0.7, frost: 0, tint: on ? 1 : 0 }, !over);
   return (
     <button
       type="button"
@@ -206,6 +382,45 @@ export default function ControlCentre({ saver, setSaver, brightness, setBrightne
   const night = theme === 'night';
   const [wifi, setWifi] = useState(true);
   const [bt, setBt] = useState(true);
+  const [network, setNetwork] = useState(KNOWN[0]);
+  const [paired, setPaired] = useState(() => new Set(['Desk Lamp']));
+  const [busy, setBusy] = useState(false);
+  // (0.6.5) Which toggle's menu is open in Control Centre's place, and
+  // the boxes it grows between: the card that opened it, and the grid.
+  const [view, setView] = useState(null);
+  const [morph, setMorph] = useState(null);
+  const grid = useRef(null);
+  const kick = useRef(0);
+  // The glass reads the boxes when kicked: kick it every frame of a morph.
+  const kickFor = ms => {
+    cancelAnimationFrame(kick.current);
+    const end = performance.now() + ms;
+    const step = () => {
+      kickGlass();
+      if (performance.now() < end) kick.current = requestAnimationFrame(step);
+    };
+    step();
+  };
+  const openMenu = (id, e) => {
+    const card = e.currentTarget.closest(`.${styles.module}`);
+    const g = grid.current;
+    if (!card || !g) return setView(id);
+    setMorph({
+      from: { left: card.offsetLeft, top: card.offsetTop, width: card.offsetWidth, height: card.offsetHeight },
+      to: { left: g.offsetLeft, top: g.offsetTop, width: g.offsetWidth },
+      closing: false,
+    });
+    setView(id);
+    kickFor(600);
+  };
+  const closeMenu = () => {
+    setMorph(m => m && { ...m, closing: true });
+    kickFor(600);
+    setTimeout(() => {
+      setView(null);
+      setMorph(null);
+    }, 380);
+  };
   const [focus, setFocus] = useState(false);
   const [volume, setVolume] = useState(0.6);
   const [playing, setPlaying] = useState(false);
@@ -239,87 +454,160 @@ export default function ControlCentre({ saver, setSaver, brightness, setBrightne
 
   return (
     <section ref={ref} className={styles.panel} aria-label="Control Centre">
-      <div className={styles.grid}>
-        <Module over={over} className={styles.half}>
-          <Toggle over={over} on={wifi} onClick={() => setWifi(v => !v)} label="Wi-Fi" sub={wifi ? WIFI : 'Off'}>
-            {ICONS.wifi}
-          </Toggle>
-        </Module>
-        <Module over={over} className={styles.half}>
-          <Toggle over={over} on={bt} onClick={() => setBt(v => !v)} label="Bluetooth" sub={bt ? BLUETOOTH : 'Off'}>
-            {ICONS.bluetooth}
-          </Toggle>
-        </Module>
-        <Module over={over} className={styles.half}>
-          <Toggle over={over} on={focus} onClick={() => setFocus(v => !v)} label="Focus" sub={focus ? 'Do Not Disturb' : 'Off'}>
-            {ICONS.focus}
-          </Toggle>
-        </Module>
-        <Round over={over} on={saver} label="Reduce Motion" onClick={() => setSaver(v => !v)}>
-          {ICONS.motion}
-        </Round>
-        <Round over={over} on={night} label="Dark Mode" onClick={toggleTheme}>
-          {ICONS.appearance}
-        </Round>
-
-        {/* Now Playing, after iOS's player, laid across: the art, the track
-            and its progress, the controls. Music comes later. */}
-        <Module over={over} wide className={styles.player}>
-          <div className={styles.art} aria-hidden="true">
-            {ICONS.note}
-          </div>
-          <div className={styles.now}>
-            <p className={styles.song}>Not Playing</p>
-            <p className={styles.artist}>Coming soon</p>
-            <div className={styles.progress} aria-hidden="true">
-              <span className={styles.bar}>
-                <span />
-              </span>
-              <span className={styles.times}>
-                <span>0:00</span>
-                <span>0:00</span>
-              </span>
-            </div>
-          </div>
-          <div className={styles.controls}>
-            <button type="button" className={styles.ctl} aria-label="Previous" disabled>
-              {ICONS.prev}
-            </button>
-            <button type="button" className={`${styles.ctl} ${styles.playBtn}`} aria-label={playing ? 'Pause' : 'Play'} onClick={() => setPlaying(v => !v)}>
-              {playing ? ICONS.pause : ICONS.play}
-            </button>
-            <button type="button" className={styles.ctl} aria-label="Next" disabled>
-              {ICONS.next}
-            </button>
-          </div>
-        </Module>
-
-        <Slider over={over} name="Display" label="Display" value={brightness} onChange={setBrightness} icon={ICONS.sun} />
-        <Slider
+      {view === 'wifi' && morph && (
+        <Detail
+          from={morph.from}
+          to={morph.to}
+          closing={morph.closing}
           over={over}
-          name="Sound"
-          label={
-            <>
-              Sound
-              {eleven && <span className={styles.eleven}>11</span>}
-            </>
-          }
-          value={volume}
-          onChange={v => {
-            setVolume(v);
-            if (v < 1) setEleven(false);
-          }}
-          onEnd={() => {
-            if (volume < 1) {
-              atMax.current = 0;
-              return;
-            }
-            atMax.current += 1;
-            if (atMax.current >= 2) setEleven(true);
-          }}
-          icon={ICONS.speaker}
+          title="Wi-Fi"
+          on={wifi}
+          onToggle={() => setWifi(v => !v)}
+          onBack={closeMenu}
+          off="Wi-Fi is off."
+          icon={ICONS.wifi}
+          sections={[
+            {
+              name: 'Known Network',
+              items: KNOWN.map(n => ({ id: n, label: n, on: network === n })),
+            },
+            {
+              name: 'Other Networks',
+              items: NETWORKS.map(n => ({
+                id: n,
+                label: n,
+                on: network === n,
+              })),
+            },
+          ]}
+          onPick={setNetwork}
         />
-      </div>
+      )}
+      {view === 'bt' && morph && (
+        <Detail
+          from={morph.from}
+          to={morph.to}
+          closing={morph.closing}
+          over={over}
+          title="Bluetooth"
+          on={bt}
+          onToggle={() => setBt(v => !v)}
+          onBack={closeMenu}
+          off="Bluetooth is off."
+          icon={ICONS.bluetooth}
+          sections={[
+            {
+              name: 'Devices',
+              items: DEVICES.map(d => ({
+                id: d,
+                label: d,
+                on: paired.has(d),
+                note: d === HEADPHONES && busy ? 'In use. Always.' : paired.has(d) ? 'Connected' : null,
+              })),
+            },
+          ]}
+          onPick={d => {
+            if (d === HEADPHONES) return setBusy(true);
+            setPaired(prev => {
+              const next = new Set(prev);
+              next.has(d) ? next.delete(d) : next.add(d);
+              return next;
+            });
+          }}
+        />
+      )}
+      {
+        <Away.Provider value={!!view && !morph?.closing}>
+          <div ref={grid} className={styles.grid} data-away={(view && !morph?.closing) || undefined}>
+            <Module over={over} className={styles.half}>
+              <Toggle over={over} on={wifi} onClick={() => setWifi(v => !v)} onOpen={e => openMenu('wifi', e)} label="Wi-Fi" sub={wifi ? network : 'Off'}>
+                {ICONS.wifi}
+              </Toggle>
+            </Module>
+            <Module over={over} className={styles.half}>
+              <Toggle
+                over={over}
+                on={bt}
+                onClick={() => setBt(v => !v)}
+                onOpen={e => openMenu('bt', e)}
+                label="Bluetooth"
+                sub={!bt ? 'Off' : paired.size === 1 ? [...paired][0] : paired.size ? `${paired.size} connected` : 'On'}
+              >
+                {ICONS.bluetooth}
+              </Toggle>
+            </Module>
+            <Module over={over} className={styles.half}>
+              <Toggle over={over} on={focus} onClick={() => setFocus(v => !v)} label="Focus" sub={focus ? 'Do Not Disturb' : 'Off'}>
+                {ICONS.focus}
+              </Toggle>
+            </Module>
+            <Round over={over} on={saver} label="Reduce Motion" onClick={() => setSaver(v => !v)}>
+              {ICONS.motion}
+            </Round>
+            <Round over={over} on={night} label="Dark Mode" onClick={toggleTheme}>
+              {ICONS.appearance}
+            </Round>
+
+            {/* Now Playing, after iOS's player, laid across: the art, the track
+            and its progress, the controls. Music comes later. */}
+            <Module over={over} wide className={styles.player}>
+              <div className={styles.art} aria-hidden="true">
+                {ICONS.note}
+              </div>
+              <div className={styles.now}>
+                <p className={styles.song}>Not Playing</p>
+                <p className={styles.artist}>Coming soon</p>
+                <div className={styles.progress} aria-hidden="true">
+                  <span className={styles.bar}>
+                    <span />
+                  </span>
+                  <span className={styles.times}>
+                    <span>0:00</span>
+                    <span>0:00</span>
+                  </span>
+                </div>
+              </div>
+              <div className={styles.controls}>
+                <button type="button" className={styles.ctl} aria-label="Previous" disabled>
+                  {ICONS.prev}
+                </button>
+                <button type="button" className={`${styles.ctl} ${styles.playBtn}`} aria-label={playing ? 'Pause' : 'Play'} onClick={() => setPlaying(v => !v)}>
+                  {playing ? ICONS.pause : ICONS.play}
+                </button>
+                <button type="button" className={styles.ctl} aria-label="Next" disabled>
+                  {ICONS.next}
+                </button>
+              </div>
+            </Module>
+
+            <Slider over={over} name="Display" label="Display" value={brightness} onChange={setBrightness} icon={ICONS.sun} />
+            <Slider
+              over={over}
+              name="Sound"
+              label={
+                <>
+                  Sound
+                  {eleven && <span className={styles.eleven}>11</span>}
+                </>
+              }
+              value={volume}
+              onChange={v => {
+                setVolume(v);
+                if (v < 1) setEleven(false);
+              }}
+              onEnd={v => {
+                if (v < 1) {
+                  atMax.current = 0;
+                  return;
+                }
+                atMax.current += 1;
+                if (atMax.current >= 2) setEleven(true);
+              }}
+              icon={ICONS.speaker}
+            />
+          </div>
+        </Away.Provider>
+      }
     </section>
   );
 }

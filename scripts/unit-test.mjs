@@ -297,7 +297,7 @@ test('the 0.3 camera: the stops sit in holds, and it reaches the desk', () => {
   assert.ok(Math.abs(top.pitch - Math.PI / 2) < 1e-9, 'straight down over the desk');
   assert.ok(Math.abs(top.ahead) < 1e-9);
   const last = deskCameraAt(1, duskEmber);
-  assert.ok(last.ahead > 0 && last.pitch < 0.25, 'facing the desk, nearly level (13°, 0.3.8)');
+  assert.ok(last.ahead > 0 && last.pitch < 0.3, 'facing the desk, nearly level (16.5°, 0.6.5)');
   for (let d = 0; d <= 1; d += 0.01) {
     const c = deskCameraAt(d, duskEmber);
     assert.ok(c.eye > 0 && Number.isFinite(c.back), `a camera above the ground at ${d}`);
@@ -404,7 +404,8 @@ test('the pointer meets the ground under the desk camera, and misses it in the s
   const below = groundAt(f.pitch, f.cam, f.pitch.sx, f.pitch.sy);
   assert.ok(below && Math.abs(below.x) < 1e-9 && Math.abs(below.z) < 1e-6, 'looking straight down at the desk');
   const end = frame(duskEmber, { about: 1, desk: 1 }).f;
-  assert.equal(groundAt(end.pitch, end.cam, W / 2, 0), null, 'the top of the closing shot is sky');
+  // (0.6.5) In close to work at: lawn over the lid, to the frame's top.
+  assert.ok(groundAt(end.pitch, end.cam, W / 2, 0), 'the top of the closing shot is the lawn');
   assert.equal(groundAt(null, end.cam, 0, 0), null);
 });
 

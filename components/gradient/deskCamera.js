@@ -54,10 +54,11 @@ export const DESK_BOX = { w: 1.2, h: 0.75, d: 0.7 };
  * scroll's stops (../scroll/stops.js): the end of the pull-back, the sun half
  * set, and the top-down shot.
  */
-const TABLET_END = { y: 1.07, pitch: 19, centre: 0.95, zoom: 1.5 };
+// (0.6.5) Closer, for the Duo: its screen most of a phone's width.
+const TABLET_END = { y: 1.07, pitch: 28, centre: 0.95, zoom: 2.6 };
 
 /** The reading position (DESK_PATH's last key, held), where 0.4 starts. */
-const READ = { d: -0.3, y: 1.0, pitch: 10.5, centre: 0.85, zoom: 2.2, fit: 1, tablet: TABLET_END };
+const READ = { d: -0.3, y: 1.0, pitch: 16.5, centre: 0.85, zoom: 3.0, fit: 1, tablet: TABLET_END };
 
 export const DESK_PATH = {
   d0: 60,
@@ -80,6 +81,8 @@ export const DESK_PATH = {
     // frame's width, the mountains over its lid. (0.3.14) Closer, the
     // screen about 57% of the width, from an eye a little lower so the
     // mountains stay over the lid.
+    // (0.6.5) In to work at: the screen about 78% of a 16:10 frame's
+    // width, a strip of lawn over the lid, half the F-key row below.
     // (0.3.10) A portrait frame looks down onto the tablet's screen, its
     // middle at the frame's, the mountains over its top.
     { at: 0.92, ...READ },
@@ -287,7 +290,7 @@ export const deviceFor = (w, h) => (h > w ? 'tablet' : 'laptop');
 /** How wide each device's screen is at the reading position (`span`, of the
  * frame's height per unit of zoom) and how much of a narrow frame's width
  * it may take (`most`). */
-const SCREEN_FIT = { laptop: { span: 0.39, most: 0.8 }, tablet: { span: 0.279, most: 0.74 } };
+const SCREEN_FIT = { laptop: { span: 0.39, most: 0.8 }, tablet: { span: 0.155, most: 0.86 } };
 
 /** (0.4.25) The pool's share of the frame at the hold: across (a narrow
  * frame's, a wide one's), and down at most. */
@@ -307,6 +310,12 @@ export function pitchOf(cam, view, w, h) {
   const fit = cam.fit ?? 0;
   const { span, most } = SCREEN_FIT[deviceFor(w, h)];
   let zoom = cam.zoom * (1 - fit) + Math.min(cam.zoom, ((most / span) * w) / h) * fit;
+  // A very wide, short frame (a phone on its side, ~2.2:1) has room
+  // either side of the laptop's screen and none above: closer, so the
+  // screen takes ~92% of the height, not ~76% (cropping the lid's top and
+  // the keys); a 16:10 or 16:9 frame is unchanged.
+  const wide = Math.min(1, Math.max(0, (w / h - 1.85) / 0.3));
+  if (deviceFor(w, h) === 'laptop') zoom *= 1 + 0.21 * fit * wide * wide * (3 - 2 * wide);
   const f = h - (view.horizon + cam.tilt * h);
   // (0.4.25) Over the pool, zoomed so the pool and its coping fit the
   // frame by its shape (they were one framing for every frame, small on a

@@ -1,8 +1,15 @@
 /**
- * (0.3.10) The tablet on portrait frames (deskCamera.js `deviceFor`): its
+ * (0.3.10) The device on portrait frames (deskCamera.js `deviceFor`): its
  * size, how it leans on a stack of books, and the shadow and light they
  * throw on the desk. Shared by its own shader (tabletShader.js) and the
- * desk's (deskShader.js). Metres; the size of a 13-inch tablet, 3:4.
+ * desk's (deskShader.js). Metres.
+ *
+ * (0.6.5) An iPhone Duo in place of the 13-inch tablet (Apple's specs:
+ * 164.6 × 117.8 × 5.2 mm open, the inner screen 7.6", 1878 × 2670),
+ * stood on its side so its inner screen is tall, and folding along the
+ * middle: shut (the top half down over the screen, the 5.4" outer screen
+ * showing) until the laptop's lid would open, then unfolding with it
+ * (`duoShut`, from `uLid`). The names stay the tablet's.
  */
 import { DESK_BOX } from '../deskCamera';
 import { LAPTOP } from './laptopShape';
@@ -10,25 +17,89 @@ import { LAPTOP } from './laptopShape';
 const LEAN = (72 * Math.PI) / 180; // from the desk: the laptop's screen at 108° open
 
 export const TABLET = {
-  w: 0.2155, // across (x)
-  d: 0.2816, // tall, foot to top, along the lean
-  t: 0.0051, // thick
-  corner: 0.0185,
+  w: 0.1178, // across (x)
+  d: 0.1646, // tall open, foot to top, along the lean; the fold at half
+  t: 0.0052, // thick open (shut, twice)
+  corner: 0.0095,
   lean: LEAN,
   // Its foot's middle, the edge it stands on, on the planks: where its
   // screen's middle lands near the laptop's, so the path's end frames it.
   at: [0, DESK_BOX.h + 0.0004, 0.07],
-  // The screen under the glass, centred, with a black border round it.
-  screen: { w: 0.198, h: 0.264, r: 0.0105 },
-  metal: LAPTOP.metal,
+  // The inner screen under the glass, centred, a thin black border round
+  // it (7.6" at 1878 × 2670); the outer one on the top half's back (5.4",
+  // 1398 × 2034, across while it lies on its side).
+  screen: { w: 0.111, h: 0.1579, r: 0.0068 },
+  outer: { w: 0.1131, h: 0.0777, r: 0.0078 },
+  // Night Sky titanium.
+  metal: '#2a2d35',
+  /** The lid's angle, fully open (deskCamera.js LID.open), in radians: the
+   * Duo is open as far as the lid is. */
+  open: (108 * Math.PI) / 180,
 };
 
 const { w: TW, d: TD, t: TT } = TABLET;
+
+/**
+ * (0.6.5) The Duo's pose from the lid's angle (degrees), in two steps:
+ * lying shut in the middle of the desk (the top-down view), upright as a
+ * phone, it turns a quarter onto its side as it unfolds, still lying
+ * (`turn`, `shut` 1 → 0); then it stands up against the books (`lie`
+ * 1 → 0), its foot sliding back to them. Lying, its middle is at `LIE_Z`
+ * from its standing foot. The same in GLSL (DUO_POSE_GLSL).
+ */
+export const LIE_Z = -0.075;
+const smooth = (a, b, x) => {
+  const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
+  return t * t * (3 - 2 * t);
+};
+const OPEN_TO = 0.45;
+const STAND = [0.5, 0.85];
+export function duoPose(lidDeg) {
+  const p = Math.min(1, Math.max(0, (lidDeg * Math.PI) / 180 / TABLET.open));
+  const open = 1 - smooth(0, OPEN_TO, p);
+  return { turn: open, shut: open, lie: 1 - smooth(STAND[0], STAND[1], p) };
+}
+
 const COS = Math.cos(LEAN);
 const SIN = Math.sin(LEAN);
 /** Along the tablet, foot to top (`u`), and out of its screen (`n`). */
 export const TABLET_U = [0, SIN, COS];
 export const TABLET_N = [0, COS, -SIN];
+
+/**
+ * (0.6.5) GLSL: the Duo's pose. `duoPlace` takes a point (or, `pt` 0, a
+ * direction) of the Duo leaning at TABLET.lean about its foot to where it
+ * is: leaned back toward flat by `lie`, turned about its middle by `turn`
+ * (a quarter), its middle moved to LIE_Z while lying; `duoUnplace` the
+ * other way, to the frame of the Duo leaning at its present angle.
+ */
+export const DUO_POSE_GLSL = `
+vec3 duoYaw(vec3 v, float turn) {
+  // Turned so that, shut and upright, its fold is on its left (as the
+  // camera looks down) and it opens as a book does, right to left.
+  float a = -turn * 1.5707963;
+  float c = cos(a);
+  float s = sin(a);
+  return vec3(v.x * c + v.z * s, v.y, -v.x * s + v.z * c);
+}
+vec3 duoU(float lie) { float a = ${(LEAN).toFixed(5)} * (1.0 - lie); return vec3(0.0, sin(a), cos(a)); }
+vec3 duoN(float lie) { float a = ${(LEAN).toFixed(5)} * (1.0 - lie); return vec3(0.0, cos(a), -sin(a)); }
+float duoLen(float shut) { return ${(0.1646).toFixed(5)} * (1.0 - 0.5 * shut); }
+vec3 duoPlace(vec3 p, float pt, float lie, float turn, float shut) {
+  vec3 U = duoU(lie);
+  vec3 N = duoN(lie);
+  vec3 q = vec3(p.x, 0.0, 0.0) + U * dot(p, vec3(${[0, SIN, COS].map(v => v.toFixed(5)).join(', ')})) + N * dot(p, vec3(${[0, COS, -SIN].map(v => v.toFixed(5)).join(', ')}));
+  if (pt < 0.5) return duoYaw(q, turn);
+  float len = duoLen(shut);
+  vec3 cl = U * (len * 0.5);
+  return duoYaw(q - cl, turn) + cl + vec3(0.0, 0.0, ${LIE_Z.toFixed(5)} - len * 0.5) * lie;
+}
+vec3 duoUnplace(vec3 q, float lie, float turn, float shut) {
+  float len = duoLen(shut);
+  vec3 cl = duoU(lie) * (len * 0.5);
+  return duoYaw(q - cl - vec3(0.0, 0.0, ${LIE_Z.toFixed(5)} - len * 0.5) * lie, -turn) + cl;
+}
+`;
 
 /**
  * The books it leans on, bottom to top, in the desk's frame from the
@@ -38,12 +109,12 @@ export const TABLET_N = [0, COS, -SIN];
  * one's front edge is where the tablet's back rests: above the tablet's
  * middle, so it can't tip back over them.
  */
+// (0.6.5) Three, 76 mm: the Duo's back rests on them just below its fold,
+// so it stands shut as well as open.
 const STACK = [
-  { w: 0.245, d: 0.172, h: 0.036, yaw: 0.06, x: 0.062, back: 0.012, spine: -1, cloth: '#2f4a3a' },
-  { w: 0.232, d: 0.16, h: 0.028, yaw: -0.09, x: 0.04, back: 0.006, spine: 1, cloth: '#6b2a26' },
-  { w: 0.222, d: 0.15, h: 0.04, yaw: 0.03, x: 0.058, back: 0.01, spine: -1, cloth: '#283a5a' },
-  { w: 0.205, d: 0.142, h: 0.024, yaw: -0.05, x: 0.046, back: 0.004, spine: 1, cloth: '#a8843c' },
-  { w: 0.198, d: 0.135, h: 0.027, yaw: 0.11, x: 0.05, back: 0, spine: -1, cloth: '#d6ccb4' },
+  { w: 0.205, d: 0.142, h: 0.03, yaw: 0.06, x: 0.05, back: 0.01, spine: -1, cloth: '#2f4a3a' },
+  { w: 0.19, d: 0.13, h: 0.022, yaw: -0.08, x: 0.036, back: 0.005, spine: 1, cloth: '#6b2a26' },
+  { w: 0.178, d: 0.12, h: 0.024, yaw: 0.1, x: 0.044, back: 0, spine: -1, cloth: '#d6ccb4' },
 ];
 
 /** Each book with where it lies: `y` its foot, `z` its middle (from the
@@ -87,17 +158,31 @@ export const TABLET_SHADE_GLSL = `${BOOKS.map(
   return laptopBox(vec2(p.x * ${f(Math.cos(b.yaw))} + p.y * ${f(Math.sin(b.yaw))}, p.y * ${f(Math.cos(b.yaw))} - p.x * ${f(Math.sin(b.yaw))}), vec2(${f(b.w / 2)}, ${f(b.d / 2)}), 0.002);
 }`,
 ).join('\n')}
+// (0.6.5) The Duo's pose from the lid (uLid), as duoPose.
+${DUO_POSE_GLSL}
+float duoP() { return clamp(atan(uLid.y, uLid.x) / ${f(TABLET.open)}, 0.0, 1.0); }
+float duoShut() { return 1.0 - smoothstep(0.0, ${f(OPEN_TO)}, duoP()); }
+float duoTurn() { return duoShut(); }
+float duoLie() { return 1.0 - smoothstep(${f(STAND[0])}, ${f(STAND[1])}, duoP()); }
 float tabletAlong(vec3 q, vec3 L, float far) {
-  vec3 u = vec3(${TABLET_U.map(f).join(', ')});
-  vec3 n = vec3(${TABLET_N.map(f).join(', ')});
-  vec3 h = n * ${f(TT / 2)} + u * ${f(TD / 2)};
+  // Into the Duo's own frame, as it leans now: its plane, its box.
+  float lie = duoLie();
+  float shut = duoShut();
+  float turn = duoTurn();
+  vec3 u = duoU(lie);
+  vec3 n = duoN(lie);
+  q = duoUnplace(q, lie, turn, shut);
+  L = duoYaw(L, -turn);
+  // Shut, half as tall and twice as thick.
+  float len = duoLen(shut);
+  vec3 h = n * ${f(TT / 2)} * (1.0 + shut) + u * (len * 0.5);
   float den = dot(L, n);
   if (abs(den) < 1e-4) return 0.0;
   float t = dot(h - q, n) / den;
   if (t <= 0.0 || t >= far) return 0.0;
   vec3 c = q + L * t - h;
   float s = 0.0015 + t * 0.025;
-  return 1.0 - smoothstep(-s, s, laptopBox(vec2(c.x, dot(c, u)), vec2(${f(TW / 2)}, ${f(TD / 2)}), ${f(TABLET.corner)}));
+  return 1.0 - smoothstep(-s, s, laptopBox(vec2(c.x, dot(c, u)), vec2(${f(TW / 2)}, len * 0.5), ${f(TABLET.corner)}));
 }
 float tabletShade(vec3 q) {
   vec3 L = laptopLight();
@@ -121,18 +206,34 @@ float tabletShade(vec3 q) {
   halo = exp(-out_ / 0.012) * 0.8 + exp(-out_ / 0.04) * 0.25;
   // The tablet: a plane through its middle, along the light to it.
   sh = max(sh, tabletAlong(q, L, 1e9));
-  // Where its foot stands, a thin dark line.
-  float foot = laptopBox(vec2(q.x, q.z + ${f(TT * SIN / 2)}), vec2(${f(TW / 2 - 0.004)}, ${f(TT * SIN / 2)}), 0.002);
-  halo = max(halo, exp(-max(foot, 0.0) / 0.004) * 0.75);
+  // Where its foot stands, a thin dark line; lying, the dark all round
+  // where it meets the desk.
+  float lie = duoLie();
+  float dshut = duoShut();
+  vec3 pf = duoUnplace(q, lie, duoTurn(), dshut);
+  float dlen = duoLen(dshut);
+  float foot = laptopBox(vec2(pf.x, pf.z + ${f(TT * SIN / 2)}), vec2(${f(TW / 2 - 0.004)}, ${f(TT * SIN / 2)}), 0.002);
+  halo = max(halo, exp(-max(foot, 0.0) / 0.004) * 0.75 * (1.0 - lie));
+  float flat_ = laptopBox(vec2(pf.x, pf.z - dlen * 0.5), vec2(${f(TW / 2)}, dlen * 0.5), ${f(TABLET.corner)});
+  halo = max(halo, (exp(-max(flat_, 0.0) / 0.003) * 0.8 + exp(-max(flat_, 0.0) / 0.012) * 0.25) * lie);
   return max(sh, halo);
 }
 float tabletGlow(vec3 q, vec3 N) {
   vec3 ns = vec3(${TABLET_N.map(f).join(', ')});
-  vec3 c = vec3(0.0, ${f(TABLET_U[1] * TD / 2 + TABLET_N[1] * TT)}, ${f(TABLET_U[2] * TD / 2 + TABLET_N[2] * TT)});
+  // Shut, the outer screen is the light: lower, and smaller.
+  float shut = duoShut();
+  float k = 1.0 - 0.5 * shut;
+  vec3 c = vec3(0.0, ${f(TABLET_U[1] * TD / 2)} * k + ${f(TABLET_N[1] * TT)} * (1.0 + shut), ${f(TABLET_U[2] * TD / 2)} * k + ${f(TABLET_N[2] * TT)} * (1.0 + shut));
+  // (0.6.5) Carried with the Duo as it turns, unfolds and stands, so the
+  // light stays on it rather than reaching from where it will be propped.
+  float lie = duoLie();
+  float turn = duoTurn();
+  c = duoPlace(c, 1.0, lie, turn, shut);
+  ns = duoPlace(ns, 0.0, lie, turn, shut);
   vec3 d = c - q;
   float r2 = dot(d, d);
   vec3 dn = d * inversesqrt(r2);
-  float a = ${f(TABLET.screen.w * TABLET.screen.h)};
+  float a = mix(${f(TABLET.screen.w * TABLET.screen.h)}, ${f(TABLET.outer.w * TABLET.outer.h)}, shut);
   return max(dot(ns, -dn), 0.0) * max(dot(N, dn), 0.0) * a / (3.14159 * r2 + a);
 }
 `;

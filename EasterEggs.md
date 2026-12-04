@@ -46,3 +46,14 @@ Spoilers, obviously.
   label reads a gold **11**. Turn it down and it's gone.
 - **The networks are the scene's own:** Wi-Fi joins "Meadow", Bluetooth is
   paired with the "Desk Lamp".
+
+### Wi-Fi and Bluetooth menus (0.6.5, `components/mac/ControlCentre.jsx`)
+
+Click a Wi-Fi or Bluetooth card past its icon and it grows into its menu.
+
+- **Other networks in range:** "Pool House", "Firefly Guest", "Birdsong
+  5G" and, as every block of flats has, "FBI Surveillance Van". Any of
+  them can be joined.
+- **Things on the desk to pair with:** the Desk Lamp, the Tea Mug, the
+  Reading Glasses, and "The Developer's Headphones", which never connect:
+  "In use. Always."

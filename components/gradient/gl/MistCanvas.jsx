@@ -44,7 +44,7 @@ import { DESK_FRAGMENT, DESK_STRIDE, DESK_VERTEX, deskLayout } from './deskShade
 import { LAPTOP_FRAGMENT, LAPTOP_STRIDE, LAPTOP_TEX, LAPTOP_VERTEX, laptopMesh, laptopTexels } from './laptopShader';
 import { LAPTOP } from './laptopShape';
 import { TABLET_FRAGMENT, TABLET_STRIDE, TABLET_TEX, TABLET_VERTEX, tabletMesh, tabletTexels } from './tabletShader';
-import { TABLET } from './tabletShape';
+import { TABLET, duoPose } from './tabletShape';
 import { LAMP_FRAGMENT, LAMP_STRIDE, LAMP_VERTEX, lampMesh } from './lampShader';
 import { LAMP, LAMP_POSE, lampAt, lampClear, lampHitOn, lampSegments, makeFlicker } from './lampShape';
 import { cacheUniforms } from './uniformCache';
@@ -81,7 +81,7 @@ import { publishLampSpot } from '../lampSpot';
 import { getEmbedScreenEl, getScreenPointer, laptopScreenQuad, publishScreenSpot } from '../screenSpot';
 import { createWallpaper } from '../../mac/wallpaperShader';
 import { createGlass } from '../../mac/glassShader';
-import { glassPanes, subscribeGlassKick } from '../../mac/glassStore';
+import { glassPanes, subscribeGlassKick, easeTint } from '../../mac/glassStore';
 import { getLampPose, subscribeLampPose } from '../lampPose';
 import { treeSeed } from '../treeSeed';
 import { grainTile, layGrain } from '../grainLayer';
@@ -5107,6 +5107,7 @@ export default function MistCanvas({ recipe, onFail }) {
           pane.amt += (target - pane.amt) * a;
           if (Math.abs(target - pane.amt) < 0.002) pane.amt = target;
           else moving = true;
+          if (easeTint(pane, dt, instant)) moving = true;
           const amt = pane.amt * screenUi;
           if (amt <= 0.001) continue;
           const css = parseFloat(getComputedStyle(pane.el).borderTopLeftRadius) || 0;
@@ -5121,12 +5122,20 @@ export default function MistCanvas({ recipe, onFail }) {
             shadow: pane.shadow || 0,
             refract: pane.refract ?? 1,
             frost: pane.frost || 0,
+            tint: pane.tintNow || 0,
           });
         }
       }
       screenFading = moving;
       screenGlassDirty = false;
       const sNight = houseNight();
+      // (0.6.5) The OS's colours at the wallpaper's pace (--os-n).
+      const osRoot = getEmbedScreenEl()?.parentElement; // [data-embed-screen], no DOM query
+      const osN = Math.round(sNight * 1000) / 1000;
+      if (osRoot && osRoot.__osN !== osN) {
+        osRoot.__osN = osN;
+        osRoot.style.setProperty('--os-n', osN);
+      }
       screenWp.draw(screenElapsed, sNight, screenGlass.target(sw, sh), sw, sh, screenPtr);
       screenGlass.draw(screenPaneList, sNight, screenDpr, screenOut.fb);
       // Generate mipmaps for alias-free angled sampling & deck reflections.
@@ -5210,6 +5219,13 @@ export default function MistCanvas({ recipe, onFail }) {
       gl.uniform2fv(g.u('uSunDir'), colours.dir);
       gl.uniform3f(g.u('uAt'), ...TABLET.at);
       gl.uniform3fv(g.u('uMetal'), rgb01(TABLET.metal));
+      // (0.6.5) The Duo opens as the laptop's lid would.
+      const lid = ((meadowAt.lid ?? 0) * Math.PI) / 180;
+      gl.uniform2f(g.u('uLid'), Math.cos(lid), Math.sin(lid));
+      const pose = duoPose(meadowAt.lid ?? 0);
+      gl.uniform1f(g.u('uShut'), pose.shut);
+      gl.uniform1f(g.u('uLie'), pose.lie);
+      gl.uniform1f(g.u('uTurn'), pose.turn);
       gl.uniform3fv(g.u('uSun'), rgb01(colours.sun));
       gl.uniform3fv(g.u('uSky'), colours.sky);
       gl.uniform3fv(g.u('uEnvTop'), rgb01(colours.env[0]));

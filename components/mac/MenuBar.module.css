@@ -175,7 +175,8 @@
 .batText {
   fill: #18120a;
   font: 700 9.4px -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Helvetica Neue', system-ui, sans-serif;
-  letter-spacing: -0.2px;
+  /* Trailing letter-spacing pulls a middle-anchored label left: none. */
+  letter-spacing: 0;
 }
 
 .ccIcon {
@@ -203,11 +204,12 @@
 
 /* Real glass under it (WebGL): the CSS frost and shadow step aside. */
 .dropdown[data-glass] {
-  /* Still glass, but smoked (milked by day) enough to read on any wallpaper. */
-  background: color-mix(in srgb, var(--os-glass-strong) 55%, transparent);
+  /* (0.6.5) Clear, as Control Centre's cards (no smoke), its text
+     shadowed to read on any wallpaper. */
+  background: none;
   backdrop-filter: none;
   box-shadow: none;
-  text-shadow: none;
+  text-shadow: var(--os-text-shadow);
 }
 
 .panelRight .divider {
@@ -218,12 +220,14 @@
   display: flex;
   justify-content: space-between;
   margin: 0 0 calc(var(--mm) * 1.2);
-  font-weight: 700;
+  color: var(--os-ink);
+  font-size: 1.08em;
+  font-weight: 800;
 }
 
 .panelLevel {
-  font-weight: 500;
-  color: var(--os-ink-dim);
+  font-weight: 600;
+  color: color-mix(in srgb, var(--os-ink) 82%, transparent);
   font-variant-numeric: tabular-nums;
 }
 
@@ -236,24 +240,31 @@
 .panelDim,
 .panelHead {
   margin: 0 0 calc(var(--mm) * 0.6);
-  color: var(--os-ink-dim);
+  /* (0.6.5) On clear glass the dim ink is lost over the wallpaper: most
+     of the ink, not its dim. */
+  color: color-mix(in srgb, var(--os-ink) 82%, transparent);
 }
 
 .panelHead {
   margin-bottom: calc(var(--mm) * 1.4);
-  font-weight: 600;
+  color: var(--os-ink);
+  font-weight: 700;
 }
 
 .mode {
   display: flex;
   align-items: center;
   gap: calc(var(--mm) * 1.8);
-  width: calc(100% + var(--mm) * 2.4);
-  margin: 0 calc(var(--mm) * -1.2);
-  padding: calc(var(--mm) * 0.9) calc(var(--mm) * 1.2);
+  /* (0.6.5) The icon inset the same all round, the highlight a pill
+     round it, concentric. */
+  width: calc(100% + var(--mm) * 1.8);
+  margin: 0 calc(var(--mm) * -0.9);
+  padding: calc(var(--mm) * 0.9);
   border: 0;
-  border-radius: calc(var(--mm) * 2.6);
+  border-radius: 999px;
   background: none;
+  /* One line box, so the text centres on the icon, not on its leading. */
+  line-height: 1;
   transition: background 0.2s ease;
   color: inherit;
   font: inherit;
@@ -291,12 +302,15 @@
 }
 
 .modeIcon[data-on] {
-  color: #fff;
-  background: #f2a93b;
+  /* (0.6.5) Gold glass (the glass pass tints it), the glyph dark on it. */
+  color: #18120a;
+  background: none;
 }
 
 .modeIcon svg {
-  width: 58%;
+  display: block;
+  width: 72%;
+  height: 72%;
 }
 
 .mode:focus-visible {

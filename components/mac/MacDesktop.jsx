@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useTheme } from '../ThemeProvider';
 import { createWallpaper } from './wallpaperShader';
 import { createGlass } from './glassShader';
-import { glassPanes, kickGlass, setGlassKick } from './glassStore';
+import { glassPanes, kickGlass, setGlassKick, easeTint } from './glassStore';
 import { setEmbedScreenEl, setScreenPointer } from '../gradient/screenSpot';
 import { APPS } from './apps';
 import { blurAll, openApp, useWindows } from './windowStore';
@@ -167,6 +167,7 @@ export default function MacDesktop({ embed = null, paused = false }) {
         pane.amt += (target - pane.amt) * a;
         if (Math.abs(target - pane.amt) < 0.002) pane.amt = target;
         else moving = true;
+        if (easeTint(pane, dt, instant)) moving = true;
         if (pane.amt <= 0 || !pane.el?.isConnected) continue;
         const r = layoutBox(pane.el);
         if (!r || r.width <= 0) continue;
@@ -183,6 +184,7 @@ export default function MacDesktop({ embed = null, paused = false }) {
           shadow: pane.shadow || 0,
           refract: pane.refract ?? 1,
           frost: pane.frost || 0,
+          tint: pane.tintNow || 0,
         });
       }
       return moving;
@@ -206,6 +208,13 @@ export default function MacDesktop({ embed = null, paused = false }) {
       if (calm) ptrTarget[0] = ptrTarget[1] = 0;
       const themeAlpha = instant ? 1 : 1 - Math.exp(-dt * 3.5);
       night += (nightRef.current - night) * themeAlpha;
+      // (0.6.5) The OS's colours at the wallpaper's pace (--os-n).
+      const root = screenRef.current?.parentElement;
+      const n = Math.round(night * 1000) / 1000;
+      if (root && root.__osN !== n) {
+        root.__osN = n;
+        root.style.setProperty('--os-n', n);
+      }
       const ptrAlpha = instant ? 1 : 1 - Math.exp(-dt * 3.2);
       ptr[0] += (ptrTarget[0] - ptr[0]) * ptrAlpha;
       ptr[1] += (ptrTarget[1] - ptr[1]) * ptrAlpha;

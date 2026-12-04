@@ -1,7 +1,10 @@
 /**
  * (0.3.10) The tablet on the desk, where the descent ends on a portrait
  * frame (ROADMAP.md, "Portrait viewports get a tablet"), leaning on a stack
- * of cloth hardbacks. Built in code, as the laptop is, from the same
+ * of cloth hardbacks. (0.6.5) Now an iPhone Duo on its side, in two
+ * halves: the top one folds down over the screen until the laptop's lid
+ * would open, and opens with it (`uShut`, turned about the fold in the
+ * vertex shader); shut, the outer screen on its back shows. Built in code, as the laptop is, from the same
  * rounded slabs (laptopShader.js `slab`), placed once here (nothing on it
  * moves) and drawn under the same camera and against the same depth.
  *
@@ -14,12 +17,17 @@
  * - **The books:** cloth over board, cream page edges, foil on the spines.
  */
 import { appleLogo, METAL_GLSL, LAPTOP_STRIDE, slab } from './laptopShader';
-import { BOOKS, REST_AT, TABLET, TABLET_N, TABLET_SHADE_GLSL, TABLET_U } from './tabletShape';
+import { BOOKS, DUO_POSE_GLSL, REST_AT, TABLET, TABLET_N, TABLET_SHADE_GLSL, TABLET_U } from './tabletShape';
+
+/** The Duo's top half's part (the bottom half is 0, the books 1 …). */
+const UP = BOOKS.length + 1;
 import { LAPTOP_SHADE_GLSL } from './laptopShape';
 import { LAMP_BLOCK_GLSL, LAMP_LIGHT_GLSL } from './lampShape';
 import { CAMERA_GLSL, PROJECT_GLSL } from './deskShader';
 
-const { w: W, d: D, t: T, corner: RC, screen: SCREEN } = TABLET;
+const { w: W, d: D, t: T, corner: RC, screen: SCREEN, outer: OUTER } = TABLET;
+// The fold's corners are square (near enough: a slab needs some round).
+const SQ = 0.0008;
 const f = x => x.toFixed(5);
 const vec3 = v => `vec3(${v.map(f).join(', ')})`;
 const rgb = hex => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255);
@@ -38,12 +46,16 @@ export function tabletMesh() {
       out.push(...v, ...place(v.slice(0, 3), 1), ...place(v.slice(3, 6), 0));
     }
   };
-  // The tablet: its back on the slab's foot (y 0), its screen on top;
-  // turned up about its foot edge to lean back at TABLET.lean.
-  add(slab({ h: T, rt: 0.0009, rb: 0.0009, part: 0, w: W, d: D, rc: RC }), ([x, y, z], p) => {
-    const s = z + (D / 2) * p;
-    return [x, s * TABLET_U[1] + y * TABLET_N[1], s * TABLET_U[2] + y * TABLET_N[2]];
-  });
+  // The Duo's halves: each its back on the slab's foot (y 0), its screen
+  // on top; turned up about the foot edge to lean back at TABLET.lean.
+  // The bottom half's fold edge is its +z, the top one's its −z.
+  const half = (part, rc, from) =>
+    add(slab({ h: T, rt: 0.0009, rb: 0.0009, part, w: W, d: D / 2, rc }), ([x, y, z], p) => {
+      const s = z + from * p;
+      return [x, s * TABLET_U[1] + y * TABLET_N[1], s * TABLET_U[2] + y * TABLET_N[2]];
+    });
+  half(0, [SQ, SQ, RC, RC], D / 4);
+  half(UP, [RC, RC, SQ, SQ], (3 * D) / 4);
   BOOKS.forEach((b, i) => {
     const c = Math.cos(b.yaw);
     const s = Math.sin(b.yaw);
@@ -57,8 +69,8 @@ export function tabletMesh() {
   return { data, count: data.length / TABLET_STRIDE };
 }
 
-/** The back's texture (texels): its plan, ~2 a mm. */
-export const TABLET_TEX = { w: 448, h: Math.round((448 * D) / W) };
+/** The bottom half's back's texture (texels): its plan, ~4 a mm. */
+export const TABLET_TEX = { w: 448, h: Math.round((448 * D) / 2 / W) };
 
 /**
  * The tablet's back, drawn once over its plan (x across, its foot at the
@@ -68,27 +80,30 @@ export const TABLET_TEX = { w: 448, h: Math.round((448 * D) / W) };
 export function tabletTexels() {
   const { w: TW, h: TH } = TABLET_TEX;
   const k = TW / W;
+  const HD = D / 2; // the bottom half
   const layer = draw => {
     const c = typeof OffscreenCanvas === 'function' ? new OffscreenCanvas(TW, TH) : Object.assign(document.createElement('canvas'), { width: TW, height: TH });
     const ctx = c.getContext('2d');
     ctx.fillStyle = '#000';
     ctx.fillRect(0, 0, TW, TH);
     // Metres from the middle: x across, then up the tablet.
-    ctx.setTransform(k, 0, 0, k, (W / 2) * k, (D / 2) * k);
+    ctx.setTransform(k, 0, 0, k, (W / 2) * k, (HD / 2) * k);
     ctx.fillStyle = '#fff';
     draw(ctx);
     return ctx.getImageData(0, 0, TW, TH).data;
   };
-  // Seen from behind, the island is top left: up the tablet, and +x.
-  const ix = W / 2 - 0.0175;
-  const iz = D / 2 - 0.026;
+  // The Duo on its side: the camera bar, upright on the phone, runs up
+  // the half here, in the corner away from the fold (seen from behind,
+  // bottom left: down by the foot, and +x).
+  const ix = W / 2 - 0.015;
+  const iz = -HD / 2 + 0.0265;
   const disc = (ctx, x, z, r) => {
     ctx.beginPath();
     ctx.arc(x, z, r, 0, Math.PI * 2);
     ctx.fill();
   };
   const island = layer(ctx => {
-    const [w, h, r] = [0.0165, 0.034, 0.0075];
+    const [w, h, r] = [0.022, 0.045, 0.011];
     const [x, y] = [ix - w / 2, iz - h / 2];
     ctx.beginPath();
     ctx.moveTo(x + r, y);
@@ -100,15 +115,17 @@ export function tabletTexels() {
     ctx.fill();
   });
   const lenses = layer(ctx => {
-    disc(ctx, ix, iz + 0.008, 0.0046);
-    disc(ctx, ix, iz - 0.0075, 0.0032);
+    disc(ctx, ix, iz + 0.0115, 0.0072);
+    disc(ctx, ix, iz - 0.0115, 0.0072);
   });
-  const flash = layer(ctx => disc(ctx, ix + 0.0045, iz - 0.0005, 0.0012));
+  const flash = layer(ctx => disc(ctx, ix - 0.016, iz + 0.012, 0.0018));
   const logo = layer(ctx => {
-    // About 40 mm tall in the middle, its leaf up the tablet; mirrored
-    // across, since it's read from behind.
-    const s = 0.04 / 104;
-    ctx.scale(-s, -s);
+    // About 20 mm tall in the half's middle, turned with the phone (its
+    // leaf toward the camera's side); mirrored, read from behind.
+    const s = 0.02 / 104;
+    ctx.scale(s, s);
+    ctx.rotate(Math.PI / 2);
+    ctx.scale(-1, 1);
     appleLogo(ctx);
   });
   const out = new Uint8Array(TW * TH * 4);
@@ -133,6 +150,9 @@ layout(location = 4) in vec3 aWorldN;
 
 ${CAMERA_GLSL}
 uniform vec3 uAt;       // the tablet's foot (metres)
+uniform float uShut;    // (0.6.5) 1: the Duo's top half folded down
+uniform float uLie;     // (0.6.5) 1: lying on the desk, 0: propped up
+uniform float uTurn;    // (0.6.5) 1: lying upright as a phone, 0: on its side
 out vec3 vLocal;        // in its part's own frame, before it's placed
 out vec3 vLocalN;
 out vec3 vWorld;
@@ -140,12 +160,38 @@ out vec3 vNorm;
 flat out int vPart;
 
 ${PROJECT_GLSL}
+${DUO_POSE_GLSL}
 void main() {
   vLocal = aPos;
   vLocalN = aNorm;
   vPart = int(aPart + 0.5);
-  vWorld = uAt + aWorld;
-  vNorm = aWorldN;
+  vec3 p = aWorld;
+  vec3 nrm = aWorldN;
+  if (vPart == ${UP}) {
+    // Turned about the fold, a line across the screen's face at half
+    // height, toward the camera and down over the bottom half.
+    const vec3 U = vec3(${TABLET_U.map(f).join(', ')});
+    const vec3 N = vec3(${TABLET_N.map(f).join(', ')});
+    vec3 hinge = U * ${f(D / 2)} + N * ${f(T)};
+    float a = uShut * 3.14159265;
+    float c = cos(a);
+    float s = sin(a);
+    vec3 r = p - hinge;
+    float ru = dot(r, U);
+    float rn = dot(r, N);
+    p = hinge + vec3(r.x, 0.0, 0.0) + U * (ru * c - rn * s) + N * (ru * s + rn * c);
+    float nu = dot(nrm, U);
+    float nn = dot(nrm, N);
+    nrm = vec3(nrm.x, 0.0, 0.0) + U * (nu * c - nn * s) + N * (nu * s + nn * c);
+  }
+  if (vPart == 0 || vPart == ${UP}) {
+    // Its pose (DUO_POSE_GLSL): lying in the desk's middle, turned, then
+    // stood against the books.
+    p = duoPlace(p, 1.0, uLie, uTurn, uShut);
+    nrm = duoPlace(nrm, 0.0, uLie, uTurn, uShut);
+  }
+  vWorld = uAt + p;
+  vNorm = nrm;
   gl_Position = project(vWorld);
 }
 `;
@@ -155,7 +201,7 @@ precision highp float;
 precision highp int;
 
 ${CAMERA_GLSL}
-uniform vec2 uLid;      // unused here; LAPTOP_SHADE_GLSL reads it
+uniform vec2 uLid;      // the laptop's lid; the Duo opens as far (duoShut)
 uniform vec3 uAt;
 uniform vec3 uMetal;
 uniform vec3 uSun;
@@ -167,6 +213,7 @@ uniform vec3 uScreenTop;
 uniform vec3 uScreenFoot;
 uniform float uWake;
 uniform float uNight;
+uniform float uShut;
 uniform sampler2D uBack;
 uniform sampler2D uScreenTex;
 uniform float uScreenReady;
@@ -203,10 +250,15 @@ void main() {
   float low = vWorld.y - uAt.y;
   vec3 col;
   vec3 kd = uMetal; // what the lamp's light shows (0.3.11)
-  if (vPart == 0) {
-    // The tablet: space black aluminium, as the laptop's (0.3.9), off
-    // its face (the face is glass, and most of what's seen of it).
-    if (vLocalN.y <= 0.9) {
+  bool duo = vPart == 0 || vPart == ${UP};
+  if (duo) {
+    // The Duo: Night Sky titanium, lit as the laptop's metal (0.3.9), off
+    // its faces (they're glass, and most of what's seen of it).
+    // Where the face is on the whole open screen: across, and up from the
+    // fold; the halves' rounded edges at the fold read as the screen.
+    vec2 s = vec2(vLocal.x, vLocal.z + (vPart == 0 ? ${f(-D / 4)} : ${f(D / 4)}));
+    bool face = vLocalN.y > 0.9 || (vLocalN.y > 0.0 && abs(s.y) < 0.0012);
+    if (!face) {
       float edge = smoothstep(0.98, 0.9, abs(vLocalN.y)) * smoothstep(0.05, 0.25, abs(vLocalN.y));
       vec2 mp = abs(vLocalN.y) > 0.5 ? vLocal.xz : vec2(vLocal.x + vLocal.z, vLocal.y);
       float mot = noise2(mp * 60.0) * 0.6 + noise2(mp * 260.0) * 0.4;
@@ -222,10 +274,28 @@ void main() {
       col += edge * (uEnvLow * 0.3 + uSun * 0.12) * lightLvl * 0.5;
       if (abs(vLocalN.y) < 0.3) col += uMetal * 0.35 * lightLvl * mix(vec3(1.0), uEnvLow, 0.3);
     }
-    vec2 uv = vec2(vLocal.x / ${f(W)} + 0.5, vLocal.z / ${f(D)} + 0.5);
-    if (vLocalN.y < -0.9) {
-      // The back: the logo, polished; the camera island, its lenses dark
-      // glass; a shade where it rests on the books.
+    vec2 uv = vec2(vLocal.x / ${f(W)} + 0.5, vLocal.z / ${f(D / 2)} + 0.5);
+    if (vLocalN.y < -0.9 && vPart == ${UP}) {
+      // The top half's back: the outer screen, black glass; upright when folded down, so its up
+      // is toward the fold (−z), sampling the inner screen's middle band.
+      vec2 o = vec2(vLocal.x, -vLocal.z);
+      float oDist = laptopBox(o, vec2(${f(OUTER.w / 2)}, ${f(OUTER.h / 2)}), ${f(OUTER.r)});
+      float oIn = 1.0 - smoothstep(-0.0003, 0.0003, oDist);
+      vec2 ouv = clamp(vec2(0.5 + o.x / ${f(OUTER.w)}, 0.5 + (o.y / ${f(OUTER.h)}) * ${f((SCREEN.w / SCREEN.h) / (OUTER.w / OUTER.h))}), vec2(0.001), vec2(0.999));
+      vec3 panel = uScreenReady > 0.5 ? texture(uScreenTex, ouv).rgb : vec3(0.0);
+      panel *= mix(0.86, 1.0, smoothstep(0.0, 0.0022, -oDist));
+      panel *= mix(0.78, 1.0, smoothstep(0.12, 0.65, max(dot(N, V), 0.0)));
+      // Its Dynamic Island, at the phone's top: here, the side away from
+      // the camera bar.
+      float isl = 1.0 - smoothstep(-0.0002, 0.0002, laptopBox(o - vec2(${f(-(OUTER.w / 2 - 0.0062))}, 0.0), vec2(0.0018, 0.0058), 0.0018));
+      // Lit as the inner screen is (uWake): the screen's picture isn't
+      // drawn while the laptop's lid would be shut (drawDeviceScreen).
+      float on = uWake * oIn * (1.0 - isl);
+      float rim = smoothstep(-0.0006, -0.0002, laptopBox(vLocal.xz, vec2(${f(W / 2)}, ${f(D / 4)}), 0.004));
+      col = mix(vec3(0.008) + panel * on + shine(N, V, L, 0.045, 0.038) * mix(1.0, 0.72, on), uMetal * lit * 0.6, rim);
+    } else if (vLocalN.y < -0.9) {
+      // The bottom half's back: the logo, polished; the camera bar, its
+      // lenses dark glass; a shade where it rests on the books.
       vec4 t = texture(uBack, uv);
       gSat = 0.15;
       col = mix(col, uMetal * 0.9 * lit + shine(N, V, L, 0.08, 0.45) * 1.15, t.a);
@@ -233,11 +303,11 @@ void main() {
       gSat = 1.0;
       col = mix(col, vec3(0.01) + shine(N, V, L, 0.04, 0.06), t.g);
       col = mix(col, vec3(0.55, 0.5, 0.4) * lit * 0.4, t.b);
-      col *= 1.0 - 0.45 * exp(-abs(vLocal.z - ${f(REST_AT - D / 2)}) / 0.012);
-    } else if (vLocalN.y > 0.9) {
+      col *= 1.0 - 0.45 * exp(-abs(vLocal.z - ${f(REST_AT - D / 4)}) / 0.012);
+    } else if (face) {
       // The face: black glass to the edge, the screen under it with a
-      // black border round it, and the front camera in the border's side.
-      vec2 s = vLocal.xz;
+      // thin black border round it (its camera is under the screen), and
+      // the fold across the middle, a soft crease.
       float sDist = laptopBox(s, vec2(${f(SCREEN.w / 2)}, ${f(SCREEN.h / 2)}), ${f(SCREEN.r)});
       float in_ = 1.0 - smoothstep(-0.0003, 0.0003, sDist);
       vec2 suv = clamp(vec2(0.5 + s.x / ${f(SCREEN.w)}, 0.5 + s.y / ${f(SCREEN.h)}), vec2(0.001), vec2(0.999));
@@ -247,14 +317,12 @@ void main() {
       panel *= mix(0.86, 1.0, smoothstep(0.0, 0.0022, -sDist));
       panel *= mix(0.78, 1.0, smoothstep(0.12, 0.65, max(dot(N, V), 0.0)));
       panel *= mix(0.93, 0.98, uNight);
-      vec2 cm = s - vec2(${f(-(W / 2 - (W - SCREEN.w) / 4))}, 0.0);
-      float lens = 1.0 - smoothstep(0.0007, 0.0009, length(cm));
-      float glint = (1.0 - smoothstep(0.0, 0.0003, length(cm - vec2(0.0002, 0.0002)))) * lens;
-      // Where the glass meets the aluminium, a hairline.
+      float crease = exp(-abs(s.y) / 0.0014);
+      panel *= 1.0 - 0.035 * crease;
+      // Where the glass meets the titanium, a hairline (not at the fold).
       float rim = smoothstep(-0.0006, -0.0002, laptopBox(s, vec2(${f(W / 2)}, ${f(D / 2)}), ${f(RC)}));
       vec3 glass = vec3(0.008) + panel * uWake * in_;
-      glass = mix(glass, vec3(0.02), lens) + vec3(0.12, 0.2, 0.35) * glint;
-      vec3 glassRefl = shine(N, V, L, 0.045, 0.038);
+      vec3 glassRefl = shine(N, V, L, 0.045, 0.038) * (1.0 + 0.25 * crease);
       col = mix(glass + glassRefl * mix(1.0, 0.72, in_ * uWake), uMetal * lit * 0.6, rim);
     }
     // Its foot, in against the desk.
@@ -304,8 +372,8 @@ void main() {
   vec3 ll = lampLight(vWorld, N);
   if (ll.r > 0.0) {
     vec3 Lb = lampFrom(vWorld);
-    float occ = vPart == 0 ? lampBlockBooks(vWorld) : tabletAlong(vWorld - uAt, Lb, lampFar(vWorld));
-    col += ll * (1.0 - occ) * (kd * 0.9 + ggx(max(dot(N, normalize(Lb + V)), 0.0), vPart == 0 ? 0.25 : 0.6) * 0.05);
+    float occ = duo ? lampBlockBooks(vWorld) : tabletAlong(vWorld - uAt, Lb, lampFar(vWorld));
+    col += ll * (1.0 - occ) * (kd * 0.9 + ggx(max(dot(N, normalize(Lb + V)), 0.0), duo ? 0.25 : 0.6) * 0.05);
   }
   if (uGrainA > 0.0) {
     ivec2 g = ivec2(mod(floor(vec2(gl_FragCoord.x, uResY - gl_FragCoord.y) * uCssPerPx), 256.0));

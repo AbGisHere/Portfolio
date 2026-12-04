@@ -56,6 +56,25 @@ export function glassOn(id, on) {
   }
 }
 
+/** (0.6.5) A pane's gold tint (0 clear … 1 gold glass), eased in the frame loop. */
+export function glassTint(id, tint) {
+  const p = panes.get(id);
+  if (p && p.tint !== tint) {
+    p.tint = tint;
+    kickGlass();
+  }
+}
+/** Eases a pane's shown tint toward its own; true while it's still moving. */
+export function easeTint(pane, dt, instant) {
+  const want = pane.tint || 0;
+  const now = pane.tintNow ?? want;
+  pane.tintNow = instant ? want : now + (want - now) * (1 - Math.exp(-dt * 14));
+  if (Math.abs(want - pane.tintNow) < 0.003) {
+    pane.tintNow = want;
+    return false;
+  }
+  return true;
+}
 export function glassRemove(id) {
   panes.delete(id);
   ordered = null;
@@ -82,5 +101,9 @@ export function useGlass(opts, on = true) {
   useEffect(() => {
     glassOn(id, on);
   }, [id, on]);
+  const tint = opts.tint || 0;
+  useEffect(() => {
+    glassTint(id, tint);
+  }, [id, tint]);
   return ref;
 }
