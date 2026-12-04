@@ -6,6 +6,36 @@ in `CLAUDE.md` and `docs/parts/`. Measurements are production builds on an Apple
 Chromium unless noted. "GPU ms" is `?bench` (median of interleaved runs,
 budget 8.33 ms at 120 Hz); "idle" is main-thread ms per second at rest.
 
+## 0.6.10 — 2026-12-04
+
+Wave 4 of the optimisation, its second part. `qa` not run, on the owner's
+call (unit 88/88).
+
+- **The lavender's flowers as instances.** Its 5,880 whorls (meshKit.js
+  `ball`s, a fifth of the house's triangles) are now instances of one
+  rigid template (`leafInstances.js` `WHORL`, `rigidTemplate`: 22
+  vertices, 20 triangles), drawn through the leaves' path (`LEAF_GLSL`,
+  told apart by `aLeafV.x` 9). The house's mesh goes from 634,764 to
+  517,164 triangles and its prebuilt download from 7.58 to 6.49 MB gz.
+  `housePvs.js` is regenerated and the lightmap's hash rebaked (the same
+  bytes). The leaf test now covers a lavender too (within 1e-5).
+  House parity against 0.6.9: 79/104 exact; in the 25 outdoor views up to
+  167 pixels of the lavender differ (max 73/255, mean under 5e-4): its
+  whorls are smaller than a pixel there, so float rounding (the GPU's sum
+  against the CPU's) moves which pixels they cover. Side by side the crops
+  look the same. 0.4.48's leaves took the same trade-off.
+- **The mesh kit works each vertex out once** (`once`, and the lathe's
+  rows up front), not once for every quad round it, and pushes triangles
+  without a 27-number spread. The output is byte for byte the same (house,
+  lamp and desk things hashed). A lamp drag's rebuild goes from 9.7 to
+  4.0 ms, the house's layout from 999 to 582 ms (M4, Node).
+- **Not done, and why:**
+  - Hidden furniture faces: only 8,972 flat down-facing triangles in the
+    house (1.7%), most of them undersides that can be seen.
+  - The lamp's drag on the GPU: its tubes stretch with the pose, so it
+    needs stretchable templates in the lamp's shader; the faster rebuild
+    takes most of the cost away instead.
+
 ## 0.6.9 — 2026-12-04
 
 Wave 4 of the optimisation, its first part: the opening's GL chunk. `qa`

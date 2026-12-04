@@ -18,6 +18,8 @@
  * before, to float rounding.
  */
 
+import { ball } from './meshKit';
+
 /** Template vertex: u, v, h (½ the outline at u), then its grid
  * neighbours' along u (uA, uB, hA, hB) and across (vC, vD): meshKit.js
  * `grid` takes the normal from them. */
@@ -44,6 +46,7 @@ export const LEAF_SHAPES = {
  * { data: Float32Array (LEAF_TEMPLATE_STRIDE a vertex), indices }.
  */
 export function leafTemplate(name, nu, nv) {
+  if (name === 'whorl') return rigidTemplate(out => ball(out, [0, 0, 0], 1, 0, nu, nv));
   const shape = LEAF_SHAPES[name];
   const h = i => 0.5 * shape(i / nu);
   const verts = [];
@@ -68,11 +71,55 @@ export function leafTemplate(name, nu, nv) {
 }
 
 /**
+ * (0.6.10) A rigid template: meshKit.js triangles made at the origin with
+ * radius 1 (x, y, z, normal, part, s, t a vertex), held in the instance's
+ * frame (dir = +y, side = +x, face = +z): aLeafAt its point (along dir,
+ * side, face), aLeafU.xyz its normal, aLeafV (9, 0) the mark LEAF_GLSL
+ * tells it by.
+ */
+function rigidTemplate(make) {
+  const raw = [];
+  make(raw);
+  // (A pole at sin(π), ~1e-16 off the axis, is a point: as it is once moved
+  // to a real centre, where meshKit.js leaves its triangles out.)
+  const near = (a, b) => Math.hypot(raw[a] - raw[b], raw[a + 1] - raw[b + 1], raw[a + 2] - raw[b + 2]) < 1e-9;
+  const tris = [];
+  for (let t = 0; t < raw.length; t += 27) {
+    if (near(t, t + 9) || near(t + 9, t + 18) || near(t, t + 18)) continue;
+    for (let k = 0; k < 27; k++) tris.push(raw[t + k]);
+  }
+  // Indexed: each corner shared by the triangles round it (its point and
+  // normal the same), so the vertex shader runs once for it.
+  const verts = [];
+  const seen = new Map();
+  const indices = [];
+  for (let i = 0; i < tris.length / 9; i++) {
+    const v = tris.slice(i * 9, i * 9 + 6);
+    const key = v.join(',');
+    let k = seen.get(key);
+    if (k === undefined) {
+      k = verts.length;
+      seen.set(key, k);
+      verts.push([v[1], v[0], v[2], v[4], v[3], v[5], 0, 9, 0]);
+    }
+    indices.push(k);
+  }
+  const data = new Float32Array(verts.length * LEAF_TEMPLATE_STRIDE);
+  verts.forEach((v, i) => data.set(v, i * LEAF_TEMPLATE_STRIDE));
+  return { data, indices: Uint16Array.from(indices) };
+}
+
+/**
  * The templates every leaf uses: [name, nu, nv] each, in a fixed order
  * (a leaf names its template by index). plantMesh.js `leaf` cuts a small
  * leaf (under 8 cm) 3 × 2, others 6 × 4.
  */
-export const LEAF_TEMPLATES = ['lance', 'fiddle', 'oval'].flatMap(name => [[name, 6, 4], [name, 3, 2]]);
+export const LEAF_TEMPLATES = [...['lance', 'fiddle', 'oval'].flatMap(name => [[name, 6, 4], [name, 3, 2]]), ['whorl', 5, 3]];
+/** (0.6.10) The lavender's flower whorls (plantMesh.js `lavender`): a
+ * rigid template, meshKit.js `ball` of radius 1, 5 round and 3 from pole
+ * to pole; an instance is its centre (`p`), the frame (dir up, side +x)
+ * and its radius (`len`). */
+export const WHORL = LEAF_TEMPLATES.length - 1;
 export const templateOf = (name, small) => LEAF_TEMPLATES.findIndex(([n, nu]) => n === name && nu === (small ? 3 : 6));
 
 /** Leaves per culling run (by template, in the order they were made). */
@@ -136,7 +183,10 @@ layout(location = 12) in vec4 aLeafU;      // uA, uB, hA, hB
 layout(location = 13) in vec2 aLeafV;      // vC, vD
 uniform float uLeaf;
 vec3 leafFace() { return normalize(cross(aLeafSide, aLeafDir)); }
+// (0.6.10) A rigid template (leafInstances.js rigidTemplate): scaled by len.
+bool leafRigid() { return aLeafV.x > 4.0; }
 vec3 leafPos(vec3 face) {
+  if (leafRigid()) return aLeafP + aLeafDir * (aLeafShape.x * aLeafAt.x) + aLeafSide * (aLeafShape.x * aLeafAt.y) + face * (aLeafShape.x * aLeafAt.z);
   float u = aLeafAt.x, v = aLeafAt.y;
   float len = aLeafShape.x, half_ = aLeafShape.y * aLeafAt.z;
   vec3 q = aLeafP + aLeafDir * (len * u);
@@ -144,6 +194,7 @@ vec3 leafPos(vec3 face) {
   return q + face * (aLeafShape.z * half_ * v * v - aLeafShape.w * len * u * u);
 }
 vec3 leafNorm(vec3 face) {
+  if (leafRigid()) return normalize(mat3(aLeafDir, aLeafSide, face) * aLeafU.xyz);
   float u = aLeafAt.x, v = aLeafAt.y, h = aLeafAt.z;
   float len = aLeafShape.x, wid = aLeafShape.y, cup = aLeafShape.z, droop = aLeafShape.w;
   // Its neighbours' differences, in its own frame (dir, side, face).

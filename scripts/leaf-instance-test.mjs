@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { LEAF_INSTANCE_STRIDE, LEAF_TEMPLATES, leafSink, leafTemplate } from '../components/gradient/gl/leafInstances.js';
-import { collectLeaves, fig, olive } from '../components/gradient/gl/plantMesh.js';
+import { collectLeaves, fig, lavender, olive } from '../components/gradient/gl/plantMesh.js';
 
 const crs = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 const unit = a => { const l = Math.hypot(...a); return a.map(x => x / l); };
@@ -11,6 +11,13 @@ const unit = a => { const l = Math.hypot(...a); return a.map(x => x / l); };
 // One template vertex `d` of an instance `I`, as LEAF_GLSL computes it.
 function vertex(I, d) {
   const p = I.slice(0, 3), dir = I.slice(3, 6), side = I.slice(6, 9);
+  // (0.6.10) A rigid template: scaled by len in (dir, side, face).
+  if (d[7] > 4) {
+    const face = unit(crs(side, dir));
+    const W = l => [0, 1, 2].map(c => dir[c] * l[0] + side[c] * l[1] + face[c] * l[2]);
+    const o = W([d[0], d[1], d[2]]);
+    return [...p.map((x, c) => x + I[9] * o[c]), ...unit(W([d[3], d[4], d[5]])), I[13], null, null];
+  }
   const [len, wid, cup, droop] = I.slice(9, 13);
   const [u, v, h, uA, uB, hA, hB, vC, vD] = d;
   const face = unit(crs(side, dir));
@@ -32,6 +39,7 @@ test('leaf instances rebuild the meshed leaves', () => {
     const out = [];
     olive(out, [0, 0, 0], 2.6, 7);
     fig(out, [1, 0, 0], 1.75, 5);
+    lavender(out, [2.3, 0.1, -0.4], 0.28, 31);
     collectLeaves(null);
     return out;
   };
@@ -59,7 +67,8 @@ test('leaf instances rebuild the meshed leaves', () => {
   for (let o = 0; o < meshed.length; o += 9) {
     if (r < rest.length && rest.slice(r, r + 9).every((x, k) => x === meshed[o + k])) { r += 9; continue; }
     const v = leafVerts[l++];
-    for (let k = 0; k < 9; k++) worst = Math.max(worst, Math.abs(v[k] - meshed[o + k]));
+    // (A whorl's s and t aren't read: the lavender's flowers shade by place.)
+    for (let k = 0; k < 9; k++) if (v[k] !== null) worst = Math.max(worst, Math.abs(v[k] - meshed[o + k]));
   }
   assert.equal(l, leafVerts.length);
   // (The instances are float32, as the mesh was.)

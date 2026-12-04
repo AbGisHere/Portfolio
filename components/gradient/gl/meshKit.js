@@ -19,14 +19,26 @@ export const unit = v => {
 };
 export const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 
-/** Two unit vectors square to `a` and to each other. */
 /** (0.6.8) Two triangles of a quad, a–b–c and a–c–d (`flip`: a–b–c and
  * a–d–b, `soft`'s inside), leaving out any with two corners at one point
  * (a lathe's or a surface's pole): it draws nothing. */
 const samePos = (p, q) => p[0] === q[0] && p[1] === q[1] && p[2] === q[2];
 const tri = (out, a, b, c) => {
   if (samePos(a, b) || samePos(b, c) || samePos(a, c)) return;
-  out.push(...a, ...b, ...c);
+  // (0.6.10) Pushed one by one: a spread of 27 numbers was the build's cost.
+  for (let i = 0; i < a.length; i++) out.push(a[i]);
+  for (let i = 0; i < b.length; i++) out.push(b[i]);
+  for (let i = 0; i < c.length; i++) out.push(c[i]);
+};
+/** (0.6.10) `vert(i, j)` worked out once per (i, j), `cols` j's a row. */
+const once = (vert, cols) => {
+  const seen = new Map();
+  return (i, j) => {
+    const key = i * cols + j;
+    let v = seen.get(key);
+    if (v === undefined) seen.set(key, (v = vert(i, j)));
+    return v;
+  };
 };
 function quad(out, a, b, c, d, flip = false) {
   if (flip) {
@@ -38,6 +50,7 @@ function quad(out, a, b, c, d, flip = false) {
   }
 }
 
+/** Two unit vectors square to `a` and to each other. */
 export function basis(a) {
   const t = Math.abs(a[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0];
   const e1 = unit(cross(a, t));
@@ -67,14 +80,10 @@ export function lathe(out, o, a, prof, part, seg = 28) {
     const nor = add(scale(e, n[i][0]), a, n[i][1]);
     return [...pos, ...nor, part, y, k / seg];
   };
+  // (0.6.10) Each vertex worked out once, not once per quad round it.
+  const V = prof.map((_, i) => Array.from({ length: seg + 1 }, (__, k) => vert(i, k)));
   for (let i = 0; i + 1 < prof.length; i++) {
-    for (let k = 0; k < seg; k++) {
-      const v00 = vert(i, k);
-      const v01 = vert(i, k + 1);
-      const v10 = vert(i + 1, k);
-      const v11 = vert(i + 1, k + 1);
-      quad(out, v00, v10, v11, v01);
-    }
+    for (let k = 0; k < seg; k++) quad(out, V[i][k], V[i + 1][k], V[i + 1][k + 1], V[i][k + 1]);
   }
 }
 
@@ -114,12 +123,13 @@ export function sweep(out, path, r, part, { closed = false, seg = 10 } = {}) {
     return [...add(path[i % n], e, r), ...e, part, along[i % n], k / seg];
   };
   const last = closed ? n : n - 1;
+  const V = once(vert, seg + 1);
   for (let i = 0; i < last; i++) {
     for (let k = 0; k < seg; k++) {
-      const v00 = vert(i, k);
-      const v01 = vert(i, k + 1);
-      const v10 = vert(i + 1, k);
-      const v11 = vert(i + 1, k + 1);
+      const v00 = V(i, k);
+      const v01 = V(i, k + 1);
+      const v10 = V(i + 1, k);
+      const v11 = V(i + 1, k + 1);
       quad(out, v00, v10, v11, v01);
     }
   }
@@ -159,12 +169,13 @@ export function grid(out, nu, nv, f, up = [0, 1, 0]) {
     const q = P(i, j);
     return [...q.p, ...N, q.part, q.s, q.t];
   };
+  const V = once((j, i) => vert(i, j), nu + 1);
   for (let j = 0; j < nv; j++) {
     for (let i = 0; i < nu; i++) {
-      const v00 = vert(i, j);
-      const v10 = vert(i + 1, j);
-      const v01 = vert(i, j + 1);
-      const v11 = vert(i + 1, j + 1);
+      const v00 = V(j, i);
+      const v10 = V(j, i + 1);
+      const v01 = V(j + 1, i);
+      const v11 = V(j + 1, i + 1);
       quad(out, v00, v10, v11, v01);
     }
   }
@@ -239,12 +250,13 @@ export function soft(out, c, half, part, { e1 = 0.3, e2 = 0.2, pinch = 0, ax = [
     if ((dot(N, add(q, c, -1)) < 0) !== inside) N = scale(N, -1);
     return [...q, ...N, part, i / nu, j / nv];
   };
+  const V = once((j, i) => vert(i, j), nu + 1);
   for (let j = 0; j < nv; j++) {
     for (let i = 0; i < nu; i++) {
-      const a = vert(i, j);
-      const b = vert(i + 1, j);
-      const d = vert(i, j + 1);
-      const e = vert(i + 1, j + 1);
+      const a = V(j, i);
+      const b = V(j, i + 1);
+      const d = V(j + 1, i);
+      const e = V(j + 1, i + 1);
       if (inside) quad(out, a, e, b, d, true);
       else quad(out, a, b, e, d);
     }

@@ -765,6 +765,12 @@ lightmap's hash rebaked; the glass's horizon band guarded.
 own chunk (`deskSubsystem.js`, `D`, loaded after the intro): the
 opening's renderer chunk 113.8 → 89.8 KB gz.
 
+**0.6.10** (2026-12-04) draws the lavender's 5,880 whorls as instances of
+a rigid template (`leafInstances.js` `WHORL`): house 634,764 → 517,164
+triangles, prebuilt 7.58 → 6.49 MB gz; parity 79/104 exact, the rest
+subpixel lavender. `meshKit.js` works each vertex out once (byte-identical):
+lamp drag rebuild 9.7 → 4.0 ms.
+
 **0.5.45** (2026-11-27) eliminates the 0.5.37–0.5.39 scroll FPS regression
 (`MistCanvas.jsx`, `peaksShader.js`, `SmoothScroll.jsx`,
 `docs/parts/atmosphere.md`):
