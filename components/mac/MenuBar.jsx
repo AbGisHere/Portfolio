@@ -7,6 +7,7 @@ import { useGlass } from './glassStore';
 import { setOsReduceMotion } from './motionStore';
 import DynamicIsland from './DynamicIsland';
 import Notifications from './Notifications';
+import ControlCentre from './ControlCentre';
 import styles from './MenuBar.module.css';
 
 /**
@@ -239,6 +240,15 @@ export default function MenuBar({ embedded = false, onLaunch }) {
   }, [saver]);
   const [open, setOpen] = useState(null);
   const barRef = useRef(null);
+  // (0.6.4) Control Centre's Display: dims the whole screen (a veil drawn by
+  // MacDesktop.module.css from --os-dim on the screen).
+  const [brightness, setBrightness] = useState(1);
+  useEffect(() => {
+    const screen = barRef.current?.closest('[data-screen]');
+    if (!screen) return undefined;
+    screen.style.setProperty('--os-dim', String((1 - brightness) * 0.85));
+    return () => screen.style.removeProperty('--os-dim');
+  }, [brightness]);
 
   const app = focus;
   const menus = ['@app', ...(app ? APPS[app].menus : DESKTOP_MENUS)];
@@ -324,7 +334,7 @@ export default function MenuBar({ embedded = false, onLaunch }) {
               tapBattery();
               setOpen(open === '@battery' ? null : '@battery');
             }}
-            onPointerEnter={() => open && open !== '@notes' && setOpen('@battery')}
+            onPointerEnter={() => open && open !== '@notes' && open !== '@cc' && setOpen('@battery')}
           >
             <Battery bat={bat} saver={saver} over={over} />
           </GlassButton>
@@ -365,6 +375,7 @@ export default function MenuBar({ embedded = false, onLaunch }) {
           active={open === '@cc'}
           className={`${styles.title} ${styles.statusIcon}`}
           aria-label="Control Centre"
+          aria-haspopup="dialog"
           aria-expanded={open === '@cc'}
           onClick={() => setOpen(open === '@cc' ? null : '@cc')}
         >
@@ -388,6 +399,7 @@ export default function MenuBar({ embedded = false, onLaunch }) {
           </time>
         </GlassButton>
       </div>
+      {open === '@cc' && <ControlCentre saver={saver} setSaver={setSaver} brightness={brightness} setBrightness={setBrightness} />}
       {open === '@notes' && (
         <Notifications
           onClose={() => setOpen(null)}

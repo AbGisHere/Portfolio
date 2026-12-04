@@ -1,0 +1,48 @@
+# Easter eggs
+
+The device screen's OS (`0.6.x`) hides its jokes in plain sight: every
+control works as you'd expect, and something more sits behind it. Each one
+is added here once it's built, with the release it shipped in and where it
+lives in the code.
+
+Spoilers, obviously.
+
+## Menu bar
+
+### Battery (0.6.3, `components/mac/MenuBar.jsx`)
+
+- **The visitor's own battery.** The level is theirs, read through the
+  browser's Battery Status API (Chrome-family browsers; elsewhere it shows
+  full).
+- **Overclock.** Seven quick clicks on the battery take it to **101%**,
+  gold and gently pulsing; the menu adds "Overclocked. Please don't tell
+  Apple." (or the host it runs on, e.g. "…don't tell Vercel."). Seven more
+  put it back.
+- **Remarks**, a status line under Power Source, at certain levels:
+
+  | Level | Remark |
+  |---|---|
+  | 42% | Don't panic. |
+  | 1% | One percent. Living dangerously. |
+  | 5% or below | Running on fumes and good intentions. |
+  | 100%, charging | Fully charged. Unlike the developer. |
+  | 100% | Full. For now. |
+  | Charging | Charging. |
+
+- **Power Source** names where the site is really running, worked out in
+  `next.config.mjs` at build: the host (Vercel, Netlify, Cloudflare Pages,
+  Render, Railway, Fly.io, AWS Amplify, GitHub Actions), else the machine
+  itself ("MacBook Pro" when built on one).
+- **Reduce Motion** is the energy mode in place of Low Power, and it really
+  stills the OS (`components/mac/motionStore.js`): the wallpaper eases to a
+  stop, the dock stops magnifying, slides and bounces become fades. The
+  battery turns yellow while it's on, as in Low Power Mode.
+
+## Control Centre
+
+### Sound (0.6.4, `components/mac/ControlCentre.jsx`)
+
+- **Up to eleven.** Push the Sound slider against its end twice and its
+  label reads a gold **11**. Turn it down and it's gone.
+- **The networks are the scene's own:** Wi-Fi joins "Meadow", Bluetooth is
+  paired with the "Desk Lamp".

@@ -6,6 +6,30 @@ in `CLAUDE.md` and `docs/parts/`. Measurements are production builds on an Apple
 Chromium unless noted. "GPU ms" is `?bench` (median of interleaved runs,
 budget 8.33 ms at 120 Hz); "idle" is main-thread ms per second at rest.
 
+## 0.6.4 — 2026-12-04
+
+- **Control Centre** opens from its icon in the menu bar
+  (`components/mac/ControlCentre.jsx`). Laid out like Notification
+  Centre, with no panel or backdrop: each module is its own card of clear
+  WebGL glass (no frost; CSS frost over a window), on a four-column grid
+  62 mm wide whose rows are as tall as a column is wide, so every gap is
+  1.6 mm and the round buttons fill their cells. One curve for all: half a
+  row.
+  - Wi-Fi ("Meadow") and Bluetooth ("Desk Lamp") as separate cards, and
+    Focus; each icon on its own small glass disc, gold-tinted when on.
+  - Reduce Motion (the same setting as the battery menu's) and Dark Mode
+    (the site's real day/night switch) as round glass buttons.
+  - Now Playing, two rows tall: art, track, progress, controls (music
+    comes later).
+  - Display and Sound: the whole card is the slider, a wash of light with
+    a bright edge at the level. Display really dims the screen (a veil,
+    `--os-dim`, to 85%).
+- **Easter egg:** push Sound against its end twice and it reads a gold
+  "11" (`EasterEggs.md`, now in the repo).
+- The battery no longer takes over on hover while Control Centre is open.
+- `qa` and `devices` not run for this push, on the owner's call; a
+  production build and `/mac` checked by hand (night, no errors).
+
 ## 0.6.3 — 2026-12-04
 
 - **Fixed:** the closed laptop on the desk (the top view) drew as a black

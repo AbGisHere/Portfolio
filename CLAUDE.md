@@ -727,6 +727,11 @@ integer texture, failing the draw: `bindScreenUnit`), adds the battery
 Motion that stills the OS: `mac/motionStore.js`, easter eggs) and a
 Control Centre icon.
 
+**0.6.4** (2026-12-04) adds Control Centre (`mac/ControlCentre.jsx`):
+separate clear-glass cards, no backdrop (Wi-Fi, Bluetooth, Focus, Reduce
+Motion, Dark Mode, Now Playing, Display dimming the screen, Sound to 11).
+Every easter egg is logged in `EasterEggs.md`.
+
 **0.5.45** (2026-11-27) eliminates the 0.5.37–0.5.39 scroll FPS regression
 (`MistCanvas.jsx`, `peaksShader.js`, `SmoothScroll.jsx`,
 `docs/parts/atmosphere.md`):

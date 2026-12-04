@@ -96,3 +96,16 @@
   animation-iteration-count: 1 !important;
   transition-property: opacity, color, background-color, border-color, fill, stroke, box-shadow, filter !important;
 }
+
+/* (0.6.4) Control Centre's Display: a veil over everything, --os-dim set
+   by MenuBar from the brightness. Click-through. */
+.screen::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 2147483000;
+  background: #000;
+  opacity: var(--os-dim, 0);
+  pointer-events: none;
+  transition: opacity 0.12s linear;
+}

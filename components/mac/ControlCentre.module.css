@@ -1,0 +1,425 @@
+/*
+ * Control Centre, in the laptop's millimetres, laid out as Notification
+ * Centre but with no backdrop: each module its own card of
+ * real WebGL glass (glassStore), so the elements here are clear, only their
+ * text and glyphs. A four-column grid as macOS lays it, 62 mm wide (narrower
+ * than Notification Centre, as on macOS); one curve for everything.
+ */
+.panel {
+  position: absolute;
+  top: var(--bar);
+  right: 0;
+  width: calc(var(--mm) * 62);
+  padding: calc(var(--mm) * 1.6) calc(var(--mm) * 1.6) calc(var(--mm) * 6) calc(var(--mm) * 2);
+  color: var(--os-ink);
+  pointer-events: auto;
+  isolation: isolate;
+  animation: fade 0.25s ease;
+}
+
+/*
+ * Wi-Fi and Bluetooth side by side; Focus with Reduce Motion and Day/Night
+ * (round); then Display and Sound, and the player, full width.
+ */
+.grid {
+  /* One column's width (the panel's 58.4 mm inside, less three gaps, over
+     four), used as the row height too: the round buttons fill their cells
+     exactly, so every gap, across and down, is the same 1.6 mm. */
+  --gap: calc(var(--mm) * 1.6);
+  --cell: calc((var(--mm) * 58.4 - var(--gap) * 3) / 4);
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  grid-auto-rows: auto;
+  gap: var(--gap);
+}
+
+/* Clear: the glass under it is WebGL. */
+.module {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  /* One curve for everything: half a row, so the row-high cards are pills
+     matching the round buttons; the taller player keeps the same curve. */
+  border-radius: calc(var(--cell) / 2);
+  text-shadow: var(--os-text-shadow);
+}
+
+.module[data-wide] {
+  grid-column: 1 / -1;
+}
+
+/* A window under the glass: CSS frosting, which can see it. */
+.module[data-over],
+.round[data-over] {
+  text-shadow: none;
+  background: var(--os-glass-strong);
+  backdrop-filter: blur(24px) saturate(1.7);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 20%),
+    inset 0 0 0 1px var(--os-line);
+}
+
+.half {
+  grid-column: span 2;
+  padding: 0 calc(var(--mm) * 2.6);
+}
+
+/* The disc on the left, inset from the card's edge by as much as from its
+   top and bottom, so it sits concentric in the card's corner. */
+.half {
+  justify-content: flex-start;
+  padding: 0 calc((var(--cell) - var(--mm) * 8.6) / 2);
+}
+
+.half {
+  height: var(--cell);
+}
+
+.round {
+  width: var(--cell);
+  height: var(--cell);
+}
+
+/* Round glass buttons, icon only: clear glass when off, gold when on. */
+.round {
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: var(--os-ink);
+  cursor: default;
+  transition:
+    background 0.3s ease,
+    color 0.3s ease,
+    transform 0.25s cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+.round:hover {
+  background: rgb(255 255 255 / 8%);
+}
+
+
+.round:active {
+  transform: scale(0.93);
+}
+
+.round svg {
+  width: 56%;
+  height: 56%;
+}
+
+.toggle {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--mm) * 2);
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: default;
+}
+
+.disc {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: calc(var(--mm) * 8.6);
+  height: calc(var(--mm) * 8.6);
+  border-radius: 50%;
+  background: none;
+  color: var(--os-ink);
+  transition:
+    background 0.3s ease,
+    color 0.3s ease,
+    transform 0.2s ease;
+}
+
+.disc[data-on],
+.round[data-on] {
+  background: color-mix(in srgb, var(--os-gold) 62%, transparent);
+  color: #18120a;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 35%);
+}
+
+.disc[data-over] {
+  background: rgb(255 255 255 / 14%);
+}
+
+.toggle:active .disc {
+  transform: scale(0.92);
+}
+
+.disc svg,
+.round svg,
+.levelIcon svg,
+.art svg,
+.ctl svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.disc svg {
+  width: 66%;
+  height: 66%;
+}
+
+.solid {
+  fill: currentColor;
+  stroke: none;
+}
+
+.label {
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--mm) * 0.2);
+  min-width: 0;
+  font-size: calc(var(--mm) * 2.75);
+  font-weight: 650;
+}
+
+.sub {
+  overflow: hidden;
+  color: var(--os-ink-dim);
+  font-size: calc(var(--mm) * 2.3);
+  font-weight: 500;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* The level: the card is the slider. */
+.level {
+  grid-column: 1 / -1;
+  gap: calc(var(--mm) * 2.2);
+  height: calc(var(--mm) * 11);
+  padding: 0 calc(var(--mm) * 3.6);
+  overflow: hidden;
+  color: #fff;
+  text-shadow: 0 1px calc(var(--mm) * 0.8) rgb(0 0 0 / 45%);
+  touch-action: none;
+  cursor: default;
+}
+
+/* The wash: light rising to the bright edge at its front. */
+.wash {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: calc(var(--v) * 100%);
+  background: linear-gradient(90deg, rgb(255 255 255 / 6%), rgb(255 255 255 / 24%));
+  /* The edge fades out at the very end, so a full card has no line in its corner. */
+  box-shadow: inset calc(var(--mm) * -0.5) 0 0 rgb(255 255 255 / calc(min(1, (1 - var(--v)) * 30) * 85%));
+  pointer-events: none;
+  transition: width 0.08s linear;
+}
+
+.levelIcon,
+.levelName,
+.levelValue {
+  position: relative;
+  pointer-events: none;
+}
+
+.levelIcon {
+  display: grid;
+  place-items: center;
+  width: calc(var(--mm) * 5);
+  height: calc(var(--mm) * 5);
+}
+
+.levelIcon svg {
+  width: 100%;
+  height: 100%;
+}
+
+.levelName {
+  display: flex;
+  align-items: baseline;
+  gap: calc(var(--mm) * 1.4);
+  font-size: calc(var(--mm) * 2.75);
+  font-weight: 650;
+}
+
+.levelValue {
+  margin-left: auto;
+  color: rgb(255 255 255 / 70%);
+  font-size: calc(var(--mm) * 2.5);
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+/* Sound to 11. */
+.eleven {
+  color: var(--os-gold);
+  font-weight: 800;
+}
+
+
+/* Two rows tall, the full four columns wide. */
+.player {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  grid-template-rows: 1fr auto;
+  height: calc(var(--cell) * 2 + var(--gap));
+  column-gap: calc(var(--mm) * 3);
+  padding: calc(var(--mm) * 2.6);
+}
+
+/* The art down the left; the track over the controls beside it. */
+.player > .art {
+  grid-row: 1 / 3;
+}
+
+.player > .controls {
+  justify-content: space-between;
+  padding: 0 calc(var(--mm) * 2);
+}
+
+.art {
+  display: grid;
+  flex: none;
+  place-items: center;
+  height: 100%;
+  aspect-ratio: 1;
+  border-radius: calc(var(--cell) / 2 - var(--mm) * 2.6); /* concentric */
+  background:
+    radial-gradient(120% 90% at 70% 110%, rgb(217 174 98 / 45%), transparent 60%),
+    linear-gradient(160deg, rgb(255 255 255 / 10%), rgb(0 0 0 / 30%));
+  color: var(--os-ink-dim);
+  box-shadow: inset 0 0 0 1px var(--os-line);
+}
+
+.art svg {
+  width: 40%;
+  height: 40%;
+}
+
+.now {
+  display: flex;
+  align-self: center;
+  flex-direction: column;
+  gap: calc(var(--mm) * 0.4);
+  min-width: 0;
+}
+
+.now p {
+  margin: 0;
+}
+
+.song {
+  color: #fff;
+  text-shadow: 0 1px calc(var(--mm) * 0.8) rgb(0 0 0 / 45%);
+  font-size: calc(var(--mm) * 2.9);
+  font-weight: 700;
+}
+
+.artist {
+  text-shadow: 0 1px calc(var(--mm) * 0.8) rgb(0 0 0 / 45%);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--os-ink-dim);
+  font-size: calc(var(--mm) * 2.4);
+}
+
+.progress {
+  margin-top: calc(var(--mm) * 1.2);
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--mm) * 0.8);
+}
+
+.bar {
+  height: calc(var(--mm) * 1.2);
+  overflow: hidden;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 20%);
+}
+
+.bar > span {
+  display: block;
+  width: 0;
+  height: 100%;
+  background: rgb(255 255 255 / 85%);
+}
+
+.times {
+  display: flex;
+  justify-content: space-between;
+  color: var(--os-ink-dim);
+  font-size: calc(var(--mm) * 2.1);
+  font-variant-numeric: tabular-nums;
+}
+
+.controls {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: calc(var(--mm) * 0.6);
+}
+
+.ctl {
+  display: grid;
+  place-items: center;
+  width: calc(var(--mm) * 7);
+  height: calc(var(--mm) * 7);
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--os-ink);
+  cursor: default;
+  transition:
+    background 0.2s ease,
+    transform 0.2s ease;
+}
+
+.ctl:disabled {
+  opacity: 0.4;
+}
+
+.ctl:not(:disabled):hover {
+  background: rgb(255 255 255 / 10%);
+}
+
+.ctl:not(:disabled):active {
+  transform: scale(0.9);
+}
+
+.ctl svg {
+  width: 62%;
+  height: 62%;
+}
+
+.playBtn {
+  width: calc(var(--mm) * 8.4);
+  height: calc(var(--mm) * 8.4);
+}
+
+.toggle:focus-visible,
+.round:focus-visible,
+.level:focus-visible,
+.ctl:focus-visible {
+  outline: 2px solid var(--os-gold);
+  outline-offset: 2px;
+}
+
+/* A fade, not a slide: the WebGL glass reads the modules' layout boxes. */
+@keyframes fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .panel {
+    animation: none;
+  }
+}
