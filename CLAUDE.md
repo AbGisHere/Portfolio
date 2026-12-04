@@ -714,6 +714,13 @@ the shell over it as real DOM (`matrix3d` onto the corners from
 Dynamic Island, a WebGL glass dock (`glassShader.js`), a window manager.
 Sizes in the laptop's mm (`mac/screen.js`), one radius (`--os-r`, 6.6 mm).
 
+**0.6.2** (2026-12-04) adds Notification Centre from the clock (glass
+cards over a subtle feathered WebGL blur, the × growing into "Clear all"),
+makes the menu bar's hovers clear glass, gives the dock and menus smaller
+concentric radii (`--os-r-dock` 5 mm, `--os-r-menu` 3.6 mm), stops the
+island's announcements and restores the OS's CSS blurs (the build kept
+only `-webkit-backdrop-filter`). Pushed without `qa`, on the owner's call.
+
 **0.5.45** (2026-11-27) eliminates the 0.5.37–0.5.39 scroll FPS regression
 (`MistCanvas.jsx`, `peaksShader.js`, `SmoothScroll.jsx`,
 `docs/parts/atmosphere.md`):

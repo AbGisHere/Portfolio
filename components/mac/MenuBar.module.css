@@ -56,8 +56,8 @@
 
 /*
  * The dropdowns can open over windows, which the WebGL glass can't see,
- * so they're frosted in CSS. Corners: the screen's (`--os-r`); the rows,
- * shorter than it, round fully.
+ * so they're frosted in CSS. The rows are pills (2.6 mm), inset 1 mm, and
+ * the menu's corners 3.6 mm (`--os-r-menu`), so each row is concentric.
  */
 .dropdown {
   position: absolute;
@@ -70,8 +70,7 @@
   text-shadow: none;
   background: var(--os-glass-strong);
   backdrop-filter: blur(28px) saturate(1.6) brightness(1.05);
-  -webkit-backdrop-filter: blur(28px) saturate(1.6) brightness(1.05);
-  border-radius: var(--os-r);
+  border-radius: var(--os-r-menu);
   box-shadow:
     inset 0 1px 0 rgb(255 255 255 / 22%),
     inset 0 0 0 1px var(--os-line),
@@ -86,7 +85,7 @@
   height: calc(var(--mm) * 5.2);
   padding: 0 calc(var(--mm) * 2.2) 0 calc(var(--mm) * 0.8);
   border: 0;
-  border-radius: var(--os-r);
+  border-radius: calc(var(--mm) * 2.6);
   background: none;
   color: inherit;
   font: inherit;
@@ -125,7 +124,6 @@
 
 
 .clock {
-  padding: 0 calc(var(--mm) * 1.2);
   white-space: pre;
   font-variant-numeric: tabular-nums;
 }

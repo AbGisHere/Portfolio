@@ -5,6 +5,7 @@ import { APPS, DESKTOP_MENUS } from './apps';
 import { closeApp, focusApp, minimiseApp, toggleZoom, useWindows } from './windowStore';
 import { useGlass } from './glassStore';
 import DynamicIsland from './DynamicIsland';
+import Notifications from './Notifications';
 import styles from './MenuBar.module.css';
 
 /**
@@ -12,7 +13,8 @@ import styles from './MenuBar.module.css';
  * app's name and menus on the wallpaper, the Dynamic Island in the middle,
  * the clock on the right (no day/night switch: the owner's call; the OS
  * follows the site's theme). Hovering or opening a
- * title lifts a pill of frosted, matte glass under it (`glassShader.js`).
+ * title lifts a pill of clear glass under it, the dock's and the
+ * notifications' (`glassShader.js`; 0.6.2, was frosted and matte).
  */
 
 const fmt = new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
@@ -76,7 +78,7 @@ function itemsFor(menu, app, windows) {
 /** A menu-bar button with a glass pill under it while hovered or open. */
 function GlassButton({ active, className, children, ...rest }) {
   const [hover, setHover] = useState(false);
-  const ref = useGlass({ refract: 0.5, frost: 1 }, hover || active);
+  const ref = useGlass({ refract: 0.7, frost: 0.35 }, hover || active);
   return (
     <button
       type="button"
@@ -98,7 +100,7 @@ function GlassButton({ active, className, children, ...rest }) {
   );
 }
 
-export default function MenuBar({ embedded = false }) {
+export default function MenuBar({ embedded = false, onLaunch }) {
   const { windows, focus } = useWindows();
   const now = useClock();
   const [open, setOpen] = useState(null);
@@ -176,10 +178,28 @@ export default function MenuBar({ embedded = false }) {
       <DynamicIsland embedded={embedded} />
 
       <div className={styles.status}>
-        <time className={styles.clock} dateTime={now?.toISOString()} suppressHydrationWarning>
-          {now ? `${fmt.format(now)}  ${fmtTime.format(now)}` : ''}
-        </time>
+        {/* (0.6.2) The clock opens Notification Centre. */}
+        <GlassButton
+          active={open === '@notes'}
+          className={`${styles.title} ${styles.clock}`}
+          aria-haspopup="dialog"
+          aria-expanded={open === '@notes'}
+          onClick={() => setOpen(open === '@notes' ? null : '@notes')}
+        >
+          <time dateTime={now?.toISOString()} suppressHydrationWarning>
+            {now ? `${fmt.format(now)}  ${fmtTime.format(now)}` : ''}
+          </time>
+        </GlassButton>
       </div>
+      {open === '@notes' && (
+        <Notifications
+          onClose={() => setOpen(null)}
+          onOpenApp={a => {
+            setOpen(null);
+            onLaunch?.(a);
+          }}
+        />
+      )}
     </header>
   );
 }

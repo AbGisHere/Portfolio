@@ -12,12 +12,14 @@
  *   - reflection: a Fresnel term mirrors the scene off the bevel, a key
  *     highlight rakes the top-left rim and a fainter one the bottom-right;
  *   - a soft contact shadow under panes that float (the dock);
+ *   - `frost` 2 is a blur alone, feathered at its edges, with no glass
+ *     (Notification Centre's backdrop, drawn under its cards);
  *   - `frost` (0..1) turns a pane matte: a soft, even blur, a milky body,
  *     and almost no shine or colour split (the menu bar's hover pills).
  * Everything is in device pixels, GL's origin (bottom-left).
  */
 
-const MAX = 12;
+const MAX = 16;
 
 const VERT = `#version 300 es
 in vec2 aPos;
@@ -73,6 +75,14 @@ void main() {
       float sd = box(lp + vec2(0., 6. * uDpr), hb, r);
       float sh = exp(-max(sd, 0.) / (14. * uDpr)) * (1. - smoothstep(-1., 1., -d));
       col *= 1. - sh * o.z * amt * mix(.22, .5, uNight);
+      continue;
+    }
+    // A blur alone (frost 2): soft, feathered inward from every edge.
+    if (fr > 1.5) {
+      float F = min(hb.x, hb.y) * .45;
+      float a = clamp(-d / F, 0., 1.);
+      a = a * a * (3. - 2. * a);
+      col = mix(col, tap(p, 2.6) * mix(1.01, .9, uNight), a * amt);
       continue;
     }
     if (d > 1.) continue;

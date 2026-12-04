@@ -7,7 +7,6 @@ import { createGlass } from './glassShader';
 import { glassPanes, kickGlass, setGlassKick } from './glassStore';
 import { setEmbedScreenEl, setScreenPointer } from '../gradient/screenSpot';
 import { APPS } from './apps';
-import { islandShow } from './islandStore';
 import { blurAll, openApp, useWindows } from './windowStore';
 import { MM } from './screen';
 import MenuBar from './MenuBar';
@@ -53,7 +52,6 @@ export default function MacDesktop({ embed = null, paused = false }) {
   const box = useScreenBox(embed);
   const pausedRef = useRef(paused);
   const night = theme === 'night';
-  const firstTheme = useRef(true);
   const canvasRef = useRef(null);
   const screenRef = useRef(null);
   const nightRef = useRef(theme === 'night' ? 1 : 0);
@@ -65,16 +63,6 @@ export default function MacDesktop({ embed = null, paused = false }) {
   useEffect(() => {
     nightRef.current = theme === 'night' ? 1 : 0;
     redrawRef.current?.();
-    if (firstTheme.current) {
-      firstTheme.current = false;
-      return;
-    }
-    islandShow(
-      theme === 'night'
-        ? { glyph: '☾', title: 'Night', sub: 'Black and gold' }
-        : { glyph: '☀', title: 'Day', sub: 'White and gold' },
-      1800,
-    );
   }, [theme]);
 
   // Laid on the laptop (`embed`): no frames while the screen's out of view.
@@ -84,9 +72,7 @@ export default function MacDesktop({ embed = null, paused = false }) {
   }, [paused]);
 
   const launch = app => {
-    const fresh = openApp(app, APPS[app].size, area);
-    if (fresh) islandShow({ app, title: APPS[app].name, sub: 'Opening' }, 1800);
-    return fresh;
+    return openApp(app, APPS[app].size, area);
   };
 
   // Embedded on the 3D laptop: MistCanvas renders the wallpaper & glass
@@ -292,7 +278,7 @@ export default function MacDesktop({ embed = null, paused = false }) {
             <Window key={w.app} win={w} focused={focus === w.app} area={area} />
           ))}
         </div>
-        <MenuBar embedded={Boolean(embed)} />
+        <MenuBar embedded={Boolean(embed)} onLaunch={launch} />
         <Dock onLaunch={launch} windows={windows} />
       </div>
     </div>

@@ -2,11 +2,11 @@
  * (0.6.1) The OS's palette: night is black and gold, day white and gold.
  * Every OS part reads these variables; none sets its own colours.
  *
- * The curves: one radius for the whole OS, the laptop screen's own 6.6 mm
- * corner (`--os-r`, in the laptop's millimetres: `--mm` is CSS px per mm,
- * set on .screen from screen.js). The screen, windows, the dock, menus and
- * the island's activity all share it, so the OS reads as one piece; things
- * shorter than 13.2 mm (pills, menu rows) round fully, as CSS clamps it.
+ * The curves, in the laptop's millimetres (`--mm` is CSS px per mm, set on
+ * .screen from screen.js): the screen's own 6.6 mm corner (`--os-r`) for
+ * the screen, windows and the island's activity; the dock concentric with
+ * it (`--os-r-dock`, 5 mm, its tiles 2.8 mm inside); menus 3.6 mm
+ * (`--os-r-menu`) round pill rows. Small things (hover pills) round fully.
  */
 .desktop,
 .embedded {
@@ -62,6 +62,11 @@
   isolation: isolate;
 
   --os-r: calc(var(--mm) * 6.6);
+  /* The dock: concentric with the screen's corner, 1.6 mm in (6.6 − 1.6). */
+  --os-r-dock: calc(var(--mm) * 5);
+  /* Menus: their 5.2 mm rows are pills (2.6 mm), inset 1 mm, so 3.6 mm
+     keeps every row concentric with the menu. */
+  --os-r-menu: calc(var(--mm) * 3.6);
 }
 
 .wallpaper {

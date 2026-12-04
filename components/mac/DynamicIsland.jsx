@@ -10,8 +10,9 @@ import styles from './DynamicIsland.module.css';
  * (0.6.1) The Dynamic Island is the laptop's own: at rest exactly the
  * hardware pill on the desk's lid (11.8 × 5.9 mm, its middle 4.8 mm down,
  * `screen.js`), camera and all. The OS only ever grows black around it:
- * a peek on hover (the front app either side of the camera), an activity
- * (an app opening, the theme switching) dropping below it. The camera never
+ * a peek on hover (the front app either side of the camera), and an
+ * activity dropping below it when something calls `islandShow()` (nothing
+ * does yet: app launches and theme switches stay quiet, the owner's call). The camera never
  * moves, as it can't on the real thing.
  */
 export default function DynamicIsland({ embedded = false }) {

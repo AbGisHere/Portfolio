@@ -26,14 +26,25 @@ export function subscribeGlassKick(fn) {
   return () => extraKicks.delete(fn);
 }
 
+/**
+ * The panes in draw order: by `layer` (−1 under everything, 0 by default,
+ * 1 over its parent, e.g. a card's ×), then by registration. React attaches
+ * a child's ref before its parent's, so order alone can't say who's on top.
+ */
+let ordered = null;
 export function glassPanes() {
-  return panes;
+  if (!ordered) {
+    const list = [...panes.values()];
+    ordered = list.map((p, i) => [p, i]).sort((a, b) => (a[0].layer || 0) - (b[0].layer || 0) || a[1] - b[1]).map(x => x[0]);
+  }
+  return { values: () => ordered };
 }
 
 /** Registers (or updates) a pane; its radius is the element's CSS border-radius. */
 export function glassSet(id, el, opts) {
   const prev = panes.get(id);
   panes.set(id, { amt: prev?.amt ?? (opts.on === false ? 0 : 1), ...prev, el, ...opts });
+  ordered = null;
   kickGlass();
 }
 
@@ -47,6 +58,7 @@ export function glassOn(id, on) {
 
 export function glassRemove(id) {
   panes.delete(id);
+  ordered = null;
   kickGlass();
 }
 

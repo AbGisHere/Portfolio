@@ -1,6 +1,6 @@
 /*
- * The dock, in the laptop's millimetres, with the screen's radius
- * (`--os-r`) like every surface in the OS; the tiles keep their own
+ * The dock, in the laptop's millimetres, its corners concentric with the
+ * screen's (`--os-r-dock`: 1.6 mm in, so 5 mm); the tiles keep their own
  * (rx 18 of 64 in apps.jsx), since 6.6 mm on a 10 mm tile is a circle.
  * The glass itself is drawn in WebGL behind `.glass`, which follows the
  * dock's box as the icons magnify.
@@ -27,7 +27,7 @@
 .glass {
   position: absolute;
   inset: 0;
-  border-radius: var(--os-r);
+  border-radius: var(--os-r-dock);
   pointer-events: none;
 }
 
@@ -35,7 +35,6 @@
 .glass[data-over] {
   background: var(--os-glass-strong);
   backdrop-filter: blur(24px) saturate(1.6);
-  -webkit-backdrop-filter: blur(24px) saturate(1.6);
   box-shadow:
     inset 0 1px 0 rgb(255 255 255 / 25%),
     inset 0 0 0 1px var(--os-line);
@@ -129,7 +128,6 @@
   white-space: nowrap;
   background: var(--os-glass-strong);
   backdrop-filter: blur(20px) saturate(1.5);
-  -webkit-backdrop-filter: blur(20px) saturate(1.5);
   border-radius: 999px;
   box-shadow:
     inset 0 1px 0 rgb(255 255 255 / 22%),

@@ -6,6 +6,33 @@ in `CLAUDE.md` and `docs/parts/`. Measurements are production builds on an Apple
 Chromium unless noted. "GPU ms" is `?bench` (median of interleaved runs,
 budget 8.33 ms at 120 Hz); "idle" is main-thread ms per second at rest.
 
+## 0.6.2 — 2026-12-04
+
+The OS's next pass, on `/mac` and the desk laptop:
+
+- **Notification Centre** (`components/mac/Notifications.jsx`), opened
+  from the clock, after macOS: no panel and no date, the menu bar left
+  clear; a subtle blur behind just the notifications, feathered at every
+  edge (a blur-only pane in `glassShader.js`, `frost` 2); the
+  notifications as cards of the dock's real WebGL glass, one below
+  another, each opening its app; a × on each card's corner arc on hover;
+  the heading's × growing into "Clear all" under the pointer, and folding
+  back in stages as it leaves (the glass following the pill each frame).
+  Over a window everything falls back to CSS frost, as the dock does.
+- **Glass:** the menu bar's hover pills (and the clock) are now the
+  cards' clear glass, not matte frost; panes draw in `layer` order
+  (`glassStore.js`), so the blur sits under the cards and a card's × over
+  it; up to 16 panes.
+- **Radii:** the dock 5 mm (`--os-r-dock`, concentric with the screen at
+  1.6 mm in), the menus 3.6 mm (`--os-r-menu`) with 2.6 mm rows.
+- **Island:** no longer expands on an app's launch or shows the theme on
+  load.
+- **Fixed:** every CSS `backdrop-filter` in the OS was dropped (the build
+  kept only the `-webkit-` copy, which Chrome ignores); only the standard
+  property is written now.
+
+Pushed without `qa` or `devices`, on the owner's call.
+
 ## 0.6.1 — 2026-12-04
 
 The laptop on the desk runs its own OS: the shell (menu bar, Dynamic
