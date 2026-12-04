@@ -786,17 +786,20 @@ void main() {
   } else if (vPart == ${P.stone}) {
     // Coursed stone, blocks each a little their own, raked joints; the
     // forecourt's flags and the coping laid flat.
-    float row = floor(st.y / 0.32);
-    float sx = st.x / 0.9 + 0.5 * mod(row, 2.0);
-    vec3 c = vec3(0.6, 0.56, 0.5) * (0.82 + 0.28 * hash2(vec2(floor(sx), row) + k));
-    float jy = 0.16 - abs(fract(st.y / 0.32) - 0.5) * 0.32;
-    float jx = 0.45 - abs(fract(sx) - 0.5) * 0.9;
-    float joint = 1.0 - smoothstep(0.004, 0.011, min(jy, jx));
+    vec3 c;
+    float joint;
     if (N.y > 0.5) {
       vec2 fq = vWorld.xz / vec2(0.9, 0.6);
       vec2 fe = 0.5 - abs(fract(fq) - 0.5);
       c = vec3(0.68, 0.64, 0.58) * (0.86 + 0.2 * hash2(floor(fq))) * (0.92 + 0.12 * noise2(vWorld.xz * 2.3));
       joint = 1.0 - smoothstep(0.006, 0.016, min(fe.x * 0.9, fe.y * 0.6));
+    } else {
+      float row = floor(st.y / 0.32);
+      float sx = st.x / 0.9 + 0.5 * mod(row, 2.0);
+      c = vec3(0.6, 0.56, 0.5) * (0.82 + 0.28 * hash2(vec2(floor(sx), row) + k));
+      float jy = 0.16 - abs(fract(st.y / 0.32) - 0.5) * 0.32;
+      float jx = 0.45 - abs(fract(sx) - 0.5) * 0.9;
+      joint = 1.0 - smoothstep(0.004, 0.011, min(jy, jx));
     }
     alb = c * (1.0 - 0.45 * joint);
     rough = vVar > 0.75 ? 0.55 : 0.85;
@@ -1543,27 +1546,15 @@ void main() {
     col = mix(c, uHaze, turnedHaze(length(uCam - vWorld))) + alb * lamps;
   } else {
     vec3 F0 = mix(vec3(f0), alb, metal);
-    vec3 H = normalize(L + V);
-    float nv = max(dot(N, V), 1e-3);
-    float lh = max(dot(L, H), 0.0);
-    float a = max(rough * rough, 0.02);
-    vec3 Fs = F0 + (1.0 - F0) * p5(1.0 - lh);
-    vec3 spec = Fs * ggx(max(dot(N, H), 0.0), a) * 0.25 / max(lh * lh, 0.1) * sun;
-    vec3 Fv = F0 + (1.0 - F0) * p5(1.0 - nv) * (1.0 - rough * 0.7);
-    vec3 R = reflect(-V, N);
-#ifdef HS_ENV
-    vec3 env = uEnvTop * open * dim;
-#else
-    // (0.4.64) Once, and not at all where indoors it's all the walls.
-    vec3 envR = room == 0 || R.z > 0.1 ? envAt(R) : vec3(0.0);
-    vec3 env = mix(envR, (uEnvTop + uEnvLow) * 0.5, rough * 0.85) * open * dim;
-    // Inside, what a surface mirrors is the room: the glass and the sky
-    // past it toward the front, the walls and their light elsewhere.
-    if (room != 0) {
-      vec3 walls = vec3(0.92, 0.9, 0.86) * (skyLight * 0.35 * dim + lamps * 0.35);
-      env = mix(walls, mix(envR, (uEnvTop + uEnvLow) * 0.5, rough * 0.85) * dim, smoothstep(0.1, 0.6, R.z));
+    vec3 spec = vec3(0.0);
+    if (sun > 0.0) {
+      vec3 H = normalize(L + V);
+      float lh = max(dot(L, H), 0.0);
+      float a = max(rough * rough, 0.02);
+      vec3 Fs = F0 + (1.0 - F0) * p5(1.0 - lh);
+      spec = Fs * ggx(max(dot(N, H), 0.0), a) * 0.25 / max(lh * lh, 0.1) * sun;
     }
-#endif
+    vec3 R = reflect(-V, N);
     // The sun on the pool's floor is focused by the water (the caustics
     // map), and by night the pool's own light is down there.
     vec3 sunCol = uSun;
@@ -1572,13 +1563,30 @@ void main() {
       vec2 uv = (vWorld.xz - ${v2([POOL.at[0] - POOL.w / 2, POOL.at[2] - POOL.d / 2])}) / ${v2([POOL.w, POOL.d])};
       sunCol *= texture(uCaustics, clamp(uv, 0.0, 1.0)).rgb;
     }
-    vec3 diffuse = (sunCol * sun * 1.05 + skyLight * 0.62 * open) * dim + lamps;
-    if (under) diffuse += vec3(0.35, 0.85, 1.0) * 0.9 * uNight;
-    col = alb * (1.0 - metal) * diffuse * (1.0 - Fv * 0.5) + Fv * env + spec * sunCol * dim * 3.0 + emit;
-    // (0.4.18) A mirror shows its room, from its probe (mirrorProbe.js),
-    // a touch darker and greener than what it sees, as silvered glass is.
     if (mirrored) {
+      // (0.4.18) A mirror shows its room, from its probe (mirrorProbe.js),
+      // a touch darker and greener than what it sees, as silvered glass is.
       col = probeLook(vWorld, R, mirrorK) * vec3(0.9, 0.93, 0.91) + spec * sunCol * dim;
+    } else {
+      float nv = max(dot(N, V), 1e-3);
+      vec3 Fv = F0 + (1.0 - F0) * p5(1.0 - nv) * (1.0 - rough * 0.7);
+#ifdef HS_ENV
+      vec3 env = uEnvTop * open * dim;
+#else
+      // (0.4.64) Once, and not at all where indoors it's all the walls.
+      vec3 envR = room == 0 || R.z > 0.1 ? envAt(R) : vec3(0.0);
+      vec3 envMix = mix(envR, (uEnvTop + uEnvLow) * 0.5, rough * 0.85);
+      vec3 env = envMix * open * dim;
+      // Inside, what a surface mirrors is the room: the glass and the sky
+      // past it toward the front, the walls and their light elsewhere.
+      if (room != 0) {
+        vec3 walls = vec3(0.92, 0.9, 0.86) * (skyLight * 0.35 * dim + lamps * 0.35);
+        env = mix(walls, envMix * dim, smoothstep(0.1, 0.6, R.z));
+      }
+#endif
+      vec3 diffuse = (sunCol * sun * 1.05 + skyLight * 0.62 * open) * dim + lamps;
+      if (under) diffuse += vec3(0.35, 0.85, 1.0) * 0.9 * uNight;
+      col = alb * (1.0 - metal) * diffuse * (1.0 - Fv * 0.5) + Fv * env + spec * sunCol * dim * 3.0 + emit;
     }
     // A curtain lets the light behind it through: the day at the glass,
     // the lamps in the room by night.

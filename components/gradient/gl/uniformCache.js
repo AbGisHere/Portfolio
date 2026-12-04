@@ -11,7 +11,7 @@
  * wrappers (no rest arguments or closures), each location's last value
  * kept in one array updated in place.
  */
-const MAX = 16;
+const MAX = 96;
 
 export function cacheUniforms(gl) {
   const last = new WeakMap();
@@ -73,8 +73,16 @@ export function cacheUniforms(gl) {
     const matrix = name.startsWith('uniformMatrix');
     const isFloat = name.endsWith('fv');
     const send = (loc, data, extra, t, o, l) => {
-      if (matrix) raw(loc, t, data, ...(extra ? [o, l].filter(x => x !== undefined) : []));
-      else raw(loc, data, ...(extra ? [o, l].filter(x => x !== undefined) : []));
+      if (!extra) {
+        if (matrix) raw(loc, t, data);
+        else raw(loc, data);
+        return;
+      }
+      if (matrix) {
+        if (l !== undefined) raw(loc, t, data, o, l);
+        else raw(loc, t, data, o);
+      } else if (l !== undefined) raw(loc, data, o, l);
+      else raw(loc, data, o);
     };
     gl[name] = (loc, x, y, z, q) => {
       if (loc == null) return;

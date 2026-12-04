@@ -152,12 +152,22 @@ void main() {
   vec3 L2 = normalize(vec3(-L1.x * 0.70 + 0.18, -L1.y * 0.45 + 0.34, 0.78) + vec3(uPointer.x * 0.10, -uPointer.y * 0.10, 0.));
 
   float nv = clamp(dot(N, V), 0., 1.);
-  float fresnel = pow(1. - nv, 4.0);
-  float graze   = pow(1. - nv, 7.5);
+  float invNv = 1. - nv;
+  float invNv2 = invNv * invNv;
+  float fresnel = invNv2 * invNv2;
+  float graze   = pow(invNv, 7.5);
   vec3 R = reflect(-V, N);
 
-  float core1 = stripLight(R, L1, 0.0085, 0.17);
-  float wide1 = stripLight(R, L1, 0.046, 0.38);
+  vec3 up1 = abs(L1.y) < 0.92 ? vec3(0., 1., 0.) : vec3(1., 0., 0.);
+  vec3 a1 = normalize(cross(L1, up1));
+  vec3 b1 = cross(a1, L1);
+  float x1 = dot(R, a1);
+  float y1 = dot(R, b1);
+  float x1sq = x1 * x1;
+  float y1sq = y1 * y1;
+  float front1 = smoothstep(-0.10, 0.24, dot(R, L1));
+  float core1 = exp(-(x1sq / 0.0085 + y1sq / 0.17)) * front1;
+  float wide1 = exp(-(x1sq / 0.046 + y1sq / 0.38)) * front1;
   float core2 = stripLight(R, L2, 0.015, 0.22);
 
   vec3 H1 = normalize(L1 + V);
@@ -166,7 +176,8 @@ void main() {
   float aniso = pow(max(0., 1. - th1 * th1), 3.2) * pow(nh1, 26.);
 
   float hotShift = 0.032 * sin(uTime * 0.18 + uKey.x * 3.0) + uPointer.x * 0.04;
-  float hot = 0.28 + 1.25 * exp(-pow((u - (hotU + hotShift)) / max(hotSpread, 0.09), 2.0));
+  float hotD = (u - (hotU + hotShift)) / max(hotSpread, 0.09);
+  float hot = 0.28 + 1.25 * exp(-(hotD * hotD));
 
   float av = abs(v);
   float fw = max(fwidth(av), 0.0014);
@@ -181,53 +192,58 @@ void main() {
   float rimL = smoothstep(1. - fw * 2.2 - 0.012, 1. - fw * 0.35, -v) * leftMul;
   float rimMask = max(rimL, rimR);
 
-  float bevelR = exp(-pow((1. - v) / 0.095, 2.0)) * rightMul;
-  float bevelL = exp(-pow((1. + v) / 0.095, 2.0)) * leftMul;
+  float bdR = (1. - v) / 0.095;
+  float bdL = (1. + v) / 0.095;
+  float bevelR = exp(-(bdR * bdR)) * rightMul;
+  float bevelL = exp(-(bdL * bdL)) * leftMul;
   float innerBevel = bevelR + bevelL;
 
   float belly = 1. - av * av;
   float rimLit = (0.14 + 1.55 * core1 + 0.88 * wide1 + 0.50 * core2 + 0.45 * pow(nh1, 9.)) * hot;
 
-  // =========================================================================
-  // NIGHT: Deep obsidian smoked glass + silky luminous champagne-gold & silver
-  // =========================================================================
-  vec3 warmDeep = uKeyCol * vec3(0.44, 0.22, 0.08);
-  vec3 warmMid  = uKeyCol;
-  vec3 warmHot  = mix(uKeyCol, vec3(1.0, 0.96, 0.88), 0.80);
+  float finalA = clamp(bodyOp * feather, 0., 1.) * edgeAA;
+  vec3 nightPremul = vec3(0.);
+  if (uNight > 0.) {
+    // =========================================================================
+    // NIGHT: Deep obsidian smoked glass + silky luminous champagne-gold & silver
+    // =========================================================================
+    vec3 warmDeep = uKeyCol * vec3(0.44, 0.22, 0.08);
+    vec3 warmMid  = uKeyCol;
+    vec3 warmHot  = mix(uKeyCol, vec3(1.0, 0.96, 0.88), 0.80);
 
-  vec3 nightSpec = warmDeep * (0.012 + 0.045 * wide1 * hot) * (0.35 + 0.65 * belly)
-                 + warmDeep * (wide1 * 0.38 * gain * hot) * (0.30 + 0.70 * av)
-                 + warmMid  * (wide1 * 0.48 + aniso * 0.75 + core2 * 0.44) * gain * hot * (0.24 + 0.92 * fresnel)
-                 + warmHot  * (core1 * 2.35 * (0.38 + 0.82 * fresnel) + graze * 0.38) * gain * hot;
-  nightSpec += mix(warmDeep, warmMid, clamp(wide1 * 1.4 + 0.25, 0., 1.)) * innerBevel * (0.16 + 0.72 * hot * (0.30 + wide1)) * gain;
-  vec3 nightRim = mix(warmMid, warmHot, clamp(rimLit * 0.55, 0., 1.)) * rimMask * rimLit * rimBoost * gain;
+    vec3 nightSpec = warmDeep * (0.012 + 0.045 * wide1 * hot) * (0.35 + 0.65 * belly)
+                   + warmDeep * (wide1 * 0.38 * gain * hot) * (0.30 + 0.70 * av)
+                   + warmMid  * (wide1 * 0.48 + aniso * 0.75 + core2 * 0.44) * gain * hot * (0.24 + 0.92 * fresnel)
+                   + warmHot  * (core1 * 2.35 * (0.38 + 0.82 * fresnel) + graze * 0.38) * gain * hot;
+    nightSpec += mix(warmDeep, warmMid, clamp(wide1 * 1.4 + 0.25, 0., 1.)) * innerBevel * (0.16 + 0.72 * hot * (0.30 + wide1)) * gain;
+    vec3 nightRim = mix(warmMid, warmHot, clamp(rimLit * 0.55, 0., 1.)) * rimMask * rimLit * rimBoost * gain;
+    nightPremul = (nightSpec + nightRim) * feather * edgeAA;
+  }
 
-  float nightA = clamp(bodyOp * feather, 0., 1.) * edgeAA;
-  vec3 nightPremul = (nightSpec + nightRim) * feather * edgeAA;
+  vec3 dayPremul = vec3(0.);
+  if (uNight < 1.) {
+    // =========================================================================
+    // DAY: Champagne-Gold BG + Glossy Obsidian & Smoked-Gunmetal Titanium
+    // =========================================================================
+    vec3 dayDeep   = mix(vec3(0.010, 0.007, 0.004), vec3(0.022, 0.026, 0.034), uCool);
+    vec3 dayMid    = mix(vec3(0.072, 0.044, 0.020), vec3(0.100, 0.115, 0.145), uCool);
+    vec3 daySilk   = mix(vec3(0.380, 0.240, 0.100), vec3(0.380, 0.420, 0.480), uCool);
+    vec3 dayHot    = mix(vec3(1.850, 1.540, 0.980), vec3(1.780, 1.820, 1.920), uCool);
+    vec3 dayRimDk  = mix(vec3(0.900, 0.600, 0.220), vec3(0.720, 0.760, 0.840), uCool);
 
-  // =========================================================================
-  // DAY: Champagne-Gold BG + Glossy Obsidian & Smoked-Gunmetal Titanium
-  // =========================================================================
-  vec3 dayDeep   = mix(vec3(0.010, 0.007, 0.004), vec3(0.022, 0.026, 0.034), uCool);
-  vec3 dayMid    = mix(vec3(0.072, 0.044, 0.020), vec3(0.100, 0.115, 0.145), uCool);
-  vec3 daySilk   = mix(vec3(0.380, 0.240, 0.100), vec3(0.380, 0.420, 0.480), uCool);
-  vec3 dayHot    = mix(vec3(1.850, 1.540, 0.980), vec3(1.780, 1.820, 1.920), uCool);
-  vec3 dayRimDk  = mix(vec3(0.900, 0.600, 0.220), vec3(0.720, 0.760, 0.840), uCool);
+    float curve = smoothstep(0.04, 0.90, nv);
+    vec3 dayBody = mix(dayDeep, dayMid, 0.28 + 0.72 * curve);
+    float daySweep = clamp((wide1 * 1.10 + aniso * 0.90 + core2 * 0.55) * hot * (0.48 + 0.52 * gain), 0., 1.);
+    dayBody = mix(dayBody, daySilk, daySweep * 0.88);
+    dayBody = mix(dayBody, mix(dayDeep, dayMid, clamp(wide1 * 1.4, 0., 1.)), innerBevel * 0.50);
+    vec3 dayCrest = dayHot * (core1 * 1.65 * hot + graze * 0.56) * (0.45 + 0.55 * gain);
+    vec3 dayRimCol = mix(dayRimDk, dayHot, clamp(0.20 + rimLit * 0.50, 0., 1.));
 
-  float curve = smoothstep(0.04, 0.90, pow(nv, 1.0));
-  vec3 dayBody = mix(dayDeep, dayMid, 0.28 + 0.72 * curve);
-  float daySweep = clamp((wide1 * 1.10 + aniso * 0.90 + core2 * 0.55) * hot * (0.48 + 0.52 * gain), 0., 1.);
-  dayBody = mix(dayBody, daySilk, daySweep * 0.88);
-  dayBody = mix(dayBody, mix(dayDeep, dayMid, clamp(wide1 * 1.4, 0., 1.)), innerBevel * 0.50);
-  vec3 dayCrest = dayHot * (core1 * 1.65 * hot + graze * 0.56) * (0.45 + 0.55 * gain);
-  vec3 dayRimCol = mix(dayRimDk, dayHot, clamp(0.20 + rimLit * 0.50, 0., 1.));
+    dayPremul = dayBody * finalA + dayCrest * feather * edgeAA;
+    dayPremul = mix(dayPremul, dayRimCol * finalA, rimMask * 0.92);
+  }
 
-  float dayA = clamp(bodyOp * feather, 0., 1.) * edgeAA;
-  vec3 dayPremul = dayBody * dayA + dayCrest * feather * edgeAA;
-  dayPremul = mix(dayPremul, dayRimCol * dayA, rimMask * 0.92);
-
-  vec3 finalRgb = mix(dayPremul, nightPremul, uNight);
-  float finalA  = mix(dayA, nightA, uNight);
+  vec3 finalRgb = uNight >= 1. ? nightPremul : uNight <= 0. ? dayPremul : mix(dayPremul, nightPremul, uNight);
   outColor = vec4(finalRgb, finalA);
 }
 `;

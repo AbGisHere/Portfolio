@@ -649,16 +649,14 @@ vec3 reach(vec3 L, float I) { return I * exp(-TAU0 * airmass(max(L.y, 0.) + .004
 // of it: the same for every pixel, worked once a frame (frameConsts).
 vec3 TR, TM, LITS, LITM;
 vec3 bodyLit(vec3 L, float I) { return I * exp(-TAU0 * airmass(max(L.y, 0.) + .004) * .9) * smoothstep(-.07, .01, L.y); }
-vec3 scatter(vec3 rd, vec3 L, float I, vec3 lit) {
+vec3 scatterAt(vec3 rd, vec3 L, float I, vec3 lit, vec3 ext, vec3 oz, vec3 invSum) {
+  if (L.y <= -.18) return vec3(0.);
   float mu = dot(rd, L);
   float phR = 3. / (16. * PI) * (1. + mu * mu);
   float g = .76;
   float phM = (1. - g * g) / (4. * PI * pow(1. + g * g - 2. * g * mu, 1.5));
-  vec3 tR = TR, tM = TM;
-  vec3 tau = (tR + tM) * airmass(max(rd.y, 0.) + .01);
-  vec3 oz = exp(-OZONE * airmass(max(rd.y, 0.) + .01) * .5);
-  vec3 ph = (tR * phR + tM * phM) / (tR + tM);
-  vec3 c = lit * ph * (1. - exp(-tau)) * oz;
+  vec3 ph = (TR * phR + TM * phM) * invSum;
+  vec3 c = lit * ph * ext * oz;
   // Twilight: after the body is down the sky stays lit from above the
   // horizon, overhead longest, blue, until it is some 10° under.
   float tw = smoothstep(-.18, -.02, L.y) * (1. - smoothstep(0., .08, L.y));
@@ -673,22 +671,28 @@ vec3 aces(vec3 x) { return clamp((x * (2.51 * x + .03)) / (x * (2.43 * x + .59) 
 vec3 toScreen(vec3 c) {
   float l = dot(c, vec3(.2126, .7152, .0722));
   c = mix(c, l * vec3(.55, .72, 1.18), smoothstep(.3, 1., uNight) * .75);
-  // (0.5.7) A low sun's light balanced warm, never olive: less green,
-  // a touch more red, while it's within ~8° of the horizon.
-  float lowSun = smoothstep(.17, .07, uSunDir.y) * smoothstep(-.08, .0, uSunDir.y);
   vec3 o = aces(c * EXPO);
   float lo = dot(o, vec3(.2126, .7152, .0722));
   return max(mix(vec3(lo), o, 1.18), 0.);
 }
 // The sky in physical light.
 vec3 skyRaw(vec3 rd) {
-  vec3 c = scatter(rd, uSunDir, SUN_I, LITS) + scatter(rd, uMoonDir, MOON_I, LITM);
+  float am = airmass(max(rd.y, 0.) + .01);
+  vec3 tSum = TR + TM;
+  vec3 ext = 1. - exp(-tSum * am);
+  vec3 oz = exp(-OZONE * am * .5);
+  vec3 invSum = 1. / tSum;
+  vec3 c = scatterAt(rd, uSunDir, SUN_I, LITS, ext, oz, invSum)
+         + scatterAt(rd, uMoonDir, MOON_I, LITM, ext, oz, invSum);
   // The Belt of Venus: a pink band low opposite a sun at the horizon, over
   // the blue of the earth's own shadow.
-  vec2 rf = normalize(rd.xz + 1e-5), sf = normalize(uSunDir.xz + 1e-5);
-  float opp = pow(max(-dot(rf, sf), 0.), 1.5);
   float low = smoothstep(.12, -.01, uSunDir.y) * smoothstep(-.12, -.01, uSunDir.y);
-  c += SUN_I * vec3(.011, .005, .0065) * opp * low * exp(-pow((rd.y - .07) / .045, 2.));
+  if (low > 0.) {
+    vec2 rf = normalize(rd.xz + 1e-5), sf = normalize(uSunDir.xz + 1e-5);
+    float opp = pow(max(-dot(rf, sf), 0.), 1.5);
+    float bd = (rd.y - .07) / .045;
+    c += SUN_I * vec3(.011, .005, .0065) * opp * low * exp(-(bd * bd));
+  }
   // The night's own glow: airglow low down, the dark above.
   c += vec3(.0006, .0009, .0021) * (1. + 3. * exp(-max(rd.y, 0.) * 7.));
   return c;
@@ -877,35 +881,50 @@ vec3 ground(G g, vec3 rd) {
   float alt = p.y;
   vec2 fu = faceUV(p, n);
   float strata = g.strata;
+  float sdShelf = shelfD(p.xz);
   // (0.5.29) Layered alpine granite & dark slate: cool dark gneiss in deep
   // clefts, crisp grey-granite bands, subtle warm mineral veins on sunlit faces,
   // and fine-grained talus/scree on moderate lower aprons.
-  float bandVar = noise(fu / 135. + vec2(1.4, 3.7));
-  float vein = noise(vec2(fu.x / 68., fu.y / 38. + strata * 2.2));
-  vec3 darkSlate = vec3(.095, .10, .118);
-  vec3 midGranite = vec3(.25, .245, .24);
-  vec3 paleGranite = vec3(.41, .395, .375);
-  vec3 rock = mix(darkSlate, midGranite, smoothstep(.18, .62, strata));
-  rock = mix(rock, paleGranite, smoothstep(.58, .88, strata) * (.45 + .55 * bandVar));
-  // Subtle warm mineral ochre/iron strata streaks & darker vertical fracture clefts.
-  rock *= mix(vec3(.92, .94, .98), vec3(1.06, 1.01, .94), smoothstep(.42, .78, vein));
-  float cleft = smoothstep(.62, .38, g.ao) * smoothstep(.55, .22, strata);
-  rock *= 1. - .34 * cleft;
-  // Scree/talus apron where steep cliffs shed loose grey rock onto moderate slopes.
-  float scree = smoothstep(2350., 1650., alt) * smoothstep(.46, .68, n.y) * smoothstep(.86, .66, n.y) * (1. - g.snow);
-  rock = mix(rock, vec3(.23, .225, .22) * (.88 + .24 * bandVar), scree * .5);
-  // Alpine evergreen foothills on gentler lower slopes.
-  float pine = smoothstep(1900., 1450., alt + noise(p.xz / 90.) * 220.) * smoothstep(.52, .76, n.y);
-  rock = mix(rock, vec3(.042, .088, .058), pine);
-  // Sunlit alpine pasture on low valley floors & plateau shoulders.
-  float lawn = smoothstep(${f(SHELF.y - 520)}, ${f(SHELF.y - 260)}, alt + noise(p.xz / 140.) * 120.)
-    * smoothstep(${f(SHELF.r * 2.2)}, ${f(SHELF.r * 1.4)}, shelfD(p.xz)) * smoothstep(.62, .85, n.y);
-  lawn = max(lawn, shf);
-  vec3 grass = mix(vec3(.11, .19, .065), vec3(.16, .25, .08), noise(p.xz / 120.) * .6 + noise(p.xz / 420.) * .4);
-  rock = mix(rock, grass, lawn * (1. - shf));
+  vec3 rock = vec3(0.);
+  if (g.snow < .9999) {
+    float bandVar = noise(fu / 135. + vec2(1.4, 3.7));
+    float vein = noise(vec2(fu.x / 68., fu.y / 38. + strata * 2.2));
+    vec3 darkSlate = vec3(.095, .10, .118);
+    vec3 midGranite = vec3(.25, .245, .24);
+    vec3 paleGranite = vec3(.41, .395, .375);
+    rock = mix(darkSlate, midGranite, smoothstep(.18, .62, strata));
+    rock = mix(rock, paleGranite, smoothstep(.58, .88, strata) * (.45 + .55 * bandVar));
+    // Subtle warm mineral ochre/iron strata streaks & darker vertical fracture clefts.
+    rock *= mix(vec3(.92, .94, .98), vec3(1.06, 1.01, .94), smoothstep(.42, .78, vein));
+    float cleft = smoothstep(.62, .38, g.ao) * smoothstep(.55, .22, strata);
+    rock *= 1. - .34 * cleft;
+    // Scree/talus apron where steep cliffs shed loose grey rock onto moderate slopes.
+    float scree = smoothstep(2350., 1650., alt) * smoothstep(.46, .68, n.y) * smoothstep(.86, .66, n.y) * (1. - g.snow);
+    rock = mix(rock, vec3(.23, .225, .22) * (.88 + .24 * bandVar), scree * .5);
+    // Alpine evergreen foothills on gentler lower slopes.
+    if (alt < 1900. && n.y > .52) {
+      float pine = smoothstep(1900., 1450., alt + noise(p.xz / 90.) * 220.) * smoothstep(.52, .76, n.y);
+      rock = mix(rock, vec3(.042, .088, .058), pine);
+    }
+    // Sunlit alpine pasture on low valley floors & plateau shoulders.
+    float lawn = shf;
+    if (sdShelf < ${f(SHELF.r * 2.2)} && n.y > .62) {
+      float ln = smoothstep(${f(SHELF.y - 520)}, ${f(SHELF.y - 260)}, alt + noise(p.xz / 140.) * 120.)
+        * smoothstep(${f(SHELF.r * 2.2)}, ${f(SHELF.r * 1.4)}, sdShelf) * smoothstep(.62, .85, n.y);
+      lawn = max(lawn, ln);
+    }
+    float gwLawn = lawn * (1. - shf);
+    if (gwLawn > 0.) {
+      vec3 grass = mix(vec3(.11, .19, .065), vec3(.16, .25, .08), noise(p.xz / 120.) * .6 + noise(p.xz / 420.) * .4);
+      rock = mix(rock, grass, gwLawn);
+    }
+  }
   // Snow keeps subtle cool shadow-subsurface tone so sunlit faces never blow flat white.
-  vec3 snowAlb = mix(vec3(.86, .88, .92), vec3(.93, .945, .965), 1. - uNight);
-  snowAlb *= .96 + .04 * noise(fu / 85.);
+  vec3 snowAlb = vec3(0.);
+  if (g.snow > 0.) {
+    snowAlb = mix(vec3(.86, .88, .92), vec3(.93, .945, .965), 1. - uNight);
+    snowAlb *= .96 + .04 * noise(fu / 85.);
+  }
   vec3 alb = mix(rock, snowAlb, g.snow);
   float dif = max(dot(n, uLightDir), 0.);
   float sh = dif > 0. ? shadow(g) : 0.;
@@ -953,15 +972,20 @@ vec3 ground(G g, vec3 rd) {
   // Below the mist's floor the ground fades into it: never a seen valley floor.
   // (0.5.6) In drifts, never a level grey sheet: its depth wanders and it
   // thickens and thins across the trough.
-  float sink = smoothstep(MIST_BASE - 60., MIST_BASE - 480., alt + 220. * (noise(p.xz / 380. + 6.2) - .5));
-  c = mix(c, SKYL * 1.35 + BODYL * .12, (.45 + .4 * noise(p.xz / 900. + 1.7)) * sink);
+  if (alt < MIST_BASE + 50.) {
+    float sink = smoothstep(MIST_BASE - 60., MIST_BASE - 480., alt + 220. * (noise(p.xz / 380. + 6.2) - .5));
+    if (sink > 0.) c = mix(c, SKYL * 1.35 + BODYL * .12, (.45 + .4 * noise(p.xz / 900. + 1.7)) * sink);
+  }
   // Smoothly transition into exact shelf meadow palette as we approach the plateau.
   // (0.5.6) And its grass carries on over the rim, down the shoulder's
   // gentle top, shaded by its slope, before the rock breaks through.
   // Rock breaks through it in outcrops and along the steeper breaks.
-  float crop = smoothstep(.42, .62, noise(p.xz / 22. + 3.7) * .65 + noise(p.xz / 7. + 1.1) * .35 + (.9 - n.y) * 1.6);
-  float edge = smoothstep(${f(SHELF.r * 1.6)}, ${f(SHELF.r * 1.02)}, shelfD(p.xz)) * smoothstep(.62, .86, n.y)
-    * smoothstep(${f(SHELF.y - 110)}, ${f(SHELF.y - 30)}, alt + noise(p.xz / 40.) * 30.) * (1. - crop);
+  float edge = 0.;
+  if (sdShelf < ${f(SHELF.r * 1.6)} && n.y > .62 && alt > ${f(SHELF.y - 140)}) {
+    float crop = smoothstep(.42, .62, noise(p.xz / 22. + 3.7) * .65 + noise(p.xz / 7. + 1.1) * .35 + (.9 - n.y) * 1.6);
+    edge = smoothstep(${f(SHELF.r * 1.6)}, ${f(SHELF.r * 1.02)}, sdShelf) * smoothstep(.62, .86, n.y)
+      * smoothstep(${f(SHELF.y - 110)}, ${f(SHELF.y - 30)}, alt + noise(p.xz / 40.) * 30.) * (1. - crop);
+  }
   float gw = max(shf, edge);
   if (gw > .001) {
     vec3 sm = shelfMeadow(p.xz, g.t, rd);
@@ -1105,10 +1129,7 @@ uniform sampler2D uConsts;
 uniform float uHaveConsts;
 void lightParts(G g, vec3 rd, vec2 uv, vec3 f, vec3 r, vec3 u, float lens, out vec3 base, out vec3 mist) {
   if (uHaveConsts > .5) {
-    for (int i = 0; i < 6; i++) S[i] = texelFetch(uConsts, ivec2(i, 0), 0).rgb;
-    LIGHT = texelFetch(uConsts, ivec2(6, 0), 0).rgb;
     EXPO = texelFetch(uConsts, ivec2(7, 0), 0).r;
-    TAU0 = texelFetch(uConsts, ivec2(8, 0), 0).rgb;
     BODYL = texelFetch(uConsts, ivec2(9, 0), 0).rgb;
     SUNL = texelFetch(uConsts, ivec2(10, 0), 0).rgb;
     SKYL = texelFetch(uConsts, ivec2(11, 0), 0).rgb;
@@ -1116,10 +1137,12 @@ void lightParts(G g, vec3 rd, vec2 uv, vec3 f, vec3 r, vec3 u, float lens, out v
     TM = texelFetch(uConsts, ivec2(13, 0), 0).rgb;
     LITS = texelFetch(uConsts, ivec2(14, 0), 0).rgb;
     LITM = texelFetch(uConsts, ivec2(15, 0), 0).rgb;
-    MOON_TINT = texelFetch(uConsts, ivec2(16, 0), 0).rgb;
-    CLD_SUN = texelFetch(uConsts, ivec2(17, 0), 0).rgb;
-    CLD_MOON = texelFetch(uConsts, ivec2(18, 0), 0).rgb;
-    CLD_ZEN = texelFetch(uConsts, ivec2(19, 0), 0).rgb;
+    if (g.hit <= 0.) {
+      MOON_TINT = texelFetch(uConsts, ivec2(16, 0), 0).rgb;
+      CLD_SUN = texelFetch(uConsts, ivec2(17, 0), 0).rgb;
+      CLD_MOON = texelFetch(uConsts, ivec2(18, 0), 0).rgb;
+      CLD_ZEN = texelFetch(uConsts, ivec2(19, 0), 0).rgb;
+    }
   } else frameConsts();
   if (g.hit > 0.) base = ground(g, rd);
   else {
@@ -1398,12 +1421,15 @@ uniform sampler2D uBase, uMist;
 uniform float uA;
 out vec4 o;
 void main() {
-  vec3 f, r, u; float lens; vec2 uv;
-  vec3 rd = viewRay(f, r, u, lens, uv);
   ivec2 px = ivec2(gl_FragCoord.xy);
   vec3 base = texelFetch(uBase, px, 0).rgb;
   vec4 m = texelFetch(uMist, px, 0);
-  vec3 c = m.a > .9999 ? base : pow(compose(pow(base, vec3(2.2)), pow(m.rgb, vec3(2.2)), m.a * m.a, rd), vec3(1. / 2.2));
+  vec3 c = base;
+  if (m.a <= .9999) {
+    vec3 f, r, u; float lens; vec2 uv;
+    vec3 rd = viewRay(f, r, u, lens, uv);
+    c = pow(compose(pow(base, vec3(2.2)), pow(m.rgb, vec3(2.2)), m.a * m.a, rd), vec3(1. / 2.2));
+  }
   c += (hash(gl_FragCoord.xy) - .5) / 255.;
   o = vec4(dayGrade(c) * uA, uA);
 }`;

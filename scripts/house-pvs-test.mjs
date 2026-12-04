@@ -30,8 +30,9 @@ test('cacheUniforms sends a value only when it changes, per location', async () 
   gl.uniform3fv(a, [1, 2, 3]); gl.uniform3fv(a, new Float32Array([1, 2, 3])); gl.uniform3fv(a, [1, 2, 4]);
   gl.uniformMatrix4fv(b, false, new Float32Array(16)); gl.uniformMatrix4fv(b, false, new Float32Array(16));
   gl.uniform3fv(a, new Float32Array(30)); gl.uniform3fv(a, new Float32Array(30));
+  gl.uniform3fv(a, new Float32Array(120)); gl.uniform3fv(a, new Float32Array(120));
   gl.uniform1f(null, 1);
-  assert.equal(sent.length, 8);
+  assert.equal(sent.length, 9);
 });
 
 test('houseRanges leaves out the runs keep drops, merging the rest in order', () => {

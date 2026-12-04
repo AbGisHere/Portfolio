@@ -81,10 +81,16 @@ function program(gl, fs) {
     if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s) ?? 'water shader');
     return s;
   };
+  const vs = sh(gl.VERTEX_SHADER, VERTEX);
+  const fsh = sh(gl.FRAGMENT_SHADER, fs);
   const p = gl.createProgram();
-  gl.attachShader(p, sh(gl.VERTEX_SHADER, VERTEX));
-  gl.attachShader(p, sh(gl.FRAGMENT_SHADER, fs));
+  gl.attachShader(p, vs);
+  gl.attachShader(p, fsh);
   gl.linkProgram(p);
+  gl.detachShader(p, vs);
+  gl.detachShader(p, fsh);
+  gl.deleteShader(vs);
+  gl.deleteShader(fsh);
   if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p) ?? 'water program');
   return p;
 }
@@ -101,10 +107,16 @@ function makeCaustics(gl, pre) {
       if (!gl.getShaderParameter(x, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(x) ?? 'caustics');
       return x;
     };
+    const vs = sh(gl.VERTEX_SHADER, CAUSTIC_VERTEX);
+    const fsh = sh(gl.FRAGMENT_SHADER, CAUSTIC_FRAGMENT);
     prog = gl.createProgram();
-    gl.attachShader(prog, sh(gl.VERTEX_SHADER, CAUSTIC_VERTEX));
-    gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, CAUSTIC_FRAGMENT));
+    gl.attachShader(prog, vs);
+    gl.attachShader(prog, fsh);
     gl.linkProgram(prog);
+    gl.detachShader(prog, vs);
+    gl.detachShader(prog, fsh);
+    gl.deleteShader(vs);
+    gl.deleteShader(fsh);
     if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error('caustics');
   } catch {
     return null;

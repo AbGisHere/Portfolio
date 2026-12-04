@@ -278,7 +278,10 @@ export default function SmoothScroll() {
   }, []);
 
   // A route change swaps the page (and its track, or lack of one).
+  const prevPath = useRef(pathname);
   useEffect(() => {
+    if (prevPath.current === pathname) return;
+    prevPath.current = pathname;
     remeasure.current?.();
   }, [pathname]);
 

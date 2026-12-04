@@ -58,15 +58,17 @@ export default function LaptopScreen() {
       const el = ref.current;
       const show = Boolean(spot && spot.ui > 0.001);
       setLive(show);
-      if (spot) setSeen(true);
+      if (show) setSeen(true);
       if (!el) return;
       if (!show) {
         el.style.visibility = 'hidden';
         el.style.opacity = '0';
         el.style.pointerEvents = 'none';
+        el.style.willChange = 'auto';
         return;
       }
       el.style.visibility = 'visible';
+      el.style.willChange = 'transform, opacity';
       el.style.opacity = String(spot.ui);
       el.style.pointerEvents = spot.ui > 0.4 ? 'auto' : 'none';
       el.style.transform = quadMatrix(EMBED.w, EMBED.h, spot.q);

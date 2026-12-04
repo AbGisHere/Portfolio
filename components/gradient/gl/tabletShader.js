@@ -258,7 +258,8 @@ void main() {
     // fold; the halves' rounded edges at the fold read as the screen.
     vec2 s = vec2(vLocal.x, vLocal.z + (vPart == 0 ? ${f(-D / 4)} : ${f(D / 4)}));
     bool face = vLocalN.y > 0.9 || (vLocalN.y > 0.0 && abs(s.y) < 0.0012);
-    if (!face) {
+    bool outerFace = vLocalN.y < -0.9 && vPart == ${UP};
+    if (!face && !outerFace) {
       float edge = smoothstep(0.98, 0.9, abs(vLocalN.y)) * smoothstep(0.05, 0.25, abs(vLocalN.y));
       vec2 mp = abs(vLocalN.y) > 0.5 ? vLocal.xz : vec2(vLocal.x + vLocal.z, vLocal.y);
       float mot = noise2(mp * 60.0) * 0.6 + noise2(mp * 260.0) * 0.4;
@@ -275,7 +276,7 @@ void main() {
       if (abs(vLocalN.y) < 0.3) col += uMetal * 0.35 * lightLvl * mix(vec3(1.0), uEnvLow, 0.3);
     }
     vec2 uv = vec2(vLocal.x / ${f(W)} + 0.5, vLocal.z / ${f(D / 2)} + 0.5);
-    if (vLocalN.y < -0.9 && vPart == ${UP}) {
+    if (outerFace) {
       // The top half's back: the outer screen, black glass; upright when folded down, so its up
       // is toward the fold (−z), sampling the inner screen's middle band.
       vec2 o = vec2(vLocal.x, -vLocal.z);
@@ -297,11 +298,13 @@ void main() {
       // The bottom half's back: the logo, polished; the camera bar, its
       // lenses dark glass; a shade where it rests on the books.
       vec4 t = texture(uBack, uv);
-      gSat = 0.15;
-      col = mix(col, uMetal * 0.9 * lit + shine(N, V, L, 0.08, 0.45) * 1.15, t.a);
-      col = mix(col, uMetal * 0.8 * lit + shine(N, V, L, 0.18, 0.3), t.r);
-      gSat = 1.0;
-      col = mix(col, vec3(0.01) + shine(N, V, L, 0.04, 0.06), t.g);
+      if (t.a > 0.0 || t.r > 0.0) {
+        gSat = 0.15;
+        if (t.a > 0.0) col = mix(col, uMetal * 0.9 * lit + shine(N, V, L, 0.08, 0.45) * 1.15, t.a);
+        if (t.r > 0.0) col = mix(col, uMetal * 0.8 * lit + shine(N, V, L, 0.18, 0.3), t.r);
+        gSat = 1.0;
+      }
+      if (t.g > 0.0) col = mix(col, vec3(0.01) + shine(N, V, L, 0.04, 0.06), t.g);
       col = mix(col, vec3(0.55, 0.5, 0.4) * lit * 0.4, t.b);
       col *= 1.0 - 0.45 * exp(-abs(vLocal.z - ${f(REST_AT - D / 4)}) / 0.012);
     } else if (face) {
@@ -359,9 +362,12 @@ void main() {
       float x = abs(vLocal.x);
       float band = step(abs(x - (b.x / 2.0 - 0.02)), 0.0012);
       float title = step(x, 0.038) * step(abs(vLocal.y - b.z / 2.0), b.z * 0.18);
-      float light = step(0.5, dot(cloth, vec3(0.299, 0.587, 0.114)));
-      vec3 foil = mix(vec3(0.62, 0.48, 0.22) * lit * 0.6 + shine(N, V, L, 0.25, 0.6) * vec3(1.0, 0.8, 0.45), vec3(0.12, 0.1, 0.08) * lit, light);
-      col = mix(col, foil, max(band, title));
+      float mark = max(band, title);
+      if (mark > 0.0) {
+        float light = step(0.5, dot(cloth, vec3(0.299, 0.587, 0.114)));
+        vec3 foil = light > 0.5 ? vec3(0.12, 0.1, 0.08) * lit : vec3(0.62, 0.48, 0.22) * lit * 0.6 + shine(N, V, L, 0.25, 0.6) * vec3(1.0, 0.8, 0.45);
+        col = mix(col, foil, mark);
+      }
     }
     // In against the desk, and where the books meet.
     float meet = min(vLocal.y, b.z - vLocal.y);

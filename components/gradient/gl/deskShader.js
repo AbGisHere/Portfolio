@@ -272,13 +272,14 @@ void main() {
   col = uWood * grain;
   // Worn edges: a little lighter where hands and weather rub.
   vec3 e = vHalf - abs(p);
-  vec3 an = abs(normalize(vNorm));
+  vec3 N = normalize(vNorm);
+  vec3 an = abs(N);
   float edge = min(an.x > 0.5 ? 1.0 : e.x, min(an.y > 0.5 ? 1.0 : e.y, an.z > 0.5 ? 1.0 : e.z));
-  col *= 1.0 + 0.16 * (1.0 - smoothstep(0.0, 0.006, edge));
-  grain *= 1.0 + 0.16 * (1.0 - smoothstep(0.0, 0.006, edge));
+  float wear = 1.0 + 0.16 * (1.0 - smoothstep(0.0, 0.006, edge));
+  col *= wear;
+  grain *= wear;
   // Lit by the scene: the low body's light, the sky's from above; under
   // the top, in its shade.
-  vec3 N = normalize(vNorm);
   vec3 L = normalize(vec3(uSunDir.x, 0.55, uSunDir.y));
   float lam = dot(N, L);
   col *= mix(0.5, 1.15, smoothstep(-0.45, 0.65, lam));
@@ -289,16 +290,17 @@ void main() {
   col += uSky * 0.05 * smoothstep(0.5, 1.0, N.y);
   // (0.3.8) The laptop's shadow on the top.
   if (N.y > 0.5 && vWorld.y > ${(DESK_BOX.h - 0.01).toFixed(4)}) {
+    bool hasGlow = max(uGlow.r, max(uGlow.g, uGlow.b)) > 0.0;
     if (uTablet > 0.5) {
       // (0.3.10) Or the tablet's and its books', and its screen's light.
       vec3 q = vWorld - vec3(${TABLET.at.map(v => v.toFixed(4)).join(', ')});
       col *= 1.0 - 0.6 * tabletShade(q);
-      col += uWood * uGlow * tabletGlow(q, N) * 5.0;
+      if (hasGlow) col += uWood * uGlow * tabletGlow(q, N) * 5.0;
     } else {
       vec3 q = vWorld - vec3(${LAPTOP.at.map(v => v.toFixed(4)).join(', ')});
       col *= 1.0 - 0.6 * max(laptopBase(q), laptopLid(q));
       // (0.3.9) And its screen's light, on the wood in front of it.
-      col += uWood * uGlow * laptopGlow(q, N) * 12.0;
+      if (hasGlow) col += uWood * uGlow * laptopGlow(q, N) * 12.0;
     }
     // (0.3.11) The lamp's shadow on the top.
     col *= 1.0 - 0.6 * lampShade(vWorld);

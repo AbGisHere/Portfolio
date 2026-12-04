@@ -21,7 +21,7 @@
  * unzipped here; any failure leaves the page to bake.
  */
 import { buildHouse } from './houseBuild';
-import { decodeHouseStream } from './houseBlob';
+import { decodeHouseStream, decodeLightmap } from './houseBlob';
 import { loadStoredLightmap } from './lightmapCache';
 import { houseLightData } from './houseShader';
 import { lightmapHashOf } from './houseLightmap';
@@ -99,7 +99,7 @@ const shippedLightmap = async url => {
     const res = await fetch(url);
     if (!res.ok || !res.body) return null;
     const buf = await new Response(res.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
-    return new Uint16Array(buf);
+    return decodeLightmap(buf);
   } catch {
     return null;
   }

@@ -478,52 +478,57 @@ void main() {
   // same black, only lit less.
   vec3 lit = mix(0.5, 1.15, smoothstep(-0.45, 0.65, lam)) * mix(vec3(1.0), uSky, 0.12 + 0.08 * max(N.y, 0.0) + 0.25 * uNight) * mix(1.0, 0.42, uNight);
   // The screen's light (0.3.9): soft from the lid's face, more by night.
-  vec3 spill = uGlow * laptopGlow(q, N);
-  // Anodised space black: a dark dye under a fine bead blast. The rounded
-  // edges are smoother, so they carry crisp lines of light.
-  float edge = vPart < 0.5
-    ? smoothstep(0.98, 0.9, abs(vLocalN.y)) * smoothstep(0.05, 0.25, abs(vLocalN.y)) * step(${f(BASE_H * 0.5)}, vLocal.y)
-    : smoothstep(0.98, 0.9, abs(vLocalN.y)) * smoothstep(0.05, 0.25, abs(vLocalN.y));
-  // The bead blast's mottle, over the flat faces: a touch rougher and
-  // darker here, smoother and lighter there.
-  vec2 mp = abs(vLocalN.y) > 0.5 ? vLocal.xz : vec2(vLocal.x + vLocal.z, vLocal.y);
-  float mot = noise2(mp * 60.0) * 0.6 + noise2(mp * 260.0) * 0.4;
-  float rough = mix(0.3 + 0.08 * mot, 0.12, edge);
-  // Anodised aluminium is a metal under a thin dye: most of what it shows
-  // is what it mirrors (F0 ~0.22, the sky half greyed and tinted by the
-  // dye), little of its own colour; a broad satin sheen round the body's
-  // light from the bead blast; the edges, polished, mirror much more.
-  vec3 tint = mix(vec3(1.0), uMetal / max(max(uMetal.r, uMetal.g), max(uMetal.b, 1e-3)), 0.5);
-  gSat = 0.5;
-  gSpec = 0.3;
-  vec3 col = uMetal * (lit * (0.5 + 0.06 * mot) + spill * 5.0) + tint * shine(N, V, L, rough, mix(0.22, 0.55, edge));
-  gSat = 1.0;
-  gSpec = 0.12;
-  if (vPart < 0.5) {
-    vec4 sr = screenIn(q, reflect(-V, N), rough);
-    col += tint * sr.rgb * sr.a * (0.22 + 0.5 * pow(1.0 - max(dot(N, V), 0.0), 5.0));
-  }
-  vec3 Hs = normalize(L + V);
-  col += uSun * tint * ggx(max(dot(N, Hs), 0.0), 0.7) * 0.35 * max(dot(N, L), 0.0) * (0.85 + 0.3 * mot);
-  // (0.3.9) What tells its thickness from afar: the rounded top edges
-  // catch the horizon's light in a fine line, and the sides, facing the
-  // open meadow, sit a shade lighter than the top.
-  float lightLvl = mix(1.0, 0.42, uNight);
-  col += edge * (uEnvLow * 0.3 + uSun * 0.12) * lightLvl * (vPart < 0.5 ? 1.0 : 0.25);
-  if (abs(vLocalN.y) < 0.3) col += uMetal * 0.35 * lightLvl * mix(vec3(1.0), uEnvLow, 0.3);
-  // The seam: where the shut lid meets the base, a dark line round it.
-  float shut = 1.0 - smoothstep(0.02, 0.15, uLid.y);
-  if (abs(vLocalN.y) < 0.95) {
-    float seam = vPart > 0.5 ? 1.0 - smoothstep(0.0, 0.0012, vLocal.y) : smoothstep(${f(BASE_H - 0.0012)}, ${f(BASE_H)}, vLocal.y);
-    col *= 1.0 - 0.7 * seam * shut;
-  }
-  // In against the desk, the base's sides darken.
-  if (vPart < 0.5 && abs(vLocalN.y) < 0.9) col *= mix(0.45, 1.0, smoothstep(0.0, 0.006, vLocal.y));
+  vec3 col = vec3(0.0);
   vec2 uv = vec2(vLocal.x / ${f(W)} + 0.5, 0.5 - vLocal.z / ${f(D)});
-  if (vPart < 0.5 && vLocal.y > ${f(BASE_H - 0.004)} && vLocal.z < ${f(-D / 2 + 0.005)}) {
-    // The scoop in the front edge, for a thumb to lift the lid.
-    float sc = (1.0 - smoothstep(0.03, 0.036, abs(vLocal.x))) * smoothstep(${f(-D / 2 + 0.005)}, ${f(-D / 2 + 0.001)}, vLocal.z);
-    col *= 1.0 - 0.3 * sc;
+  bool isScreen = vPart > 0.5 && vLocalN.y < -0.9;
+  vec3 spill = vec3(0.0);
+  if (!isScreen) {
+    spill = uGlow * laptopGlow(q, N);
+    // Anodised space black: a dark dye under a fine bead blast. The rounded
+    // edges are smoother, so they carry crisp lines of light.
+    float edge = vPart < 0.5
+      ? smoothstep(0.98, 0.9, abs(vLocalN.y)) * smoothstep(0.05, 0.25, abs(vLocalN.y)) * step(${f(BASE_H * 0.5)}, vLocal.y)
+      : smoothstep(0.98, 0.9, abs(vLocalN.y)) * smoothstep(0.05, 0.25, abs(vLocalN.y));
+    // The bead blast's mottle, over the flat faces: a touch rougher and
+    // darker here, smoother and lighter there.
+    vec2 mp = abs(vLocalN.y) > 0.5 ? vLocal.xz : vec2(vLocal.x + vLocal.z, vLocal.y);
+    float mot = noise2(mp * 60.0) * 0.6 + noise2(mp * 260.0) * 0.4;
+    float rough = mix(0.3 + 0.08 * mot, 0.12, edge);
+    // Anodised aluminium is a metal under a thin dye: most of what it shows
+    // is what it mirrors (F0 ~0.22, the sky half greyed and tinted by the
+    // dye), little of its own colour; a broad satin sheen round the body's
+    // light from the bead blast; the edges, polished, mirror much more.
+    vec3 tint = mix(vec3(1.0), uMetal / max(max(uMetal.r, uMetal.g), max(uMetal.b, 1e-3)), 0.5);
+    gSat = 0.5;
+    gSpec = 0.3;
+    col = uMetal * (lit * (0.5 + 0.06 * mot) + spill * 5.0) + tint * shine(N, V, L, rough, mix(0.22, 0.55, edge));
+    gSat = 1.0;
+    gSpec = 0.12;
+    if (vPart < 0.5) {
+      vec4 sr = screenIn(q, reflect(-V, N), rough);
+      col += tint * sr.rgb * sr.a * (0.22 + 0.5 * pow(1.0 - max(dot(N, V), 0.0), 5.0));
+    }
+    vec3 Hs = normalize(L + V);
+    col += uSun * tint * ggx(max(dot(N, Hs), 0.0), 0.7) * 0.35 * max(dot(N, L), 0.0) * (0.85 + 0.3 * mot);
+    // (0.3.9) What tells its thickness from afar: the rounded top edges
+    // catch the horizon's light in a fine line, and the sides, facing the
+    // open meadow, sit a shade lighter than the top.
+    float lightLvl = mix(1.0, 0.42, uNight);
+    col += edge * (uEnvLow * 0.3 + uSun * 0.12) * lightLvl * (vPart < 0.5 ? 1.0 : 0.25);
+    if (abs(vLocalN.y) < 0.3) col += uMetal * 0.35 * lightLvl * mix(vec3(1.0), uEnvLow, 0.3);
+    // The seam: where the shut lid meets the base, a dark line round it.
+    float shut = 1.0 - smoothstep(0.02, 0.15, uLid.y);
+    if (abs(vLocalN.y) < 0.95) {
+      float seam = vPart > 0.5 ? 1.0 - smoothstep(0.0, 0.0012, vLocal.y) : smoothstep(${f(BASE_H - 0.0012)}, ${f(BASE_H)}, vLocal.y);
+      col *= 1.0 - 0.7 * seam * shut;
+    }
+    // In against the desk, the base's sides darken.
+    if (vPart < 0.5 && abs(vLocalN.y) < 0.9) col *= mix(0.45, 1.0, smoothstep(0.0, 0.006, vLocal.y));
+    if (vPart < 0.5 && vLocal.y > ${f(BASE_H - 0.004)} && vLocal.z < ${f(-D / 2 + 0.005)}) {
+      // The scoop in the front edge, for a thumb to lift the lid.
+      float sc = (1.0 - smoothstep(0.03, 0.036, abs(vLocal.x))) * smoothstep(${f(-D / 2 + 0.005)}, ${f(-D / 2 + 0.001)}, vLocal.z);
+      col *= 1.0 - 0.3 * sc;
+    }
   }
   if (vPart < 0.5 && vLocalN.y > 0.9) {
     // The deck: the keys in their well, the grilles, the trackpad.
@@ -537,12 +542,20 @@ void main() {
     float lamK = dot(Nk, L);
     vec3 litK = mix(0.5, 1.15, smoothstep(-0.45, 0.65, lamK)) * mix(vec3(1.0), uSky, 0.3) * mix(1.0, 0.42, uNight);
     float flat_ = smoothstep(0.85, 1.0, t.r);
-    vec3 caps = vec3(0.075) * (litK + spill * 5.0) + shine(Nk, V, L, mix(0.5, 0.62, flat_), 0.04) * 0.8;
-    vec3 well = vec3(0.012) * (lit + spill * 4.0) + shine(N, V, L, 0.6, 0.03) * 0.25;
-    col = mix(col, well, t.g * (1.0 - cap));
-    col = mix(col, caps, cap);
+    float wellW = t.g * (1.0 - cap);
+    if (wellW > 0.0) {
+      vec3 well = vec3(0.012) * (lit + spill * 4.0) + shine(N, V, L, 0.6, 0.03) * 0.25;
+      col = mix(col, well, wellW);
+    }
+    if (cap > 0.0) {
+      vec3 caps = vec3(0.075) * (litK + spill * 5.0) + shine(Nk, V, L, mix(0.5, 0.62, flat_), 0.04) * 0.8;
+      col = mix(col, caps, cap);
+    }
     // The trackpad's glass: smoother than the deck round it.
-    col = mix(col, uMetal * (lit * 0.75 + spill * 3.0) + shine(N, V, L, 0.24, 0.05), t.b * (1.0 - cap));
+    float tpW = t.b * (1.0 - cap);
+    if (tpW > 0.0) {
+      col = mix(col, uMetal * (lit * 0.75 + spill * 3.0) + shine(N, V, L, 0.24, 0.05), tpW);
+    }
     // The legends: pale ink by day; by night the backlight shines through
     // them, and leaks round each key (blurred caps, read from a coarser mip,
     // less the caps themselves).
@@ -559,10 +572,12 @@ void main() {
     float a = texture(uDeck, uv).a;
     // Polished, it mirrors the sky, but as a dark grey mirror: neutral,
     // a little lighter than the black round it, the body's light crisp.
-    gSat = 0.15;
-    col = mix(col, uMetal * 0.9 * lit + shine(N, V, L, 0.08, 0.45) * 1.15, a);
-    gSat = 1.0;
-  } else if (vPart > 0.5 && vLocalN.y < -0.9) {
+    if (a > 0.0) {
+      gSat = 0.15;
+      col = mix(col, uMetal * 0.9 * lit + shine(N, V, L, 0.08, 0.45) * 1.15, a);
+      gSat = 1.0;
+    }
+  } else if (isScreen) {
     // The lid's face: a thin rubber rim, then black glass, the screen
     // behind it with the camera's Dynamic Island, a pill just inside its
     // top edge (0.4.52; the notch before); the glass mirrors the
@@ -594,7 +609,8 @@ void main() {
     vec3 glass = vec3(0.008) + panel * uWake * in_;
     glass = mix(glass, vec3(0.02), lens) + vec3(0.12, 0.2, 0.35) * glint;
     vec3 glassRefl = shine(N, V, L, 0.045, 0.038);
-    col = mix(glass + glassRefl * mix(1.0, 0.72, in_ * uWake), vec3(0.012) + shine(N, V, L, 0.6, 0.04) * 0.3, rim);
+    col = glass + glassRefl * mix(1.0, 0.72, in_ * uWake);
+    if (rim > 0.0) col = mix(col, vec3(0.012) + shine(N, V, L, 0.6, 0.04) * 0.3, rim);
   }
   // (0.3.11) The lamp's light: on the black finish, and the bulb caught
   // as a highlight; the open lid shades what's behind it.

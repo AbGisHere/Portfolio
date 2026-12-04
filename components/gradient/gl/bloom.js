@@ -91,10 +91,16 @@ function program(gl, fs) {
     if (!gl.getShaderParameter(x, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(x) ?? 'bloom');
     return x;
   };
+  const vs = sh(gl.VERTEX_SHADER, VERTEX);
+  const fsh = sh(gl.FRAGMENT_SHADER, fs);
   const p = gl.createProgram();
-  gl.attachShader(p, sh(gl.VERTEX_SHADER, VERTEX));
-  gl.attachShader(p, sh(gl.FRAGMENT_SHADER, fs));
+  gl.attachShader(p, vs);
+  gl.attachShader(p, fsh);
   gl.linkProgram(p);
+  gl.detachShader(p, vs);
+  gl.detachShader(p, fsh);
+  gl.deleteShader(vs);
+  gl.deleteShader(fsh);
   if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error('bloom');
   return p;
 }

@@ -88,14 +88,14 @@ vec3 viewOf(vec3 q) {
 
 out vec2 vUV;          // across the head (-1 … 1); the stem: (side, t)
 flat out float vKind;  // 0 stem, 1 daisy, 2 buttercup, 3 pom-pom
-out float vVar;
-out float vDist;
-out float vFront;      // the head's face toward the camera (-1 … 1)
-out float vLit;        // the head's face toward the light (-1 … 1)
-out float vBack;       // how far the camera looks toward the light past it
-out float vPress;
-out float vSpin;
-out float vTree;   // in the lone tree's or the desk's shadow (0 … 1)
+flat out float vVar;
+flat out float vDist;
+flat out float vFront;      // the head's face toward the camera (-1 … 1)
+flat out float vLit;        // the head's face toward the light (-1 … 1)
+flat out float vBack;       // how far the camera looks toward the light past it
+flat out float vPress;
+flat out float vSpin;
+flat out float vTree;   // in the lone tree's or the desk's shadow (0 … 1)
 
 uint pcg(uint v) {
   uint s = v * 747796405u + 2891336453u;
@@ -306,14 +306,14 @@ uniform float uResY;
 
 in vec2 vUV;
 flat in float vKind;
-in float vVar;
-in float vDist;
-in float vFront;
-in float vLit;
-in float vBack;
-in float vPress;
-in float vTree;
-in float vSpin;
+flat in float vVar;
+flat in float vDist;
+flat in float vFront;
+flat in float vLit;
+flat in float vBack;
+flat in float vPress;
+flat in float vTree;
+flat in float vSpin;
 out vec4 outColor;
 
 void main() {

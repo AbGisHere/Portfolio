@@ -1,6 +1,6 @@
 'use client';
 
-import { useLayoutEffect, useRef, useState } from 'react';
+import { memo, useLayoutEffect, useRef, useState } from 'react';
 import { APPS, AppIcon } from './apps';
 import { closeApp, focusApp, minimiseApp, moveApp, resizeApp, toggleZoom } from './windowStore';
 import styles from './Window.module.css';
@@ -27,7 +27,7 @@ function AppPlaceholder({ app }) {
   );
 }
 
-export default function Window({ win, focused, area }) {
+export default memo(function Window({ win, focused, area }) {
   const { app } = win;
   const ref = useRef(null);
   const [toDock, setToDock] = useState(null);
@@ -71,14 +71,19 @@ export default function Window({ win, focused, area }) {
     const oy = win.y;
     const [kx, ky] = screenScale();
     const el = e.currentTarget;
+    const winEl = ref.current;
     el.setPointerCapture(e.pointerId);
     setDragging(true);
+    let lastX = ox;
+    let lastY = oy;
     const move = ev => {
-      const x = Math.round(Math.min(area.x + area.w - 80, Math.max(area.x + 80 - win.w, ox + (ev.clientX - sx) * kx)));
-      const y = Math.round(Math.min(area.y + area.h - 40, Math.max(area.y, oy + (ev.clientY - sy) * ky)));
-      moveApp(app, x, y);
+      lastX = Math.round(Math.min(area.x + area.w - 80, Math.max(area.x + 80 - win.w, ox + (ev.clientX - sx) * kx)));
+      lastY = Math.round(Math.min(area.y + area.h - 40, Math.max(area.y, oy + (ev.clientY - sy) * ky)));
+      if (winEl) winEl.style.transform = `translate3d(${lastX - ox}px, ${lastY - oy}px, 0)`;
     };
     const up = () => {
+      if (winEl) winEl.style.transform = '';
+      if (lastX !== ox || lastY !== oy) moveApp(app, lastX, lastY);
       setDragging(false);
       el.removeEventListener('pointermove', move);
       el.removeEventListener('pointerup', up);
@@ -197,4 +202,4 @@ export default function Window({ win, focused, area }) {
         ))}
     </section>
   );
-}
+});

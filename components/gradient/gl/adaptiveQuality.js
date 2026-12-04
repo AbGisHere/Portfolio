@@ -29,7 +29,7 @@ const SMOOTH = 1.3; // × refresh: a window's p90 within this is good
 const RAISE_AFTER = 5000;
 const FAIL_WITHIN = 3000;
 
-const median = xs => [...xs].sort((x, y) => x - y)[xs.length >> 1];
+const CALM_STEP = 15; // recompute refresh median every N calm frames once known
 
 /**
  * @param {(level: number) => void} onChange called with the new level index
@@ -39,7 +39,11 @@ export function adaptiveQuality(onChange) {
   let level = 0;
   let best = 0; // the best level still allowed
   const gaps = [];
-  const calm = [];
+  const calm = new Float64Array(CALM);
+  const calmScratch = new Float64Array(CALM);
+  let calmLen = 0;
+  let calmIdx = 0;
+  let calmSince = 0;
   let refresh = 0;
   let wasBusy = false;
   let bad = 0;
@@ -66,9 +70,17 @@ export function adaptiveQuality(onChange) {
     // Pauses (a hidden tab, a stalled loop) say nothing about the GPU.
     if (gap <= 0 || gap > 250) return;
     if (!busy) {
-      calm.push(gap);
-      if (calm.length > CALM) calm.shift();
-      if (calm.length >= CALM_MIN) refresh = median(calm);
+      calm[calmIdx] = gap;
+      calmIdx = (calmIdx + 1) % CALM;
+      if (calmLen < CALM) calmLen++;
+      calmSince++;
+      if (calmLen >= CALM_MIN && (!refresh || calmSince >= CALM_STEP)) {
+        calmSince = 0;
+        const view = calmScratch.subarray(0, calmLen);
+        view.set(calm.subarray(0, calmLen));
+        view.sort();
+        refresh = view[calmLen >> 1];
+      }
       return;
     }
     // Only intervals between two busy frames, once the refresh is known and

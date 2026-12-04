@@ -1,14 +1,16 @@
 'use client';
 
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import dynamic from 'next/dynamic';
+import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { APPS, DESKTOP_MENUS } from './apps';
 import { closeApp, focusApp, minimiseApp, toggleZoom, useWindows } from './windowStore';
 import { useGlass } from './glassStore';
 import { setOsReduceMotion } from './motionStore';
 import DynamicIsland from './DynamicIsland';
-import Notifications from './Notifications';
-import ControlCentre from './ControlCentre';
 import styles from './MenuBar.module.css';
+
+const Notifications = dynamic(() => import('./Notifications'), { ssr: false });
+const ControlCentre = dynamic(() => import('./ControlCentre'), { ssr: false });
 
 /**
  * (0.6.1) The menu bar: no bar at all (the owner's call), just the front
@@ -37,6 +39,15 @@ function useClock() {
   return now;
 }
 
+const MenuClock = memo(function MenuClock() {
+  const now = useClock();
+  return (
+    <time dateTime={now?.toISOString()} suppressHydrationWarning>
+      {now ? `${fmt.format(now)}  ${fmtTime.format(now)}` : ''}
+    </time>
+  );
+});
+
 /**
  * (0.6.3) The visitor's own battery where the browser tells it (Chrome's
  * Battery Status API; null elsewhere, and the item shows full).
@@ -44,15 +55,18 @@ function useClock() {
 function useBattery() {
   const [bat, setBat] = useState(null);
   useEffect(() => {
+    let cancelled = false;
     let b = null;
     const read = () => setBat({ level: b.level, charging: b.charging });
     navigator.getBattery?.().then(x => {
+      if (cancelled) return;
       b = x;
       read();
       b.addEventListener('levelchange', read);
       b.addEventListener('chargingchange', read);
     }).catch(() => {});
     return () => {
+      cancelled = true;
       b?.removeEventListener('levelchange', read);
       b?.removeEventListener('chargingchange', read);
     };
@@ -225,7 +239,6 @@ function GlassButton({ active, className, children, ...rest }) {
 
 export default function MenuBar({ embedded = false, onLaunch }) {
   const { windows, focus } = useWindows();
-  const now = useClock();
   const bat = useBattery();
   // (0.6.3) The OS's energy mode: Reduce Motion, in place of Low Power.
   const [saver, setSaver] = useState(false);
@@ -258,8 +271,13 @@ export default function MenuBar({ embedded = false, onLaunch }) {
   const [open, setOpen] = useState(null);
   const barRef = useRef(null);
   // (0.6.4) Control Centre's Display: dims the whole screen (a veil drawn by
-  // MacDesktop.module.css from --os-dim on the screen).
+  // MacDesktop.module.css from --os-dim on the screen). Live drags write the
+  // CSS variable directly so dragging doesn't re-render MenuBar every frame.
   const [brightness, setBrightness] = useState(1);
+  const previewBrightness = useCallback(v => {
+    const screen = barRef.current?.closest('[data-screen]');
+    if (screen) screen.style.setProperty('--os-dim', String((1 - v) * 0.85));
+  }, []);
   useEffect(() => {
     const screen = barRef.current?.closest('[data-screen]');
     if (!screen) return undefined;
@@ -412,12 +430,18 @@ export default function MenuBar({ embedded = false, onLaunch }) {
           aria-expanded={open === '@notes'}
           onClick={() => setOpen(open === '@notes' ? null : '@notes')}
         >
-          <time dateTime={now?.toISOString()} suppressHydrationWarning>
-            {now ? `${fmt.format(now)}  ${fmtTime.format(now)}` : ''}
-          </time>
+          <MenuClock />
         </GlassButton>
       </div>
-      {open === '@cc' && <ControlCentre saver={saver} setSaver={setSaver} brightness={brightness} setBrightness={setBrightness} />}
+      {open === '@cc' && (
+        <ControlCentre
+          saver={saver}
+          setSaver={setSaver}
+          brightness={brightness}
+          setBrightness={setBrightness}
+          previewBrightness={previewBrightness}
+        />
+      )}
       {open === '@notes' && (
         <Notifications
           onClose={() => setOpen(null)}

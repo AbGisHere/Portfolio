@@ -781,6 +781,27 @@ byte-identical); seven dead exports removed. The checks catch up with
 open laptop in `perf`'s rests, `device-profile` (replacing `devices`)
 with the screen, the rests' state and stills per GPU; new unit tests.
 
+**0.6.12** (2026-12-04) closes five 0.6.6–0.6.11 bugs (`meadowTexture()`/`D`
+race, `treeProgram(false)` terminating `treeWorker` before reply, `?adapt=0`
+suppressing rest naps & `device-profile` missing `restState.opening`,
+`screenPtr` subnormal tail under Reduce Motion, `startup.mjs` scroll vs 8 s
+idle window) and ships four strict-parity optimization waves: lossless wire
+filtering in `houseBlob.js` (house `5.61 → 2.0 MB gz`, lightmap
+`1.25 → 0.80 MB gz`, bit-exact) + stripped `app/icon.svg` (`27.5 → 11.6 KB`);
+pixel-identical shader ALU cuts across 12 shaders (`laptopShader`,
+`tabletShader`, `peaksShader`, `wallpaperShader`, `glassShader`, `tabletShape`,
+`deskShader`, `houseGlass`, `houseShader`, `meadowShader`, `grassShader`,
+`flowerShader`); `MistCanvas` CPU/VRAM/cleanup (`uniformCache` `MAX = 96`,
+zero-alloc `printsNow`/`adaptiveQuality`, memoized `targetNow`, cached
+extensions & `canvasRect`, `peaksGeo.prev` freed only when `!peaksNow`,
+`meadowTex` & `WebGLShader` disposal); and macOS/app-shell polish (split
+`MacStandaloneCanvas.jsx`, lazy `Window`/`ControlCentre`/`Notifications`,
+imperative slider preview & `translate3d` window drag, `ThemeProvider` ref,
+compositor `SunToggle`, dynamic `LaptopScreen` `will-change`, direct
+`[data-intro-fill]` progress). Pushed without full `qa` on the owner's call
+(`test:unit` 96/96, `test:adaptive` 9/9, 53/53 WebGL2 shaders compile/link,
+isolated `next build` clean).
+
 **0.5.45** (2026-11-27) eliminates the 0.5.37–0.5.39 scroll FPS regression
 (`MistCanvas.jsx`, `peaksShader.js`, `SmoothScroll.jsx`,
 `docs/parts/atmosphere.md`):

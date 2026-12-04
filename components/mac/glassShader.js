@@ -67,8 +67,10 @@ void main() {
     if (amt <= .001) continue;
     vec2 c = R.xy + R.zw * .5;
     vec2 hb = R.zw * .5;
-    float r = min(o.x, min(hb.x, hb.y));
     vec2 lp = p - c;
+    float pad = o.z > 0. ? 96. * uDpr : 2.;
+    if (abs(lp.x) > hb.x + pad || abs(lp.y) > hb.y + pad) continue;
+    float r = min(o.x, min(hb.x, hb.y));
     float d = box(lp, hb, r);
 
     // The contact shadow, under and around a floating pane.
@@ -127,14 +129,23 @@ void main() {
     }
 
     // Reflection: Fresnel off the bevel, the mirrored scene from above.
-    float fres = pow(t, 3.);
-    vec3 env = tap(vec2(p.x, 2. * (R.y + R.w) - p.y + 18. * uDpr), 4.);
-    g = mix(g, env * mix(1.08, 1.4, uNight), fres * .3 * (1. - fr));
+    float fres = t * t * t;
+    if (fres > 0. && fr < 1.) {
+      vec3 env = tap(vec2(p.x, 2. * (R.y + R.w) - p.y + 18. * uDpr), 4.);
+      g = mix(g, env * mix(1.08, 1.4, uNight), fres * .3 * (1. - fr));
+    }
 
     // Highlights: the key light up-left on the rim, a kick down-right.
-    vec2 L1 = normalize(vec2(-.55, .83));
-    float spec = pow(max(dot(n, L1), 0.), 6.) * pow(t, 5.);
-    float kick = pow(max(dot(n, -L1), 0.), 10.) * pow(t, 6.);
+    float spec = 0.;
+    float kick = 0.;
+    if (t > 0.) {
+      vec2 L1 = normalize(vec2(-.55, .83));
+      float nd = dot(n, L1);
+      float t2 = t * t;
+      float t5 = fres * t2;
+      spec = nd > 0. ? pow(nd, 6.) * t5 : 0.;
+      kick = nd < 0. ? pow(-nd, 10.) * t5 * t : 0.;
+    }
     float hair = 1. - smoothstep(0., 1.2 * uDpr, -d);  // the edge's hairline
     vec3 gold = mix(vec3(1., .96, .88), vec3(1., .86, .6), uNight);
     g += gold * ((spec * .55 + kick * .22) * (1. - .9 * fr) + hair * mix(.18, .28, uNight) * (1. - .55 * fr));
@@ -228,8 +239,15 @@ export function createGlass(gl) {
       const n = Math.min(panes.length, MAX);
       for (let i = 0; i < n; i++) {
         const q = panes[i];
-        rects.set([q.x, H - q.y - q.h, q.w, q.h], i * 4);
-        opts.set([q.radius, q.amt, q.shadow || 0, q.refract ?? 1], i * 4);
+        const o = i * 4;
+        rects[o] = q.x;
+        rects[o + 1] = H - q.y - q.h;
+        rects[o + 2] = q.w;
+        rects[o + 3] = q.h;
+        opts[o] = q.radius;
+        opts[o + 1] = q.amt;
+        opts[o + 2] = q.shadow || 0;
+        opts[o + 3] = q.refract ?? 1;
         frost[i] = q.frost || 0;
         tint[i] = q.tint || 0;
       }

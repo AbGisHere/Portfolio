@@ -248,7 +248,16 @@ try {
 
       // Rest at the opening first (the house builds in the background).
       row.rest = {};
-      await step('rest opening', async () => { await pin(REST[0][1]); await run(settle); row.rest.opening = stats(await run(measure, 4000, null), row.hz); });
+      row.restState = {};
+      await step('rest opening', async () => {
+        await pin(REST[0][1]); await run(settle);
+        row.rest.opening = stats(await run(measure, 4000, null), row.hz);
+        row.restState.opening = await driver.executeScript(`return {
+          rest: window.__debugRest ? window.__debugRest() : null,
+          desk: window.__debugDesk ? window.__debugDesk() : null,
+          lamp: !!document.querySelector('button[aria-label^="Lamp"]'),
+        };`).catch(() => null);
+      });
       // The house: go to the pool and wait for it ready.
       await pin({ about: 1, desk: 1, contact: 0.6 });
       const ready = await driver.wait(async () => driver.executeScript('return !!(window.__debugHouse && window.__debugHouse().ready);').catch(() => false), 180000).catch(() => false);
@@ -260,7 +269,6 @@ try {
       row.load.house = ready && ht ? { startedAt: from, meshReady: ht['mesh-ready'] - from, ready: ht.ready - from, meshReadyPage: ht['mesh-ready'], readyPage: ht.ready } : 'never ready';
       row.ctxLostAt = await driver.executeScript('return window.__ctxLost ?? null;').catch(() => null);
       row.load.heapMB = await driver.executeScript('return performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1048576) : null;');
-      row.restState = {};
       for (const [name, v] of REST.slice(1)) {
         await step(`rest ${name}`, async () => {
           await pin(v); await run(settle);

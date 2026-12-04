@@ -193,13 +193,14 @@ function Detail({ over, from, to, closing, title, on, onToggle, onBack, off, sec
  * value's text, no transition), and hands the value on once a frame, so
  * nothing waits on a render.
  */
-function Slider({ over, label, name, value, onChange, onEnd, icon }) {
+function Slider({ over, label, name, value, onChange, onPreview, onEnd, icon }) {
   const ref = useCCGlass({ refract: 0.7, frost: 0 }, !over);
   const box = useRef(null);
   const num = useRef(null);
   const live = useRef(value);
   const raf = useRef(0);
   const dragging = useRef(false);
+  useEffect(() => () => cancelAnimationFrame(raf.current), []);
   // At rest, follow the value (keys, or another change).
   useLayoutEffect(() => {
     if (dragging.current) return;
@@ -215,7 +216,7 @@ function Slider({ over, label, name, value, onChange, onEnd, icon }) {
     if (!raf.current)
       raf.current = requestAnimationFrame(() => {
         raf.current = 0;
-        onChange(live.current);
+        (onPreview ?? onChange)(live.current);
       });
   };
   const set = e => {
@@ -259,6 +260,8 @@ function Slider({ over, label, name, value, onChange, onEnd, icon }) {
       }}
       onPointerCancel={() => {
         dragging.current = false;
+        cancelAnimationFrame(raf.current);
+        raf.current = 0;
       }}
       onKeyDown={e => {
         const d = e.key === 'ArrowRight' || e.key === 'ArrowUp' ? 0.1 : e.key === 'ArrowLeft' || e.key === 'ArrowDown' ? -0.1 : 0;
@@ -376,7 +379,7 @@ const ICONS = {
   ),
 };
 
-export default function ControlCentre({ saver, setSaver, brightness, setBrightness }) {
+export default function ControlCentre({ saver, setSaver, brightness, setBrightness, previewBrightness }) {
   const { windows } = useWindows();
   const { theme, toggle: toggleTheme } = useTheme();
   const night = theme === 'night';
@@ -391,6 +394,14 @@ export default function ControlCentre({ saver, setSaver, brightness, setBrightne
   const [morph, setMorph] = useState(null);
   const grid = useRef(null);
   const kick = useRef(0);
+  const closeTimer = useRef(0);
+  useEffect(
+    () => () => {
+      cancelAnimationFrame(kick.current);
+      clearTimeout(closeTimer.current);
+    },
+    [],
+  );
   // The glass reads the boxes when kicked: kick it every frame of a morph.
   const kickFor = ms => {
     cancelAnimationFrame(kick.current);
@@ -402,6 +413,7 @@ export default function ControlCentre({ saver, setSaver, brightness, setBrightne
     step();
   };
   const openMenu = (id, e) => {
+    clearTimeout(closeTimer.current);
     const card = e.currentTarget.closest(`.${styles.module}`);
     const g = grid.current;
     if (!card || !g) return setView(id);
@@ -416,7 +428,8 @@ export default function ControlCentre({ saver, setSaver, brightness, setBrightne
   const closeMenu = () => {
     setMorph(m => m && { ...m, closing: true });
     kickFor(600);
-    setTimeout(() => {
+    clearTimeout(closeTimer.current);
+    closeTimer.current = setTimeout(() => {
       setView(null);
       setMorph(null);
     }, 380);
@@ -580,7 +593,7 @@ export default function ControlCentre({ saver, setSaver, brightness, setBrightne
               </div>
             </Module>
 
-            <Slider over={over} name="Display" label="Display" value={brightness} onChange={setBrightness} icon={ICONS.sun} />
+            <Slider over={over} name="Display" label="Display" value={brightness} onPreview={previewBrightness} onChange={setBrightness} icon={ICONS.sun} />
             <Slider
               over={over}
               name="Sound"
@@ -591,6 +604,9 @@ export default function ControlCentre({ saver, setSaver, brightness, setBrightne
                 </>
               }
               value={volume}
+              onPreview={v => {
+                if (v < 1) setEleven(prev => (prev ? false : prev));
+              }}
               onChange={v => {
                 setVolume(v);
                 if (v < 1) setEleven(false);

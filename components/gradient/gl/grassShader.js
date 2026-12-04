@@ -215,8 +215,10 @@ vec4 printPush(vec4 pr, float foot, vec2 pos, vec2 face) {
  * whose result moves the vertex.
  */
 export const PUSH_SUM = `  vec4 push = vec4(0.0); // bend (xy), press, squash
-  vec4 e;
-${Array.from({ length: MAX_PRINTS }, (_, i) => `  if (uPrintN > ${i}) { e = printPush(uPrints[${i}], uFoot[${i}], pos, face); push = vec4(push.xy + e.xy, max(push.zw, e.zw)); }`).join('\n')}`;
+  if (uPrintN > 0) {
+    vec4 e;
+${Array.from({ length: MAX_PRINTS }, (_, i) => `    if (uPrintN > ${i}) { e = printPush(uPrints[${i}], uFoot[${i}], pos, face); push = vec4(push.xy + e.xy, max(push.zw, e.zw)); }`).join('\n')}
+  }`;
 
 export const GRASS_VERTEX = `#version 300 es
 precision highp float;
@@ -250,14 +252,14 @@ vec3 viewOf(vec3 q) {
 }
 
 out float vT;
-out float vVar;
-out float vPress;
-out float vSheen;
-out float vDist;
-out float vFace;   // how far the blade faces the light (-1 … 1)
-out float vHue;    // the blade's own lean in colour: -1 bluer … 1 yellower
-out float vBack;   // how far the camera looks toward the light past it (0 … 1)
-out float vTree;   // in the lone tree's or the desk's shadow (0 … 1)
+flat out float vVar;
+flat out float vPress;
+flat out float vSheen;
+flat out float vDist;
+flat out float vFace;   // how far the blade faces the light (-1 … 1)
+flat out float vHue;    // the blade's own lean in colour: -1 bluer … 1 yellower
+flat out float vBack;   // how far the camera looks toward the light past it (0 … 1)
+flat out float vTree;   // in the lone tree's or the desk's shadow (0 … 1)
 
 uint pcg(uint v) {
   uint s = v * 747796405u + 2891336453u;
@@ -441,14 +443,14 @@ uniform float uCssPerPx;  // CSS px per device px (the grain's texels)
 uniform float uResY;      // canvas height, device px (the grain runs y down)
 
 in float vT;
-in float vVar;
-in float vPress;
-in float vTree;
-in float vSheen;
-in float vDist;
-in float vFace;
-in float vBack;
-in float vHue;
+flat in float vVar;
+flat in float vPress;
+flat in float vTree;
+flat in float vSheen;
+flat in float vDist;
+flat in float vFace;
+flat in float vBack;
+flat in float vHue;
 out vec4 outColor;
 
 void main() {

@@ -117,7 +117,7 @@ export default function AtmosphereField() {
       {/* (0.5.40) The intro's loading line: fills as the mountains load
           (MistCanvas sets --intro-p), gone once the tilt starts. */}
       <div className={styles.loading} aria-hidden="true">
-        <span className={styles.loadingFill} />
+        <span className={styles.loadingFill} data-intro-fill="" />
       </div>
 
       <SunToggle recipe={recipe} />

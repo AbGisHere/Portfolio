@@ -19,11 +19,11 @@ import { houseLightData, LIGHTMAP_BOUNDS } from './houseShader';
 import { HOUSE_PVS } from './housePvs';
 import { hashParts } from './lightmapCache';
 
-export const LIGHTMAP_BAKED = { hash: '9206bef31c647794' };
+export const LIGHTMAP_BAKED = { hash: '1519672c6f1afa55' };
 
 export function bakedLightmapHash() {
   return hashParts([
-    'lightmap-baked-1', ATLAS_VERTEX, ATLAS_FRAGMENT, LAWN_MESH_VERTEX, LAWN_MESH_FRAGMENT,
+    'lightmap-baked-2', ATLAS_VERTEX, ATLAS_FRAGMENT, LAWN_MESH_VERTEX, LAWN_MESH_FRAGMENT,
     JSON.stringify(LIGHTMAP_BOUNDS), houseLightData().data, String(HOUSE_PVS.checksum), String(HOUSE_PVS.runs),
   ]);
 }

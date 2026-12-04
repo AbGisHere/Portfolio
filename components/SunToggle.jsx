@@ -53,6 +53,7 @@ export default function SunToggle({ recipe }) {
       const qy = Math.round(spot.y * 4) / 4;
       if (last && last.x === qx && last.y === qy) return;
       last = { x: qx, y: qy };
+      if (!('spotted' in el.dataset)) el.dataset.spotted = '';
       el.style.setProperty('--spot-x', `${spot.x}px`);
       el.style.setProperty('--spot-y', `${spot.y}px`);
     };

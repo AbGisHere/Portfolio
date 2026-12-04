@@ -66,14 +66,16 @@ try {
     const desk = await page.waitForFunction(() => window.__debugDesk?.().loaded, null, { timeout: 6000 }).then(() => Date.now() - t0, () => null);
     if (desk === null) fail('top: the desk chunk not in 6 s after the intro');
     else info.push(`desk chunk ${((desk - doneAt) / 1000).toFixed(1)} s after the intro`);
-    // Idle at the top, short of houseMayLoad's 8 s.
-    await sleep(Math.max(0, doneAt + 6000 - (Date.now() - t0)));
+    // Idle at the top, well short of houseMayLoad's 8 s timer so the scroll
+    // trigger below is distinguished from the idle fallback.
+    await sleep(Math.max(0, doneAt + 3500 - (Date.now() - t0)));
     if (houseAt !== null) fail(`top: the house fetched at ${(houseAt / 1000).toFixed(1)} s, idle at the top`);
     const scrolledAt = Date.now() - t0;
     await page.mouse.move(720, 450);
     await page.mouse.wheel(0, 240);
-    for (let i = 0; i < 60 && houseAt === null; i++) await sleep(100);
-    if (houseAt === null) fail('top: the house not fetched within 6 s of the first scroll');
+    for (let i = 0; i < 35 && houseAt === null; i++) await sleep(100);
+    if (houseAt === null) fail('top: the house not fetched within 3.5 s of the first scroll');
+    else if (houseAt >= doneAt + 7800) fail(`top: house fetched at ${(houseAt / 1000).toFixed(1)} s (indistinguishable from 8 s idle timer)`);
     else info.push(`house fetched ${((houseAt - scrolledAt) / 1000).toFixed(1)} s after the first scroll`);
     for (const p of problems) fail(`top: ${p}`);
     await context.close();

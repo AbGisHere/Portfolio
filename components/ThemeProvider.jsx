@@ -1,6 +1,6 @@
 'use client';
 
-import { createContext, useContext, useEffect, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import themes, { DEFAULT_THEME } from './gradient/themes';
 
 const ThemeContext = createContext({ theme: DEFAULT_THEME, toggle: () => {} });
@@ -11,20 +11,28 @@ export function useTheme() {
 
 export default function ThemeProvider({ children }) {
   const [theme, setTheme] = useState(DEFAULT_THEME);
-  // Nothing is written back until the stored choice has been read, or the
-  // default would overwrite it on mount (reliably so under Strict Mode's
-  // double effect run).
-  const [loaded, setLoaded] = useState(false);
+  // Nothing is written back until the stored choice has been read (ref rather
+  // than state, so default-theme loads avoid a second full-tree re-render on
+  // mount while staying safe under Strict Mode's double effect run).
+  const ready = useRef(false);
+  const want = useRef(null);
 
   useEffect(() => {
     const q = new URLSearchParams(window.location.search).get('theme');
     const stored = (q && themes[q]) ? q : window.localStorage.getItem('abg-theme');
-    if (stored && themes[stored]) setTheme(stored);
-    setLoaded(true);
+    if (stored && themes[stored] && stored !== DEFAULT_THEME) {
+      want.current = stored;
+      setTheme(stored);
+    } else {
+      ready.current = true;
+    }
   }, []);
 
   useEffect(() => {
-    if (!loaded) return;
+    if (!ready.current) {
+      if (theme !== want.current) return;
+      ready.current = true;
+    }
     document.documentElement.dataset.theme = theme;
     window.localStorage.setItem('abg-theme', theme);
 
@@ -35,13 +43,18 @@ export default function ThemeProvider({ children }) {
       const meta = document.querySelector('meta[name="theme-color"]');
       if (meta) meta.content = theme === 'night' ? '#161b2a' : '#3f68a6';
     }
-  }, [theme, loaded]);
+  }, [theme]);
 
   // Each theme names its own successor, so the cycle lives with the themes.
-  const toggle = () => setTheme(t => themes[t].next);
+  const toggle = useCallback(() => {
+    ready.current = true;
+    setTheme(t => themes[t].next);
+  }, []);
+
+  const value = useMemo(() => ({ theme, toggle }), [theme, toggle]);
 
   return (
-    <ThemeContext.Provider value={{ theme, toggle }}>
+    <ThemeContext.Provider value={value}>
       {children}
     </ThemeContext.Provider>
   );

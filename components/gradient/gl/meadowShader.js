@@ -263,9 +263,12 @@ void main() {
   // the plain lies smooth into the foot's mist (MEADOW_FOOT). Under the 3D
   // opening (uPaintNear.y > 0) there is no 2D ridge foot, so the paint runs
   // cleanly across the plateau and thins out by real distance.
-  vec2 v;
-  rayOf(v);
-  float plain = uPaintNear.y > 0.0 ? 1.0 : 1.0 - smoothstep(0.3, 0.8, footQ(v.y));
+  float plain = 1.0;
+  if (uPaintNear.y <= 0.0) {
+    vec2 v;
+    rayOf(v);
+    plain = 1.0 - smoothstep(0.3, 0.8, footQ(v.y));
+  }
   vec3 far = mix(vec3(1.0), k, uMeadowA * plain * (1.0 - smoothstep(400.0, 3000.0, dist)));
   vec3 m = mix(near, far, smoothstep(uHazeAt.x, uHazeAt.y, dist));
   if (uPaintNear.y > 0.0) m = mix(m, vec3(1.0), max(smoothstep(uPaintNear.x, uPaintNear.y, dist), smoothstep(${f(SHELF.r * 0.97)}, ${f(SHELF.r * 1.02)}, rimDm(gm))));

@@ -83,3 +83,20 @@ test('the lights\' data from the worker stands in for the page\'s', () => {
   assert.notEqual(houseLightData(), sent);
   assert.deepEqual(Array.from(houseLightData().data.subarray(0, 64)), Array.from(own.data.subarray(0, 64)));
 });
+
+// (0.6.12) Lossless lightmap wire filter round-trips bit for bit and keeps
+// the shipped public/lightmap/lightmap.bin.gz valid.
+test('encodeLightmap/decodeLightmap round-trips bit for bit and shipped lightmap decodes', async () => {
+  const { readFileSync } = await import('node:fs');
+  const { gunzipSync } = await import('node:zlib');
+  const { encodeLightmap, decodeLightmap } = await import('../components/gradient/gl/houseBlob.js');
+  const { LIGHTMAP_BOUNDS } = await import('../components/gradient/gl/houseShader.js');
+  const sample = new Uint16Array([0, 0x3c00, 0x3800, 0x3c00, 0x1234, 0x5678, 0x9abc, 0x3c00, 0xffff, 0x0001, 0x4000, 0x3c00]);
+  const enc = encodeLightmap(sample);
+  const dec = decodeLightmap(enc.buffer.slice(enc.byteOffset, enc.byteOffset + enc.byteLength));
+  assert.deepEqual(dec, sample);
+  const raw = gunzipSync(readFileSync('public/lightmap/lightmap.bin.gz'));
+  const shipped = decodeLightmap(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.byteLength));
+  const [W, H] = LIGHTMAP_BOUNDS.size;
+  assert.equal(validLightmap(shipped, W, H), true);
+});

@@ -6,6 +6,90 @@ in `CLAUDE.md` and `docs/parts/`. Measurements are production builds on an Apple
 Chromium unless noted. "GPU ms" is `?bench` (median of interleaved runs,
 budget 8.33 ms at 120 Hz); "idle" is main-thread ms per second at rest.
 
+## 0.6.12 — 2026-12-04
+
+Follow-up fixes for 0.6.6–0.6.11 plus four strict-parity optimisation waves
+(wire compression, GPU shader ALU, `MistCanvas` CPU/VRAM/leaks, and macOS/app
+shell). Full `qa` not run, on the owner's call (`test:unit` 96/96,
+`test:adaptive` 9/9, 53/53 WebGL2 shaders compile & link, production build clean).
+
+- **0.6.6–0.6.11 bug fixes & hardening:**
+  - `meadowTexture()` (`MistCanvas.jsx`): guards on `D` (`deskSubsystem.js`)
+    before allocating `TEXTURE5` and assigns `meadowTex` only after `texImage2D`
+    succeeds; `scheduleQueue` step 1 waits (`'pending'`) until `loadDeskSub()`
+    resolves.
+  - `treeProgram(false)` (`MistCanvas.jsx`): waits while `treeWorker` is in
+    flight instead of terminating it and falling back to synchronous main-thread
+    `treeLayout()`, resuming `preparation` when the worker answers or errors.
+  - `?adapt=0` & `device-profile.mjs`: `adaptiveQuality` stays active for
+    refresh-rate sampling under `?adapt=0` (locking only `level` to `0`), so
+    `perf.mjs` and `device-profile.mjs` exercise 0.6.6 rest naps; records
+    `restState.opening` in `device-profile.mjs`.
+  - `screenPtr` snap (`MistCanvas.jsx`): snaps within `1e-4` so OS Reduce
+    Motion stops redrawing the screen cleanly instead of decaying through
+    subnormals; `restoreShadowUnit()` restores `TEXTURE0` when no shadow map
+    exists yet; `decodeHouseStream` cancels its reader on mid-stream error;
+    `startup.mjs` checks idle-at-top to `3.5 s` and asserts the first-scroll
+    house fetch occurs strictly before the `8 s` idle fallback.
+- **Wave A — Lossless wire compression (−4.06 MB gz, bit-exact):**
+  - `houseBlob.js`, `houseWorker.js`, `lightmap-bake.mjs`, `lightmapBaked.js`:
+    column-deinterleave + optional per-column zigzag-delta + byte-plane shuffle
+    before gzip-9, decoded bit for bit via native `DecompressionStream('gzip')`
+    with single-array lazy scratch buffers during streaming:
+    - `public/house/house.bin.gz`: `5.61 → 2.0 MB` gz (−64%).
+    - `public/lightmap/lightmap.bin.gz`: `1.25 → 0.80 MB` gz (−36%,
+      `lightmap-baked-2`).
+  - `app/icon.svg`: stripped Photoshop EXIF/ICC and resized embedded payload to
+    `128×128` (`27.5 → 11.6 KB`).
+- **Wave B — Pixel-identical GPU shader ALU cuts:**
+  - `laptopShader.js` & `tabletShader.js`: skips brushed-metal + `noise2` +
+    `shine()` on laptop screen and Duo outer-screen pixels, and gates
+    rim/keycap/well/trackpad/logo/foil `shine()` on nonzero weights.
+  - `peaksShader.js`: drops 8 unused `uConsts` fetches/px (+ 4 sky-only fetches
+    on ground pixels) and dead `lowSun`; hoists `airmass`/`ext`/`oz` in
+    `skyRaw()` and skips below-horizon bodies (`L.y <= -0.18`); gates `ground()`
+    strata/pine/lawn/grass/snow/sink/crop noise; moves `viewRay()` inside the
+    mist branch in `PEAKS_MIX_FS`.
+  - `wallpaperShader.js` & `glassShader.js`: uniform Day/Night branching in
+    `RIBBON_FRAG`, shared `L1` strip basis, removed `pow(nv, 1.0)`; AABB pane
+    reject, `fres > 0 && fr < 1` `env` guard, and zero-alloc typed-array fills
+    in `glassShader.js`.
+  - `tabletShape.js`, `deskShader.js`, `houseGlass.js`, `houseShader.js`,
+    `meadowShader.js`, `grassShader.js`, `flowerShader.js`: deduplicated
+    `duoP()` `atan` calls, gated screen glow on `uGlow > 0`, skipped 3-channel
+    refraction on `!face` glass edges & `uWater` taps when `uWaterOn <= 0.5`,
+    gated `houseShader` specular on `sun > 0` / skipped `envAt` on mirrors /
+    `if/else` `P.stone`, skipped dead `rayOf(v)` in `MEADOW_PAINT`, wrapped
+    `PUSH_SUM` in `if (uPrintN > 0)`, and marked per-instance grass/flower
+    varyings `flat`.
+- **Wave C — `MistCanvas` CPU, VRAM & cleanup:**
+  - `uniformCache.js`: raised `MAX` (`16 → 96`) and removed `...[]` spread
+    allocations; `adaptiveQuality.js`: zero-alloc `Float64Array` ring buffer
+    recomputing median every 15 calm frames once refresh is known.
+  - `MistCanvas.jsx`, `poolWater.js`, `bloom.js`: zero-alloc `printsNow()`,
+    skipped `uPrints`/`uFoot` uploads when `p.n === 0`, memoized `targetNow()`,
+    moved `uSkyT`/`veils`/`uVeil`/`printsNow` out of skipped rest & 3D peaks
+    frames, checked `amt <= 0.001` before `screenLayoutBox()`, cached
+    `canvasRect` and `EXT_color_buffer_float`/`EXT_texture_filter_anisotropic`,
+    freed `peaksGeo.prev`/`prevHor` only when `!peaksNow` (kept allocated across
+    scroll/settle per 0.5.31), deleted `meadowTex` on unmount, and detached +
+    deleted `WebGLShader` objects after `linkProgram`.
+- **Wave D — macOS UI, React & App Shell:**
+  - Split dev-only `/mac` WebGL bootstrap into `MacStandaloneCanvas.jsx`
+    (with `--os-n` after `readPanes()`, pointer snap, and Reduce Motion sleep)
+    and dynamically imported `Window`, `ControlCentre`, and `Notifications` in
+    `MacDesktop.jsx` / `MenuBar.jsx`.
+  - Decoupled Display/Sound slider drags from 120 Hz React state and added
+    unmount rAF/timeout cleanups in `ControlCentre.jsx`; isolated `<MenuClock />`
+    and fixed `useBattery()` unmount race in `MenuBar.jsx`; switched
+    `Window.jsx` to `React.memo` + `translate3d` drag.
+  - `ThemeProvider.jsx`: ref-based hydration guard (no second mount re-render on
+    default theme) + memoized context; `SmoothScroll.jsx`: skipped redundant
+    mount `[pathname]` `measure()`; `SunToggle`: compositor `transform` tracking;
+    `LaptopScreen`: dynamic `will-change` + `if (show) setSeen(true)`;
+    `AtmosphereField`/`MistCanvas`: writes `--intro-p` directly to
+    `[data-intro-fill]` instead of `:root`.
+
 ## 0.6.11 — 2026-12-04
 
 Wave 4 of the optimisation, finished: what 0.6.10 left out.

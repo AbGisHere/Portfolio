@@ -248,8 +248,11 @@ void main() {
   vec2 here = screenOf(vWorld);
   vec2 uv = (vWorld.xz - ${v2(PMIN)}) / ${v2([POOL.w, POOL.d])};
   vec2 e = vec2(1.0 / ${WATER.nx}.0, 1.0 / ${WATER.nz}.0);
-  vec2 slope = vec2(texture(uWater, uv + vec2(e.x, 0.0)).r - texture(uWater, uv - vec2(e.x, 0.0)).r,
-    texture(uWater, uv + vec2(0.0, e.y)).r - texture(uWater, uv - vec2(0.0, e.y)).r) / (2.0 * e * ${v2([POOL.w, POOL.d])}) * uWaterOn;
+  vec2 slope = vec2(0.0);
+  if (uWaterOn > 0.5) {
+    slope = vec2(texture(uWater, uv + vec2(e.x, 0.0)).r - texture(uWater, uv - vec2(e.x, 0.0)).r,
+      texture(uWater, uv + vec2(0.0, e.y)).r - texture(uWater, uv - vec2(0.0, e.y)).r) / (2.0 * e * ${v2([POOL.w, POOL.d])}) * uWaterOn;
+  }
   slope += waveSlope(vWorld.xz - ${v2(PMIN)}, uWaterT);
   vec2 w = vWorld.xz * 6.0 + uWaterT * vec2(0.3, 0.2);
   slope += (vec2(noise2(w), noise2(w + 17.0)) - 0.5) * 0.012;
@@ -305,37 +308,39 @@ void main() {
   int axis = vPart % 2;
   bool face = axis == 0 ? abs(N.x) > 0.5 : abs(N.z) > 0.5;
   vec3 Ng = dot(N, V) < 0.0 ? -N : N;
-  float wave = face ? sin(vWorld.y * 21.0 + (vWorld.x + vWorld.z) * 0.7) * 0.0035 + (envNoise(vWorld.xz * 0.8 + vWorld.y * 0.6) - 0.5) * 0.004 : 0.0;
-  if (face) Ng = normalize(Ng + vec3(0.0, wave, 0.0) + (axis == 0 ? vec3(0.0, 0.0, wave * 0.6) : vec3(wave * 0.6, 0.0, 0.0)));
-  float ci = max(abs(dot(Ng, V)), 1e-3);
-  float si = sqrt(max(0.0, 1.0 - ci * ci));
-  vec3 tang = I - dot(I, Ng) * Ng;
-  vec3 side = length(tang) > 1e-5 ? normalize(tang) : vec3(0.0);
-  vec3 through;
-  vec3 Rs;
-  for (int c = 0; c < 3; c++) {
-    float n = c == 0 ? ${f(IOR.glass[0])} : c == 1 ? ${f(IOR.glass[1])} : ${f(IOR.glass[2])};
-    float st = si / n;
-    float ct = sqrt(max(1e-4, 1.0 - st * st));
-    float shift = ${f(GLASS_THICK)} * si * (1.0 - ci / (n * ct));
-    float path = face ? ${f(GLASS_THICK)} / ct : 0.6;
-    vec2 at = here + (screenOf(vWorld - side * shift) - here) + vec2(0.0, wave * 0.35);
-    float s = texture(uScene, at * uFrameUV)[c];
-    float a = c == 0 ? 3.2 : c == 1 ? 1.1 : 2.4;
-    float rs = (ci - n * ct) / (ci + n * ct);
-    float rp = (n * ci - ct) / (n * ci + ct);
-    float r = 0.5 * (rs * rs + rp * rp);
-    Rs[c] = 2.0 * r / (1.0 + r);
-    through[c] = s * exp(-a * path) * (1.0 - Rs[c]);
-  }
-  vec3 refl = mirrored(reflect(I, Ng), 0.002);
-  vec3 col = through + refl * Rs;
-  col += (uEnvTop * 0.5 + uSun * 0.3) * (0.008 + 0.012 * envNoise(vWorld.xy * 9.0 + vWorld.z * 7.0)) * (rail ? 1.0 + 1.5 * exp(-max(vWorld.y - ${f(POOL.at[1])}, 0.0) * 6.0) * step(${f(POOL.at[1] - 0.1)}, vWorld.y) : 1.0) * mix(1.0, 0.3, uNight);
-  col *= vec3(0.93, 0.965, 0.95);
+  vec3 col;
   if (!face) {
+    vec3 refl = mirrored(reflect(I, Ng), 0.002);
     vec3 edgeCol = texture(uScene, here * uFrameUV).rgb * vec3(0.22, 0.4, 0.34) + vec3(0.1, 0.24, 0.2) * (uEnvTop * 0.6 + uSun * 0.5) * mix(1.0, 0.35, uNight);
     col = edgeCol + refl * 0.08;
   } else {
+    float wave = sin(vWorld.y * 21.0 + (vWorld.x + vWorld.z) * 0.7) * 0.0035 + (envNoise(vWorld.xz * 0.8 + vWorld.y * 0.6) - 0.5) * 0.004;
+    Ng = normalize(Ng + vec3(0.0, wave, 0.0) + (axis == 0 ? vec3(0.0, 0.0, wave * 0.6) : vec3(wave * 0.6, 0.0, 0.0)));
+    float ci = max(abs(dot(Ng, V)), 1e-3);
+    float si = sqrt(max(0.0, 1.0 - ci * ci));
+    vec3 tang = I - dot(I, Ng) * Ng;
+    vec3 side = length(tang) > 1e-5 ? normalize(tang) : vec3(0.0);
+    vec3 through;
+    vec3 Rs;
+    for (int c = 0; c < 3; c++) {
+      float n = c == 0 ? ${f(IOR.glass[0])} : c == 1 ? ${f(IOR.glass[1])} : ${f(IOR.glass[2])};
+      float st = si / n;
+      float ct = sqrt(max(1e-4, 1.0 - st * st));
+      float shift = ${f(GLASS_THICK)} * si * (1.0 - ci / (n * ct));
+      float path = ${f(GLASS_THICK)} / ct;
+      vec2 at = here + (screenOf(vWorld - side * shift) - here) + vec2(0.0, wave * 0.35);
+      float s = texture(uScene, at * uFrameUV)[c];
+      float a = c == 0 ? 3.2 : c == 1 ? 1.1 : 2.4;
+      float rs = (ci - n * ct) / (ci + n * ct);
+      float rp = (n * ci - ct) / (n * ci + ct);
+      float r = 0.5 * (rs * rs + rp * rp);
+      Rs[c] = 2.0 * r / (1.0 + r);
+      through[c] = s * exp(-a * path) * (1.0 - Rs[c]);
+    }
+    vec3 refl = mirrored(reflect(I, Ng), 0.002);
+    col = through + refl * Rs;
+    col += (uEnvTop * 0.5 + uSun * 0.3) * (0.008 + 0.012 * envNoise(vWorld.xy * 9.0 + vWorld.z * 7.0)) * (rail ? 1.0 + 1.5 * exp(-max(vWorld.y - ${f(POOL.at[1])}, 0.0) * 6.0) * step(${f(POOL.at[1] - 0.1)}, vWorld.y) : 1.0) * mix(1.0, 0.3, uNight);
+    col *= vec3(0.93, 0.965, 0.95);
     float px = max(vWide * fwidth(vST.x), 1e-5);
     float dEdge = min(vST.x, 1.0 - vST.x) * vWide;
     float sideW = 1.0 - smoothstep(0.012, 0.012 + px * 1.5, dEdge);

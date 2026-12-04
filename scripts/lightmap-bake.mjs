@@ -14,6 +14,7 @@ import { gzipSync } from 'node:zlib';
 import { chromium } from 'playwright';
 import { parseArgs } from './lib/harness.mjs';
 import { bakedLightmapHash } from '../components/gradient/gl/lightmapBaked.js';
+import { encodeLightmap } from '../components/gradient/gl/houseBlob.js';
 import { LIGHTMAP_BOUNDS } from '../components/gradient/gl/houseShader.js';
 
 const args = parseArgs();
@@ -45,7 +46,7 @@ try {
   const raw = Buffer.from(b64, 'base64');
   const [W, H] = LIGHTMAP_BOUNDS.size;
   if (raw.length !== W * H * 4 * 2) throw new Error(`bake is ${raw.length} bytes, expected ${W * H * 8}`);
-  const gz = gzipSync(raw, { level: 9 });
+  const gz = gzipSync(encodeLightmap(raw), { level: 9 });
   mkdirSync('public/lightmap', { recursive: true });
   writeFileSync('public/lightmap/lightmap.bin.gz', gz);
   const hash = bakedLightmapHash();
