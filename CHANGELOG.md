@@ -6,6 +6,31 @@ in `CLAUDE.md` and `docs/parts/`. Measurements are production builds on an Apple
 Chromium unless noted. "GPU ms" is `?bench` (median of interleaved runs,
 budget 8.33 ms at 120 Hz); "idle" is main-thread ms per second at rest.
 
+## 0.6.8 — 2026-12-04
+
+Wave 3 of the optimisation: the house's mesh and the glass. `qa` not
+run, on the owner's call. House parity against 0.6.7: 103/104 views
+equal, and in the one that isn't (`contact-0.56`, day) 63 lawn pixels
+differ, by at most 4/255.
+
+- **No zero-area triangles.** `meshKit.js` (`quad`) leaves out any
+  triangle with two corners at one point: a lathe's or a surface's
+  poles, a leaf's tip and base, where the profile closes. They drew no
+  pixels, but each cost the GPU a triangle. The leaves' templates
+  (`leafInstances.js`) drop the same ones, and a width under 1e-9 now
+  counts as none, so a tip meets at exactly one point. The house:
+  742,762 → 634,764 triangles (−14.5%); its prebuilt download 7.90 →
+  7.58 MB gz. The path's visible set (`housePvs.js`) is regenerated. The
+  shipped lightmap is rebaked: the same bytes, a new hash, because the
+  hash reads the visible set.
+- **The glass's mirrored horizon:** the far and near ridges never reach
+  past 0.105 up, so above that no `atan` and no four noise reads.
+- **Left out, because they'd change the picture:** skipping the
+  caustics by night (the moon makes them), a coarser caustics grid, and
+  face culling on the glass, the lamp and the trees (the lamp's shade
+  and the leaf cards are seen from both sides). The other shader cuts on
+  the list had already landed in 0.5.x.
+
 ## 0.6.7 — 2026-12-04
 
 Wave 2 of the optimisation: the start and the first download. The same

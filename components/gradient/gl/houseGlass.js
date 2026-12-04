@@ -208,7 +208,9 @@ vec3 mirrored(vec3 R, float a) {
   vec3 Ls = normalize(vec3(uSunDir.x, 0.55, uSunDir.y));
   vec3 c = envAt(R);
   float facing = smoothstep(-0.1, 0.35, R.z);
-  if (R.y > 0.0 && facing > 0.0) {
+  // (0.6.8) The band's top is under 0.105 (envNoise is under 1): above it
+  // neither ridge reaches, so no atan or noise there.
+  if (R.y > 0.0 && R.y < 0.105 && facing > 0.0) {
     float az = atan(R.x, R.z);
     float far = 0.035 + 0.05 * envNoise(vec2(az * 5.0, 1.0)) + 0.02 * envNoise(vec2(az * 17.0, 3.0));
     float near = 0.015 + 0.04 * envNoise(vec2(az * 3.3 + 7.0, 5.0)) + 0.015 * envNoise(vec2(az * 11.0, 9.0));

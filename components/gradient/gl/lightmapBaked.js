@@ -19,7 +19,7 @@ import { houseLightData, LIGHTMAP_BOUNDS } from './houseShader';
 import { HOUSE_PVS } from './housePvs';
 import { hashParts } from './lightmapCache';
 
-export const LIGHTMAP_BAKED = { hash: '979f0a04a870e38c' };
+export const LIGHTMAP_BAKED = { hash: '9cb1e4fbc936b014' };
 
 export function bakedLightmapHash() {
   return hashParts([

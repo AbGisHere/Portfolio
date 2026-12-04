@@ -756,6 +756,11 @@ the lights' data and lightmap keys in the house worker; the prebuilt house
 decoded as it streams (`decodeHouseStream`); the far-plane peaks programs
 after the intro (`peaksFar`).
 
+**0.6.8** (2026-12-04) leaves zero-area triangles out of every mesh
+(`meshKit.js` `quad`, the leaf templates): house 742,762 → 634,764
+triangles, prebuilt 7.90 → 7.58 MB gz; `housePvs.js` regenerated, the
+lightmap's hash rebaked; the glass's horizon band guarded.
+
 **0.5.45** (2026-11-27) eliminates the 0.5.37–0.5.39 scroll FPS regression
 (`MistCanvas.jsx`, `peaksShader.js`, `SmoothScroll.jsx`,
 `docs/parts/atmosphere.md`):

@@ -20,6 +20,24 @@ export const unit = v => {
 export const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 
 /** Two unit vectors square to `a` and to each other. */
+/** (0.6.8) Two triangles of a quad, a–b–c and a–c–d (`flip`: a–b–c and
+ * a–d–b, `soft`'s inside), leaving out any with two corners at one point
+ * (a lathe's or a surface's pole): it draws nothing. */
+const samePos = (p, q) => p[0] === q[0] && p[1] === q[1] && p[2] === q[2];
+const tri = (out, a, b, c) => {
+  if (samePos(a, b) || samePos(b, c) || samePos(a, c)) return;
+  out.push(...a, ...b, ...c);
+};
+function quad(out, a, b, c, d, flip = false) {
+  if (flip) {
+    tri(out, a, b, c);
+    tri(out, a, d, b);
+  } else {
+    tri(out, a, b, c);
+    tri(out, a, c, d);
+  }
+}
+
 export function basis(a) {
   const t = Math.abs(a[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0];
   const e1 = unit(cross(a, t));
@@ -55,7 +73,7 @@ export function lathe(out, o, a, prof, part, seg = 28) {
       const v01 = vert(i, k + 1);
       const v10 = vert(i + 1, k);
       const v11 = vert(i + 1, k + 1);
-      out.push(...v00, ...v10, ...v11, ...v00, ...v11, ...v01);
+      quad(out, v00, v10, v11, v01);
     }
   }
 }
@@ -102,7 +120,7 @@ export function sweep(out, path, r, part, { closed = false, seg = 10 } = {}) {
       const v01 = vert(i, k + 1);
       const v10 = vert(i + 1, k);
       const v11 = vert(i + 1, k + 1);
-      out.push(...v00, ...v10, ...v11, ...v00, ...v11, ...v01);
+      quad(out, v00, v10, v11, v01);
     }
   }
   if (!closed) {
@@ -147,7 +165,7 @@ export function grid(out, nu, nv, f, up = [0, 1, 0]) {
       const v10 = vert(i + 1, j);
       const v01 = vert(i, j + 1);
       const v11 = vert(i + 1, j + 1);
-      out.push(...v00, ...v10, ...v11, ...v00, ...v11, ...v01);
+      quad(out, v00, v10, v11, v01);
     }
   }
 }
@@ -227,8 +245,8 @@ export function soft(out, c, half, part, { e1 = 0.3, e2 = 0.2, pinch = 0, ax = [
       const b = vert(i + 1, j);
       const d = vert(i, j + 1);
       const e = vert(i + 1, j + 1);
-      if (inside) out.push(...a, ...e, ...b, ...a, ...d, ...e);
-      else out.push(...a, ...b, ...e, ...a, ...e, ...d);
+      if (inside) quad(out, a, e, b, d, true);
+      else quad(out, a, b, e, d);
     }
   }
 }

@@ -26,13 +26,16 @@ export const LEAF_TEMPLATE_STRIDE = 9;
 export const LEAF_INSTANCE_STRIDE = 3 * 3 + 5;
 
 // The outlines (plantMesh.js), by name, so a template is keyed by it.
+// (0.6.8) A width under 1e-9 is none: sin(π) is ~1e-16, so a tip meets at
+// one point exactly (its triangles left out, meshed or instanced).
+const tip = x => (x < 1e-9 ? 0 : x);
 export const LEAF_SHAPES = {
-  lance: u => Math.pow(Math.sin(Math.PI * u), 0.9) * (1 - 0.25 * u),
+  lance: u => tip(Math.pow(Math.sin(Math.PI * u), 0.9) * (1 - 0.25 * u)),
   fiddle: u => {
     const a = Math.sin(Math.PI * Math.pow(u, 0.75));
     return Math.max(0.05, a * (0.75 + 0.35 * u) * (1 - 0.18 * Math.exp(-((u - 0.35) ** 2) / 0.01)));
   },
-  oval: u => Math.sin(Math.PI * u),
+  oval: u => tip(Math.sin(Math.PI * u)),
 };
 
 /**
@@ -54,7 +57,12 @@ export function leafTemplate(name, nu, nv) {
   const id = (i, j) => j * (nu + 1) + i;
   const indices = [];
   for (let j = 0; j < nv; j++) {
-    for (let i = 0; i < nu; i++) indices.push(id(i, j), id(i + 1, j), id(i + 1, j + 1), id(i, j), id(i + 1, j + 1), id(i, j + 1));
+    for (let i = 0; i < nu; i++) {
+      // (0.6.8) Not a triangle whose two corners meet at the tip or the
+      // base (no width there): as meshKit.js `quad` leaves out.
+      if (h(i + 1) !== 0) indices.push(id(i, j), id(i + 1, j), id(i + 1, j + 1));
+      if (h(i) !== 0) indices.push(id(i, j), id(i + 1, j + 1), id(i, j + 1));
+    }
   }
   return { data: new Float32Array(verts), indices: new Uint16Array(indices) };
 }
