@@ -2091,7 +2091,15 @@ export default function MistCanvas({ recipe, onFail }) {
         if (dev?.prog && dev.vao) {
           initCameraU(dev.prog, dev.u);
           gl.bindVertexArray(dev.vao);
+          // (0.6.14) The laptop's and tablet's `uScreenTex` is unit 9, which
+          // holds the sun's shadow map (a compared depth texture) once the
+          // house has drawn one: the warm draw failed ("Mismatch between
+          // texture format and sampler type"). The screen's own guard, as
+          // the real draws use it.
+          const screened = dev === laptop || dev === tablet;
+          if (screened) bindScreenUnit();
           gl.drawArrays(gl.TRIANGLES, 0, 3);
+          if (screened) restoreShadowUnit();
         }
       }
       if (birdPass?.prog && birdPass.kinds?.[0]?.vao) {

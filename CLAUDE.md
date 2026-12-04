@@ -781,6 +781,10 @@ byte-identical); seven dead exports removed. The checks catch up with
 open laptop in `perf`'s rests, `device-profile` (replacing `devices`)
 with the screen, the rests' state and stills per GPU; new unit tests.
 
+**0.6.14** (2026-12-04) clears two WebGL errors: the desk's warm-up
+draws take the screen's unit-9 guard, and programs torn down mid-link are
+deleted once linked (`passPreparation.js` `deleteWhenLinked`).
+
 **0.6.13** (2026-12-04) fixes 0.6.12's Control Centre crash (`useEffect`
 not imported), makes the dock's swell follow the pointer frame for frame
 (from the icons' rest places), draws the OS's glass pills from exact boxes

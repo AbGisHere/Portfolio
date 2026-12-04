@@ -11,9 +11,31 @@ const releaseShaders = (gl, handle) => {
 export function disposePassProgram(gl, handle) {
   if (!handle || handle.disposed) return;
   releaseShaders(gl, handle);
-  if (handle.prog) gl.deleteProgram(handle.prog);
+  if (handle.prog) deleteWhenLinked(gl, handle.prog, handle.ready || handle.failed);
   handle.prog = null;
   handle.disposed = true;
+}
+
+/**
+ * (0.6.14) Deletes a program once its link has finished. One deleted while
+ * it still links in parallel (KHR_parallel_shader_compile) left Chrome's GPU
+ * side querying it ("glGetProgramiv: Program object expected", one per
+ * pending link): React's development double mount tore down the first
+ * mount's programs mid-link. Polled, never waited on; a lost context needs
+ * nothing deleted.
+ */
+export function deleteWhenLinked(gl, prog, linked = false) {
+  const ext = linked ? null : gl.getExtension?.('KHR_parallel_shader_compile');
+  let tries = 0;
+  const step = () => {
+    if (gl.isContextLost?.()) return;
+    if (ext && tries++ < 200 && !gl.getProgramParameter(prog, ext.COMPLETION_STATUS_KHR)) {
+      setTimeout(step, 50);
+      return;
+    }
+    gl.deleteProgram(prog);
+  };
+  step();
 }
 
 export function startPassProgram(gl, name, vs, fs, varyings = null) {

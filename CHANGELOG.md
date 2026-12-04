@@ -6,6 +6,26 @@ in `CLAUDE.md` and `docs/parts/`. Measurements are production builds on an Apple
 Chromium unless noted. "GPU ms" is `?bench` (median of interleaved runs,
 budget 8.33 ms at 120 Hz); "idle" is main-thread ms per second at rest.
 
+## 0.6.14 — 2026-12-04
+
+Two WebGL errors gone; the same picture. Pushed on the owner's call without
+`qa` (`test:unit` 96/96; a clean production build loads the pool by day and
+night and the desk by night with no console errors or warnings).
+
+- **Unit 9 in the desk's warm-up** (`MistCanvas.jsx` `warmDeskPipelines`):
+  the laptop's and tablet's 1×1 warm draws sampled `uScreenTex` on unit 9
+  while it held the sun's shadow map (a compared depth texture), failing
+  ("Mismatch between texture format and sampler type", once a visit, from
+  0.6.1 on; that warm-up was lost). They take the screen's guard
+  (`bindScreenUnit`/`restoreShadowUnit`), as the real draws do.
+- **Programs deleted mid-link** (`passPreparation.js` `deleteWhenLinked`):
+  React's development double mount tore down the first mount's parallel
+  links, and Chrome's GPU side then queried the deleted programs
+  ("glGetProgramiv: Program object expected", 72–96 a cold load, dev only;
+  0 with StrictMode off). A program still linking is deleted once its link
+  completes (polled every 50 ms, never waited on); linked or failed ones at
+  once, as before.
+
 ## 0.6.13 — 2026-12-04
 
 Fixes 0.6.12's Control Centre crash and smooths the OS. Pushed on the owner's
