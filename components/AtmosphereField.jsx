@@ -4,7 +4,7 @@ import dynamic from 'next/dynamic';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTheme } from './ThemeProvider';
 import SunToggle from './SunToggle';
-import LampToggle from './LampToggle';
+import { getLampSpot, subscribeLampSpot } from './gradient/lampSpot';
 import themes from './gradient/themes';
 import { SKY_VARS } from './gradient/sky';
 import styles from './AtmosphereField.module.css';
@@ -16,6 +16,10 @@ const LayeredScene = dynamic(() => import('./gradient/layers/LayeredScene'), { s
 // (0.6.1) The OS on the laptop's screen: its own chunk, the OS itself loaded
 // only once the laptop wakes (LaptopScreen.jsx).
 const LaptopScreen = dynamic(() => import('./mac/LaptopScreen'), { ssr: false });
+// (0.6.7) The lamp's hit target, with the lamp's, laptop's and Duo's shapes
+// it reads, loads once the desk first shows the lamp (it's hidden until
+// then): out of the first download.
+const LampToggle = dynamic(() => import('./LampToggle'), { ssr: false });
 // (0.5.12) The WebGL renderer's chunk asked for as this module loads, not
 // after hydration and the renderer pick: the mountains come first.
 if (typeof window !== 'undefined' && typeof WebGL2RenderingContext !== 'undefined') import('./gradient/gl/MistCanvas');
@@ -66,6 +70,17 @@ export default function AtmosphereField() {
   // Once only: a browser's WebGL support doesn't change mid-visit, and a lost
   // context is handled on its own below.
   const [renderer, setRenderer] = useState(null);
+  const [lampSeen, setLampSeen] = useState(false);
+  useEffect(() => {
+    if (lampSeen) return undefined;
+    if (getLampSpot()) {
+      setLampSeen(true);
+      return undefined;
+    }
+    return subscribeLampSpot(spot => {
+      if (spot) setLampSeen(true);
+    });
+  }, [lampSeen]);
   useEffect(() => setRenderer(pickRenderer()), []);
   // (0.5.40) The intro runs only in the GL renderer; the fallback ends its
   // wait (and the loading line) at once.
@@ -106,7 +121,7 @@ export default function AtmosphereField() {
       </div>
 
       <SunToggle recipe={recipe} />
-      <LampToggle recipe={recipe} />
+      {lampSeen && <LampToggle recipe={recipe} />}
       {renderer === 'gl' && <LaptopScreen />}
     </aside>
   );

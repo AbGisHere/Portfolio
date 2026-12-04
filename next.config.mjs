@@ -72,6 +72,9 @@ const nextConfig = {
       // (0.5.16) The shipped lightmap, named by its hash in the query.
       { source: '/lightmap/:path*', headers: [{ key: 'Cache-Control', value: 'public, max-age=31536000, immutable' }] },
       { source: '/moon.jpg', headers: [{ key: 'Cache-Control', value: 'public, max-age=86400, stale-while-revalidate=604800' }] },
+      // (0.6.7) The intro's skies (`npm run intro-backdrop`), as the moon:
+      // their names don't change when they're rendered again.
+      { source: '/intro/:path*', headers: [{ key: 'Cache-Control', value: 'public, max-age=86400, stale-while-revalidate=604800' }] },
     ];
   },
 };

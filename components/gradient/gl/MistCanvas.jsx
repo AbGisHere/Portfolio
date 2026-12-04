@@ -494,6 +494,20 @@ export default function MistCanvas({ recipe, onFail }) {
 
     const onHouseRoute = typeof window !== 'undefined' && window.location.pathname.startsWith('/house');
     const isDirectHouse = typeof window !== 'undefined' && (window.location.pathname.startsWith('/house') || params.has('contact'));
+    // (0.6.7) The house (its subsystem, and the worker fetching and building
+    // its 7.9 MB) waits for a first scroll, or 8 s at the top once the intro
+    // is done; not at mount, for a visit that never leaves the opening.
+    // Entering further down, or approaching it (ensureWarmHouse), starts it.
+    let houseGateAt = 0;
+    const houseMayLoad = () => {
+      if (isDirectHouse) return true;
+      const d = getDescent();
+      if ((d.about ?? 0) > 0.001 || (d.desk ?? 0) > 0 || (d.contact ?? 0) > 0) return true;
+      if (intro) return false;
+      const now = performance.now();
+      if (!houseGateAt) houseGateAt = now;
+      return now - houseGateAt > 8000;
+    };
     // True before approaching the house (opening hero and desk stops): keeps
     // background warm-up shaders & PSOs 100% warm using 1×1 scratch targets so
     // budget mobile GPUs (Adreno 619) never overlap full-res house/bloom/glass
@@ -507,6 +521,8 @@ export default function MistCanvas({ recipe, onFail }) {
 
     const ensureWarmHouse = (priority = false) => {
       if (stopped || noHouse) return;
+      // (0.6.7) Not before a first scroll or 8 s at the top (houseMayLoad).
+      if (!priority && !houseWarmed && !houseMayLoad()) return;
       loadHouseSub(true);
       if (houseWarmed) return;
       houseWarmed = true;
@@ -575,6 +591,34 @@ export default function MistCanvas({ recipe, onFail }) {
     // up once, as per-instance data: the wood, the leaves, then the shadows
     // (each its own vertex array over the one buffer: their own vertex counts and blend).
     let trees = null;
+    // (0.6.7) The layout from a worker (treeWorker.js), asked for on the
+    // first scroll; laid out here only if it hasn't answered in time.
+    let treeJob = null;
+    const startTreeLayout = () => {
+      if (treeJob || noTrees) return;
+      const seed = treeSeed();
+      treeJob = { seed, layout: null, worker: null };
+      try {
+        const worker = new Worker(new URL('./treeWorker.js', import.meta.url));
+        treeJob.worker = worker;
+        worker.onmessage = e => {
+          worker.terminate();
+          if (treeJob?.worker !== worker) return;
+          treeJob.worker = null;
+          if (e.data?.layout) {
+            treeJob.layout = e.data.layout;
+            if (trees === null) kickRef.current();
+          }
+        };
+        worker.onerror = () => {
+          worker.terminate();
+          if (treeJob?.worker === worker) treeJob.worker = null;
+        };
+        worker.postMessage({ seed });
+      } catch {
+        treeJob.worker = null;
+      }
+    };
     const treeProgram = (wait = requiredPass) => {
       if (trees !== null) return trees;
       if (noTrees) return (trees = false);
@@ -582,7 +626,12 @@ export default function MistCanvas({ recipe, onFail }) {
       const tp = readyProgram(h, wait);
       if (!tp) return h?.failed ? (trees = false) : null;
       // (0.3.11) The copses jittered by the visitor's seed (new on a hard refresh).
-      const { data, wood, parts, woodRuns, leafRuns, shadowRuns } = treeLayout(treeSeed());
+      startTreeLayout();
+      const layout = treeJob.layout ?? treeLayout(treeJob.seed);
+      treeJob.worker?.terminate();
+      treeJob.worker = null;
+      treeJob.layout = null;
+      const { data, wood, parts, woodRuns, leafRuns, shadowRuns } = layout;
       const tb = gl.createBuffer();
       gl.bindBuffer(gl.ARRAY_BUFFER, tb);
       gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
@@ -874,6 +923,10 @@ export default function MistCanvas({ recipe, onFail }) {
           if (stopped) return worker.terminate();
           if (e.data?.error) return workerFailed(e.data.error);
           houseBuilt = e.data;
+          // (0.6.7) The lights' data and the bake's key, from the worker.
+          if (houseBuilt.lightData) H.setHouseLightData(houseBuilt.lightData);
+          if (houseBuilt.lmKey) lmHash = houseBuilt.lmKey;
+          houseBuilt.lightData = null;
           // (0.4.57) A stored bake that isn't whole is dropped: baked instead.
           if (houseBuilt.lightmapData && !H.validLightmap(houseBuilt.lightmapData, ...H.LIGHTMAP_BOUNDS.size)) houseBuilt.lightmapData = null;
           if (!houseComplete) setHouseReadiness('mesh-ready');
@@ -900,18 +953,21 @@ export default function MistCanvas({ recipe, onFail }) {
         // `?prebuilt=1` forces it, `?prebuilt=0` never.
         const pb = params.get('prebuilt');
         const touch = window.matchMedia?.('(hover: none) and (pointer: coarse)').matches;
-        let lightmap = null;
+        // (0.6.7) The worker works out the lights' data and, from it, the
+        // stored bake's key (`lmContext`: what of this context the key reads)
+        // and whether the shipped bake is current (`wantBaked`).
+        let lmContext = null;
         try {
-          lightmap = useLmCache && !noHouse ? lightmapKeyHash() : null;
+          lmContext = useLmCache && !noHouse ? H.lightmapHashContext(gl, indexedHouse ? '' : 'expanded') : null;
         } catch {
-          lightmap = null;
+          lmContext = null;
         }
         // (0.5.16) The bake shipped with the site, where the mesh is the
         // indexed one it was baked from (`?lmbaked=0` bakes here, `=1` always
         // takes it; deviceProfile.js chooses otherwise: not on a slow link).
         const lmb = params.get('lmbaked');
-        const baked = useLightmap && !noHouse && indexedHouse && lmb !== '0' && (lmb === '1' || wantsShippedLightmap()) ? H.bakedLightmapUrl() : null;
-        houseWorker.postMessage({ cache: params.get('housecache') !== '0', prebuilt: pb !== '0', lightmap, baked });
+        const wantBaked = useLightmap && !noHouse && indexedHouse && lmb !== '0' && (lmb === '1' || wantsShippedLightmap());
+        houseWorker.postMessage({ cache: params.get('housecache') !== '0', prebuilt: pb !== '0', lights: true, lmContext, wantBaked });
       } catch {
         here();
       }
@@ -1862,7 +1918,7 @@ export default function MistCanvas({ recipe, onFail }) {
           return setTimeout(next, 4);
         }
         return typeof window.requestIdleCallback === 'function'
-          ? window.requestIdleCallback(() => next(), { timeout: 16 })
+          ? window.requestIdleCallback(deadline => next(deadline), { timeout: 16 }) // (0.6.7) the deadline passed on: a step waits for 4 ms of idle (or the timeout)
           : setTimeout(next, 8);
       },
       cancel: id => {
@@ -2035,8 +2091,17 @@ export default function MistCanvas({ recipe, onFail }) {
       return 'done';
     };
     scheduleQueue([
+      // (0.6.7) The far-plane peaks programs first: the desk is next.
       () => {
-        if (!noHouse) loadHouseSub(true);
+        if (peaksMode === undefined && !noPeaks) return 'pending';
+        if (!peaksMode?.hor) return 'done';
+        if (!peaksFarHandles && !canStartCompile()) return 'pending';
+        peaksFar(false);
+        const f = peaksFarHandles;
+        return (peaksMode.behind && peaksMode.geoFar) || f?.behind?.failed || f?.geoFar?.failed ? 'done' : 'pending';
+      },
+      () => {
+        if (!noHouse && houseMayLoad()) loadHouseSub(true);
         meadowTexture();
         if (!meadowPaintAsync && !canStartCompile()) return 'pending';
         startMeadowPaintAsync();
@@ -2121,6 +2186,7 @@ export default function MistCanvas({ recipe, onFail }) {
       // (0.5.10) Then the house, in the background, with the desk's passes
       // all ready: its build in the worker, its programs in idle slots.
       () => {
+        if (!houseMayLoad()) return 'pending';
         ensureWarmHouse();
         return 'done';
       },
@@ -5497,8 +5563,6 @@ export default function MistCanvas({ recipe, onFail }) {
         coarse: S('peaks-coarse', PEAKS_VS, PEAKS_COARSE_FS),
         hor: S('peaks-horizon', PEAKS_VS, PEAKS_HOR_FS),
         bake: S('peaks-bake', PEAKS_VS, PEAKS_BAKE_FS),
-        behind: S('peaks-behind', PEAKS_FAR_VS, PEAKS_LIT_FS),
-        geoFar: S('peaks-shape-far', PEAKS_FAR_VS, PEAKS_GEO_FS),
         consts: noPeaksConsts ? null : S('peaks-consts', PEAKS_VS, PEAKS_CONSTS_FS),
       };
       return peaksHandles;
@@ -5517,9 +5581,11 @@ export default function MistCanvas({ recipe, onFail }) {
       const coarse = direct && wait('coarse');
       const hor = coarse && wait('hor');
       const bake = hor && wait('bake');
-      const behind = hor && wait('behind');
-      // (0.5.13) The shape on the far plane, for the climb's depth test.
-      const geoFar = behind && wait('geoFar');
+      // (0.6.7) The mountains behind the desk and the house, and the shape on
+      // the far plane for the climb's depth test, come later (peaksFar): the
+      // opening's first frame no longer waits on two programs it never draws.
+      const behind = null;
+      const geoFar = null;
       // (0.5.13) The light's per-frame constants, once a frame (`?pconsts=0` off).
       const consts = hor && wait('consts');
       if (hor) peaksMode = { geo, lit, mix, direct, coarse, hor, bake, behind, geoFar, consts, all: null };
@@ -5539,9 +5605,23 @@ export default function MistCanvas({ recipe, onFail }) {
       }
       return peaksMode;
     }
+    // (0.6.7) The far-plane programs (behind, geoFar), started by the
+    // preparation queue once the intro is done, polled without blocking; the
+    // first frame that draws the mountains behind waits for them if it must.
+    let peaksFarHandles = null;
+    function peaksFar(wait) {
+      const P = peaksMode;
+      if (!P || !P.hor || (P.behind && P.geoFar)) return;
+      peaksFarHandles ??= {
+        behind: startProgram('peaks-behind', PEAKS_FAR_VS, PEAKS_LIT_FS),
+        geoFar: startProgram('peaks-shape-far', PEAKS_FAR_VS, PEAKS_GEO_FS),
+      };
+      if (!P.behind && peaksFarHandles.behind) P.behind = readyProgram(peaksFarHandles.behind, wait) || null;
+      if (P.behind && !P.geoFar && peaksFarHandles.geoFar) P.geoFar = readyProgram(peaksFarHandles.geoFar, wait) || null;
+    }
     // Started at once, so they build while the page is still settling.
     if (!noPeaks) startPeaksPrograms();
-    if (!noHouse) loadHouseSub(true);
+    if (!noHouse && houseMayLoad()) loadHouseSub(true);
     function peaksFlow(p) {
       const u = peaksU(p);
       gl.uniform1i(u('uFlow'), PEAKS_FLOW);
@@ -6245,6 +6325,7 @@ export default function MistCanvas({ recipe, onFail }) {
       peaksLastKey = key;
       // (0.5.3) Behind the desk's scene: on the far plane, under its depth.
       if (pk.behind) {
+        if (!P.behind) peaksFar(true);
         if (!P.behind) return false;
         gl.useProgram(P.behind);
         gl.bindFramebuffer(gl.FRAMEBUFFER, prev);
@@ -6866,6 +6947,8 @@ export default function MistCanvas({ recipe, onFail }) {
 
       syncHouseReadiness();
       if (screenOut && !deskSeen && performance.now() - screenDrawnAt > 1500) releaseDeviceScreen();
+      if (!noHouse && !H && !houseSubPromise && houseMayLoad()) loadHouseSub(true);
+      if (!treeJob && trees === null && houseMayLoad()) startTreeLayout();
       const moving = !settled();
       const drifting = !motion.matches && !frozen;
       // The preparation queue wakes us when a resource finishes. While waiting
@@ -7013,6 +7096,7 @@ export default function MistCanvas({ recipe, onFail }) {
       if (profiler) { profiler.dispose(); delete window.__houseProfile; }
       for (const id of warmIdles) (window.cancelIdleCallback ?? clearTimeout)(id);
       houseWorker?.terminate();
+      treeJob?.worker?.terminate();
       lmReadback?.();
       cancelAnimationFrame(raf);
       raf = 0;
@@ -7074,6 +7158,7 @@ export default function MistCanvas({ recipe, onFail }) {
       clearTimeout(napT);
       for (const id of warmIdles) (window.cancelIdleCallback ?? clearTimeout)(id);
       houseWorker?.terminate();
+      treeJob?.worker?.terminate();
       lmReadback?.();
       kickRef.current = () => {};
       ro.disconnect();

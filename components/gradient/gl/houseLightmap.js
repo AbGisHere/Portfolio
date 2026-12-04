@@ -253,14 +253,22 @@ function lightmapTexture(gl, unit, data) {
  * upload.
  */
 export function lightmapHash(gl, lights, extra = '') {
+  return lightmapHashOf(lights, ...lightmapHashContext(gl, extra));
+}
+/** (0.6.7) What of the context the key reads, for the house worker to
+ * hash with the lights it works out: [gpu, version, userAgent, extra]. */
+export function lightmapHashContext(gl, extra = '') {
   const dbg = gl.getExtension('WEBGL_debug_renderer_info');
   const gpu = dbg ? gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER);
+  return [String(gpu), String(gl.getParameter(gl.VERSION)), typeof navigator !== 'undefined' ? navigator.userAgent : '', extra];
+}
+export function lightmapHashOf(lights, gpu, version, ua, extra = '') {
   return hashParts([
     // (0.4.62) -2: the lawn's mesh pass runs (it never did: its count was
     // passed as undefined), so bakes kept before are dropped.
     'lightmap-2', ATLAS_VERTEX, ATLAS_FRAGMENT, LAWN_MESH_VERTEX, LAWN_MESH_FRAGMENT,
     LIGHTMAP_BOUNDS, makeLightmap.toString(), lightmapTexture.toString(), lights,
-    String(gpu), String(gl.getParameter(gl.VERSION)), typeof navigator !== 'undefined' ? navigator.userAgent : '', extra,
+    String(gpu), String(version), ua, extra,
   ]);
 }
 

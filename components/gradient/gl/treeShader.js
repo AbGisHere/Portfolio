@@ -271,6 +271,13 @@ export function treeLayout(seed = null) {
   // where the lone tree is biggest: the depth test then skips the leaves
   // behind before shading them, while keeping sectors contiguous for culling.
   const from = ([a, b, c]) => Math.hypot(a, b - 1, c + 0.7);
+  // (0.6.7) Each item's distance worked out once, not twice a comparison;
+  // the same stable order.
+  const sortNear = list => {
+    const keyed = list.map((v, i) => [from(v), i, v]);
+    keyed.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+    for (let i = 0; i < keyed.length; i++) list[i] = keyed[i][2];
+  };
   const woods = [];
   const leafs = [];
   const shadows = [];
@@ -280,7 +287,7 @@ export function treeLayout(seed = null) {
   for (let s = 0; s < woodSec.length; s++) {
     const ws = woodSec[s];
     if (ws.length) {
-      ws.sort((a, b) => from(a) - from(b));
+      sortNear(ws);
       const lo = [Infinity, Infinity, Infinity];
       const hi = [-Infinity, -Infinity, -Infinity];
       for (let i = 0; i < ws.length; i++) {
@@ -296,7 +303,7 @@ export function treeLayout(seed = null) {
     }
     const ls = leafSec[s];
     if (ls.length) {
-      ls.sort((a, b) => from(a) - from(b));
+      sortNear(ls);
       const lo = [Infinity, Infinity, Infinity];
       const hi = [-Infinity, -Infinity, -Infinity];
       for (let i = 0; i < ls.length; i++) {
@@ -326,8 +333,18 @@ export function treeLayout(seed = null) {
       shadows.push(...ss);
     }
   }
+  // (0.6.7) Packed straight into the buffer (spreading and flattening every
+  // instance's array took most of the layout's time).
+  const data = new Float32Array((woods.length + leafs.length + shadows.length) * TREE_STRIDE);
+  let o = 0;
+  for (const list of [woods, leafs, shadows]) {
+    for (const v of list) {
+      data.set(v, o);
+      o += TREE_STRIDE;
+    }
+  }
   return {
-    data: new Float32Array([...woods, ...leafs, ...shadows].flat()),
+    data,
     wood: woods.length,
     parts: woods.length + leafs.length,
     woodRuns,

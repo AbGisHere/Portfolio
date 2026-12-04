@@ -6,6 +6,43 @@ in `CLAUDE.md` and `docs/parts/`. Measurements are production builds on an Apple
 Chromium unless noted. "GPU ms" is `?bench` (median of interleaved runs,
 budget 8.33 ms at 120 Hz); "idle" is main-thread ms per second at rest.
 
+## 0.6.7 — 2026-12-04
+
+Wave 2 of the optimisation: the start and the first download. The same
+picture; `qa` not run, on the owner's call (the intro check: 4/4).
+
+- **21 KB less JavaScript up front** (first-load gzip 169.9 → 149.2 KB):
+  the lamp's hit target (`LampToggle`), with the lamp's, laptop's and
+  Duo's shapes it reads, loads once the desk first shows the lamp; it was
+  hidden until then anyway.
+- **The house waits for the visitor.** Its subsystem and the worker that
+  fetches and builds it (7.9 MB) start on a first scroll, or 8 s at the top
+  once the intro is done (`houseMayLoad`), not at mount; entering further
+  down or approaching it starts it as before. Measured: idle at the top
+  the fetch goes at 11.2 s (was 4.5 s), after a scroll at once.
+- **Off the main thread:**
+  - The trees' layout (`treeLayout`, ~120–180 ms) runs in its own worker
+    (`treeWorker.js`), asked for with the house; the page lays them out
+    itself only if it hasn't answered in time. The layout itself is ~30%
+    quicker (sort keys worked out once, packed straight into its buffer),
+    byte for byte the same.
+  - The lights' data (`houseLightData`, ~70 ms) and both lightmap keys (the
+    stored bake's and the shipped bake's check, ~14 ms each over 1.3 MB)
+    are worked out by the house worker and sent back with the mesh
+    (`setHouseLightData`, `lightmapHashOf`); with the house now starting
+    on a first scroll, they'd otherwise stall that scroll.
+- **Less held at once:** the house worker decodes the prebuilt house as it
+  unzips, into each array's own buffer (`decodeHouseStream`), never holding
+  the 22.3 MB blob beside its arrays; the same arrays, checked byte for
+  byte.
+- **The opening's first 3D frame waits on fewer programs:** the two
+  far-plane peaks programs (the mountains behind the desk and the house,
+  the climb's depth test) compile in the background queue after the intro
+  (`peaksFar`), and the first frame that needs them waits if it must.
+- The background queue's idle slots get their deadline (it was dropped, so
+  a step never waited for 4 ms of idle), and the intro's skies are cached
+  a day (`/intro/`, as the moon).
+
 ## 0.6.6 — 2026-12-04
 
 The first of the optimisation waves (Wave 1: the device screen and the

@@ -73,6 +73,11 @@ export function houseLightData() {
   lightData = { width, height, data };
   return lightData;
 }
+/** (0.6.7) The lights' data as the house worker worked it out (the same
+ * texture, ~50 ms of the main thread spared); null clears it. */
+export function setHouseLightData(d) {
+  lightData = d && d.data instanceof Float32Array && d.width > 0 && d.height > 0 ? d : null;
+}
 
 // (M7) Shared per-frame uniform block across HOUSE_VERTEX, HOUSE_FRAGMENT and
 // all material shader variants: 19 × vec4 (304 bytes, std140) uploaded once per

@@ -19,6 +19,7 @@ export {
   HOUSE_VERTEX,
   LIGHTMAP_BOUNDS,
   houseLightData,
+  setHouseLightData,
   houseVariant,
 } from './houseShader';
 export { CURTAIN_STRIDE, houseRanges, leafChecksum, runVariant, runsChecksum } from './houseLights';
@@ -31,7 +32,7 @@ export { BLOOM_PROGRAMS, makeBloom } from './bloom';
 export { GLASS_PANE_FRAGMENT, GLASS_PANE_VERTEX, GLASS_WATER_FRAGMENT, GLASS_WATER_VERTEX, glassMesh } from './houseGlass';
 export { SHADOW_FRAGMENT, SHADOW_VERTEX, lightDir, makeShadow } from './houseShadow';
 export { LEAF_INSTANCE_STRIDE, LEAF_TEMPLATES, LEAF_TEMPLATE_STRIDE, leafTemplate } from './leafInstances';
-export { ATLAS_FRAGMENT, ATLAS_VERTEX, LAWN_MESH_FRAGMENT, LAWN_MESH_VERTEX, lightmapHash, makeLightmap, startLightmapReadback, uploadLightmap } from './houseLightmap';
+export { ATLAS_FRAGMENT, ATLAS_VERTEX, LAWN_MESH_FRAGMENT, LAWN_MESH_VERTEX, lightmapHash, lightmapHashContext, makeLightmap, startLightmapReadback, uploadLightmap } from './houseLightmap';
 export { storeLightmap, validLightmap } from './lightmapCache';
 export { bakedLightmapUrl } from './lightmapBaked';
 

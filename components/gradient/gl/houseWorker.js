@@ -21,8 +21,11 @@
  * unzipped here; any failure leaves the page to bake.
  */
 import { buildHouse } from './houseBuild';
-import { decodeHouse } from './houseBlob';
+import { decodeHouseStream } from './houseBlob';
 import { loadStoredLightmap } from './lightmapCache';
+import { houseLightData } from './houseShader';
+import { lightmapHashOf } from './houseLightmap';
+import { bakedLightmapUrl } from './lightmapBaked';
 
 const DB = 'portfolio-house';
 const STORE = 'mesh';
@@ -68,8 +71,8 @@ const prebuilt = async () => {
   if (c && (c.saveData || (c.effectiveType && c.effectiveType !== '4g'))) return null;
   const res = await fetch(`/house/house.bin.gz?w=${encodeURIComponent(self.location.pathname)}`);
   if (!res.ok || !res.body) return null;
-  const buf = await new Response(res.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
-  const meshes = decodeHouse(buf);
+  // (0.6.7) Decoded as it unzips, into each array's own buffer.
+  const meshes = await decodeHouseStream(res.body.pipeThrough(new DecompressionStream('gzip')));
   return meshes?.house?.vertices && meshes.house.tables && meshes.house.leaves && meshes.curtains?.vertices ? meshes : null;
 };
 
@@ -85,9 +88,9 @@ const build = async () => {
   return buildHouse();
 };
 
-const send = ({ house, curtains }, cached, key, lightmapData) => self.postMessage(
-  { house, curtains, cached, key, lightmapData },
-  [...(lightmapData ? [lightmapData.buffer] : []), house.vertices.buffer, house.tables.normals.buffer, house.tables.scalars.buffer, house.indices.buffer, house.runs.first.buffer, house.runs.count.buffer, house.runs.box.buffer, house.runs.variant.buffer, ...house.leaves.flatMap(l => [l.data.buffer, l.runs.first.buffer, l.runs.count.buffer, l.runs.box.buffer]), curtains.vertices.buffer, curtains.indices.buffer],
+const send = ({ house, curtains }, cached, key, lightmapData, lights) => self.postMessage(
+  { house, curtains, cached, key, lightmapData, lightData: lights?.data ?? null, lmKey: lights?.key ?? null },
+  [...(lightmapData ? [lightmapData.buffer] : []), ...(lights?.data ? [lights.data.data.buffer] : []), house.vertices.buffer, house.tables.normals.buffer, house.tables.scalars.buffer, house.indices.buffer, house.runs.first.buffer, house.runs.count.buffer, house.runs.box.buffer, house.runs.variant.buffer, ...house.leaves.flatMap(l => [l.data.buffer, l.runs.first.buffer, l.runs.count.buffer, l.runs.box.buffer]), curtains.vertices.buffer, curtains.indices.buffer],
 );
 
 const shippedLightmap = async url => {
@@ -115,9 +118,25 @@ if (typeof self !== 'undefined') {
     // (Not in dev: the stored house could be stale against edited code.)
     const useCache = e.data?.cache !== false && typeof indexedDB !== 'undefined' && process.env.NODE_ENV === 'production';
     const key = self.location.href;
+    // (0.6.7) The lights' data, the stored bake's key and the shipped bake's
+    // URL worked out here, not on the page (`lights`; ~80 ms of its main
+    // thread as the house started loading): the data goes back with the mesh.
+    let lights = null;
+    let lmKey = e.data?.lightmap ?? null;
+    let baked = e.data?.baked ?? null;
+    if (e.data?.lights) {
+      try {
+        const data = houseLightData();
+        lights = { data: { width: data.width, height: data.height, data: data.data }, key: null };
+        if (e.data.lmContext) lmKey = lights.key = lightmapHashOf(data.data, ...e.data.lmContext);
+        if (e.data.wantBaked) baked = bakedLightmapUrl();
+      } catch {
+        lights = null;
+      }
+    }
     // (Read beside the mesh; null on any failure.)
-    const kept = e.data?.lightmap ? loadStoredLightmap(`${key}#${e.data.lightmap}`).catch(() => null) : Promise.resolve(null);
-    const lightmap = kept.then(d => d ?? shippedLightmap(e.data?.baked));
+    const kept = lmKey ? loadStoredLightmap(`${key}#${lmKey}`).catch(() => null) : Promise.resolve(null);
+    const lightmap = kept.then(d => d ?? shippedLightmap(baked));
     let db = null;
     if (useCache) {
       try {
@@ -127,7 +146,7 @@ if (typeof self !== 'undefined') {
         if (hit?.house?.vertices && hit.house.tables && hit.house.leaves && hit?.curtains?.vertices) {
           db.close();
           db = null;
-          send(hit, true, key, await lightmap);
+          send(hit, true, key, await lightmap, lights);
           self.postMessage({ stored: true });
           return;
         }
@@ -157,7 +176,7 @@ if (typeof self !== 'undefined') {
         stored = null;
       }
     }
-    send(meshes, false, key, await lightmap);
+    send(meshes, false, key, await lightmap, lights);
     // (The page ends this worker only once the store is written.)
     await stored?.catch(() => {});
     self.postMessage({ stored: true });

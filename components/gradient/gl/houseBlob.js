@@ -54,3 +54,85 @@ export function decodeHouse(buffer) {
   };
   return back(shape);
 }
+
+/**
+ * (0.6.7) decodeHouse from a stream of the blob's bytes (the unzipped
+ * response), each array's bytes copied straight into its own buffer as they
+ * arrive: the whole blob is never held beside its arrays (the worker's peak
+ * ~halved). The same object, array for array.
+ */
+export async function decodeHouseStream(stream) {
+  const reader = stream.getReader();
+  let pending = []; // chunks before the header is whole
+  let pendingLen = 0;
+  let targets = null; // [absolute start, bytes view], by start
+  let value = null;
+  let ti = 0;
+  let pos = 0; // the absolute offset of the next chunk's first byte
+  const take = chunk => {
+    let at = 0; // into chunk
+    while (at < chunk.length && ti < targets.length) {
+      const [s, bytes] = targets[ti];
+      const abs = pos + at;
+      const end = s + bytes.length;
+      if (abs >= end) {
+        ti++;
+        continue;
+      }
+      if (abs < s) {
+        at += Math.min(chunk.length - at, s - abs);
+        continue;
+      }
+      const n = Math.min(end - abs, chunk.length - at);
+      bytes.set(chunk.subarray(at, at + n), abs - s);
+      at += n;
+      if (abs + n >= end) ti++;
+    }
+    pos += chunk.length;
+  };
+  const head = () => {
+    const all = new Uint8Array(pendingLen);
+    let o = 0;
+    for (const c of pending) {
+      all.set(c, o);
+      o += c.length;
+    }
+    const dv = new DataView(all.buffer);
+    if (dv.getUint32(0, true) !== MAGIC) throw new Error('houseBlob: not a house');
+    const len = dv.getUint32(4, true);
+    const start = Math.ceil((8 + len) / 8) * 8;
+    if (all.length < start) return false;
+    const shape = JSON.parse(new TextDecoder().decode(all.subarray(8, 8 + len)));
+    targets = [];
+    const back = v => {
+      if (v && typeof v === 'object' && '$a' in v) {
+        const K = KINDS[v.$a];
+        const arr = new K(v.n);
+        targets.push([start + v.o, new Uint8Array(arr.buffer)]);
+        return arr;
+      }
+      if (Array.isArray(v)) return v.map(back);
+      if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, back(x)]));
+      return v;
+    };
+    value = back(shape);
+    targets.sort((a, b) => a[0] - b[0]);
+    pending = null;
+    take(all);
+    return true;
+  };
+  for (;;) {
+    const { done, value: chunk } = await reader.read();
+    if (done) break;
+    if (targets) take(chunk);
+    else {
+      pending.push(chunk);
+      pendingLen += chunk.length;
+      if (pendingLen >= 8) head();
+    }
+  }
+  if (!targets && !(pendingLen >= 8 && head())) throw new Error('houseBlob: cut short');
+  const last = targets[targets.length - 1];
+  if (last && pos < last[0] + last[1].length) throw new Error('houseBlob: cut short');
+  return value;
+}

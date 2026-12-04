@@ -749,6 +749,13 @@ while it animates. Fixes the house's draws failing with the desk in view
 (unit 9 is the screen's and the sun shadow's: `restoreShadowUnit`), the
 grass and flower lists' readback warnings and the kept frame's lamp key.
 
+**0.6.7** (2026-12-04) lightens the start: `LampToggle` loads with the
+desk's lamp (first load −21 KB gz); the house starts on a first scroll or
+8 s idle at the top (`houseMayLoad`); the trees' layout in `treeWorker.js`;
+the lights' data and lightmap keys in the house worker; the prebuilt house
+decoded as it streams (`decodeHouseStream`); the far-plane peaks programs
+after the intro (`peaksFar`).
+
 **0.5.45** (2026-11-27) eliminates the 0.5.37–0.5.39 scroll FPS regression
 (`MistCanvas.jsx`, `peaksShader.js`, `SmoothScroll.jsx`,
 `docs/parts/atmosphere.md`):
