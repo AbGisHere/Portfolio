@@ -34,18 +34,18 @@ import { MOON_SIZE, moonFace } from '../moonFace';
 import { GEO, beginOrbit, ease, orbitScene } from '../orbit';
 import { sceneAt } from '../scene';
 import { DEPTH, boxSeen, cameraMetres, deskWidest, groundAt, pitchSpan, planeAt, toVirtual } from '../deskCamera';
-import { GRASS, GRASS_FRAGMENT, GRASS_HAZE, GRASS_VERTEX, GRASS_VERTS, grassRanges } from './grassShader';
+import { GRASS, GRASS_HAZE, GRASS_VERTS, grassRanges } from './grassShader';
 import { MAX_PRINTS, REACH, createWalker } from './footsteps';
 import { bootOf, seeded } from './bootPrint';
-import { MEADOW_SIZE, meadowTexels } from './meadowTexture';
-import { FLOWERS, FLOWER_FRAGMENT, FLOWER_VERTEX, FLOWER_VERTS, flowerRanges } from './flowerShader';
-import { LONE_SHADOW, TREE_FRAGMENT, TREE_OPAQUE_FRAGMENT, TREE_STRIDE, TREE_VERTEX, treeLayout, treeRanges } from './treeShader';
-import { DESK_FRAGMENT, DESK_STRIDE, DESK_VERTEX, deskLayout } from './deskShader';
-import { LAPTOP_FRAGMENT, LAPTOP_STRIDE, LAPTOP_TEX, LAPTOP_VERTEX, laptopMesh, laptopTexels } from './laptopShader';
+import { MEADOW_SIZE } from './meadowTexture';
+import { FLOWERS, FLOWER_VERTS, flowerRanges } from './flowerShader';
+import { LONE_SHADOW, TREE_STRIDE, treeLayout, treeRanges } from './treeShader';
+import { DESK_STRIDE } from './deskShader';
+import { LAPTOP_STRIDE, LAPTOP_TEX } from './laptopShader';
 import { LAPTOP } from './laptopShape';
-import { TABLET_FRAGMENT, TABLET_STRIDE, TABLET_TEX, TABLET_VERTEX, tabletMesh, tabletTexels } from './tabletShader';
+import { TABLET_STRIDE, TABLET_TEX } from './tabletShader';
 import { TABLET, duoPose } from './tabletShape';
-import { LAMP_FRAGMENT, LAMP_STRIDE, LAMP_VERTEX, lampMesh } from './lampShader';
+import { LAMP_STRIDE } from './lampShader';
 import { LAMP, LAMP_POSE, lampAt, lampClear, lampHitOn, lampSegments, makeFlicker } from './lampShape';
 import { cacheUniforms } from './uniformCache';
 import { FLOOR, HOUSE_BOUNDS, HOUSE_PART, HOUSE_VARIANTS, MOUND, POOL, TERRACE, moundY } from './houseShape';
@@ -62,8 +62,8 @@ import { BIRD_INSTANCE, birdsAt } from './birdFlight';
 import { butterfliesAt, butterflyMesh } from './butterflies';
 import { firefliesAt, fireflyMesh } from './fireflies';
 import { wantsShippedLightmap } from './deviceProfile';
-import { PROPS_FRAGMENT, PROPS_STRIDE, PROPS_VERTEX, STEAM_FRAGMENT, STEAM_VERTEX, STEAM_WISPS, propsMesh } from './propsShader';
-import { FOOT_MIST, MEADOW_FLOWERS, MEADOW_FLOWERS_FLAT, MEADOW_FOOT, MEADOW_LAWN_FRAGMENT, MEADOW_LAWN_VERTEX, MEADOW_PAINT, MEADOW_PAINT_FLAT, MEADOW_VERTEX } from './meadowShader';
+import { PROPS_STRIDE, STEAM_WISPS } from './propsShader';
+import { FOOT_MIST } from './meadowShader';
 import {
   DESCENT_VEIL,
   DRIFT_GAIN_MAX,
@@ -79,8 +79,6 @@ import { getFreeCam, setFreeCam, subscribeFreeCam } from '../freeCam';
 import { publishSunSpot } from '../sunSpot';
 import { publishLampSpot } from '../lampSpot';
 import { getEmbedScreenEl, getScreenPointer, laptopScreenQuad, publishScreenSpot } from '../screenSpot';
-import { createWallpaper } from '../../mac/wallpaperShader';
-import { createGlass } from '../../mac/glassShader';
 import { glassPanes, subscribeGlassKick, easeTint, paneRadius } from '../../mac/glassStore';
 import { getLampPose, subscribeLampPose } from '../lampPose';
 import { treeSeed } from '../treeSeed';
@@ -386,31 +384,50 @@ export default function MistCanvas({ recipe, onFail }) {
     let meadowFootAsync = null;
     let probeBackdropAsync = null;
 
-    const startGrassAsync = () => (grassAsync ??= !noGrass ? startProgram('grass', GRASS_VERTEX, GRASS_FRAGMENT, ['vLive']) : null);
-    const startFlowerAsync = () => (flowerAsync ??= !noGrass ? startProgram('flowers', FLOWER_VERTEX, FLOWER_FRAGMENT, ['vLive']) : null);
-    const startTreeAsync = () => {
-      if (!noTrees) treeOpaqueAsync ??= startProgram('trees-opaque', TREE_VERTEX, TREE_OPAQUE_FRAGMENT);
-      return (treeAsync ??= !noTrees ? startProgram('trees', TREE_VERTEX, TREE_FRAGMENT) : null);
+    // (0.6.9) The desk's shaders and meshes (deskSubsystem.js, `D`): their
+    // own chunk, out of the opening's; loaded after the intro (or at once
+    // when the page opens lower). A pass waits (null) until it's in.
+    let D = null;
+    let deskSubPromise = null;
+    const loadDeskSub = () => {
+      if (D || deskSubPromise || stopped) return D;
+      deskSubPromise = import('./deskSubsystem').then(mod => {
+        if (stopped) return;
+        D = mod;
+        preparation?.resume();
+        dirty = true;
+        kickRef.current();
+      }, () => {
+        deskSubPromise = null;
+      });
+      return null;
     };
-    const startDeskAsync = () => (deskAsync ??= !noDesk ? startProgram('desk', DESK_VERTEX, DESK_FRAGMENT) : null);
-    const startLaptopAsync = () => (laptopAsync ??= !noLaptop ? startProgram('laptop', LAPTOP_VERTEX, LAPTOP_FRAGMENT) : null);
-    const startTabletAsync = () => (tabletAsync ??= !noLaptop ? startProgram('tablet', TABLET_VERTEX, TABLET_FRAGMENT) : null);
-    const startLampAsync = () => (lampAsync ??= !noLamp ? startProgram('lamp', LAMP_VERTEX, LAMP_FRAGMENT) : null);
-    const startPropsAsync = () => (propsAsync ??= !noProps ? startProgram('props', PROPS_VERTEX, PROPS_FRAGMENT) : null);
-    const startSteamAsync = () => (steamAsync ??= !noProps ? startProgram('steam', STEAM_VERTEX, STEAM_FRAGMENT) : null);
+    const deskSubProgram = (name, vs, fs, tf) => (D ? startProgram(name, D[vs], D[fs], tf) : loadDeskSub());
+    const startGrassAsync = () => (grassAsync ??= !noGrass ? deskSubProgram('grass', 'GRASS_VERTEX', 'GRASS_FRAGMENT', ['vLive']) : null);
+    const startFlowerAsync = () => (flowerAsync ??= !noGrass ? deskSubProgram('flowers', 'FLOWER_VERTEX', 'FLOWER_FRAGMENT', ['vLive']) : null);
+    const startTreeAsync = () => {
+      if (!noTrees) treeOpaqueAsync ??= deskSubProgram('trees-opaque', 'TREE_VERTEX', 'TREE_OPAQUE_FRAGMENT');
+      return (treeAsync ??= !noTrees ? deskSubProgram('trees', 'TREE_VERTEX', 'TREE_FRAGMENT') : null);
+    };
+    const startDeskAsync = () => (deskAsync ??= !noDesk ? deskSubProgram('desk', 'DESK_VERTEX', 'DESK_FRAGMENT') : null);
+    const startLaptopAsync = () => (laptopAsync ??= !noLaptop ? deskSubProgram('laptop', 'LAPTOP_VERTEX', 'LAPTOP_FRAGMENT') : null);
+    const startTabletAsync = () => (tabletAsync ??= !noLaptop ? deskSubProgram('tablet', 'TABLET_VERTEX', 'TABLET_FRAGMENT') : null);
+    const startLampAsync = () => (lampAsync ??= !noLamp ? deskSubProgram('lamp', 'LAMP_VERTEX', 'LAMP_FRAGMENT') : null);
+    const startPropsAsync = () => (propsAsync ??= !noProps ? deskSubProgram('props', 'PROPS_VERTEX', 'PROPS_FRAGMENT') : null);
+    const startSteamAsync = () => (steamAsync ??= !noProps ? deskSubProgram('steam', 'STEAM_VERTEX', 'STEAM_FRAGMENT') : null);
     const startBirdAsync = () => (birdAsync ??= startProgram('birds', BIRD_VERTEX, BIRD_FRAGMENT));
     const startMeadowPaintAsync = () => {
-      meadowPaintFlatAsync ??= startProgram('meadow paint flat', MEADOW_VERTEX, MEADOW_PAINT_FLAT);
-      return (meadowPaintAsync ??= startProgram('meadow paint', MEADOW_VERTEX, MEADOW_PAINT));
+      meadowPaintFlatAsync ??= deskSubProgram('meadow paint flat', 'MEADOW_VERTEX', 'MEADOW_PAINT_FLAT');
+      return (meadowPaintAsync ??= deskSubProgram('meadow paint', 'MEADOW_VERTEX', 'MEADOW_PAINT'));
     };
-    const startMeadowPaintFlatAsync = () => (meadowPaintFlatAsync ??= startProgram('meadow paint flat', MEADOW_VERTEX, MEADOW_PAINT_FLAT));
+    const startMeadowPaintFlatAsync = () => (meadowPaintFlatAsync ??= deskSubProgram('meadow paint flat', 'MEADOW_VERTEX', 'MEADOW_PAINT_FLAT'));
     const startMeadowFlowersAsync = () => {
-      meadowFlowersFlatAsync ??= startProgram('painted flowers flat', MEADOW_VERTEX, MEADOW_FLOWERS_FLAT);
-      return (meadowFlowersAsync ??= startProgram('painted flowers', MEADOW_VERTEX, MEADOW_FLOWERS));
+      meadowFlowersFlatAsync ??= deskSubProgram('painted flowers flat', 'MEADOW_VERTEX', 'MEADOW_FLOWERS_FLAT');
+      return (meadowFlowersAsync ??= deskSubProgram('painted flowers', 'MEADOW_VERTEX', 'MEADOW_FLOWERS'));
     };
-    const startMeadowFlowersFlatAsync = () => (meadowFlowersFlatAsync ??= startProgram('painted flowers flat', MEADOW_VERTEX, MEADOW_FLOWERS_FLAT));
-    const startMeadowLawnAsync = () => (meadowLawnAsync ??= startProgram('meadow lawn', MEADOW_LAWN_VERTEX, MEADOW_LAWN_FRAGMENT));
-    const startMeadowFootAsync = () => (meadowFootAsync ??= startProgram('foot mist', MEADOW_VERTEX, MEADOW_FOOT));
+    const startMeadowFlowersFlatAsync = () => (meadowFlowersFlatAsync ??= deskSubProgram('painted flowers flat', 'MEADOW_VERTEX', 'MEADOW_FLOWERS_FLAT'));
+    const startMeadowLawnAsync = () => (meadowLawnAsync ??= deskSubProgram('meadow lawn', 'MEADOW_LAWN_VERTEX', 'MEADOW_LAWN_FRAGMENT'));
+    const startMeadowFootAsync = () => (meadowFootAsync ??= deskSubProgram('foot mist', 'MEADOW_VERTEX', 'MEADOW_FOOT'));
     // (L2) Lazy-loaded house/pool/probe/bloom/lightmap subsystem: stays out
     // of the opening hero bundle until approaching the desk or direct entry.
     let H = null;
@@ -678,7 +695,7 @@ export default function MistCanvas({ recipe, onFail }) {
       const h = startDeskAsync();
       const dp = readyProgram(h, wait);
       if (!dp) return h?.failed ? (desk = false) : null;
-      const { data, wood } = deskLayout();
+      const { data, wood } = D.deskLayout();
       const db = gl.createBuffer();
       gl.bindBuffer(gl.ARRAY_BUFFER, db);
       gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
@@ -709,7 +726,7 @@ export default function MistCanvas({ recipe, onFail }) {
       const h = startLaptopAsync();
       const lp = readyProgram(h, wait);
       if (!lp) return h?.failed ? (laptop = false) : null;
-      const { data, count } = laptopMesh();
+      const { data, count } = D.laptopMesh();
       const lb = gl.createBuffer();
       const vao = gl.createVertexArray();
       gl.bindVertexArray(vao);
@@ -724,7 +741,7 @@ export default function MistCanvas({ recipe, onFail }) {
       gl.activeTexture(gl.TEXTURE6);
       const tex = texture(gl, gl.LINEAR);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, LAPTOP_TEX.w, LAPTOP_TEX.h, 0, gl.RGBA, gl.UNSIGNED_BYTE, laptopTexels());
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, LAPTOP_TEX.w, LAPTOP_TEX.h, 0, gl.RGBA, gl.UNSIGNED_BYTE, D.laptopTexels());
       gl.generateMipmap(gl.TEXTURE_2D);
       const aniso = gl.getExtension('EXT_texture_filter_anisotropic');
       if (aniso) gl.texParameterf(gl.TEXTURE_2D, aniso.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(8, gl.getParameter(aniso.MAX_TEXTURE_MAX_ANISOTROPY_EXT)));
@@ -742,7 +759,7 @@ export default function MistCanvas({ recipe, onFail }) {
       const h = startTabletAsync();
       const tp = readyProgram(h, wait);
       if (!tp) return h?.failed ? (tablet = false) : null;
-      const { data, count } = tabletMesh();
+      const { data, count } = D.tabletMesh();
       const tb = gl.createBuffer();
       const vao = gl.createVertexArray();
       gl.bindVertexArray(vao);
@@ -757,7 +774,7 @@ export default function MistCanvas({ recipe, onFail }) {
       gl.activeTexture(gl.TEXTURE7);
       const tex = texture(gl, gl.LINEAR);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, TABLET_TEX.w, TABLET_TEX.h, 0, gl.RGBA, gl.UNSIGNED_BYTE, tabletTexels());
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, TABLET_TEX.w, TABLET_TEX.h, 0, gl.RGBA, gl.UNSIGNED_BYTE, D.tabletTexels());
       gl.generateMipmap(gl.TEXTURE_2D);
       gl.activeTexture(gl.TEXTURE0);
 
@@ -774,7 +791,7 @@ export default function MistCanvas({ recipe, onFail }) {
       const mp = readyProgram(h, wait);
       if (!mp) return h?.failed ? (lamp = false) : null;
       const pose = getLampPose();
-      const { data, count } = lampMesh(pose);
+      const { data, count } = D.lampMesh(pose);
       const mb = gl.createBuffer();
       const vao = gl.createVertexArray();
       gl.bindVertexArray(vao);
@@ -801,7 +818,7 @@ export default function MistCanvas({ recipe, onFail }) {
       const h = startPropsAsync();
       const pp = readyProgram(h, wait);
       if (!pp) return h?.failed ? (props = false) : null;
-      const { data, count } = propsMesh();
+      const { data, count } = D.propsMesh();
       const pb = gl.createBuffer();
       const vao = gl.createVertexArray();
       gl.bindVertexArray(vao);
@@ -1886,7 +1903,7 @@ export default function MistCanvas({ recipe, onFail }) {
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.REPEAT);
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, MEADOW_SIZE, MEADOW_SIZE, 0, gl.RGBA, gl.UNSIGNED_BYTE, meadowTexels());
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, MEADOW_SIZE, MEADOW_SIZE, 0, gl.RGBA, gl.UNSIGNED_BYTE, D.meadowTexels());
       gl.generateMipmap(gl.TEXTURE_2D);
       const aniso = gl.getExtension('EXT_texture_filter_anisotropic');
       if (aniso) gl.texParameterf(gl.TEXTURE_2D, aniso.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(4, gl.getParameter(aniso.MAX_TEXTURE_MAX_ANISOTROPY_EXT)));
@@ -4254,7 +4271,7 @@ export default function MistCanvas({ recipe, onFail }) {
       if (!g) return;
       const pose = lampPoseNow();
       if (g.pose !== pose) {
-        const { data, count } = lampMesh(pose);
+        const { data, count } = D.lampMesh(pose);
         gl.bindBuffer(gl.ARRAY_BUFFER, g.buf);
         gl.bufferData(gl.ARRAY_BUFFER, data, gl.DYNAMIC_DRAW);
         gl.bindBuffer(gl.ARRAY_BUFFER, buf);
@@ -5148,9 +5165,10 @@ export default function MistCanvas({ recipe, onFail }) {
         return false;
       }
       if (!screenWp) {
+        if (!loadDeskSub()) return false;
         try {
-          screenWp = createWallpaper(gl);
-          screenGlass = createGlass(gl);
+          screenWp = D.createWallpaper(gl);
+          screenGlass = D.createGlass(gl);
         } catch (e) {
           screenFailed = true;
           if (Array.isArray(window.__errors)) window.__errors.push(`[screen] ${e.message}`);
@@ -6948,6 +6966,11 @@ export default function MistCanvas({ recipe, onFail }) {
       syncHouseReadiness();
       if (screenOut && !deskSeen && performance.now() - screenDrawnAt > 1500) releaseDeviceScreen();
       if (!noHouse && !H && !houseSubPromise && houseMayLoad()) loadHouseSub(true);
+      // (0.6.9) The desk's half once the intro's done, or at once below the top.
+      if (!D && !deskSubPromise) {
+        const d = getDescent();
+        if (!intro || (d.about ?? 0) > 0.001 || (d.desk ?? 0) > 0 || (d.contact ?? 0) > 0 || isDirectHouse) loadDeskSub();
+      }
       if (!treeJob && trees === null && houseMayLoad()) startTreeLayout();
       const moving = !settled();
       const drifting = !motion.matches && !frozen;

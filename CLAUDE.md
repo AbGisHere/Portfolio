@@ -761,6 +761,10 @@ after the intro (`peaksFar`).
 triangles, prebuilt 7.90 → 7.58 MB gz; `housePvs.js` regenerated, the
 lightmap's hash rebaked; the glass's horizon band guarded.
 
+**0.6.9** (2026-12-04) moves the desk's shaders and meshes into their
+own chunk (`deskSubsystem.js`, `D`, loaded after the intro): the
+opening's renderer chunk 113.8 → 89.8 KB gz.
+
 **0.5.45** (2026-11-27) eliminates the 0.5.37–0.5.39 scroll FPS regression
 (`MistCanvas.jsx`, `peaksShader.js`, `SmoothScroll.jsx`,
 `docs/parts/atmosphere.md`):

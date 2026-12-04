@@ -6,6 +6,26 @@ in `CLAUDE.md` and `docs/parts/`. Measurements are production builds on an Apple
 Chromium unless noted. "GPU ms" is `?bench` (median of interleaved runs,
 budget 8.33 ms at 120 Hz); "idle" is main-thread ms per second at rest.
 
+## 0.6.9 — 2026-12-04
+
+Wave 4 of the optimisation, its first part: the opening's GL chunk. `qa`
+not run, on the owner's call (intro 4/4; unit 88/88; adaptive 9/9).
+
+- **The desk's half in its own chunk** (`deskSubsystem.js`, `D` in
+  `MistCanvas.jsx`): the shaders and mesh builders of the meadow, grass,
+  flowers, trees, desk, laptop, Duo, lamp and the things on the desk, and
+  the device screen's wallpaper and glass. The renderer's chunk, fetched
+  before the opening's first 3D frame, goes from 113.8 to 89.8 KB gz; the
+  desk's is 27.5 KB, loaded once the intro is done, or at once when the
+  page opens lower. Every pass that needs it waits (`deskSubProgram`
+  returns null) until it's in, as the house's passes wait for theirs. The
+  small constants (strides, ranges, `FOOT_MIST`) stay where they're used.
+  The plan's estimate (−95–105 KB) counted the whole desk; most of what's
+  left is the renderer's own logic.
+- Not yet: instancing the lavender, pruning hidden furniture faces and
+  moving the lamp's drag to the GPU. Each changes a mesh or a shader, so
+  each needs its own parity run.
+
 ## 0.6.8 — 2026-12-04
 
 Wave 3 of the optimisation: the house's mesh and the glass. `qa` not
