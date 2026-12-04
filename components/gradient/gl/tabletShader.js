@@ -168,6 +168,8 @@ uniform vec3 uScreenFoot;
 uniform float uWake;
 uniform float uNight;
 uniform sampler2D uBack;
+uniform sampler2D uScreenTex;
+uniform float uScreenReady;
 uniform sampler2D uGrain;
 uniform float uGrainA;
 uniform float uCssPerPx;
@@ -236,20 +238,24 @@ void main() {
       // The face: black glass to the edge, the screen under it with a
       // black border round it, and the front camera in the border's side.
       vec2 s = vLocal.xz;
-      float in_ = 1.0 - smoothstep(-0.0003, 0.0003, laptopBox(s, vec2(${f(SCREEN.w / 2)}, ${f(SCREEN.h / 2)}), ${f(SCREEN.r)}));
-      float down = clamp(0.5 - s.y / ${f(SCREEN.h)}, 0.0, 1.0);
-      vec3 glow = mix(uScreenTop, uScreenFoot, smoothstep(0.0, 1.0, down));
-      glow *= 1.0 + 0.25 * exp(-dot(s - vec2(0.02, 0.04), s - vec2(0.02, 0.04)) * 200.0);
+      float sDist = laptopBox(s, vec2(${f(SCREEN.w / 2)}, ${f(SCREEN.h / 2)}), ${f(SCREEN.r)});
+      float in_ = 1.0 - smoothstep(-0.0003, 0.0003, sDist);
+      vec2 suv = clamp(vec2(0.5 + s.x / ${f(SCREEN.w)}, 0.5 + s.y / ${f(SCREEN.h)}), vec2(0.001), vec2(0.999));
+      vec3 panel = uScreenReady > 0.5 ? texture(uScreenTex, suv).rgb : vec3(0.0);
       vec2 ed = abs(s) / vec2(${f(SCREEN.w / 2)}, ${f(SCREEN.h / 2)});
-      glow *= 1.0 - 0.08 * smoothstep(0.7, 1.0, max(ed.x, ed.y));
+      panel *= 1.0 - 0.07 * smoothstep(0.72, 1.0, max(ed.x, ed.y));
+      panel *= mix(0.86, 1.0, smoothstep(0.0, 0.0022, -sDist));
+      panel *= mix(0.78, 1.0, smoothstep(0.12, 0.65, max(dot(N, V), 0.0)));
+      panel *= mix(0.93, 0.98, uNight);
       vec2 cm = s - vec2(${f(-(W / 2 - (W - SCREEN.w) / 4))}, 0.0);
       float lens = 1.0 - smoothstep(0.0007, 0.0009, length(cm));
       float glint = (1.0 - smoothstep(0.0, 0.0003, length(cm - vec2(0.0002, 0.0002)))) * lens;
       // Where the glass meets the aluminium, a hairline.
       float rim = smoothstep(-0.0006, -0.0002, laptopBox(s, vec2(${f(W / 2)}, ${f(D / 2)}), ${f(RC)}));
-      vec3 glass = vec3(0.008) + glow * uWake * in_;
+      vec3 glass = vec3(0.008) + panel * uWake * in_;
       glass = mix(glass, vec3(0.02), lens) + vec3(0.12, 0.2, 0.35) * glint;
-      col = mix(glass + shine(N, V, L, 0.05, 0.04), uMetal * lit * 0.6, rim);
+      vec3 glassRefl = shine(N, V, L, 0.045, 0.038);
+      col = mix(glass + glassRefl * mix(1.0, 0.72, in_ * uWake), uMetal * lit * 0.6, rim);
     }
     // Its foot, in against the desk.
     col *= mix(0.55, 1.0, smoothstep(0.0, 0.006, low));

@@ -5,7 +5,7 @@ page of stacked sections.
 
 **Live:** [abgupta.me](https://abgupta.me)
 
-![Version 0.6.0](https://img.shields.io/badge/version-0.6.0-informational)
+![Version 0.6.1](https://img.shields.io/badge/version-0.6.1-informational)
 ![Next.js 16](https://img.shields.io/badge/Next.js-16-black?logo=next.js)
 ![License: all rights reserved](https://img.shields.io/badge/license-all%20rights%20reserved-lightgrey)
 
@@ -15,7 +15,7 @@ The whole site sits on a single full-bleed scene: mountain ridges under
 drifting haze, with a sun (or at night, a moon) in the sky. Every scroll delta
 stages the next beat of that scene instead of paging through sections.
 
-**Where it stands (0.6.0):** the atmosphere, the camera pull-back, the desk,
+**Where it stands (0.6.1):** the atmosphere, the camera pull-back, the desk,
 the house with its pool, and the 3D opening peaks (`0.5.x`) are built. `0.6.x`
 (the device screen) is now underway, starting with the procedural 3D WebGL2
 live wallpaper (`/mac`, dev-only preview) that will sit inside the laptop and

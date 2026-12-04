@@ -1,0 +1,14 @@
+/*
+ * The OS's box at the laptop's size, mapped onto the screen's corners by a
+ * matrix3d from the top-left (LaptopScreen.jsx). Above the scene, under
+ * page content, like the lamp's and sun's hit targets.
+ */
+.screen {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 2;
+  transform-origin: 0 0;
+  pointer-events: auto;
+  will-change: transform, opacity;
+}

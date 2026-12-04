@@ -1,0 +1,212 @@
+/*
+ * The dock, in the laptop's millimetres, with the screen's radius
+ * (`--os-r`) like every surface in the OS; the tiles keep their own
+ * (rx 18 of 64 in apps.jsx), since 6.6 mm on a 10 mm tile is a circle.
+ * The glass itself is drawn in WebGL behind `.glass`, which follows the
+ * dock's box as the icons magnify.
+ */
+.wrap {
+  position: absolute;
+  right: 0;
+  bottom: calc(var(--mm) * 1.6);
+  left: 0;
+  z-index: 99999;
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+
+  --base: calc(var(--mm) * 10);
+}
+
+/* The dock's own box: the glass and the icons share it. */
+.shell {
+  position: relative;
+  pointer-events: auto;
+}
+
+.glass {
+  position: absolute;
+  inset: 0;
+  border-radius: var(--os-r);
+  pointer-events: none;
+}
+
+/* A window under the dock: CSS frosting, which can see it. */
+.glass[data-over] {
+  background: var(--os-glass-strong);
+  backdrop-filter: blur(24px) saturate(1.6);
+  -webkit-backdrop-filter: blur(24px) saturate(1.6);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 25%),
+    inset 0 0 0 1px var(--os-line);
+}
+
+.dock {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  gap: calc(var(--mm) * 0.9);
+  height: calc(var(--base) + var(--mm) * 4.4);
+  margin: 0;
+  padding: 0 calc(var(--mm) * 2.2) calc(var(--mm) * 2.2);
+  list-style: none;
+}
+
+.slot {
+  --s: 1;
+
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  width: calc(var(--base) * var(--s));
+  height: var(--base);
+  transition: width 0.18s ease-out;
+}
+
+.button {
+  position: relative;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  cursor: default;
+}
+
+.lift {
+  display: block;
+  transform-origin: 50% 100%;
+}
+
+.icon {
+  display: block;
+  width: calc(var(--base) * var(--s));
+  height: calc(var(--base) * var(--s));
+  filter: drop-shadow(0 calc(var(--mm) * 0.5) calc(var(--mm) * 0.8) rgb(0 0 0 / 28%));
+  transition:
+    width 0.18s ease-out,
+    height 0.18s ease-out;
+}
+
+/* The tile's own colours: obsidian with a gold glyph, or gold with dark. */
+.icon :global(.tile) {
+  fill: #110e0a;
+}
+
+.icon :global(.rim) {
+  fill: none;
+  stroke: rgb(232 200 140 / 28%);
+}
+
+.icon :global(.glyph) {
+  color: #d9ae62;
+}
+
+.icon[data-tone='gold'] :global(.tile) {
+  fill: #d4a95a;
+}
+
+.icon[data-tone='gold'] :global(.rim) {
+  stroke: rgb(255 240 210 / 55%);
+}
+
+.icon[data-tone='gold'] :global(.glyph) {
+  color: #18120a;
+}
+
+.lift[data-bounce] {
+  animation: bounce 0.9s ease-out 2;
+}
+
+/* The name: a small pill, the island's shape. */
+.label {
+  position: absolute;
+  bottom: calc(100% + var(--mm) * 3);
+  left: 50%;
+  padding: calc(var(--mm) * 0.9) calc(var(--mm) * 2.2);
+  color: var(--os-ink);
+  font-size: calc(var(--mm) * 2.6);
+  white-space: nowrap;
+  background: var(--os-glass-strong);
+  backdrop-filter: blur(20px) saturate(1.5);
+  -webkit-backdrop-filter: blur(20px) saturate(1.5);
+  border-radius: 999px;
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 22%),
+    inset 0 0 0 1px var(--os-line);
+  opacity: 0;
+  transform: translate(-50%, 4px);
+  transition:
+    opacity 0.12s ease,
+    transform 0.12s ease;
+  pointer-events: none;
+}
+
+.button:hover .label,
+.button:focus-visible .label {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+
+.button:focus-visible {
+  outline: 2px solid var(--os-gold);
+  outline-offset: 3px;
+  border-radius: calc(var(--mm) * 2.8);
+}
+
+.dot {
+  position: absolute;
+  bottom: calc(var(--mm) * -1.3);
+  left: 50%;
+  width: calc(var(--mm) * 0.8);
+  height: calc(var(--mm) * 0.8);
+  background: var(--os-ink);
+  border-radius: 50%;
+  opacity: 0;
+  transform: translateX(-50%);
+  transition: opacity 0.2s ease;
+}
+
+.dot[data-on] {
+  opacity: 0.85;
+}
+
+.divider {
+  align-self: center;
+  width: 1px;
+  height: calc(var(--base) * 0.8);
+  margin: calc(var(--mm) * 2.2) calc(var(--mm) * 1) 0;
+  background: var(--os-ink);
+  opacity: 0.22;
+}
+
+@keyframes bounce {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+
+  40% {
+    transform: translateY(-40%);
+  }
+
+  70% {
+    transform: translateY(0);
+  }
+
+  82% {
+    transform: translateY(-10%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .slot,
+  .icon,
+  .label {
+    transition: none;
+  }
+
+  .lift[data-bounce] {
+    animation: none;
+  }
+}

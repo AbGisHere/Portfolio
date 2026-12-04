@@ -1,0 +1,100 @@
+'use client';
+
+import { useSyncExternalStore } from 'react';
+
+/**
+ * (0.6.1) The window manager's state, outside React: one window per app,
+ * stacked by `z`. Components read it with `useWindows()` and change it only
+ * through the actions below.
+ *
+ * A window: { app, x, y, w, h, z, min, max, opened }
+ *   min    minimised to the dock
+ *   max    zoomed to fill the desktop between the menu bar and the dock
+ *   opened a counter bumped on each launch, for the dock's bounce
+ */
+
+let state = { windows: [], focus: null };
+let topZ = 1;
+const subs = new Set();
+
+const emit = next => {
+  state = next;
+  subs.forEach(fn => fn());
+};
+
+const subscribe = fn => {
+  subs.add(fn);
+  return () => subs.delete(fn);
+};
+
+const getState = () => state;
+const serverState = { windows: [], focus: null };
+
+export function useWindows() {
+  return useSyncExternalStore(subscribe, getState, () => serverState);
+}
+
+export const windowState = getState;
+
+const patch = (app, fields) =>
+  state.windows.map(w => (w.app === app ? { ...w, ...fields } : w));
+
+/** The visible window on top, or null. */
+const topVisible = windows =>
+  windows.filter(w => !w.min).sort((a, b) => b.z - a.z)[0]?.app ?? null;
+
+/** Opens an app's window, or brings it back and forward if it's open. */
+export function openApp(app, size, area) {
+  const open = state.windows.find(w => w.app === app);
+  topZ += 1;
+  if (open) {
+    emit({ windows: patch(app, { min: false, z: topZ }), focus: app });
+    return false;
+  }
+  const n = state.windows.length;
+  const w = Math.min(size.w, area.w - 32);
+  const h = Math.min(size.h, area.h - 32);
+  const x = Math.round(area.x + (area.w - w) / 2 + ((n % 6) - 2.5) * 28);
+  const y = Math.round(area.y + Math.max(8, (area.h - h) / 2 - 40) + (n % 6) * 22);
+  emit({
+    windows: [...state.windows, { app, x, y, w, h, z: topZ, min: false, max: false }],
+    focus: app,
+  });
+  return true;
+}
+
+export function focusApp(app) {
+  if (state.focus === app && state.windows.find(w => w.app === app)?.z === topZ) return;
+  topZ += 1;
+  emit({ windows: patch(app, { z: topZ, min: false }), focus: app });
+}
+
+export function closeApp(app) {
+  const windows = state.windows.filter(w => w.app !== app);
+  emit({ windows, focus: topVisible(windows) });
+}
+
+export function minimiseApp(app) {
+  const windows = patch(app, { min: true });
+  emit({ windows, focus: topVisible(windows) });
+}
+
+export function toggleZoom(app) {
+  topZ += 1;
+  const w = state.windows.find(v => v.app === app);
+  if (!w) return;
+  emit({ windows: patch(app, { max: !w.max, z: topZ }), focus: app });
+}
+
+export function moveApp(app, x, y) {
+  emit({ ...state, windows: patch(app, { x, y }) });
+}
+
+export function resizeApp(app, rect) {
+  emit({ ...state, windows: patch(app, rect) });
+}
+
+/** Clicking the bare desktop: no app in front (Finder's menus, as on a Mac). */
+export function blurAll() {
+  if (state.focus !== null) emit({ ...state, focus: null });
+}

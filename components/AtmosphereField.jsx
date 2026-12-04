@@ -13,6 +13,9 @@ import styles from './AtmosphereField.module.css';
 // initial bundle: WebGL (default) and the layered DOM fallback.
 const MistCanvas = dynamic(() => import('./gradient/gl/MistCanvas'), { ssr: false });
 const LayeredScene = dynamic(() => import('./gradient/layers/LayeredScene'), { ssr: false });
+// (0.6.1) The OS on the laptop's screen: its own chunk, the OS itself loaded
+// only once the laptop wakes (LaptopScreen.jsx).
+const LaptopScreen = dynamic(() => import('./mac/LaptopScreen'), { ssr: false });
 // (0.5.12) The WebGL renderer's chunk asked for as this module loads, not
 // after hydration and the renderer pick: the mountains come first.
 if (typeof window !== 'undefined' && typeof WebGL2RenderingContext !== 'undefined') import('./gradient/gl/MistCanvas');
@@ -104,6 +107,7 @@ export default function AtmosphereField() {
 
       <SunToggle recipe={recipe} />
       <LampToggle recipe={recipe} />
+      {renderer === 'gl' && <LaptopScreen />}
     </aside>
   );
 }

@@ -414,6 +414,8 @@ uniform vec3 uGlow;     // the screen's light, as it reaches the deck and desk
 uniform vec3 uBacklight; // the keyboard's backlight (by night, lid open)
 uniform float uNight;   // 0 day … 1 night: how dim the scene's light is
 uniform sampler2D uDeck;
+uniform sampler2D uScreenTex;
+uniform float uScreenReady;
 uniform sampler2D uGrain;
 uniform float uGrainA;
 uniform float uCssPerPx;
@@ -446,7 +448,9 @@ vec4 screenIn(vec3 q, vec3 R, float a) {
   vec2 s = vec2(h.x, dot(h, vec3(0.0, -uLid.y, uLid.x)));
   float blur = 0.004 + t * a * 0.6;
   float in_ = (1.0 - smoothstep(-blur, blur, abs(s.x) - ${f(SCREEN.w / 2)})) * (1.0 - smoothstep(-blur, blur, abs(s.y) - ${f(SCREEN.h / 2)}));
-  vec3 glow = mix(uScreenTop, uScreenFoot, clamp(0.5 + s.y / ${f(SCREEN.h)}, 0.0, 1.0));
+  vec2 suv = clamp(vec2(0.5 + s.x / ${f(SCREEN.w)}, 0.5 - s.y / ${f(SCREEN.h)}), vec2(0.01), vec2(0.99));
+  float lod = clamp(log2(max(blur * 220.0, 1.0)), 1.0, 5.0);
+  vec3 glow = uScreenReady > 0.5 ? textureLod(uScreenTex, suv, lod).rgb : vec3(0.0);
   return vec4(glow * uWake, in_);
 }
 
@@ -563,25 +567,32 @@ void main() {
     // sky and the body over it all.
     float rim = smoothstep(-0.0012, -0.0008, laptopBox(vLocal.xz, vec2(${f(W / 2)}, ${f(D / 2)}), ${f(RC)}));
     vec2 s = vec2(vLocal.x, vLocal.z + ${f(D / 2 - SCREEN.top - SCREEN.h / 2)});
-    float in_ = 1.0 - smoothstep(-0.0003, 0.0003, laptopBox(s, vec2(${f(SCREEN.w / 2)}, ${f(SCREEN.h / 2)}), ${f(SCREEN.r)}));
+    float sDist = laptopBox(s, vec2(${f(SCREEN.w / 2)}, ${f(SCREEN.h / 2)}), ${f(SCREEN.r)});
+    float in_ = 1.0 - smoothstep(-0.0003, 0.0003, sDist);
     // (0.4.54) Measured off Apple's image: a pill 11.8 × 5.9 mm, its middle
     // 4.8 mm under the screen's top edge.
     vec2 nc = s - vec2(0.0, ${f(-SCREEN.h / 2)}) - vec2(0.0, 0.0048);
     float notch = 1.0 - smoothstep(-0.0002, 0.0002, laptopBox(nc, vec2(0.0059, 0.00295), 0.00295));
     in_ *= 1.0 - notch;
-    float down = clamp(0.5 + s.y / ${f(SCREEN.h)}, 0.0, 1.0);
-    vec3 glow = mix(uScreenTop, uScreenFoot, smoothstep(0.0, 1.0, down));
-    glow *= 1.0 + 0.25 * exp(-dot(s - vec2(0.03, -0.03), s - vec2(0.03, -0.03)) * 300.0);
-    // The panel's light falls off a little toward its edges, as an LCD's does.
+    // (0.6.1) The live OS wallpaper & glass texture behind the cover glass:
+    // wakes cleanly from black glass, never showing the old placeholder ramp.
+    vec2 suv = clamp(vec2(0.5 + s.x / ${f(SCREEN.w)}, 0.5 - s.y / ${f(SCREEN.h)}), vec2(0.001), vec2(0.999));
+    vec3 panel = uScreenReady > 0.5 ? texture(uScreenTex, suv).rgb : vec3(0.0);
+    // Subtle bezel micro-recess + gentle edge & off-axis roll-off so the
+    // display reads physically laminated behind the black cover glass.
     vec2 ed = abs(s) / vec2(${f(SCREEN.w / 2)}, ${f(SCREEN.h / 2)});
-    glow *= 1.0 - 0.08 * smoothstep(0.7, 1.0, max(ed.x, ed.y));
+    panel *= 1.0 - 0.07 * smoothstep(0.72, 1.0, max(ed.x, ed.y));
+    panel *= mix(0.86, 1.0, smoothstep(0.0, 0.0022, -sDist));
+    panel *= mix(0.78, 1.0, smoothstep(0.12, 0.65, max(dot(N, V), 0.0)));
+    panel *= mix(0.93, 0.98, uNight);
     // The camera: a dark lens with a blue glint, in the island's right end.
     vec2 cm = nc - vec2(0.0028, 0.0);
     float lens = 1.0 - smoothstep(0.0006, 0.0008, length(cm));
     float glint = (1.0 - smoothstep(0.0, 0.00025, length(cm - vec2(0.0002, 0.0002)))) * lens;
-    vec3 glass = vec3(0.008) + glow * uWake * in_;
+    vec3 glass = vec3(0.008) + panel * uWake * in_;
     glass = mix(glass, vec3(0.02), lens) + vec3(0.12, 0.2, 0.35) * glint;
-    col = mix(glass + shine(N, V, L, 0.05, 0.04), vec3(0.012) + shine(N, V, L, 0.6, 0.04) * 0.3, rim);
+    vec3 glassRefl = shine(N, V, L, 0.045, 0.038);
+    col = mix(glass + glassRefl * mix(1.0, 0.72, in_ * uWake), vec3(0.012) + shine(N, V, L, 0.6, 0.04) * 0.3, rim);
   }
   // (0.3.11) The lamp's light: on the black finish, and the bulb caught
   // as a highlight; the open lid shades what's behind it.

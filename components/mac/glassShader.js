@@ -1,0 +1,236 @@
+/**
+ * (0.6.1) Real glass over the live wallpaper: the dock and the hover pills.
+ *
+ * The wallpaper is composed into a mipmapped texture; this pass copies it to
+ * the canvas, and inside each pane (a rounded rectangle from the DOM)
+ * treats the pane as a slab of glass with a rounded bevel:
+ *   - refraction: the bevel bends what's behind toward the edge, strongest
+ *     at the rim, with a slight magnification through the flat middle;
+ *   - dispersion: red, green and blue bend by different amounts, so the
+ *     rim splits into colour (chromatic aberration);
+ *   - frosting: the middle mixes in a softer, lower mip;
+ *   - reflection: a Fresnel term mirrors the scene off the bevel, a key
+ *     highlight rakes the top-left rim and a fainter one the bottom-right;
+ *   - a soft contact shadow under panes that float (the dock);
+ *   - `frost` (0..1) turns a pane matte: a soft, even blur, a milky body,
+ *     and almost no shine or colour split (the menu bar's hover pills).
+ * Everything is in device pixels, GL's origin (bottom-left).
+ */
+
+const MAX = 12;
+
+const VERT = `#version 300 es
+in vec2 aPos;
+out vec2 vUv;
+void main() {
+  vUv = aPos * .5 + .5;
+  gl_Position = vec4(aPos, 0., 1.);
+}
+`;
+
+const FRAG = `#version 300 es
+precision highp float;
+precision highp int;
+in vec2 vUv;
+uniform sampler2D uSrc;
+uniform vec2 uRes;
+uniform int uCount;
+uniform vec4 uRect[${MAX}];  // x, y (bottom-left), w, h
+uniform vec4 uOpt[${MAX}];   // radius, amount (0..1), shadow, refraction scale
+uniform float uFrost[${MAX}]; // 0 clear glass … 1 matte frosted
+uniform float uNight;
+uniform float uDpr;
+out vec4 outColor;
+
+float box(vec2 p, vec2 b, float r) {
+  vec2 q = abs(p) - b + r;
+  return length(max(q, 0.)) + min(max(q.x, q.y), 0.) - r;
+}
+
+vec3 tap(vec2 px, float lod) {
+  return textureLod(uSrc, clamp(px / uRes, vec2(.5) / uRes, 1. - vec2(.5) / uRes), lod).rgb;
+}
+
+void main() {
+  vec2 p = gl_FragCoord.xy;
+  vec3 col = tap(p, 0.);
+
+  for (int i = 0; i < ${MAX}; i++) {
+    if (i >= uCount) break;
+    vec4 R = uRect[i];
+    vec4 o = uOpt[i];
+    float amt = o.y;
+    float fr = uFrost[i];
+    if (amt <= .001) continue;
+    vec2 c = R.xy + R.zw * .5;
+    vec2 hb = R.zw * .5;
+    float r = min(o.x, min(hb.x, hb.y));
+    vec2 lp = p - c;
+    float d = box(lp, hb, r);
+
+    // The contact shadow, under and around a floating pane.
+    if (o.z > 0. && d > 0.) {
+      float sd = box(lp + vec2(0., 6. * uDpr), hb, r);
+      float sh = exp(-max(sd, 0.) / (14. * uDpr)) * (1. - smoothstep(-1., 1., -d));
+      col *= 1. - sh * o.z * amt * mix(.22, .5, uNight);
+      continue;
+    }
+    if (d > 1.) continue;
+
+    // The bevel: a quarter-round over the outer \`bev\` pixels.
+    float bev = min(r * 1.05, min(hb.x, hb.y));
+    float e = clamp(-d, 0., bev);
+    float t = 1. - e / bev;                       // 1 at the rim, 0 inside
+    float slope = t / sqrt(max(1. - t * t, .02)); // circle's dz/dx
+    float ex = .75;
+    vec2 n = normalize(vec2(
+      box(lp + vec2(ex, 0.), hb, r) - box(lp - vec2(ex, 0.), hb, r),
+      box(lp + vec2(0., ex), hb, r) - box(lp - vec2(0., ex), hb, r)) + 1e-6);
+
+    float k = o.w;
+    float bend = min(slope, 6.) * bev * .3 * k;     // refraction at the rim
+    vec2 mag = -lp * .04 * k;                          // the flat middle lifts the scene a touch
+    vec2 base = p + mag - n * bend;
+    float disp = (2. + 10. * t * t) * uDpr * k * (1. - .85 * fr); // dispersion grows to the rim
+    float lod = mix(mix(1.4, .6, t), 4.2, fr);        // frosted middle, crisper rim; matte all over
+    vec3 g;
+    g.r = tap(base + n * disp * .9, lod).r;
+    g.g = tap(base, lod).g;
+    g.b = tap(base - n * disp * 1.1, lod).b;
+
+    // The glass's own body: a whisper of milk by day, smoke by night.
+    vec3 tint = mix(vec3(1., .985, .955), vec3(.05, .04, .03), uNight);
+    g = mix(g, tint, mix(.05, .14, uNight) * (1. - fr));
+    // Frosted: a milky body by day, a warm smoked grey by night (glass
+    // frosted over black reads lighter than the black, not darker).
+    vec3 milk = mix(vec3(1., .985, .955), vec3(.30, .26, .21), uNight);
+    g = mix(g, milk, fr * mix(.26, .5, uNight));
+    g *= mix(1.02, .94, uNight);
+
+    // Reflection: Fresnel off the bevel, the mirrored scene from above.
+    float fres = pow(t, 3.);
+    vec3 env = tap(vec2(p.x, 2. * (R.y + R.w) - p.y + 18. * uDpr), 4.);
+    g = mix(g, env * mix(1.08, 1.4, uNight), fres * .3 * (1. - fr));
+
+    // Highlights: the key light up-left on the rim, a kick down-right.
+    vec2 L1 = normalize(vec2(-.55, .83));
+    float spec = pow(max(dot(n, L1), 0.), 6.) * pow(t, 5.);
+    float kick = pow(max(dot(n, -L1), 0.), 10.) * pow(t, 6.);
+    float hair = 1. - smoothstep(0., 1.2 * uDpr, -d);  // the edge's hairline
+    vec3 gold = mix(vec3(1., .96, .88), vec3(1., .86, .6), uNight);
+    g += gold * ((spec * .55 + kick * .22) * (1. - .9 * fr) + hair * mix(.18, .28, uNight) * (1. - .55 * fr));
+    
+    float a = (1. - smoothstep(-.5, .5, d)) * amt;
+    col = mix(col, g, a);
+  }
+
+  float ign = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715))));
+  outColor = vec4(col + (ign - .5) / 255., 1.);
+}
+`;
+
+export function createGlass(gl) {
+  const sh = (type, src) => {
+    const s = gl.createShader(type);
+    gl.shaderSource(s, src);
+    gl.compileShader(s);
+    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(`glass: ${gl.getShaderInfoLog(s)}`);
+    return s;
+  };
+  const vs = sh(gl.VERTEX_SHADER, VERT);
+  const fs = sh(gl.FRAGMENT_SHADER, FRAG);
+  const prog = gl.createProgram();
+  gl.attachShader(prog, vs);
+  gl.attachShader(prog, fs);
+  gl.bindAttribLocation(prog, 0, 'aPos');
+  gl.linkProgram(prog);
+  if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(`glass: ${gl.getProgramInfoLog(prog)}`);
+  const loc = {};
+  for (const n of ['uSrc', 'uRes', 'uCount', 'uRect', 'uOpt', 'uFrost', 'uNight', 'uDpr']) loc[n] = gl.getUniformLocation(prog, n);
+
+  const vao = gl.createVertexArray();
+  const buf = gl.createBuffer();
+  gl.bindVertexArray(vao);
+  gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+  gl.enableVertexAttribArray(0);
+  gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+  gl.bindVertexArray(null);
+
+  let tex = null;
+  let fb = null;
+  let W = 0;
+  let H = 0;
+  const free = () => {
+    if (tex) gl.deleteTexture(tex);
+    if (fb) gl.deleteFramebuffer(fb);
+    tex = fb = null;
+  };
+  const rects = new Float32Array(MAX * 4);
+  const opts = new Float32Array(MAX * 4);
+  const frost = new Float32Array(MAX);
+
+  return {
+    /** The target the wallpaper composes into, sized to the canvas. */
+    target(w, h) {
+      if (w !== W || h !== H || !tex) {
+        free();
+        W = w;
+        H = h;
+        const levels = 1 + Math.floor(Math.log2(Math.max(w, h)));
+        tex = gl.createTexture();
+        gl.bindTexture(gl.TEXTURE_2D, tex);
+        gl.texStorage2D(gl.TEXTURE_2D, Math.min(levels, 6), gl.RGBA8, w, h);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAX_LEVEL, Math.min(levels, 6) - 1);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+        fb = gl.createFramebuffer();
+        gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
+        gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      }
+      return fb;
+    },
+    /**
+     * Draws the composed wallpaper to `target` (null = default canvas) through the panes:
+     * [{ x, y, w, h (device px, top-left origin), radius, amt, shadow, refract, frost }].
+     */
+    draw(panes, night, dpr, target = null) {
+      const n = Math.min(panes.length, MAX);
+      for (let i = 0; i < n; i++) {
+        const q = panes[i];
+        rects.set([q.x, H - q.y - q.h, q.w, q.h], i * 4);
+        opts.set([q.radius, q.amt, q.shadow || 0, q.refract ?? 1], i * 4);
+        frost[i] = q.frost || 0;
+      }
+      gl.bindTexture(gl.TEXTURE_2D, tex);
+      gl.generateMipmap(gl.TEXTURE_2D);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, target);
+      gl.viewport(0, 0, W, H);
+      gl.useProgram(prog);
+      gl.bindVertexArray(vao);
+      gl.activeTexture(gl.TEXTURE0);
+      gl.bindTexture(gl.TEXTURE_2D, tex);
+      gl.uniform1i(loc.uSrc, 0);
+      gl.uniform2f(loc.uRes, W, H);
+      gl.uniform1i(loc.uCount, n);
+      gl.uniform4fv(loc.uRect, rects);
+      gl.uniform4fv(loc.uOpt, opts);
+      gl.uniform1fv(loc.uFrost, frost);
+      gl.uniform1f(loc.uNight, night);
+      gl.uniform1f(loc.uDpr, dpr);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+      gl.bindVertexArray(null);
+    },
+    dispose() {
+      free();
+      gl.deleteProgram(prog);
+      gl.deleteShader(vs);
+      gl.deleteShader(fs);
+      gl.deleteBuffer(buf);
+      gl.deleteVertexArray(vao);
+    },
+  };
+}

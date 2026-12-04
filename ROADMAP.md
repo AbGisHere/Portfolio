@@ -691,13 +691,15 @@ The rule: it must never feel slow, laggy or buggy.
 **Status:** recorded 2026-09-23, now for the `0.6.x` line (moved from
 `0.3.x` on 2026-10-24). The path to the device is "The descent" above.
 
-- **The screen is not an OS.** [2026-09-23: user decision.] What the laptop
-  (or tablet) shows is another beautiful atmosphere-grade background, in the
-  same painted world as the mountains, with the projects laid over it as
-  play-cards, widgets or icons. No home-screen or desktop simulation, no
-  dock, no windows, multitasking or terminal. The exact form of the project
-  tiles is to be decided as the work develops. Opening a project is
-  full-screen inside the device.
+- **The screen is a full OS of the site's own** [2026-12-04: the owner,
+  reversing the 2026-09-23 "not an OS"; the retired OS's name and branding
+  stay dropped]: a menu bar (no mark), the laptop's own Dynamic Island, a
+  glass dock, windows, and apps carrying the projects, about and résumé,
+  the dev log and contact, with many easter eggs. Day white and gold, night
+  black and gold. Built on `/mac` (dev only), drawn by the laptop's screen
+  in the scene from `0.6.1`. Planned order: `0.6.1` the shell and window
+  manager on the laptop; then Finder/Projects and About, Terminal and the
+  first eggs, Spotlight, Settings and Mail, the tablet's layout.
 - **The screen is real DOM** from the moment it's visible, placed on the
   screen with the camera's projection, so it stays live and interactive.
 - **Day/night carries through:** at night the screen glows and the lamp is

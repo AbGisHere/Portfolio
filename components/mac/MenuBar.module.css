@@ -1,0 +1,144 @@
+/*
+ * No bar: the titles sit on the wallpaper. The row is the island's: 9.6 mm
+ * tall, centred on the island's middle (4.8 mm down), and each hover pill
+ * is the island's own shape, 5.9 mm tall with full round ends.
+ */
+.bar {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 100000;
+  display: flex;
+  align-items: center;
+  height: var(--bar);
+  padding: 0 calc(var(--mm) * 2.4);
+  color: var(--os-ink);
+  font-size: calc(var(--mm) * 2.75);
+  text-shadow: var(--os-text-shadow);
+  pointer-events: none;
+}
+
+.menus,
+.status {
+  pointer-events: auto;
+}
+
+.menus {
+  display: flex;
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.menu {
+  position: relative;
+}
+
+.title {
+  height: calc(var(--mm) * 5.9);
+  padding: 0 calc(var(--mm) * 2.1);
+  border: 0;
+  border-radius: calc(var(--mm) * 2.95);
+  background: none;
+  color: inherit;
+  font: inherit;
+  white-space: nowrap;
+  cursor: default;
+}
+
+.appName {
+  font-weight: 700;
+}
+
+.title:focus-visible,
+.item:focus-visible {
+  outline: 2px solid var(--os-gold);
+  outline-offset: -2px;
+}
+
+/*
+ * The dropdowns can open over windows, which the WebGL glass can't see,
+ * so they're frosted in CSS. Corners: the screen's (`--os-r`); the rows,
+ * shorter than it, round fully.
+ */
+.dropdown {
+  position: absolute;
+  top: calc(var(--mm) * 6.8);
+  left: 0;
+  min-width: calc(var(--mm) * 46);
+  margin: 0;
+  padding: calc(var(--mm) * 1);
+  list-style: none;
+  text-shadow: none;
+  background: var(--os-glass-strong);
+  backdrop-filter: blur(28px) saturate(1.6) brightness(1.05);
+  -webkit-backdrop-filter: blur(28px) saturate(1.6) brightness(1.05);
+  border-radius: var(--os-r);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 22%),
+    inset 0 0 0 1px var(--os-line),
+    var(--os-shadow);
+  animation: drop 0.16s ease-out;
+}
+
+.item {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  height: calc(var(--mm) * 5.2);
+  padding: 0 calc(var(--mm) * 2.2) 0 calc(var(--mm) * 0.8);
+  border: 0;
+  border-radius: var(--os-r);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: default;
+}
+
+.item:not(:disabled):hover {
+  background: var(--os-gold);
+  color: #120e09;
+}
+
+.item:disabled {
+  color: var(--os-ink-dim);
+  opacity: 0.7;
+}
+
+.check {
+  width: calc(var(--mm) * 3.8);
+  text-align: center;
+}
+
+.divider {
+  height: 1px;
+  margin: calc(var(--mm) * 1) calc(var(--mm) * 2);
+  background: var(--os-line);
+}
+
+.status {
+  display: flex;
+  flex: 1 1 0;
+  justify-content: flex-end;
+  align-items: center;
+  gap: calc(var(--mm) * 0.6);
+}
+
+
+.clock {
+  padding: 0 calc(var(--mm) * 1.2);
+  white-space: pre;
+  font-variant-numeric: tabular-nums;
+}
+
+@keyframes drop {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dropdown {
+    animation: none;
+  }
+}

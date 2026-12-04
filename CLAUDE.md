@@ -18,8 +18,9 @@ plans: the ship-hygiene gate for `1.0.0`, and "the descent" (`0.2.x`–`0.3.x`):
 one continuous scroll-driven camera move that pulls back from the mountains
 (`0.2`, live from `0.2.0`), then comes down onto a desk in a meadow, ending
 on an open laptop (a tablet on portrait viewports) with the mountains behind
-it (`0.3`). The device screen is a painted background with project cards,
-not an OS. `CHANGELOG.md` holds what each release changed and measured.
+it (`0.3`). The device screen runs an OS of the site's own (`0.6.x`,
+`ROADMAP.md`, "The device screen"; the retired OS's name and branding stay
+dropped). `CHANGELOG.md` holds what each release changed and measured.
 
 ## Current release and follow-up
 
@@ -705,6 +706,14 @@ procedural 3D WebGL2 live wallpaper and dev-only `/mac` preview
   `p50 8.3 ms`, `p95 9.2 ms` on M4 battery), `test:unit 88/88`,
   `test:adaptive 9/9`, production `npm run build` clean.
 
+**0.6.1** (2026-12-04) puts the OS on the desk laptop: the scene draws
+the live wallpaper and glass onto the laptop's screen (one context, GL's
+frame loop, texture unit 9), and `components/mac/LaptopScreen.jsx` lays
+the shell over it as real DOM (`matrix3d` onto the corners from
+`gradient/screenSpot.js`): a menu bar with no mark, the laptop's own
+Dynamic Island, a WebGL glass dock (`glassShader.js`), a window manager.
+Sizes in the laptop's mm (`mac/screen.js`), one radius (`--os-r`, 6.6 mm).
+
 **0.5.45** (2026-11-27) eliminates the 0.5.37–0.5.39 scroll FPS regression
 (`MistCanvas.jsx`, `peaksShader.js`, `SmoothScroll.jsx`,
 `docs/parts/atmosphere.md`):
@@ -1059,6 +1068,7 @@ app/
   layout.jsx       — metadata, JSON-LD, theme script, ThemeProvider; mounts the atmosphere and
                      the scroll layer once, so they persist across routes
   page.jsx         — home: server-rendered h1/intro (visually hidden), the `about`, `desk` and `contact` scroll tracks
+  mac/page.jsx     — dev only (404 in production): the laptop's OS full screen (components/mac/MacDesktop.jsx)
   house/page.jsx   — dev only (404 in production): a free camera through the house (components/HouseExplorer.jsx)
   not-found.jsx, error.jsx — render components/ErrorScreen
   global-error.jsx — root-layout failure: own <html>, static sky, no renderer
@@ -1074,6 +1084,7 @@ components/
   SunToggle.jsx        — hit target on the painted sun or moon (follows sunSpot.js)
   LampToggle.jsx       — the desk lamp as a control: click to switch day/night, drag its top half (0.3.11)
   SmoothScroll.jsx     — the scroll layer: Lenis (desktop), publishes the descent's progress
+  mac/                 — (0.6) the laptop's OS: MacDesktop (also /mac, dev only), LaptopScreen (laid on the desk laptop), MenuBar, DynamicIsland, Dock, Window; stores (window, island, glass); wallpaperShader, glassShader; screen.js (the laptop's mm)
   scroll/descent.js    — the progress store (`about`, `desk`, `contact`), outside React; `?scroll=`, `?desk=`, `?contact=` pin it
   scroll/DescentTrack.jsx — an empty block giving a stretch its scroll length (TRACK_LVH)
   scroll/stops.js      — where the scroll comes to rest (the snap targets, inside the camera's holds)

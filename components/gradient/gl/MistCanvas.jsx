@@ -77,6 +77,10 @@ import { setIntroLock } from '../../scroll/intro';
 import { getFreeCam, setFreeCam, subscribeFreeCam } from '../freeCam';
 import { publishSunSpot } from '../sunSpot';
 import { publishLampSpot } from '../lampSpot';
+import { getEmbedScreenEl, getScreenPointer, laptopScreenQuad, publishScreenSpot } from '../screenSpot';
+import { createWallpaper } from '../../mac/wallpaperShader';
+import { createGlass } from '../../mac/glassShader';
+import { glassPanes, subscribeGlassKick } from '../../mac/glassStore';
 import { getLampPose, subscribeLampPose } from '../lampPose';
 import { treeSeed } from '../treeSeed';
 import { grainTile, layGrain } from '../grainLayer';
@@ -3246,6 +3250,7 @@ export default function MistCanvas({ recipe, onFail }) {
       if (themeTimer) { window.clearTimeout(themeTimer); themeTimer = 0; }
       applyThemeColor(hex, ri, gi, bi, now);
     };
+    let screenUi = 0;
     function rebuild() {
       const r = recipeRef.current;
       const { about, desk, contact = 0 } = getDescent();
@@ -3574,6 +3579,20 @@ export default function MistCanvas({ recipe, onFail }) {
       }
       const shown = hit && hit.r >= 4 && hit.x + hit.w > 0 && hit.x < w && hit.y + hit.h > 0 && hit.y < h;
       publishLampSpot(shown ? { ...hit, cam: { P: meadowAt.pitch, cm: meadowAt.cm }, pose: lampPose, device: meadowAt.device } : null);
+      // (0.6.1) Where the laptop's screen is, for the OS laid onto it
+      // (components/mac/LaptopScreen.jsx, through ../screenSpot.js).
+      {
+        const onLaptop = meadowAt && deskSeen && !noLaptop && meadowAt.device !== 'tablet';
+        const wake = onLaptop ? laptopLight().wake : 0;
+        const hit = onLaptop && wake > 0 ? laptopScreenQuad(meadowAt.pitch, meadowAt.cm, meadowAt.lid || 0, w, h) : null;
+        const sm = (a, b, x) => {
+          const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
+          return t * t * (3 - 2 * t);
+        };
+        const ui = hit ? sm(0.25, 0.85, wake) * sm(0.22, 0.55, hit.facing) : 0;
+        screenUi = ui;
+        publishScreenSpot(hit ? { q: hit.q, wake, ui } : null);
+      }
       // The grass, once the camera is low enough to see blades.
       const cmY = pitch ? cam.eye * 40 : Infinity;
       grassAt = pitch && frame.grass && cmY < GRASS.over && !noGrass
@@ -4094,11 +4113,11 @@ export default function MistCanvas({ recipe, onFail }) {
       const [r, g, b] = rgb01(colours.env[0]);
       const sky = 0.299 * r + 0.587 * g + 0.114 * b;
       const night = 1 - Math.min(1, Math.max(0, (sky - 0.12) / 0.43));
-      const top = rgb01(colours.screenTop);
-      const foot = rgb01(colours.screenFoot);
+      const hn = houseNight();
+      const emit = [0.62 + (0.34 - 0.62) * hn, 0.49 + (0.24 - 0.49) * hn, 0.31 + (0.12 - 0.31) * hn];
       const k = wake * (0.06 + 7 * night * night);
       const lit = night * night * wake;
-      return { wake, night, glow: top.map((v, i) => ((v + foot[i]) / 2) * k), backlight: [0.85 * lit, 0.88 * lit, 0.95 * lit] };
+      return { wake, night, glow: emit.map(v => v * k), backlight: [0.85 * lit, 0.88 * lit, 0.95 * lit] };
     }
 
     // (0.3.11) The lamp's light: on by night (the recipe's `lamp`), its
@@ -4952,6 +4971,160 @@ export default function MistCanvas({ recipe, onFail }) {
       gl.useProgram(prog);
     }
 
+    // (0.6.1) The live OS wallpaper & glass rendered directly inside the
+    // scene's single WebGL2 context onto TEXTURE9, so laptopShader.js and
+    // tabletShader.js sample it behind real 3D cover glass, depth & grain.
+    const SCREEN_EMBED_W = 1512;
+    let screenWp = null;
+    let screenGlass = null;
+    let screenOut = null;
+    let screenElapsed = 0;
+    let screenLastAt = 0;
+    const screenPtr = [0, 0];
+    const screenPaneList = [];
+    let screenReady = false;
+    let screenFading = false;
+    let screenGlassDirty = false;
+    let screenFailed = false;
+    function disposeDeviceScreen() {
+      if (screenOut) {
+        gl.deleteFramebuffer(screenOut.fb);
+        gl.deleteTexture(screenOut.tex);
+        screenOut = null;
+      }
+      screenGlass?.dispose();
+      screenWp?.dispose();
+      screenGlass = null;
+      screenWp = null;
+      screenReady = false;
+    }
+    function screenLayoutBox(el, root) {
+      let x = 0;
+      let y = 0;
+      let n = el;
+      while (n && n !== root) {
+        x += n.offsetLeft;
+        y += n.offsetTop;
+        n = n.offsetParent;
+      }
+      return n === root ? { left: x, top: y, width: el.offsetWidth, height: el.offsetHeight } : null;
+    }
+    function drawDeviceScreen(nowMs) {
+      if (screenFailed || !meadowAt) return false;
+      const wake = laptopLight().wake;
+      if (wake <= 0) {
+        screenReady = false;
+        screenFading = false;
+        return false;
+      }
+      if (!screenWp) {
+        try {
+          screenWp = createWallpaper(gl);
+          screenGlass = createGlass(gl);
+        } catch (e) {
+          screenFailed = true;
+          if (Array.isArray(window.__errors)) window.__errors.push(`[screen] ${e.message}`);
+          return false;
+        }
+      }
+      const isTablet = meadowAt.device === 'tablet';
+      const sw = isTablet
+        ? Math.max(1, Math.round((Math.min(1280, Math.max(640, Math.round(canvas.height * 0.65))) * TABLET.screen.w) / TABLET.screen.h))
+        : Math.min(1512, Math.max(768, Math.round(canvas.width * 0.65)));
+      const sh = isTablet
+        ? Math.min(1280, Math.max(640, Math.round(canvas.height * 0.65)))
+        : Math.max(1, Math.round((sw * LAPTOP.screen.h) / LAPTOP.screen.w));
+      if (!screenOut || screenOut.w !== sw || screenOut.h !== sh) {
+        if (screenOut) {
+          gl.deleteFramebuffer(screenOut.fb);
+          gl.deleteTexture(screenOut.tex);
+        }
+        const levels = Math.min(1 + Math.floor(Math.log2(Math.max(sw, sh))), 7);
+        gl.activeTexture(gl.TEXTURE9);
+        const tex = gl.createTexture();
+        gl.bindTexture(gl.TEXTURE_2D, tex);
+        gl.texStorage2D(gl.TEXTURE_2D, levels, gl.RGBA8, sw, sh);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+        const aniso = gl.getExtension('EXT_texture_filter_anisotropic');
+        if (aniso) gl.texParameterf(gl.TEXTURE_2D, aniso.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(8, gl.getParameter(aniso.MAX_TEXTURE_MAX_ANISOTROPY_EXT)));
+        const fb = gl.createFramebuffer();
+        gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
+        gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+        gl.activeTexture(gl.TEXTURE0);
+        screenOut = { fb, tex, w: sw, h: sh };
+        screenWp.resize(sw, sh);
+      }
+      const dt = screenLastAt ? Math.min((nowMs - screenLastAt) / 1000, 0.1) : 0;
+      screenLastAt = nowMs;
+      const instant = motion.matches || frozen;
+      if (!instant) screenElapsed += dt;
+      const pt = getScreenPointer();
+      const ptrAlpha = instant ? 1 : 1 - Math.exp(-dt * 3.2);
+      screenPtr[0] += ((isTablet ? 0 : pt[0]) - screenPtr[0]) * ptrAlpha;
+      screenPtr[1] += ((isTablet ? 0 : pt[1]) - screenPtr[1]) * ptrAlpha;
+
+      screenPaneList.length = 0;
+      let moving = false;
+      const embedEl = !isTablet && screenUi > 0.001 ? getEmbedScreenEl() : null;
+      const screenDpr = sw / SCREEN_EMBED_W;
+      if (embedEl) {
+        for (const pane of glassPanes().values()) {
+          if (!pane.el?.isConnected) continue;
+          const r = screenLayoutBox(pane.el, embedEl);
+          if (!r || r.width <= 0) continue;
+          const target = pane.on === false ? 0 : 1;
+          const a = instant ? 1 : 1 - Math.exp(-dt * 18);
+          pane.amt += (target - pane.amt) * a;
+          if (Math.abs(target - pane.amt) < 0.002) pane.amt = target;
+          else moving = true;
+          const amt = pane.amt * screenUi;
+          if (amt <= 0.001) continue;
+          const css = parseFloat(getComputedStyle(pane.el).borderTopLeftRadius) || 0;
+          const radius = Math.min(css, r.width / 2, r.height / 2);
+          screenPaneList.push({
+            x: r.left * screenDpr,
+            y: r.top * screenDpr,
+            w: r.width * screenDpr,
+            h: r.height * screenDpr,
+            radius: radius * screenDpr,
+            amt,
+            shadow: pane.shadow || 0,
+            refract: pane.refract ?? 1,
+            frost: pane.frost || 0,
+          });
+        }
+      }
+      screenFading = moving;
+      screenGlassDirty = false;
+      const sNight = houseNight();
+      screenWp.draw(screenElapsed, sNight, screenGlass.target(sw, sh), sw, sh, screenPtr);
+      screenGlass.draw(screenPaneList, sNight, screenDpr, screenOut.fb);
+      // Generate mipmaps for alias-free angled sampling & deck reflections.
+      gl.activeTexture(gl.TEXTURE9);
+      gl.bindTexture(gl.TEXTURE_2D, screenOut.tex);
+      gl.generateMipmap(gl.TEXTURE_2D);
+      // Restore MistCanvas GL state cleanly.
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      gl.viewport(0, 0, fw(), fh());
+      gl.disable(gl.BLEND);
+      gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+      gl.disable(gl.SCISSOR_TEST);
+      gl.activeTexture(gl.TEXTURE0);
+      gl.bindTexture(gl.TEXTURE_2D, skyTex);
+      gl.activeTexture(gl.TEXTURE1);
+      gl.bindTexture(gl.TEXTURE_2D, crestTex);
+      gl.activeTexture(gl.TEXTURE0);
+      gl.bindVertexArray(null);
+      gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+      gl.useProgram(prog);
+      screenReady = true;
+      return true;
+    }
+
     // (0.3.8) The laptop on the desk, writing its depth.
     function drawLaptop() {
       const g = laptopProgram();
@@ -4983,6 +5156,8 @@ export default function MistCanvas({ recipe, onFail }) {
       gl.uniform1f(g.u('uNight'), shine.night);
       lampUniforms(g);
       gl.uniform1i(g.u('uDeck'), 6);
+      gl.uniform1i(g.u('uScreenTex'), 9);
+      gl.uniform1f(g.u('uScreenReady'), screenReady ? 1 : 0);
       gl.uniform1i(g.u('uGrain'), 2);
       gl.uniform1f(g.u('uGrainA'), noGrain || grainOut ? 0 : grainOpacity(recipeRef.current));
       gl.uniform1f(g.u('uCssPerPx'), w / fw());
@@ -5021,6 +5196,8 @@ export default function MistCanvas({ recipe, onFail }) {
       gl.uniform1f(g.u('uNight'), shine.night);
       lampUniforms(g);
       gl.uniform1i(g.u('uBack'), 7);
+      gl.uniform1i(g.u('uScreenTex'), 9);
+      gl.uniform1f(g.u('uScreenReady'), screenReady ? 1 : 0);
       gl.uniform1i(g.u('uGrain'), 2);
       gl.uniform1f(g.u('uGrainA'), noGrain || grainOut ? 0 : grainOpacity(recipeRef.current));
       gl.uniform1f(g.u('uCssPerPx'), w / fw());
@@ -6122,6 +6299,7 @@ export default function MistCanvas({ recipe, onFail }) {
         }
         const mirroredPool = stillHit ? reflectKept : (reflectKept = deskOn && !noHouse && !noGlass && houseSeen && drawPoolReflection());
         if (!(stillHit && stillHasPeaks && peaksSettled)) peaksPrepare();
+        const deviceScreenDrawn = deskOn && deskSeen && !noLaptop && drawDeviceScreen(performance.now());
         const grassOn = !!grassAt && !!grassProgram(true);
         // (0.3.5) The trees show as soon as the meadow's paint does.
         const treesOn = !!meadowAt?.mist && meadowShown && meadowAt.a > 0.01 && !noTrees && !!treeProgram(true);
@@ -6221,10 +6399,19 @@ export default function MistCanvas({ recipe, onFail }) {
           }
         };
         // (0.5.19) What doesn't move first, kept at rest; then what moves.
+        const drawLiveDevice = () => {
+          if (!deviceScreenDrawn) return;
+          gl.depthFunc(gl.LEQUAL);
+          gl.depthMask(false);
+          (meadowAt.device === 'tablet' ? drawTablet : drawLaptop)();
+          gl.depthMask(true);
+          gl.depthFunc(gl.LESS);
+        };
         peaksIn = false;
         if (stillWorldHit && frameInTarget) {
           copyStillWorld(false);
           peaksIn = stillHasPeaks;
+          drawLiveDevice();
           if (deskOn && !noHouse && houseSeen && causticsReady && poolSeen) timed('house-under', () => drawHouse(false, false, null, false, true));
           if (grassOn) {
             timed('grass', () => drawGrass(prints));
@@ -6240,6 +6427,7 @@ export default function MistCanvas({ recipe, onFail }) {
           if (stillHit) {
             copyStill(false);
             peaksIn = stillHasPeaks;
+            drawLiveDevice();
           } else drawStaticWorld();
           if (treesOn) timed('trees', () => drawTrees(false, 'leaves'));
           gl.depthMask(false);
@@ -6262,6 +6450,7 @@ export default function MistCanvas({ recipe, onFail }) {
           if (stillHit && frameInTarget) {
             copyStill(false);
             peaksIn = stillHasPeaks;
+            drawLiveDevice();
             // The caustics on the pool's tiles move: those runs again.
             if (deskOn && !noHouse && houseSeen && causticsReady && poolSeen) timed('house-under', () => drawHouse(false, false, null, false, true));
           } else drawStaticWorld();
@@ -6526,7 +6715,7 @@ export default function MistCanvas({ recipe, onFail }) {
       const walkerLive = !!grassAt && walker.live(now / 1000).length > 0;
       const bakePending = !!(peaksBake?.outer && !peaksBake.outerReady);
       const peaksWork = !!(peaksGeo && !peaksNow?.skipGeo && (bakePending || !peaksGeo.ready || peaksGeo.scale < 1 || peaksGeo.reprojDirty || peaksGeo.use || peaksGeo.refining));
-      const canThrottleRest = !noRestThrottle && !busy && !crestMoved && !probing && !orbit && settled() && !walkerLive && (!peaksNow || peaksNow.skipGeo || peaksReveal >= 1) && !peaksWork && !grassListPending && !flowerListPending;
+      const canThrottleRest = !noRestThrottle && !busy && !crestMoved && !probing && !orbit && settled() && !walkerLive && !screenFading && !screenGlassDirty && (!peaksNow || peaksNow.skipGeo || peaksReveal >= 1) && !peaksWork && !grassListPending && !flowerListPending;
       let slowRest = false;
       if (canThrottleRest) {
         if (peaksAlone) {
@@ -6540,7 +6729,7 @@ export default function MistCanvas({ recipe, onFail }) {
           slowRest = !windMoved && (now - lastRestDrawAt < 1000 / restHz);
         }
       }
-      if (!slowRest && (busy || crestMoved || windMoved || living || probing || peaksWork || (tick && changed(vs)))) {
+      if (!slowRest && (busy || crestMoved || windMoved || living || probing || peaksWork || screenFading || screenGlassDirty || (tick && changed(vs)))) {
         if (peaksAlone) lastPeaksAt = now;
         lastRestDrawAt = now;
         restFrame = !busy && !frozen;
@@ -6558,7 +6747,7 @@ export default function MistCanvas({ recipe, onFail }) {
       // (0.4.39) Unless a kick during this frame already asked for the next
       // one: two callbacks a vsync drew the whole scene twice (and stepped the
       // water twice).
-      if (!raf && (moving || drifting || living || probing || preparingHouse || peaksWork) && visible && onScreen) raf = requestAnimationFrame(frame);
+      if (!raf && (moving || drifting || living || probing || preparingHouse || peaksWork || screenFading) && visible && onScreen) raf = requestAnimationFrame(frame);
     }
 
     // Like Wl, the clock starts when the loop does, so the first step's dt is
@@ -6629,6 +6818,11 @@ export default function MistCanvas({ recipe, onFail }) {
     // (0.3.11) A drag of the lamp: its mesh, light and outline follow.
     const unsubscribeLamp = subscribeLampPose(() => {
       dirty = true;
+      kick();
+    });
+    // (0.6.1) OS glass panes (dock, hover pills) asking for a fresh screen pass.
+    const unsubscribeGlass = subscribeGlassKick(() => {
+      screenGlassDirty = true;
       kick();
     });
     const onLost = e => {
@@ -6710,6 +6904,7 @@ export default function MistCanvas({ recipe, onFail }) {
       motion.removeEventListener('change', onMotion);
       unsubscribe();
       unsubscribeLamp();
+      unsubscribeGlass();
       unsubscribeFree();
       canvas.removeEventListener('webglcontextlost', onLost);
       gl.deleteTexture(skyTex);
@@ -6722,7 +6917,9 @@ export default function MistCanvas({ recipe, onFail }) {
       for (const handle of asyncPrograms) disposePassProgram(gl, handle);
       if (laptop) gl.deleteTexture(laptop.tex);
       if (tablet) gl.deleteTexture(tablet.tex);
+      disposeDeviceScreen();
       publishLampSpot(null);
+      publishScreenSpot(null);
       water?.dispose();
       if (bloom) bloom.dispose();
       if (probes) probes.dispose();

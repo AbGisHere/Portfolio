@@ -1,0 +1,200 @@
+/*
+ * All sizes in the laptop's millimetres (`--mm`, CSS px per mm, set on the
+ * screen). The hardware pill: 11.8 × 5.9 mm, its middle 4.8 mm under the
+ * screen's top, so its top sits 1.85 mm down. The island grows from that
+ * top edge and stays centred on it, so the camera (2.8 mm right of the
+ * middle, 4.8 mm down) never moves.
+ */
+.island {
+  --w: 11.8;
+  --h: 5.9;
+  --r: 2.95;
+
+  position: absolute;
+  top: calc(var(--mm) * 1.85);
+  left: 50%;
+  z-index: 3;
+  width: calc(var(--mm) * var(--w));
+  height: calc(var(--mm) * var(--h));
+  overflow: hidden;
+  color: #f3e9d6;
+  background: #000;
+  border-radius: calc(var(--mm) * var(--r));
+  transform: translateX(-50%);
+  transition:
+    width 0.5s cubic-bezier(0.3, 1.35, 0.45, 1),
+    height 0.5s cubic-bezier(0.3, 1.35, 0.45, 1),
+    border-radius 0.5s cubic-bezier(0.3, 1.35, 0.45, 1),
+    background 0.22s ease;
+}
+
+/* Embedded on the 3D laptop: at rest, the hardware pill + camera lens + glass
+   reflection in laptopShader.js IS the island (zero double-vision). */
+.island[data-embed][data-mode='rest'] {
+  background: transparent;
+}
+
+.island[data-embed][data-mode='rest'] .camera {
+  opacity: 0;
+}
+
+/* Hover: wider, the same height, the camera's row kept. */
+.island[data-mode='peek'] {
+  --w: 46;
+}
+
+/* An activity: drops below the hardware row, with the screen's radius. */
+.island[data-mode='activity'] {
+  --w: 68;
+  --h: 16.5;
+  --r: 6.6;
+
+  box-shadow: 0 calc(var(--mm) * 2) calc(var(--mm) * 6) rgb(0 0 0 / 45%);
+}
+
+/* The lens, fixed where the lid's is (laptopShader.js). */
+.camera {
+  position: absolute;
+  top: calc(var(--mm) * (2.95 - 0.8));
+  left: calc(50% + var(--mm) * (2.8 - 0.8));
+  width: calc(var(--mm) * 1.6);
+  height: calc(var(--mm) * 1.6);
+  background:
+    radial-gradient(circle at 62% 38%, rgb(80 130 220 / 85%) 0 9%, transparent 16%),
+    radial-gradient(circle, #0b0d12 0 55%, #050505 70%);
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 calc(var(--mm) * 0.18) #101014;
+  transition: opacity 0.2s ease;
+}
+
+.peek {
+  position: absolute;
+  inset: 0 calc(var(--mm) * 1.2);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  animation: in 0.35s 0.12s ease both;
+}
+
+.peekIcon {
+  width: calc(var(--mm) * 4.2);
+  height: calc(var(--mm) * 4.2);
+}
+
+.peekGlyph {
+  color: #d9ae62;
+  font-size: calc(var(--mm) * 3.4);
+}
+
+.peekTitle {
+  font-size: calc(var(--mm) * 2.5);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.activity {
+  position: absolute;
+  inset: calc(var(--mm) * 5.9) calc(var(--mm) * 2.4) calc(var(--mm) * 1.6);
+  display: flex;
+  align-items: center;
+  gap: calc(var(--mm) * 2);
+  animation: in 0.4s 0.14s ease both;
+}
+
+.icon {
+  flex: none;
+  width: calc(var(--mm) * 8);
+  height: calc(var(--mm) * 8);
+}
+
+.glyph {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: calc(var(--mm) * 8);
+  height: calc(var(--mm) * 8);
+  color: #d9ae62;
+  font-size: calc(var(--mm) * 5.5);
+}
+
+.text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.2;
+}
+
+.title {
+  font-size: calc(var(--mm) * 3);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.sub {
+  overflow: hidden;
+  color: rgb(243 233 214 / 58%);
+  font-size: calc(var(--mm) * 2.5);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.pulse {
+  flex: none;
+  width: calc(var(--mm) * 1.6);
+  height: calc(var(--mm) * 1.6);
+  margin-left: auto;
+  background: #d9ae62;
+  border-radius: 50%;
+  animation: pulse 1.2s ease-in-out infinite;
+}
+
+/* The tiles inside the island: the same as the dock's. */
+.icon :global(.tile),
+.peekIcon :global(.tile) {
+  fill: #110e0a;
+}
+
+.icon :global(.rim),
+.peekIcon :global(.rim) {
+  fill: none;
+  stroke: rgb(232 200 140 / 28%);
+}
+
+.icon :global(.glyph),
+.peekIcon :global(.glyph) {
+  color: #d9ae62;
+}
+
+.icon[data-tone='gold'] :global(.tile),
+.peekIcon[data-tone='gold'] :global(.tile) {
+  fill: #d4a95a;
+}
+
+.icon[data-tone='gold'] :global(.glyph),
+.peekIcon[data-tone='gold'] :global(.glyph) {
+  color: #18120a;
+}
+
+@keyframes in {
+  from {
+    opacity: 0;
+    filter: blur(3px);
+  }
+}
+
+@keyframes pulse {
+  50% {
+    opacity: 0.35;
+    transform: scale(0.7);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .island,
+  .peek,
+  .activity,
+  .pulse {
+    transition: none;
+    animation: none;
+  }
+}

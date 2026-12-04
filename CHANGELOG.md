@@ -6,6 +6,49 @@ in `CLAUDE.md` and `docs/parts/`. Measurements are production builds on an Apple
 Chromium unless noted. "GPU ms" is `?bench` (median of interleaved runs,
 budget 8.33 ms at 120 Hz); "idle" is main-thread ms per second at rest.
 
+## 0.6.1 — 2026-12-04
+
+The laptop on the desk runs its own OS: the shell (menu bar, Dynamic
+Island, dock, window manager) built on `/mac`, and the laptop's screen
+drawing it in the scene.
+
+- **The screen is the laptop's own (`MistCanvas.jsx`, `laptopShader.js`,
+  `tabletShader.js`):** the live wallpaper and the glass render inside the
+  scene's one WebGL2 context, on GL's frame loop, into a texture (unit 9)
+  the laptop and tablet shaders read behind their cover glass: a slight
+  roll-off at the edges and off-axis, a recess at the bezel, the glass's
+  reflection over it. The old placeholder ramp is gone (the screen wakes
+  from black), and the screen's light on the deck and desk is a warm gold.
+- **The OS as real DOM on the screen (`components/mac/LaptopScreen.jsx`,
+  `components/gradient/screenSpot.js`):** `MacDesktop` at the 14-inch
+  MacBook Pro's 1512-point width, mapped onto the screen's projected corners
+  with a `matrix3d`, fading in as the lid wakes and the screen faces the
+  camera; crawlable, clickable text. Loaded in its own chunk once the laptop
+  wakes. The renderer publishes the corners each rebuild.
+- **Menu bar (`MenuBar.jsx`):** no bar and no mark (the owner's call); the
+  front app's name and menus, working app, File, View and Window menus, the
+  clock. Hovering a title raises a pill of frosted, matte glass. No
+  day/night switch: the OS follows the site's theme.
+- **Dynamic Island (`DynamicIsland.jsx`, `islandStore.js`):** the laptop's
+  own island (11.8 × 5.9 mm, from `laptopShader.js`), camera and all; it
+  grows around it to peek at the front app on hover and to show activity
+  (an app opening, the theme switching), and the camera never moves.
+- **Dock (`Dock.jsx`):** a slab of real glass drawn in WebGL
+  (`glassShader.js`): refraction at its bevel, dispersion (chromatic
+  aberration), frosting, Fresnel reflection, rim highlights and a contact
+  shadow. Magnification, running dots, a bounce on launch, the Trash; its
+  own icon set. Over a window it falls back to frosted CSS glass.
+- **Window manager (`windowStore.js`, `Window.jsx`):** one window per app;
+  drag, resize from every edge, zoom, minimise into the dock, focus order;
+  each app a placeholder until its release.
+- **One geometry (`screen.js`):** every size in the laptop's millimetres
+  (`--mm`); one radius for the whole OS, the screen's 6.6 mm corner
+  (`--os-r`). Glass panes are read from layout offsets, so they stay put
+  under the screen's projection.
+- **`/mac`** stays the dev-only full-screen preview (its own context there).
+
+Not run: `devices` (BrowserStack) for the new screen pass.
+
 ## 0.6.0 — 2026-12-01
 
 Starts the `0.6.x` device-screen line with the procedural 3D WebGL2 live
