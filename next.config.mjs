@@ -50,6 +50,21 @@ const CSP = [
 
 const nextConfig = {
   env: { NEXT_PUBLIC_POWER_SOURCE: powerSource() },
+  // Strip comments & indentation from GLSL template literals in production
+  // builds only (source files and `next dev` stay untouched).
+  turbopack: {
+    rules: {
+      '*.js': {
+        condition: {
+          all: [
+            'production',
+            { path: /(?:^|\/)components\/(?:gradient\/gl|mac)\/[^/]+\.js$/ },
+          ],
+        },
+        loaders: ['./scripts/glsl-strip-loader.cjs'],
+      },
+    },
+  },
   // The local harness builds into its own directory (NEXT_DIST_DIR), so a
   // production build never touches a running `next dev`'s cache.
   ...(process.env.NEXT_DIST_DIR ? { distDir: process.env.NEXT_DIST_DIR } : {}),

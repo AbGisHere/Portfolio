@@ -2,7 +2,7 @@
 
 import { useLayoutEffect, useRef, useState } from "react";
 import { APPS, AppIcon, DOCK } from "./apps";
-import { kickGlass, useGlass } from "./glassStore";
+import { glassLiveFor, useGlass } from "./glassStore";
 import { osReduceMotion } from "./motionStore";
 import styles from "./Dock.module.css";
 
@@ -12,12 +12,52 @@ import styles from "./Dock.module.css";
  * under the pointer, a dot under each running one, a bounce on launch, and
  * the Trash past the divider. Magnification is set straight on the items'
  * style from pointer events (no loop of its own); under reduced motion it's
- * off. The WebGL glass sees only the wallpaper, so while a window runs
+ * off. (0.6.13) The swell is worked out from where the icons sit at rest,
+ * not where they are mid-swell (which moved under the pointer and fed back
+ * into it). Once the pointer is in, the icons follow it frame for frame
+ * (`data-track`: no transition, as macOS; a transition restarted on every
+ * move trailed the cursor); only coming in and leaving ease, with the glass
+ * kept redrawn while they do. The WebGL glass sees only the wallpaper, so while a window runs
  * under the dock it falls back to frosted CSS glass (`data-over`).
  */
 
 const GROW = 0.62; // extra scale right under the pointer
 const REACH = 3.2; // icon widths over which the swell falls off
+const EASE_MS = 240; // the slots' width transition (0.18 s) and a margin
+const ENTER_MS = 150; // the swell eases in for this long, then tracks
+
+/**
+ * Each child's centre at rest, in layout px from the list's centre. The
+ * list is centred in the dock's row, so its centre doesn't move as it
+ * grows; the rest layout is the padding, the gap, the slots at the base
+ * size (a slot's height) and the divider, none of which the swell changes.
+ */
+function restCentres(list) {
+  const cs = getComputedStyle(list);
+  const pad = parseFloat(cs.paddingLeft) || 0;
+  const gap = parseFloat(cs.columnGap) || 0;
+  const out = [];
+  let x = pad;
+  let base = 0;
+  for (const el of list.children) {
+    let w;
+    if (el.hasAttribute("data-slot")) {
+      w = el.offsetHeight;
+      base = w;
+    } else {
+      const ec = getComputedStyle(el);
+      x += parseFloat(ec.marginLeft) || 0;
+      w = el.offsetWidth;
+      x += w + (parseFloat(ec.marginRight) || 0) + gap;
+      continue;
+    }
+    out.push({ el, c: x + w / 2 });
+    x += w + gap;
+  }
+  const half = (x - gap + pad) / 2;
+  for (const o of out) o.c -= half;
+  return { slots: out, base };
+}
 
 export default function Dock({ onLaunch, windows }) {
   const listRef = useRef(null);
@@ -49,30 +89,49 @@ export default function Dock({ onLaunch, windows }) {
     );
   }, [windows]);
 
+  const restRef = useRef(null);
+  const trackT = useRef(0);
+  const enter = (e) => {
+    if (e.pointerType !== "mouse") return;
+    clearTimeout(trackT.current);
+    const list = listRef.current;
+    trackT.current = setTimeout(() => {
+      if (list) list.dataset.track = "";
+    }, ENTER_MS);
+  };
   const magnify = (e) => {
     if (e.pointerType !== "mouse") return;
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches || osReduceMotion()) return settle();
-    const items = listRef.current?.querySelectorAll("[data-slot]");
-    if (!items?.length) return;
-    // (0.6.6) Every box read before any is written: a write between two
-    // reads forced a layout per icon on each pointer move.
-    const unit = items[0].querySelector("button").getBoundingClientRect().width || 1;
-    const centres = Array.from(items, (el) => {
-      const r = el.getBoundingClientRect();
-      return r.left + r.width / 2;
-    });
-    items.forEach((el, i) => {
-      const d = Math.abs(e.clientX - centres[i]) / (unit * REACH);
+    const list = listRef.current;
+    if (!list) return;
+    // The rest layout, kept until the OS's size (a slot's height) changes.
+    // (0.6.6) Every box read before any is written.
+    let rest = restRef.current;
+    if (!rest || rest.base !== list.firstElementChild?.offsetHeight) {
+      rest = restRef.current = restCentres(list);
+    }
+    if (!rest.slots.length || !rest.base) return;
+    // The pointer in layout px from the list's centre: the projected box's
+    // centre is fixed, and its width over the layout width is the screen's
+    // scale (the OS may sit under a matrix3d).
+    const r = list.getBoundingClientRect();
+    const scale = r.width / (list.offsetWidth || 1) || 1;
+    const px = (e.clientX - (r.left + r.width / 2)) / scale;
+    for (const { el, c } of rest.slots) {
+      const d = Math.abs(px - c) / (rest.base * REACH);
       const k = Math.max(0, 1 - d);
-      el.style.setProperty("--s", String(1 + GROW * (k * k * (3 - 2 * k))));
-    });
-    kickGlass();
+      const s = String(Math.round((1 + GROW * (k * k * (3 - 2 * k))) * 1e4) / 1e4);
+      if (el.style.getPropertyValue("--s") !== s) el.style.setProperty("--s", s);
+    }
+    glassLiveFor(list.hasAttribute("data-track") ? 0 : EASE_MS);
   };
   const settle = () => {
-    listRef.current
-      ?.querySelectorAll("[data-slot]")
-      .forEach((el) => el.style.setProperty("--s", "1"));
-    kickGlass();
+    clearTimeout(trackT.current);
+    const list = listRef.current;
+    if (!list) return;
+    delete list.dataset.track;
+    list.querySelectorAll("[data-slot]").forEach((el) => el.style.setProperty("--s", "1"));
+    glassLiveFor(EASE_MS);
   };
 
   const launch = (app) => {
@@ -120,6 +179,7 @@ export default function Dock({ onLaunch, windows }) {
         <ul
           ref={listRef}
           className={styles.dock}
+          onPointerEnter={enter}
           onPointerMove={magnify}
           onPointerLeave={settle}
         >

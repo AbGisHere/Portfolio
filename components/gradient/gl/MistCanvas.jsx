@@ -79,7 +79,7 @@ import { getFreeCam, setFreeCam, subscribeFreeCam } from '../freeCam';
 import { publishSunSpot } from '../sunSpot';
 import { publishLampSpot } from '../lampSpot';
 import { getEmbedScreenEl, getScreenPointer, laptopScreenQuad, publishScreenSpot } from '../screenSpot';
-import { glassPanes, subscribeGlassKick, easeTint, paneRadius } from '../../mac/glassStore';
+import { glassPanes, subscribeGlassKick, easeTint, paneRadius, glassLive, beginLayoutReads, layoutBoxIn, endLayoutReads } from '../../mac/glassStore';
 import { getLampPose, subscribeLampPose } from '../lampPose';
 import { treeSeed } from '../treeSeed';
 import { grainTile, layGrain } from '../grainLayer';
@@ -5198,17 +5198,6 @@ export default function MistCanvas({ recipe, onFail }) {
       screenWp = null;
       screenReady = false;
     }
-    function screenLayoutBox(el, root) {
-      let x = 0;
-      let y = 0;
-      let n = el;
-      while (n && n !== root) {
-        x += n.offsetLeft;
-        y += n.offsetTop;
-        n = n.offsetParent;
-      }
-      return n === root ? { left: x, top: y, width: el.offsetWidth, height: el.offsetHeight } : null;
-    }
     function drawDeviceScreen(nowMs) {
       if (screenFailed || !meadowAt) return false;
       const wake = laptopLight().wake;
@@ -5276,10 +5265,11 @@ export default function MistCanvas({ recipe, onFail }) {
       if (Math.abs(ty - screenPtr[1]) < 1e-4) screenPtr[1] = ty;
 
       screenPaneList.length = 0;
-      let moving = false;
+      let moving = glassLive(performance.now());
       const embedEl = !isTablet && screenUi > 0.001 ? getEmbedScreenEl() : null;
       const screenDpr = sw / SCREEN_EMBED_W;
       if (embedEl) {
+        const reads = beginLayoutReads(embedEl);
         for (const pane of glassPanes().values()) {
           if (!pane.el?.isConnected) continue;
           const target = pane.on === false ? 0 : 1;
@@ -5290,7 +5280,7 @@ export default function MistCanvas({ recipe, onFail }) {
           if (easeTint(pane, dt, instant)) moving = true;
           const amt = pane.amt * screenUi;
           if (amt <= 0.001) continue;
-          const r = screenLayoutBox(pane.el, embedEl);
+          const r = layoutBoxIn(pane.el, reads);
           if (!r || r.width <= 0) continue;
           const radius = paneRadius(pane, r.width, r.height, nowMs);
           screenPaneList.push({
@@ -5306,6 +5296,7 @@ export default function MistCanvas({ recipe, onFail }) {
             tint: pane.tintNow || 0,
           });
         }
+        endLayoutReads(reads);
       }
       screenFading = moving;
       screenGlassDirty = false;

@@ -135,6 +135,10 @@
   height: calc(var(--mm) * 3.3);
   width: auto;
   overflow: visible;
+  /* (0.6.13) Centre the body, not body + cap: the cap (3.5 of the 29.5
+     units the icon spans) pulled the pill and its number 1.75 units left of
+     the item's middle. 1.75 / 14 of the icon's 3.3 mm height. */
+  transform: translateX(calc(var(--mm) * 0.4125));
 }
 
 .batEmpty {

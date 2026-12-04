@@ -197,6 +197,12 @@
   }
 }
 
+/* (0.6.13) The pointer is in: the swell follows it frame for frame. */
+.dock[data-track] .slot,
+.dock[data-track] .icon {
+  transition: none;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .slot,
   .icon,

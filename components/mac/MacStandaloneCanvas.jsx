@@ -4,7 +4,7 @@ import { useEffect, useRef } from 'react';
 import { osReduceMotion } from './motionStore';
 import { createWallpaper } from './wallpaperShader';
 import { createGlass } from './glassShader';
-import { glassPanes, setGlassKick, easeTint, paneRadius } from './glassStore';
+import { glassPanes, setGlassKick, easeTint, paneRadius, glassLive, beginLayoutReads, layoutBoxIn, endLayoutReads } from './glassStore';
 import styles from './MacDesktop.module.css';
 
 /**
@@ -82,21 +82,11 @@ export default function MacStandaloneCanvas({ theme, paused, screenRef }) {
     window.addEventListener('pointerleave', onPointerLeave, { passive: true });
 
     const screenEl = canvas.parentElement;
-    const layoutBox = el => {
-      let x = 0;
-      let y = 0;
-      let n = el;
-      while (n && n !== screenEl) {
-        x += n.offsetLeft;
-        y += n.offsetTop;
-        n = n.offsetParent;
-      }
-      return n === screenEl ? { left: x, top: y, width: el.offsetWidth, height: el.offsetHeight } : null;
-    };
     const list = [];
     const readPanes = (dt, instant, now) => {
       list.length = 0;
-      let moving = false;
+      let moving = glassLive(performance.now());
+      const reads = beginLayoutReads(screenEl);
       for (const pane of glassPanes().values()) {
         const target = pane.on === false ? 0 : 1;
         const a = instant ? 1 : 1 - Math.exp(-dt * 18);
@@ -105,7 +95,7 @@ export default function MacStandaloneCanvas({ theme, paused, screenRef }) {
         else moving = true;
         if (easeTint(pane, dt, instant)) moving = true;
         if (pane.amt <= 0 || !pane.el?.isConnected) continue;
-        const r = layoutBox(pane.el);
+        const r = layoutBoxIn(pane.el, reads);
         if (!r || r.width <= 0) continue;
         const radius = paneRadius(pane, r.width, r.height, now);
         list.push({
@@ -121,6 +111,7 @@ export default function MacStandaloneCanvas({ theme, paused, screenRef }) {
           tint: pane.tintNow || 0,
         });
       }
+      endLayoutReads(reads);
       return moving;
     };
 

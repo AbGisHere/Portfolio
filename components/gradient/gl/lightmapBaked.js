@@ -10,6 +10,10 @@
  * `bakedLightmapHash()` names everything the bake reads: its shaders, the
  * atlas's bounds, the lights' data and the house's mesh (through the path's
  * visible set's checksum, which its own test keeps in step with the mesh).
+ * (0.6.13) The shaders are keyed without their comments and whitespace
+ * (`glslKey`): production builds strip both from the GLSL
+ * (`scripts/glsl-strip-loader.cjs`), and the key must be the same there as
+ * in the source the bake ran from.
  * The unit test fails when it no longer matches LIGHTMAP_BAKED: rerun
  * `npm run lightmap-bake` against a production server. At run time a
  * mismatch bakes on the device.
@@ -19,11 +23,16 @@ import { houseLightData, LIGHTMAP_BOUNDS } from './houseShader';
 import { HOUSE_PVS } from './housePvs';
 import { hashParts } from './lightmapCache';
 
-export const LIGHTMAP_BAKED = { hash: '1519672c6f1afa55' };
+export const LIGHTMAP_BAKED = { hash: '133c013fc0e8c1e5' };
+
+/** GLSL as the key reads it: no comments, no whitespace (GLSL has no strings). */
+export function glslKey(src) {
+  return src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/[^\n]*/g, '').replace(/\s+/g, '');
+}
 
 export function bakedLightmapHash() {
   return hashParts([
-    'lightmap-baked-2', ATLAS_VERTEX, ATLAS_FRAGMENT, LAWN_MESH_VERTEX, LAWN_MESH_FRAGMENT,
+    'lightmap-baked-3', ...[ATLAS_VERTEX, ATLAS_FRAGMENT, LAWN_MESH_VERTEX, LAWN_MESH_FRAGMENT].map(glslKey),
     JSON.stringify(LIGHTMAP_BOUNDS), houseLightData().data, String(HOUSE_PVS.checksum), String(HOUSE_PVS.runs),
   ]);
 }

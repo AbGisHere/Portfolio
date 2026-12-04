@@ -6,6 +6,39 @@ in `CLAUDE.md` and `docs/parts/`. Measurements are production builds on an Apple
 Chromium unless noted. "GPU ms" is `?bench` (median of interleaved runs,
 budget 8.33 ms at 120 Hz); "idle" is main-thread ms per second at rest.
 
+## 0.6.13 — 2026-12-04
+
+Fixes 0.6.12's Control Centre crash and smooths the OS. Pushed on the owner's
+call without `qa` (`test:unit` 96/96; a production build with the GLSL
+stripper loads the pool, desk and opening with the shipped lightmap).
+
+- **Control Centre crash:** `ControlCentre.jsx` called `useEffect` without
+  importing it; lazy since 0.6.12, it threw on the first click and the page
+  fell to the error screen. Imported; no other component uses a hook it
+  doesn't import.
+- **Dock:** the swell is worked out from where the icons sit at rest (it read
+  them mid-swell, which moved under the pointer and fed back), and follows the
+  pointer frame for frame (`data-track`: no transition while the pointer is in;
+  a 0.18 s transition restarted on every move trailed the cursor); coming in
+  and leaving still ease, the glass kept redrawn while they do
+  (`glassLiveFor`).
+- **Glass pills on their buttons:** both canvases read the panes' boxes exact
+  (`beginLayoutReads`/`layoutBoxIn`: `getBoundingClientRect` with the
+  laptop's `matrix3d` lifted for the reads), not from `offsetLeft`/`offsetWidth`,
+  which round to whole px: Control Centre's pill was drawn 0.56 px right, the
+  battery's 0.52 px left, both ~0.5 px wide.
+- **Battery:** its body centred in the pill, the cap hanging past it.
+- **Shaders shipped without comments** (`scripts/glsl-strip-loader.cjs`,
+  production builds only): the loader now also strips declaration-only
+  snippets (`PUSH_SUM`) and templates nested in a GLSL template's
+  interpolations; a clean build keeps only `// @defines`. The shipped
+  lightmap is keyed on its shaders without comments or whitespace
+  (`glslKey`, `lightmap-baked-3`, hash `133c013fc0e8c1e5`, the same bake), so
+  the stripped build still fetches it. A loader change needs a clean build
+  (Turbopack's cache doesn't see it).
+- Known, not from this release: one `GL_INVALID_OPERATION` (texture format vs
+  sampler type) at the pool, also on the unstripped build.
+
 ## 0.6.12 — 2026-12-04
 
 Follow-up fixes for 0.6.6–0.6.11 plus four strict-parity optimisation waves

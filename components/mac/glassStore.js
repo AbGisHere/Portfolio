@@ -17,6 +17,52 @@ export function kickGlass() {
   for (const fn of extraKicks) fn();
 }
 
+/**
+ * (0.6.13) Keeps the glass redrawn every frame for `ms` from now: a pane's
+ * box still easing after the last event that moved it (the dock's icons run
+ * a CSS transition past the pointer's last move), so the glass follows the
+ * DOM to the end instead of freezing on the last kick.
+ */
+let liveUntil = 0;
+export function glassLiveFor(ms) {
+  liveUntil = Math.max(liveUntil, performance.now() + ms);
+  kickGlass();
+}
+export function glassLive(now) {
+  return now < liveUntil;
+}
+
+/**
+ * (0.6.13) Panes' layout boxes, exact. offsetLeft/offsetWidth round to whole
+ * px, which drew a small pill up to half a px off its button (the icon,
+ * placed exactly, read off-centre). getBoundingClientRect is exact but
+ * projected, so the screen's own transform (the laptop's matrix3d, set
+ * inline on an ancestor) is lifted for the reads and put back before the
+ * frame paints: `beginLayoutReads(root)` → `layoutBoxIn(el, ctx)`… →
+ * `endLayoutReads(ctx)`.
+ */
+export function beginLayoutReads(root) {
+  let host = null;
+  for (let n = root; n && n.style; n = n.parentElement) {
+    if (n.style.transform) {
+      host = n;
+      break;
+    }
+  }
+  const lifted = host ? host.style.transform : '';
+  if (host) host.style.transform = 'none';
+  const R = root.getBoundingClientRect();
+  return { root, host, lifted, x: R.left + root.clientLeft, y: R.top + root.clientTop };
+}
+export function layoutBoxIn(el, ctx) {
+  if (!ctx.root.contains(el)) return null;
+  const r = el.getBoundingClientRect();
+  return { left: r.left - ctx.x, top: r.top - ctx.y, width: r.width, height: r.height };
+}
+export function endLayoutReads(ctx) {
+  if (ctx?.host) ctx.host.style.transform = ctx.lifted;
+}
+
 export function setGlassKick(fn) {
   primaryKick = fn || null;
 }
