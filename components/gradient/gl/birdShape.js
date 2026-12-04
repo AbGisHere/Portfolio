@@ -159,10 +159,4 @@ export function birdMesh(name) {
   return { data, count: data.length / BIRD_STRIDE };
 }
 
-/** The wrist of a species' wing on its right (x, y, z): where the hand
- * turns about. */
-export const wristOf = name => {
-  const sp = SPECIES[name];
-  return [sp.wrist, sp.shoulder[1], sp.shoulder[2]];
-};
 

@@ -5,7 +5,8 @@
  * at rest and moving, beyond `devices`' pass/fail. Per device, one session:
  *
  *   - screen: its refresh rate (rAF on a blank page), the GPU, the DPR;
- *   - load: renderer picked, house mesh-ready and ready (ms after opening),
+ *   - load: renderer picked, house mesh-ready and ready (ms from the house's
+ *     start, 0.6.7: on the first scroll or 8 s idle; and from the opening),
  *     the JS heap where the browser reports it (Chrome);
  *   - rest (4 s each, after the scene settles): opening, desk, pool by
  *     night, pool by day: frames drawn per second, GL calls a drawn frame,
@@ -17,6 +18,11 @@
  *     refreshes, main-thread ms a frame;
  *   - switch: the day/night switch at the opening (the sun clicked): its
  *     worst frame and the late frames;
+ *   - (0.6.11) the device screen at rest (the laptop's OS, the Duo's on
+ *     portrait): drawn, its redraws a second, the desk's chunk and the
+ *     lamp's button; the rest's own state (0.6.6's naps) at each rest;
+ *   - stills of the front garden, the pool and the device screen, by the
+ *     theme, to judge by eye per GPU (scripts/out/device-profile/shot-*);
  *   - errors the page logged.
  *
  *   node --import ./scripts/lib/resolve-js.mjs scripts/device-profile.mjs
@@ -135,6 +141,17 @@ const REST = [
   ['opening', { about: 0, desk: 0, contact: 0 }],
   ['desk', { about: 1, desk: 0.6, contact: 0 }],
   ['pool', { about: 1, desk: 1, contact: 0.6 }],
+  // (0.6.11) The device open on the desk, its screen drawn (0.6.x): the
+  // laptop's OS or, on portrait frames, the iPhone Duo's.
+  ['screen', { about: 1, desk: 1, contact: 0 }],
+];
+// (0.6.11) Stills, to judge by eye on each GPU (`devices`' night house
+// check, 0.4.41): the front garden and the pool by the profile's theme, and
+// the device's screen. Written beside the JSON.
+const SHOTS = [
+  ['garden', { about: 1, desk: 1, contact: 0.35 }],
+  ['pool', { about: 1, desk: 1, contact: 0.6 }],
+  ['screen', { about: 1, desk: 1, contact: 0 }],
 ];
 
 const r1 = x => Math.round(x * 10) / 10;
@@ -236,11 +253,39 @@ try {
       await pin({ about: 1, desk: 1, contact: 0.6 });
       const ready = await driver.wait(async () => driver.executeScript('return !!(window.__debugHouse && window.__debugHouse().ready);').catch(() => false), 180000).catch(() => false);
       const ht = await driver.executeScript('return window.__debugHouse ? window.__debugHouse().times : null;').catch(() => null);
-      row.load.house = ready && ht ? { meshReady: ht['mesh-ready'], ready: ht.ready } : 'never ready';
+      // (0.6.11) Since 0.6.7 the house starts on a first scroll (here, the
+      // pin above) or 8 s idle: its holds are timed from its start
+      // (`loading`), as well as from the page's.
+      const from = ht?.loading ?? 0;
+      row.load.house = ready && ht ? { startedAt: from, meshReady: ht['mesh-ready'] - from, ready: ht.ready - from, meshReadyPage: ht['mesh-ready'], readyPage: ht.ready } : 'never ready';
       row.ctxLostAt = await driver.executeScript('return window.__ctxLost ?? null;').catch(() => null);
       row.load.heapMB = await driver.executeScript('return performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1048576) : null;');
+      row.restState = {};
       for (const [name, v] of REST.slice(1)) {
-        await step(`rest ${name}`, async () => { await pin(v); await run(settle); row.rest[name] = stats(await run(measure, 4000, null), row.hz); });
+        await step(`rest ${name}`, async () => {
+          await pin(v); await run(settle);
+          const s0 = await driver.executeScript('return window.__debugScreen ? window.__debugScreen().redraws : null;').catch(() => null);
+          row.rest[name] = stats(await run(measure, 4000, null), row.hz);
+          // (0.6.11) The rest's own state (0.6.6's naps), the device screen's
+          // and the desk's chunk (0.6.9), and the lamp's button (0.6.7).
+          row.restState[name] = await driver.executeScript(`return {
+            rest: window.__debugRest ? window.__debugRest() : null,
+            screen: window.__debugScreen ? window.__debugScreen() : null,
+            desk: window.__debugDesk ? window.__debugDesk() : null,
+            lamp: !!document.querySelector('button[aria-label^="Lamp"]'),
+          };`).catch(() => null);
+          if (s0 != null && row.restState[name]?.screen) row.restState[name].screenPerSec = Math.round(((row.restState[name].screen.redraws - s0) / 4) * 10) / 10;
+        });
+      }
+      if (row.restState.screen && !row.restState.screen.screen?.ready) row.errors.push(`screen: not drawn (${JSON.stringify(row.restState.screen.screen)})`);
+      row.shots = [];
+      for (const [name, v] of SHOTS) {
+        await step(`shot ${name}`, async () => {
+          await pin(v); await run(settle);
+          const file = join(OUT, `shot-${d.chip.replace(/[^\w.-]+/g, '_')}-${THEME}-${name}.png`);
+          writeFileSync(file, Buffer.from(await driver.takeScreenshot(), 'base64'));
+          row.shots.push(file);
+        });
       }
 
       row.move = {};
@@ -273,9 +318,12 @@ try {
       const f = s => s ? `${s.fps}fps p95 ${s.p95} max ${s.max} late ${s.late}` : '—';
       const rr = s => s ? `${s.drawnPerSec}/s×${s.callsPerDraw} cpu ${s.cpuPerFrame}` : '—';
       console.log(`\n${d.deviceName} · ${row.gpu ?? '?'} · ${row.hz ?? '?'} Hz · dpr ${row.dpr ?? '?'}`);
-      if (row.load) console.log(`  load    page ${row.load.pageLoad} ms · renderer ${row.load.rendererPicked} ms · house ${typeof row.load.house === 'object' ? `mesh ${(row.load.house.meshReady / 1000).toFixed(1)} s, ready ${(row.load.house.ready / 1000).toFixed(1)} s` : row.load.house} · heap ${row.load.heapMB ?? '—'} MB`);
+      if (row.load) console.log(`  load    page ${row.load.pageLoad} ms · renderer ${row.load.rendererPicked} ms · house ${typeof row.load.house === 'object' ? `from its start (${(row.load.house.startedAt / 1000).toFixed(1)} s): mesh ${(row.load.house.meshReady / 1000).toFixed(1)} s, ready ${(row.load.house.ready / 1000).toFixed(1)} s` : row.load.house} · heap ${row.load.heapMB ?? '—'} MB`);
       if (row.intro) console.log(`  intro   ${row.intro.off ? 'off' : row.intro.error ? row.intro.error : row.intro.timeout ? `timed out (${row.intro.state}, hold ${row.intro.hold ?? '—'} ms)` : `hold ${row.intro.hold} ms · tilt ${row.intro.fps} fps, p95 ${row.intro.p95} ms, max ${row.intro.max} ms, >20 ms ${row.intro.over20}`}`);
       if (row.rest) console.log(`  rest    ${Object.entries(row.rest).map(([k, s]) => `${k} ${rr(s)}`).join(' · ')}`);
+      const sc = row.restState?.screen;
+      if (sc) console.log(`  screen  ${sc.screen?.device ?? '?'} ${sc.screen?.ready ? 'drawn' : 'NOT drawn'} · ${sc.screenPerSec ?? '—'} redraws/s at rest · desk chunk ${sc.desk?.loaded ? 'in' : 'not in'} · lamp button ${sc.lamp ? 'up' : 'none'}`);
+      if (row.shots?.length) console.log(`  shots   ${row.shots.length} in ${OUT}`);
       if (row.move) for (const [k, s] of Object.entries(row.move)) console.log(`  ${k.padEnd(11)} ${f(s)} cpu ${s.cpuPerFrame}`);
       if (row.switch) console.log(`  switch      ${f(row.switch)}`);
       if (row.ctxLostAt != null) console.log(`  context LOST at ${row.ctxLostAt} ms`);

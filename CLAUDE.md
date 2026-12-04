@@ -771,6 +771,16 @@ triangles, prebuilt 7.58 → 6.49 MB gz; parity 79/104 exact, the rest
 subpixel lavender. `meshKit.js` works each vertex out once (byte-identical):
 lamp drag rebuild 9.7 → 4.0 ms.
 
+**0.6.11** (2026-12-04) instances the lavender's stems too (a stretching
+template, `leafInstances.js` `STEM`), drops hidden undersides
+and float32-collapsed triangles (`houseMesh.js` `dropHidden`, `meshKit.js`
+`float32Mesh`): house 457,460 triangles, prebuilt 5.61 MB gz; the lamp
+drag's rebuild 2.3 ms (`lathe` without small arrays, the foot cached;
+byte-identical); seven dead exports removed. The checks catch up with
+0.6.x: `startup` and `screen` in `qa`, the dev routes in `hygiene`, the
+open laptop in `perf`'s rests, `device-profile` (replacing `devices`)
+with the screen, the rests' state and stills per GPU; new unit tests.
+
 **0.5.45** (2026-11-27) eliminates the 0.5.37–0.5.39 scroll FPS regression
 (`MistCanvas.jsx`, `peaksShader.js`, `SmoothScroll.jsx`,
 `docs/parts/atmosphere.md`):
@@ -1086,9 +1096,12 @@ npm run perf           # frame timing, fps gate, tile dropout (local, GPU); `-- 
 npm run switch         # no cut in a day/night switch, frame by frame (local, GPU)
 npm run qa             # runs the checks above, one table; before every push (local, GPU)
 npm run intro          # the opening's intro: hold, tilt, landing unchanged at rest (local, GPU; in qa)
+npm run startup        # what loads when: first-load JS budget, the desk chunk, the house after a first scroll (local, GPU; in qa)
+npm run screen         # the device screen: drawn on the laptop and the Duo, the OS over the laptop's (local, GPU; in qa)
+npm run device-profile # real phones (BrowserStack): rests, moves, switch, the device screen, stills per GPU; replaces `devices` (on the owner's call)
 npm run intro-backdrop # renders public/intro/sky-{day,night}.jpg from a running prod server
 npm run sharp          # 5K/6K crest and grain crops, capped vs uncapped (local, GPU; not in qa)
-npm run devices        # every shader on 31 real phones and tablets (BrowserStack; keys in .env.local; not in qa, on the owner's call); `-- --climb` times the pool climb on them
+npm run devices        # superseded by device-profile (2026-12-04): every shader on 31 real phones and tablets
 ```
 
 ## Tech Stack

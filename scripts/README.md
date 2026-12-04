@@ -25,7 +25,7 @@ uncommitted and untracked files):
 | Tier | When | Runs | Time (M4) |
 |---|---|---|---|
 | quick | only docs changed (`*.md`, `*.txt`, `LICENSE`, `.gitignore`, a version-only bump of `package.json` or its lockfile) | `parity --scrolls 0` | ~1 min |
-| full | anything else | parity at every scroll, `regress` (GL against the last release), then `perf --gate` (with its dropout pass) and `switch` | ~50 min on 0.5 (perf ~30) |
+| full | anything else | parity at every scroll, `regress` (GL against the last release), `perf --gate` (with its dropout pass), `switch`, `intro`, `startup` and `screen` | ~55 min on 0.6 (perf ~30) |
 
 **`regress` (0.5.13):** GL against the stills of the last release that
 were saved to `scripts/out/baseline/` (local, not committed): the flight's stops
@@ -34,6 +34,19 @@ and p99 ≤ 3. It catches a change that breaks a part outside parity's reach,
 such as 0.5.13's vanishing desk. After each push, save the new release's
 stills with `npm run baseline` (against `--base`); with no baseline, the
 first run saves one and passes.
+
+**`startup` (0.6.11):** what loads when (0.6.7–0.6.9): first-load JS
+within its budget (`--budget`, 160 KB gz), no lamp button at the opening,
+the desk's chunk in within 6 s of the intro, the house not fetched while
+the visitor stays at the top and fetched within 6 s of a first scroll; and,
+entered lower (`?desk=0.6`), the desk's chunk, the lamp button and the
+house each within 15 s.
+
+**`screen` (0.6.11):** the device screen on the open laptop (1440×900@2)
+and the Duo (393×852@3), by day and night: drawn
+(`__debugScreen().ready`), on the right device, not blank, and on the
+laptop the OS over it (the menu bar, the dock, Control Centre opening with
+its switches); its redraws a second at rest are info.
 
 `test:adaptive`, `test:unit` and `hygiene` belong to both tiers but are
 left to CI, which runs them on every push (`.github/workflows/ci.yml`; the
@@ -286,7 +299,22 @@ A case reads `soft` when a crop's gradient ratio is under `--min-ratio`
 cases and the summary. Judge softness by eye on the crops too: the ratio
 says how much, not whether it shows.
 
-## `npm run devices`
+## `npm run device-profile`
+
+Real phones and tablets (BrowserStack Automate, the keys in `.env.local`),
+one session each: the refresh rate, the load (the house timed from its own
+start since 0.6.7), the rests (the opening, the desk, the pool, and from
+0.6.11 the open device's screen, with the rest's own state, the desk's
+chunk and the lamp's button), the moves, the switch, the errors the page
+logged, and (0.6.11) stills of the front garden, the pool and the device
+screen per GPU in `scripts/out/device-profile/shot-*` to judge by eye. It
+replaces `devices` for checking phones (the owner, 2026-12-04).
+
+```bash
+npm run device-profile -- --base http://localhost:3001 [--only moto,oneplus] [--theme night|day]
+```
+
+## `npm run devices` (superseded by `device-profile`)
 
 Every shader program the atmosphere builds, compiled and linked on real
 phones and tablets (BrowserStack Automate): 31 devices, old and new in
@@ -385,6 +413,9 @@ the bundler allows, so the script runs under a resolve hook,
 it beside `test:adaptive`.
 
 ## `npm run hygiene`
+
+(0.6.11) It also checks the dev-only routes (`/mac`, `/house`) are 404 in
+production.
 
 `hygiene.mjs` runs the machine-checkable half of CLAUDE.md's pre-push checks
 against a production server, with no browser. It reads the served HTML and

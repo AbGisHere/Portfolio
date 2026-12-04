@@ -65,6 +65,9 @@ const CHECKS = [
   { name: 'switch', cmd: harness('switch'), tiers: ['full'], server: true },
   // (0.5.40) The opening's intro: the hold, the tilt, the landing unchanged at rest.
   { name: 'intro', cmd: harness('intro'), tiers: ['full'], server: true },
+  // (0.6.11) What loads when (0.6.7–0.6.9), and the device screen (0.6.x).
+  { name: 'startup', cmd: harness('startup'), tiers: ['full'], server: true },
+  { name: 'screen', cmd: harness('screen'), tiers: ['full'], server: true },
 ];
 
 /** Runs one check; returns its exit code and output. */

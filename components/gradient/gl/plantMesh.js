@@ -22,8 +22,8 @@
  */
 
 import { HOUSE_PART } from './houseShape';
-import { add, ball, cross, grid, scale, soft, sweep, tube, unit } from './meshKit';
-import { LEAF_SHAPES, WHORL, templateOf } from './leafInstances';
+import { add, ball, basis, cross, grid, scale, soft, sweep, tube, unit } from './meshKit';
+import { LEAF_SHAPES, STEM, WHORL, templateOf } from './leafInstances';
 
 const LEAF = HOUSE_PART.leaf;
 const BARK = HOUSE_PART.bark;
@@ -254,7 +254,12 @@ export function lavender(out, c, r, seed) {
     const k = Math.sqrt(rnd());
     const foot = add(c, [Math.cos(a) * r * 0.6 * k, r * 0.35, Math.sin(a) * r * 0.6 * k]);
     const top = add(foot, [Math.cos(a) * 0.08 * k, 0.28 + 0.12 * rnd(), Math.sin(a) * 0.08 * k]);
-    tube(out, foot, top, 0.0018, LEAF + 0.3, 4);
+    // (0.6.11) As an instance of the stem template where they're collected.
+    if (sink) {
+      const d = add(top, foot, -1);
+      const axis = unit(d);
+      sink.add(STEM, foot, axis, basis(axis)[0], Math.hypot(...d), 0.0018, 0, 0, LEAF + 0.3);
+    } else tube(out, foot, top, 0.0018, LEAF + 0.3, 4);
     // The spike: whorls of flowers up its last 7 cm.
     for (let w = 0; w < 7; w++) {
       const at = add(foot, add(top, foot, -1).map(x => x * (0.82 + 0.18 * (w / 6))));

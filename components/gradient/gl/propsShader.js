@@ -19,7 +19,7 @@ import { LAPTOP, LAPTOP_SHADE_GLSL } from './laptopShape';
 import { METAL_GLSL } from './laptopShader';
 import { GLASSES_UP, PEN_ENDS, PROPS, PROPS_LIFT } from './propsShape';
 import { TABLET, TABLET_SHADE_GLSL } from './tabletShape';
-import { KIT_STRIDE, add, ball, box, grid, lathe, place, scale, sweep, tube, unit } from './meshKit';
+import { KIT_STRIDE, add, ball, box, float32Mesh, grid, lathe, place, scale, sweep, tube, unit } from './meshKit';
 
 /** Floats per vertex (meshKit.js): position, normal, the part, s, t. The
  * parts: 0 glaze, 1 the mug's inside and rim, 2 the drink, 3 a page,
@@ -209,7 +209,7 @@ export function propsMesh() {
   mug(out);
   pad(out);
   glasses(out);
-  const data = new Float32Array(out);
+  const data = float32Mesh(out, PROPS_STRIDE);
   return { data, count: data.length / PROPS_STRIDE };
 }
 

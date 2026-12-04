@@ -130,6 +130,50 @@ function holed(out, lo, hi, [hx0, hz0, hx1, hz1], part) {
 /** The mound, the house, its rooms and its terrace: `{ data, count }`,
  * plus `glass` (the panes: [lo, hi, rail] boxes, `rail` the terrace's
  * and the balustrades') for houseGlass.js. */
+/**
+ * (0.6.11) The solid part (from `from`, in numbers) of the float32 mesh, as
+ * the GPU gets it, without a triangle that can't show: one with two corners
+ * at one point there (apart in float64, as meshKit.js `quad` saw them), or a
+ * flat down-facing one lying wholly inside one flat up-facing triangle at
+ * the same height (a book's underside on its shelf, a box's on the floor:
+ * coplanar with what it rests on and facing away).
+ */
+function dropHidden(out, from) {
+  const S = 9;
+  const T = 3 * S;
+  const flat = (o, sgn) => out[o + 1] === out[o + S + 1] && out[o + S + 1] === out[o + 2 * S + 1] && out[o + 4] * sgn > 0.999 && out[o + S + 4] * sgn > 0.999 && out[o + 2 * S + 4] * sgn > 0.999;
+  const ups = new Map();
+  for (let o = from; o < out.length; o += T) {
+    if (!flat(o, 1)) continue;
+    const y = out[o + 1];
+    if (!ups.has(y)) ups.set(y, []);
+    ups.get(y).push(o);
+  }
+  const inside = (px, pz, o) => {
+    const ax = out[o], az = out[o + 2], bx = out[o + S], bz = out[o + S + 2], cx = out[o + 2 * S], cz = out[o + 2 * S + 2];
+    const s1 = (bx - ax) * (pz - az) - (bz - az) * (px - ax);
+    const s2 = (cx - bx) * (pz - bz) - (cz - bz) * (px - bx);
+    const s3 = (ax - cx) * (pz - cz) - (az - cz) * (px - cx);
+    return (s1 >= 0 && s2 >= 0 && s3 >= 0) || (s1 <= 0 && s2 <= 0 && s3 <= 0);
+  };
+  const hidden = o => {
+    if (!flat(o, -1)) return false;
+    const under = ups.get(out[o + 1]);
+    return !!under && under.some(u => inside(out[o], out[o + 2], u) && inside(out[o + S], out[o + S + 2], u) && inside(out[o + 2 * S], out[o + 2 * S + 2], u));
+  };
+  const at = (o, p) => out[o] === out[p] && out[o + 1] === out[p + 1] && out[o + 2] === out[p + 2];
+  const point = o => at(o, o + S) || at(o + S, o + 2 * S) || at(o, o + 2 * S);
+  const kept = new Float32Array(out.length);
+  kept.set(out.subarray(0, from));
+  let n = from;
+  for (let o = from; o < out.length; o += T) {
+    if (point(o) || hidden(o)) continue;
+    kept.set(out.subarray(o, o + T), n);
+    n += T;
+  }
+  return kept.slice(0, n);
+}
+
 export function houseLayout(leaves = leafSink()) {
   MIRRORS.length = 0;
   // (0.4.48) Its plants' leaves as instances (leafInstances.js), not in
@@ -488,7 +532,7 @@ export function houseLayout(leaves = leafSink()) {
 
   // (0.4.28) The lighting brief's fittings.
   lightFixtures(out);
-  const data = new Float32Array(out);
+  const data = dropHidden(new Float32Array(out), lawn * 9);
   collectLeaves(null);
   return { data, count: data.length / 9, lawn, glass, leaves: leaves.pack(), mirrors: MIRRORS.map(m => ({ c: [...m.c], n: [...m.n] })) };
 }

@@ -34,7 +34,6 @@ export function useWindows() {
   return useSyncExternalStore(subscribe, getState, () => serverState);
 }
 
-export const windowState = getState;
 
 const patch = (app, fields) =>
   state.windows.map(w => (w.app === app ? { ...w, ...fields } : w));

@@ -24,6 +24,7 @@ export const LAMP_STRIDE = KIT_STRIDE;
 
 /** The lamp in a pose (lampShape.js), placed: `{ data, count }`. Rebuilt
  * when it's dragged. */
+let footMesh = null;
 export function lampMesh(pose = LAMP_POSE) {
   const out = [];
   const { at, base, rod, twin, shade } = LAMP;
@@ -34,9 +35,14 @@ export function lampMesh(pose = LAMP_POSE) {
   // collar, and the turret the arms pivot on.
   const R = base.r;
   const bh = base.h;
-  const foot = [[0, 0], [R - 0.004, 0], [R - 0.001, 0.001], [R, 0.004], [R, bh - 0.005], [R - 0.0015, bh - 0.0012], [R - 0.005, bh]];
-  foot.push([0.036, bh + 0.002], [0.032, bh + 0.007], [0.027, bh + 0.008], [0, bh + 0.008]);
-  lathe(out, at, up, foot, 0, 40);
+  // (0.6.11) The same whatever the pose: made once, copied in on a drag.
+  if (!footMesh) {
+    footMesh = [];
+    const foot = [[0, 0], [R - 0.004, 0], [R - 0.001, 0.001], [R, 0.004], [R, bh - 0.005], [R - 0.0015, bh - 0.0012], [R - 0.005, bh]];
+    foot.push([0.036, bh + 0.002], [0.032, bh + 0.007], [0.027, bh + 0.008], [0, bh + 0.008]);
+    lathe(footMesh, at, up, foot, 0, 40);
+  }
+  for (let i = 0; i < footMesh.length; i++) out.push(footMesh[i]);
   tube(out, add(at, up, bh + 0.006), add(pivot, up, -0.004), 0.011, 2);
   // The arms: each a pair of rods either side of the plane, and the
   // knuckles across them at the joints.

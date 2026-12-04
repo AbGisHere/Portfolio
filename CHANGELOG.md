@@ -6,6 +6,67 @@ in `CLAUDE.md` and `docs/parts/`. Measurements are production builds on an Apple
 Chromium unless noted. "GPU ms" is `?bench` (median of interleaved runs,
 budget 8.33 ms at 120 Hz); "idle" is main-thread ms per second at rest.
 
+## 0.6.11 — 2026-12-04
+
+Wave 4 of the optimisation, finished: what 0.6.10 left out.
+`qa` stopped after parity (47/47, worst mean 0.00), on the owner's call;
+house parity 70/104 exact, the rest subpixel lavender; `startup` passed,
+`screen` 4/4, unit tests 95/95. `device-profile` not run.
+
+- **The lavender's stems as instances.** The 840 stems are now instances
+  of a template that stretches (`leafInstances.js` `STEM`, `stemTemplate`):
+  meshKit.js `tube`'s profile held linear in the stem's length and radius,
+  its lathe normal worked out in the shader from the profile's neighbours
+  at the instance's own size (`LEAF_GLSL` `leafStem`, marked by
+  `aLeafV.x` 19). The leaf test covers them, within 1e-5.
+- **Hidden undersides gone** (`houseMesh.js` `dropHidden`, on the float32
+  mesh the GPU gets): a flat down-facing triangle lying wholly inside one
+  flat up-facing triangle at the same height (a book on its shelf, a box
+  on the floor) is left out, and so is any triangle whose corners meet
+  once in float32 (apart in float64, so `quad` kept it: 2,490 in the house,
+  24 in the desk things, `meshKit.js` `float32Mesh`).
+- The house: 517,164 → 457,460 triangles; its prebuilt download 6.49 →
+  5.61 MB gz. `housePvs.js` regenerated, the lightmap's hash rebaked (the
+  same bytes).
+- **The lamp's drag, four times quicker.** meshKit.js `lathe` works out
+  its ring's directions once and each vertex without small arrays, in the
+  same order, so the same bits (the house, lamp and desk things hashed);
+  the lamp's foot, the same in every pose, is made once
+  (`lampShader.js` `footMesh`). A drag's rebuild goes from 9.7 to 2.3 ms
+  (M4, Node), and the house's layout from 999 to ~570 ms. The pose moves
+  every arm, spring and the shade, so joint uniforms on the GPU would
+  have needed stretching templates in the lamp's shader as well; at
+  2.3 ms the rebuild fits in a frame.
+- **Dead code:** seven exports nothing used (`PEAKS_GONE`, `HOUSE_BYTES`,
+  `CURTAIN_BYTES`, `wristOf`, `CASCADE_CANOPY`, `rgb01f`, `windowState`)
+  and four unused imports.
+- **The checks catch up with 0.6.x** (they hadn't since 0.5.x):
+  - `qa`'s full tier adds `startup` (what loads when: the first-load JS
+    budget, 160 KB gz; no lamp button at the opening; the desk's chunk
+    after the intro; the house not fetched at the top until a first
+    scroll) and `screen` (the device screen drawn on the laptop and the
+    Duo, not blank, the OS's menu bar, dock and Control Centre on the
+    laptop's).
+  - `hygiene` checks `/mac` and `/house` are 404 in production; `perf`'s
+    rests add the open laptop and the screen's redraws a second.
+  - `device-profile` replaces `devices` for phones: the house's load
+    timed from its own start (0.6.7 starts it on a first scroll), a rest
+    at the open device's screen, the rests' own state (0.6.6's naps), the
+    desk's chunk and the lamp's button, and stills of the front garden,
+    the pool and the screen per GPU.
+  - Unit tests: the streamed house decode (any chunks, cut short), no
+    triangle with its corners at one point in the house, lamp, desk
+    things or laptop, no hidden underside left, every leaf template's
+    triangles whole, the desk's chunk exporting all `MistCanvas.jsx`
+    reads from it (and none of it imported statically), and the
+    worker's lightmap key and lights' data matching the page's.
+  - `regress`' baseline saved again from 0.6.10 (it was 0.5.36's, from
+    before the OS and the Duo).
+- House parity against 0.6.10: 70/104 exact. The other 34 are views with
+  the lavender in them, or its reflection in the pool: up to 221 pixels,
+  mean at most 1.2e-3, its stems (3.6 mm) and whorls smaller than a
+  pixel moved by float rounding, as in 0.6.10.
+
 ## 0.6.10 — 2026-12-04
 
 Wave 4 of the optimisation, its second part. `qa` not run, on the owner's

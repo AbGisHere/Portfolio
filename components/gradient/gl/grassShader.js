@@ -23,7 +23,6 @@
  *   hazed with distance into the painted meadow, grain on top.
  */
 
-import { hexToRgb } from '../colour';
 import { MAX_PRINTS } from './footsteps';
 import { BOOT_GLSL } from './bootPrint';
 import { TREE_SHADE_GLSL } from './treeShader';
@@ -488,4 +487,3 @@ void main() {
  * is (the camera starts the descent ~64 m up). */
 export const GRASS_HAZE = [8, 58];
 
-export const rgb01f = hex => hexToRgb(hex).map(c => c / 255);

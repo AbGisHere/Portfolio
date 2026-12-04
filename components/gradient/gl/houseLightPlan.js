@@ -84,8 +84,6 @@ export const GLOBES = [
   [-7.3, -76.3, 9.7, 0.11],
   [-6.85, -76.65, 9.95, 0.1],
 ];
-/** The cascade's canopy on the ceiling, along the void (x, z0, z1). */
-export const CASCADE_CANOPY = [-6.9, -72.3, -76.8];
 
 /** The dining table's linear pendant: its middle, length (along z), the
  * bottom of its body. */

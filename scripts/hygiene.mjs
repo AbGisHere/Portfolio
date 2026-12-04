@@ -65,6 +65,9 @@ check(/application\/ld\+json/.test(home), 'home has JSON-LD');
 const missing = await get('/this-route-does-not-exist');
 check(missing.status === 404, '404 route returns 404');
 check(!/This page could not be found/.test(missing.text), '404 is the custom page, not Next\'s default');
+// (0.6.11) The dev-only routes (the OS full screen, 0.6.0; the house's free
+// camera) are 404 in production.
+for (const dev of ['/mac', '/house']) check((await get(dev)).status === 404, `${dev} is 404 in production`);
 
 const robots = await get('/robots.txt');
 check(robots.status === 200, 'robots.txt resolves');

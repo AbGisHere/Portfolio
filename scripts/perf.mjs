@@ -114,6 +114,9 @@ const REST_ONLY = Boolean(args['rest-only']);
 const REST_VIEWS = [
   ['opening', 'scroll=0&theme=night'],
   ['desk', 'desk=0.6&theme=night'],
+  // (0.6.11) The open laptop, its OS on the screen (0.6.1): redrawn only on
+  // a change (0.6.6), so its texture's redraws a second are counted too.
+  ['laptop', 'desk=1&theme=night'],
   ['pool-night', 'contact=0.6&theme=night'],
   ['pool-day', 'contact=0.6&theme=day'],
   ['pool-frozen', 'contact=0.6&theme=night&freeze=1'],
@@ -443,6 +446,7 @@ async function restPass(browser) {
         };
         requestAnimationFrame(tick);
       }));
+      const sr0 = await page.evaluate(() => window.__debugScreen?.().redraws ?? null);
       const r = await page.evaluate(ms => new Promise(res => {
         const gl = document.querySelector('[data-renderer="gl"] canvas').getContext('webgl2');
         let calls = 0;
@@ -466,6 +470,8 @@ async function restPass(browser) {
         };
         requestAnimationFrame(tick);
       }), REST_MS);
+      const sr1 = await page.evaluate(() => window.__debugScreen?.().redraws ?? null);
+      if (sr0 != null && sr1 != null) r.screenPerSec = (sr1 - sr0) / (REST_MS / 1000);
       out.push({ name, query: q, ...r });
     } catch (e) {
       out.push({ name, query: q, error: String(e).slice(0, 200) });
@@ -546,7 +552,7 @@ async function main() {
     for (const v of rest) {
       say(v.error
         ? `info ${v.name.padEnd(12)} ${v.error}`
-        : `info ${v.name.padEnd(12)} ${n1(v.drawnPerSec).padStart(6)} drawn/s  ${String(Math.round(v.callsPerFrame)).padStart(5)} calls  p50 ${n1(v.p50)}  p95 ${n1(v.p95)} ms`);
+        : `info ${v.name.padEnd(12)} ${n1(v.drawnPerSec).padStart(6)} drawn/s  ${String(Math.round(v.callsPerFrame)).padStart(5)} calls  p50 ${n1(v.p50)}  p95 ${n1(v.p95)} ms${v.screenPerSec ? `  screen ${n1(v.screenPerSec)}/s` : ''}`);
     }
     if (QUIET) console.log(`perf at rest (info): ${rest.map(line).join(', ')}`);
   }

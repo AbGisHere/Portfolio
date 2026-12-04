@@ -62,3 +62,24 @@ test('the shipped lightmap matches its inputs (else: npm run lightmap-bake)', as
   assert.equal(LIGHTMAP_BAKED.hash, bakedLightmapHash());
   assert.ok(existsSync('public/lightmap/lightmap.bin.gz'));
 });
+
+// (0.6.7) The worker hashes the lights itself (`lightmapHashOf`, with what
+// the page reads of its context): the same key as the page's `lightmapHash`.
+import { houseLightData, setHouseLightData } from '../components/gradient/gl/houseShader.js';
+import { lightmapHash, lightmapHashContext, lightmapHashOf } from '../components/gradient/gl/houseLightmap.js';
+
+test('the lightmap key worked out in the worker is the page\'s', () => {
+  const gl = { VERSION: 1, RENDERER: 2, getExtension: () => ({ UNMASKED_RENDERER_WEBGL: 3 }), getParameter: p => ({ 1: 'WebGL 2.0', 3: 'Test GPU' })[p] };
+  const lights = houseLightData().data;
+  for (const extra of ['', 'expanded']) assert.equal(lightmapHashOf(lights, ...lightmapHashContext(gl, extra)), lightmapHash(gl, lights, extra));
+});
+
+test('the lights\' data from the worker stands in for the page\'s', () => {
+  const own = houseLightData();
+  const sent = { width: own.width, height: own.height, data: own.data.slice() };
+  setHouseLightData(sent);
+  assert.equal(houseLightData(), sent);
+  setHouseLightData({ width: 0, height: 1, data: new Float32Array(4) });
+  assert.notEqual(houseLightData(), sent);
+  assert.deepEqual(Array.from(houseLightData().data.subarray(0, 64)), Array.from(own.data.subarray(0, 64)));
+});

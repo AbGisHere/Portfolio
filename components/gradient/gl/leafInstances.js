@@ -47,6 +47,7 @@ export const LEAF_SHAPES = {
  */
 export function leafTemplate(name, nu, nv) {
   if (name === 'whorl') return rigidTemplate(out => ball(out, [0, 0, 0], 1, 0, nu, nv));
+  if (name === 'stem') return stemTemplate(nu);
   const shape = LEAF_SHAPES[name];
   const h = i => 0.5 * shape(i / nu);
   const verts = [];
@@ -114,12 +115,60 @@ function rigidTemplate(make) {
  * (a leaf names its template by index). plantMesh.js `leaf` cuts a small
  * leaf (under 8 cm) 3 × 2, others 6 × 4.
  */
-export const LEAF_TEMPLATES = [...['lance', 'fiddle', 'oval'].flatMap(name => [[name, 6, 4], [name, 3, 2]]), ['whorl', 5, 3]];
+export const LEAF_TEMPLATES = [...['lance', 'fiddle', 'oval'].flatMap(name => [[name, 6, 4], [name, 3, 2]]), ['whorl', 5, 3], ['stem', 4, 0]];
 /** (0.6.10) The lavender's flower whorls (plantMesh.js `lavender`): a
  * rigid template, meshKit.js `ball` of radius 1, 5 round and 3 from pole
  * to pole; an instance is its centre (`p`), the frame (dir up, side +x)
  * and its radius (`len`). */
-export const WHORL = LEAF_TEMPLATES.length - 1;
+export const WHORL = LEAF_TEMPLATES.length - 2;
+/** (0.6.11) The lavender's stems (meshKit.js `tube`, 4 round): a template
+ * that stretches, its profile linear in the stem's length (`len`) and
+ * radius (`wid`); an instance is its foot (`p`), its way (`dir`, unit) and
+ * meshKit.js `basis(dir)`'s first vector (`side`). */
+export const STEM = LEAF_TEMPLATES.length - 1;
+
+/** meshKit.js `tube`'s profile as [radius·r, y·len, y·r] (r = 1, len = 1). */
+function tubeProfile() {
+  const prof = [[0, 0, -1]];
+  for (let i = 1; i < 4; i++) prof.push([Math.sin((i / 4) * (Math.PI / 2)), 0, -Math.cos((i / 4) * (Math.PI / 2))]);
+  prof.push([1, 0, 0], [1, 1, 0]);
+  for (let i = 1; i < 4; i++) prof.push([Math.cos((i / 4) * (Math.PI / 2)), 1, Math.sin((i / 4) * (Math.PI / 2))]);
+  prof.push([0, 1, 1]);
+  return prof;
+}
+
+/**
+ * (0.6.11) The stretching template: meshKit.js `lathe` of `tubeProfile`,
+ * `seg` round. Each vertex: aLeafAt (radius, y by len, y by r), aLeafU
+ * (cos φ, −sin φ: in the frame's side and face; the profile's neighbours'
+ * difference in radius and y by len), aLeafV (19, that in y by r), so the
+ * shader takes lathe's normal from them at the instance's own len and r.
+ * Its poles' triangles are left out, as meshKit.js `quad` does.
+ */
+function stemTemplate(seg) {
+  const prof = tubeProfile();
+  const last = prof.length - 1;
+  const verts = [];
+  prof.forEach((p, i) => {
+    const q = prof[Math.max(0, i - 1)];
+    const r = prof[Math.min(last, i + 1)];
+    for (let k = 0; k <= seg; k++) {
+      const phi = (k / seg) * Math.PI * 2;
+      verts.push([p[0], p[1], p[2], Math.cos(phi), -Math.sin(phi), r[0] - q[0], r[1] - q[1], 19, r[2] - q[2]]);
+    }
+  });
+  const id = (i, k) => i * (seg + 1) + k;
+  const indices = [];
+  for (let i = 0; i < last; i++) {
+    for (let k = 0; k < seg; k++) {
+      if (prof[i + 1][0] !== 0) indices.push(id(i, k), id(i + 1, k), id(i + 1, k + 1));
+      if (prof[i][0] !== 0) indices.push(id(i, k), id(i + 1, k + 1), id(i, k + 1));
+    }
+  }
+  const data = new Float32Array(verts.length * LEAF_TEMPLATE_STRIDE);
+  verts.forEach((v, i) => data.set(v, i * LEAF_TEMPLATE_STRIDE));
+  return { data, indices: Uint16Array.from(indices) };
+}
 export const templateOf = (name, small) => LEAF_TEMPLATES.findIndex(([n, nu]) => n === name && nu === (small ? 3 : 6));
 
 /** Leaves per culling run (by template, in the order they were made). */
@@ -184,8 +233,12 @@ layout(location = 13) in vec2 aLeafV;      // vC, vD
 uniform float uLeaf;
 vec3 leafFace() { return normalize(cross(aLeafSide, aLeafDir)); }
 // (0.6.10) A rigid template (leafInstances.js rigidTemplate): scaled by len.
-bool leafRigid() { return aLeafV.x > 4.0; }
+bool leafRigid() { return aLeafV.x > 4.0 && aLeafV.x < 14.0; }
+// (0.6.11) A stretching one (stemTemplate): a tube, len long and wid round.
+bool leafStem() { return aLeafV.x > 14.0; }
+vec3 stemRad(vec3 face) { return aLeafSide * aLeafU.x + face * aLeafU.y; }
 vec3 leafPos(vec3 face) {
+  if (leafStem()) return aLeafP + stemRad(face) * (aLeafShape.y * aLeafAt.x) + aLeafDir * (aLeafShape.x * aLeafAt.y + aLeafShape.y * aLeafAt.z);
   if (leafRigid()) return aLeafP + aLeafDir * (aLeafShape.x * aLeafAt.x) + aLeafSide * (aLeafShape.x * aLeafAt.y) + face * (aLeafShape.x * aLeafAt.z);
   float u = aLeafAt.x, v = aLeafAt.y;
   float len = aLeafShape.x, half_ = aLeafShape.y * aLeafAt.z;
@@ -195,6 +248,13 @@ vec3 leafPos(vec3 face) {
 }
 vec3 leafNorm(vec3 face) {
   if (leafRigid()) return normalize(mat3(aLeafDir, aLeafSide, face) * aLeafU.xyz);
+  if (leafStem()) {
+    // meshKit.js lathe: the profile's tangent t, the normal (t.y, −t.x).
+    vec2 t = vec2(aLeafShape.y * aLeafU.z, aLeafShape.x * aLeafU.w + aLeafShape.y * aLeafV.y);
+    float l = length(t);
+    if (l == 0.0) l = 1.0;
+    return normalize(stemRad(face) * (t.y / l) - aLeafDir * (t.x / l));
+  }
   float u = aLeafAt.x, v = aLeafAt.y, h = aLeafAt.z;
   float len = aLeafShape.x, wid = aLeafShape.y, cup = aLeafShape.z, droop = aLeafShape.w;
   // Its neighbours' differences, in its own frame (dir, side, face).

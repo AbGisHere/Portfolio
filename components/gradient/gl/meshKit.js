@@ -50,6 +50,24 @@ function quad(out, a, b, c, d, flip = false) {
   }
 }
 
+/**
+ * (0.6.11) `out` as float32, as the GPU gets it, without the triangles whose
+ * corners meet there (apart in float64, a hair's width: they draw nothing).
+ */
+export function float32Mesh(out, stride = KIT_STRIDE) {
+  const f = new Float32Array(out);
+  const T = 3 * stride;
+  const at = (o, p) => f[o] === f[p] && f[o + 1] === f[p + 1] && f[o + 2] === f[p + 2];
+  const kept = new Float32Array(f.length);
+  let n = 0;
+  for (let o = 0; o < f.length; o += T) {
+    if (at(o, o + stride) || at(o + stride, o + 2 * stride) || at(o, o + 2 * stride)) continue;
+    kept.set(f.subarray(o, o + T), n);
+    n += T;
+  }
+  return n === f.length ? f : kept.slice(0, n);
+}
+
 /** Two unit vectors square to `a` and to each other. */
 export function basis(a) {
   const t = Math.abs(a[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0];
@@ -72,13 +90,23 @@ export function lathe(out, o, a, prof, part, seg = 28) {
     const l = Math.hypot(...t) || 1;
     return [t[1] / l, -t[0] / l];
   });
-  const vert = (i, k) => {
+  // (0.6.11) The ring's directions once (each k), and no small arrays a
+  // vertex: the same sums in the same order (add, scale), so the same bits.
+  const ring = Array.from({ length: seg + 1 }, (_, k) => {
     const phi = (k / seg) * Math.PI * 2;
-    const e = add(scale(e1, Math.cos(phi)), e2, Math.sin(phi));
+    const c = Math.cos(phi);
+    const s = Math.sin(phi);
+    return [e1[0] * c + e2[0] * s, e1[1] * c + e2[1] * s, e1[2] * c + e2[2] * s];
+  });
+  const vert = (i, k) => {
+    const e = ring[k];
     const [r, y] = prof[i];
-    const pos = add(add(o, e, r), a, y);
-    const nor = add(scale(e, n[i][0]), a, n[i][1]);
-    return [...pos, ...nor, part, y, k / seg];
+    const [n0, n1] = n[i];
+    return [
+      o[0] + e[0] * r + a[0] * y, o[1] + e[1] * r + a[1] * y, o[2] + e[2] * r + a[2] * y,
+      e[0] * n0 + a[0] * n1, e[1] * n0 + a[1] * n1, e[2] * n0 + a[2] * n1,
+      part, y, k / seg,
+    ];
   };
   // (0.6.10) Each vertex worked out once, not once per quad round it.
   const V = prof.map((_, i) => Array.from({ length: seg + 1 }, (__, k) => vert(i, k)));

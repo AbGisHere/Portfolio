@@ -25,7 +25,7 @@
  * and those seen through the front glass).
  */
 
-import { FLOOR, HOUSE_PART, HOUSE_VARIANTS, PLAN, STOREY, TERRACE, WALL, ZONES } from './houseShape';
+import { FLOOR, HOUSE_PART, HOUSE_VARIANTS, PLAN, STOREY, TERRACE, ZONES } from './houseShape';
 import { lightPlan } from './houseLightPlan';
 
 const look = lightPlan();
@@ -240,8 +240,6 @@ const FITTING_SAMPLES = 12;
 
 export const HOUSE_STRIDE = 9;
 export const CURTAIN_STRIDE = 15;
-export const HOUSE_BYTES = HOUSE_STRIDE * 4;
-export const CURTAIN_BYTES = CURTAIN_STRIDE * 4;
 
 /** (0.4.40) The edge of a light cell, metres. */
 export const LIGHT_CELL = 1;

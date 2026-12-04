@@ -85,9 +85,6 @@ const DROP = [
   { at: 0.65, y: 2240, z: -750, pitch: 9.5, fov: 69 },
   { at: 1, y: SHELF.y + 62, z: DESK_Z + 85, pitch: 14, fov: 79.6 },
 ];
-// Where the desk's path takes over.
-export const PEAKS_GONE = 1;
-
 const smooth = t => t * t * (3 - 2 * t);
 const clamp01 = x => Math.min(1, Math.max(0, x));
 

@@ -11,6 +11,16 @@ const unit = a => { const l = Math.hypot(...a); return a.map(x => x / l); };
 // One template vertex `d` of an instance `I`, as LEAF_GLSL computes it.
 function vertex(I, d) {
   const p = I.slice(0, 3), dir = I.slice(3, 6), side = I.slice(6, 9);
+  // (0.6.11) A stretching one (the stem): meshKit.js lathe at len and wid.
+  if (d[7] > 14) {
+    const face = unit(crs(side, dir));
+    const len = I[9], r = I[10];
+    const rad = [0, 1, 2].map(c => side[c] * d[3] + face[c] * d[4]);
+    const q = p.map((x, c) => x + rad[c] * (r * d[0]) + dir[c] * (len * d[1] + r * d[2]));
+    const t = [r * d[5], len * d[6] + r * d[8]];
+    const l = Math.hypot(...t) || 1;
+    return [...q, ...unit([0, 1, 2].map(c => rad[c] * (t[1] / l) - dir[c] * (t[0] / l))), I[13], null, null];
+  }
   // (0.6.10) A rigid template: scaled by len in (dir, side, face).
   if (d[7] > 4) {
     const face = unit(crs(side, dir));

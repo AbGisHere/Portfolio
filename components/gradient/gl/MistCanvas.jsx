@@ -48,7 +48,7 @@ import { TABLET, duoPose } from './tabletShape';
 import { LAMP_STRIDE } from './lampShader';
 import { LAMP, LAMP_POSE, lampAt, lampClear, lampHitOn, lampSegments, makeFlicker } from './lampShape';
 import { cacheUniforms } from './uniformCache';
-import { FLOOR, HOUSE_BOUNDS, HOUSE_PART, HOUSE_VARIANTS, MOUND, POOL, TERRACE, moundY } from './houseShape';
+import { HOUSE_BOUNDS, HOUSE_VARIANTS, MOUND, POOL, moundY } from './houseShape';
 
 // (0.4.13) The pool's and the hill's boxes (metres), for whether they're in
 // the frame.
@@ -5117,6 +5117,8 @@ export default function MistCanvas({ recipe, onFail }) {
     // keeps it, with no wallpaper, glass or mipmaps.
     const screenLast = { t: NaN, night: NaN, px: NaN, py: NaN, w: 0, h: 0, glass: false, n: -1, panes: new Float64Array(24 * 10) };
     let screenDrawnAt = 0;
+    // (0.6.11) Redraws of its texture (not the unchanged frames), for the harnesses.
+    let screenRedraws = 0;
     // (0.6.6) The screen's targets (~60–75 MB with the wallpaper's 4× MSAA)
     // freed once the desk has been out of view a moment (the house, the pool
     // and the opening never show them); remade when it's back.
@@ -5279,6 +5281,7 @@ export default function MistCanvas({ recipe, onFail }) {
       }
       screenDrawnAt = performance.now();
       if (same) return true;
+      screenRedraws++;
       L.t = screenElapsed;
       L.night = sNight;
       L.px = screenPtr[0];
@@ -7084,6 +7087,9 @@ export default function MistCanvas({ recipe, onFail }) {
     window.__pinDescent = pinDescent;
     window.__debugHouse = () => ({ houseBuilt: !!houseBuilt, house: !!house, lightmap: !!house?.lightmap, lightmapCache: lmTimes, meadowAt: !!meadowAt, ready: houseComplete, probesStale: !!probesStale(), times: getHouseTimes(), verticesReleased: !!houseBuilt && !houseBuilt.house.vertices && !houseBuilt.house.indices });
     window.__debugRest = () => restDebug;
+    // (0.6.11) For scripts/screen.mjs, startup.mjs and device-profile.mjs.
+    window.__debugScreen = () => ({ ready: screenReady, failed: screenFailed, live: !!screenOut, device: meadowAt?.device ?? null, redraws: screenRedraws });
+    window.__debugDesk = () => ({ loaded: !!D, loading: !!deskSubPromise && !D });
     window.__debugIntro = () => ({ phase: document.documentElement.dataset.intro ?? null, full: introFull, holdEma: introHoldEma, emaGap: Math.round(emaGap * 10) / 10, touchDevice, scale: peaksGeo?.scale ?? null, refining: !!peaksGeo?.refining, ready: !!peaksGeo?.ready, shown: peaksShown, bakeStep: peaksBake?.step ?? 0, outerReady: !!peaksBake?.outerReady });
     window.__warmAllProbes = () => {
       buildHouse();
