@@ -402,6 +402,15 @@ const RIBBONS = [
   },
 ];
 
+/** (0.6.6) Its programs as [name, vertex, fragment], for `npm run devices`. */
+export const WALLPAPER_PROGRAMS = [
+  ['wallpaper-ribbon', VERT, RIBBON_FRAG],
+  ['wallpaper-ground', FULL_VERT, GROUND_FRAG],
+  ['wallpaper-bright', FULL_VERT, BRIGHT_FRAG],
+  ['wallpaper-blur', FULL_VERT, BLUR_FRAG],
+  ['wallpaper-compose', FULL_VERT, COMPOSE_FRAG],
+];
+
 const SEGS_U = 140;
 const SEGS_V = 8;
 
@@ -550,9 +559,17 @@ export function createWallpaper(gl) {
   };
 
   const pts = new Float32Array(12);
+  // Each ribbon's key light, normalised once.
+  const keys = RIBBONS.map(r => {
+    const kl = Math.hypot(r.key[0], r.key[1], r.key[2]);
+    return new Float32Array([r.key[0] / kl, r.key[1] / kl, r.key[2] / kl]);
+  });
+  const discard = [gl.COLOR_ATTACHMENT0];
 
   return {
     resize,
+    /** (0.6.6) Frees its targets, keeping the programs; the next resize() remakes them. */
+    release: free,
     /**
      * Draws one frame into `target` (null = default canvas) of size outW×outH.
      * `pointer` is an optional damped [px, py] in [-1..1] for subtle studio light shift.
@@ -600,8 +617,7 @@ export function createWallpaper(gl) {
         gl.uniform2f(ribbon.loc.uPinch, r.pinch[0], r.pinch[1]);
         gl.uniform3f(ribbon.loc.uTwist, r.twist[0] + 0.11 * Math.sin(time * 0.06 + i * 1.3), r.twist[1], r.twist[2]);
         gl.uniform2f(ribbon.loc.uCamber, r.camber[0], r.camber[1]);
-        const kl = Math.hypot(r.key[0], r.key[1], r.key[2]);
-        gl.uniform3f(ribbon.loc.uKey, r.key[0] / kl, r.key[1] / kl, r.key[2] / kl);
+        gl.uniform3fv(ribbon.loc.uKey, keys[i]);
         gl.uniform3f(ribbon.loc.uKeyCol, r.col[0], r.col[1], r.col[2]);
         gl.uniform1f(ribbon.loc.uCool, r.cool);
         gl.uniform4f(ribbon.loc.uStyle, r.style[0], r.style[1], r.style[2], r.style[3]);
@@ -615,6 +631,9 @@ export function createWallpaper(gl) {
       gl.bindFramebuffer(gl.READ_FRAMEBUFFER, res.msaa);
       gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, res.copy.fb);
       gl.blitFramebuffer(0, 0, W, H, 0, 0, W, H, gl.COLOR_BUFFER_BIT, gl.NEAREST);
+      // (0.6.6) The multisampled samples are done with once resolved: a
+      // tiled GPU needn't write them back to memory.
+      gl.invalidateFramebuffer(gl.READ_FRAMEBUFFER, discard);
 
       // Eighth-res soft optical bloom.
       full(bright, res.ba.fb, res.bw, res.bh);

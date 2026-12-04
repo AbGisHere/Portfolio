@@ -20,6 +20,8 @@ import { GLASS_PANE_FRAGMENT, GLASS_PANE_VERTEX, GLASS_WATER_FRAGMENT, GLASS_WAT
 import { PROBE_BACKDROP_FRAGMENT, PROBE_BACKDROP_VERTEX } from '../../components/gradient/gl/mirrorProbe.js';
 import { PROPS_FRAGMENT, PROPS_VERTEX, STEAM_FRAGMENT, STEAM_VERTEX } from '../../components/gradient/gl/propsShader.js';
 import { PEAKS_ALL_FS, PEAKS_BAKE_FS, PEAKS_COARSE_FS, PEAKS_CONSTS_FS, PEAKS_FAR_VS, PEAKS_FS, PEAKS_GEO_FS, PEAKS_HOR_FS, PEAKS_LIT_FS, PEAKS_MIX_FS, PEAKS_VS } from '../../components/gradient/gl/peaksShader.js';
+import { WALLPAPER_PROGRAMS } from '../../components/mac/wallpaperShader.js';
+import { GLASS_PROGRAMS } from '../../components/mac/glassShader.js';
 import { MEADOW_FLOWERS, MEADOW_FLOWERS_FLAT, MEADOW_FOOT, MEADOW_LAWN_FRAGMENT, MEADOW_LAWN_VERTEX, MEADOW_PAINT, MEADOW_PAINT_FLAT, MEADOW_VERTEX } from '../../components/gradient/gl/meadowShader.js';
 
 export const PROGRAMS = [
@@ -65,4 +67,7 @@ export const PROGRAMS = [
   ['painted flowers', MEADOW_VERTEX, MEADOW_FLOWERS],
   ['painted flowers flat', MEADOW_VERTEX, MEADOW_FLOWERS_FLAT],
   ['foot mist', MEADOW_VERTEX, MEADOW_FOOT],
+  // (0.6.6) The device screen's OS: the laptop's and the Duo's wallpaper, the glass.
+  ...WALLPAPER_PROGRAMS,
+  ...GLASS_PROGRAMS,
 ];

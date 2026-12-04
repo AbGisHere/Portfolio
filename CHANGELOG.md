@@ -6,6 +6,68 @@ in `CLAUDE.md` and `docs/parts/`. Measurements are production builds on an Apple
 Chromium unless noted. "GPU ms" is `?bench` (median of interleaved runs,
 budget 8.33 ms at 120 Hz); "idle" is main-thread ms per second at rest.
 
+## 0.6.6 — 2026-12-04
+
+The first of the optimisation waves (Wave 1: the device screen and the
+loops at rest). The same picture; `qa` not run, on the owner's call.
+
+- **The device screen** (`drawDeviceScreen` in `MistCanvas.jsx`):
+  - Redrawn only when something changed: the wallpaper's clock, the
+    night, the pointer, the size and every glass pane are compared with
+    the last draw, so under Reduce Motion, `?freeze=1` or a stopped clock
+    the screen keeps its texture (no wallpaper, glass or mipmaps).
+  - With no glass panes (the Duo, always) the wallpaper composes straight
+    into the screen's texture: no glass pass, one mipmap chain, and the
+    glass target never allocated.
+  - Its targets (~60–75 MB with the wallpaper's 4× MSAA) are freed once
+    the desk has been out of view for 1.5 s (`releaseDeviceScreen`;
+    `release()` on the wallpaper and the glass keeps their programs), and
+    remade when it's back.
+  - The wallpaper's multisampled colour is invalidated after its resolve
+    (a tiled GPU needn't write it back), and each ribbon's key light is
+    normalised once.
+  - Each pane's corner radius is read once per size and class
+    (`paneRadius` in `glassStore.js`, re-read for 0.6 s after a change,
+    as a card's radius transitions), not with `getComputedStyle` every
+    frame, here and in `/mac`.
+- **The house's draws no longer fail while the desk is in view.** The
+  screen's texture used unit 9, which is also the house's sun shadow
+  (`uShadow`); from 0.6.1, a frame with both failed the house's draws
+  ("Mismatch between texture format and sampler type": 17–22 per climb
+  on the M4). The shadow map is put back after each use of unit 9
+  (`restoreShadowUnit`).
+- **The loops at rest:**
+  - The renderer sleeps between its throttled rest draws (≤ 40 ms, under
+    `dt`'s 50 ms clamp, so every clock advances as before) where they're
+    at least 2.5 refreshes apart: the opening's 4 Hz, the desk's 30 Hz on
+    a 120 Hz screen. It wakes half a refresh past due (a frame asked for
+    between vsyncs runs stamped with the vsync before it), and those
+    rates get half a refresh's tolerance, so the wake draws at once. Only
+    once the refresh is known (`adaptiveQuality`'s new `refresh`); a
+    nap's gap isn't sampled. `window.__debugRest()` shows the state.
+  - Lenis runs its frames only while it animates (its `autoRaf` woke every
+    vsync for good); the wheel and the snaps start them.
+  - Measured at rest, 1440×900@2 on a 120 Hz screen, frames requested a
+    second (0.6.5 → 0.6.6): the opening 240 → 33 (main thread 49 → 20
+    ms/s); the desk, the Duo and the pool 240 → 120 (their 60 Hz rates
+    don't nap).
+- **No warnings on the climb.** A grass or flower list dropped unread
+  (the camera moved on) had Chrome warn on every rewrite ("READ-usage
+  buffer was written, then fenced, but written again before being read
+  back", 237–257 a round trip to the pool, from 0.5.26); its buffer now
+  gets fresh storage first. A round trip from the desk to the pool and
+  back logs nothing, laptop and Duo.
+- **The OS:** the dock reads every icon's box before writing any (a write
+  between reads forced a layout per icon on each pointer move); the
+  battery menu's panel keeps one ref callback (an inline one re-registered
+  its glass pane every render).
+- **The kept frame follows the lamp:** its key read the lamp pose's
+  `base, a, b, c`, which don't exist (`yaw, s, y`), so a dragged lamp
+  never changed it.
+- `npm run devices` compiles the wallpaper's and the glass's programs on
+  the phones too (`WALLPAPER_PROGRAMS`, `GLASS_PROGRAMS`; the unit test
+  checks them).
+
 ## 0.6.5 — 2026-12-04
 
 - **The iPhone Duo** replaces the 13-inch tablet on portrait frames

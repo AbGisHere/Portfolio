@@ -428,6 +428,14 @@ test('every shader the atmosphere builds is checked on real devices (scripts/lib
       if (typeof v === 'string' && v.startsWith('#version 300 es')) assert.ok(listed.has(v), `${file} ${name} is in PROGRAMS`);
     }
   }
+  // (0.6.6) The OS's shaders, drawn onto the laptop's and the Duo's screens.
+  const mac = new URL('../components/mac/', import.meta.url);
+  for (const file of ['wallpaperShader.js', 'glassShader.js']) {
+    const mod = await import(new URL(file, mac).href);
+    const lists = Object.entries(mod).filter(([name]) => name.endsWith('_PROGRAMS'));
+    assert.ok(lists.length, `${file} exports its programs`);
+    for (const [name, list] of lists) for (const [, vs, fs] of list) assert.ok(listed.has(vs) && listed.has(fs), `${file} ${name} is in PROGRAMS`);
+  }
 });
 
 test('the trees: whole, one shadow each, clear of the desk and of the view over it, however the copses fall', () => {

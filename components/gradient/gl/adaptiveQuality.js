@@ -103,5 +103,9 @@ export function adaptiveQuality(onChange) {
     get level() {
       return level;
     },
+    /** (0.6.6) The display's refresh interval in ms, once known (0 before). */
+    get refresh() {
+      return refresh;
+    },
   };
 }

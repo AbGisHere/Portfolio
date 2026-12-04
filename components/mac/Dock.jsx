@@ -54,10 +54,15 @@ export default function Dock({ onLaunch, windows }) {
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches || osReduceMotion()) return settle();
     const items = listRef.current?.querySelectorAll("[data-slot]");
     if (!items?.length) return;
+    // (0.6.6) Every box read before any is written: a write between two
+    // reads forced a layout per icon on each pointer move.
     const unit = items[0].querySelector("button").getBoundingClientRect().width || 1;
-    items.forEach((el) => {
+    const centres = Array.from(items, (el) => {
       const r = el.getBoundingClientRect();
-      const d = Math.abs(e.clientX - (r.left + r.width / 2)) / (unit * REACH);
+      return r.left + r.width / 2;
+    });
+    items.forEach((el, i) => {
+      const d = Math.abs(e.clientX - centres[i]) / (unit * REACH);
       const k = Math.max(0, 1 - d);
       el.style.setProperty("--s", String(1 + GROW * (k * k * (3 - 2 * k))));
     });

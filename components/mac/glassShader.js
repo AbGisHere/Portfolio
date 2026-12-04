@@ -148,6 +148,9 @@ void main() {
 }
 `;
 
+/** (0.6.6) Its program as [name, vertex, fragment], for `npm run devices`. */
+export const GLASS_PROGRAMS = [['os-glass', VERT, FRAG]];
+
 export function createGlass(gl) {
   const sh = (type, src) => {
     const s = gl.createShader(type);
@@ -191,6 +194,8 @@ export function createGlass(gl) {
   const tint = new Float32Array(MAX);
 
   return {
+    /** (0.6.6) Frees its target, keeping the program; the next target() remakes it. */
+    release: free,
     /** The target the wallpaper composes into, sized to the canvas. */
     target(w, h) {
       if (w !== W || h !== H || !tex) {

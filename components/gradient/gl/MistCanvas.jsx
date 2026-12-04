@@ -81,7 +81,7 @@ import { publishLampSpot } from '../lampSpot';
 import { getEmbedScreenEl, getScreenPointer, laptopScreenQuad, publishScreenSpot } from '../screenSpot';
 import { createWallpaper } from '../../mac/wallpaperShader';
 import { createGlass } from '../../mac/glassShader';
-import { glassPanes, subscribeGlassKick, easeTint } from '../../mac/glassStore';
+import { glassPanes, subscribeGlassKick, easeTint, paneRadius } from '../../mac/glassStore';
 import { getLampPose, subscribeLampPose } from '../lampPose';
 import { treeSeed } from '../treeSeed';
 import { grainTile, layGrain } from '../grainLayer';
@@ -1506,7 +1506,7 @@ export default function MistCanvas({ recipe, onFail }) {
       // the desk out of sight, doesn't redraw the house.
       const deskLit = deskSeen && !!meadowAt;
       const lp = deskLit ? lampPoseNow() : null;
-      const lpKey = lp ? `${lp.base},${lp.a},${lp.b},${lp.c}` : false;
+      const lpKey = lp ? `${lp.yaw},${lp.s},${lp.y}` : false; // (0.6.6) the pose's own fields (was base/a/b/c: always undefined)
       return [canvas.width, canvas.height, houseSeen, deskSeen, withStaticWorld, houseNight(), deskLit && lampLight().join(','), lpKey, deskLit && meadowAt?.lid, houseComplete, !!g?.lightmap, g?.variants ? g.variants.filter(Boolean).length : -1, meadowAt?.device, grainOut, noGrain, peaksGeo?.ready, peaksLastKey, peaksMoon?.ready, withStaticWorld && meadowAt?.a?.toFixed(3), withStaticWorld && !!trees?.opaque].join('|');
     };
     const stillWorldKeyNow = baseKey => {
@@ -2721,6 +2721,9 @@ export default function MistCanvas({ recipe, onFail }) {
     let emaGap = 16;
     let lastWheelAt = -Infinity;
     let woke = true;
+    let napT = 0; // (0.6.6) the rest nap's timer
+    let restTol = 0; // (0.6.6) half the refresh, once known
+    let restDebug = null;
     let visible = !document.hidden;
     let onScreen = true;
     const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -3739,12 +3742,17 @@ export default function MistCanvas({ recipe, onFail }) {
       if (grassListPending) {
         gl.deleteSync(grassListPending.fence);
         grassListPending = null;
+        grassTf.unread = true;
       }
-      if (grassTf.size < total) {
+      // (0.6.6) Fresh storage over a list dropped unread (the camera moved
+      // on): writing it again unread had Chrome warn ("READ-usage buffer was
+      // written, then fenced, but written again before being read back").
+      if (grassTf.size < total || grassTf.unread) {
+        grassTf.size = Math.max(grassTf.size, total);
+        grassTf.unread = false;
         gl.bindBuffer(gl.TRANSFORM_FEEDBACK_BUFFER, grassTf.buf);
-        gl.bufferData(gl.TRANSFORM_FEEDBACK_BUFFER, total * 4, gl.STREAM_READ);
+        gl.bufferData(gl.TRANSFORM_FEEDBACK_BUFFER, grassTf.size * 4, gl.STREAM_READ);
         gl.bindBuffer(gl.TRANSFORM_FEEDBACK_BUFFER, null);
-        grassTf.size = total;
       }
       gl.uniform1i(g.u('uLive'), 1);
       gl.enable(gl.RASTERIZER_DISCARD);
@@ -3770,13 +3778,14 @@ export default function MistCanvas({ recipe, onFail }) {
       if (p.key !== currentKey) {
         gl.deleteSync(p.fence);
         grassListPending = null;
+        grassTf.unread = true;
         return;
       }
       const st = gl.clientWaitSync(p.fence, 0, 0);
       if (st === gl.TIMEOUT_EXPIRED) return;
       gl.deleteSync(p.fence);
       grassListPending = null;
-      if (st === gl.WAIT_FAILED) return;
+      if (st === gl.WAIT_FAILED) return void (grassTf.unread = true);
       const flags = new Uint32Array(p.total);
       gl.bindBuffer(gl.TRANSFORM_FEEDBACK_BUFFER, grassTf.buf);
       gl.getBufferSubData(gl.TRANSFORM_FEEDBACK_BUFFER, 0, flags);
@@ -3825,12 +3834,17 @@ export default function MistCanvas({ recipe, onFail }) {
       if (flowerListPending) {
         gl.deleteSync(flowerListPending.fence);
         flowerListPending = null;
+        flowerTf.unread = true;
       }
-      if (flowerTf.size < total) {
+      // (0.6.6) Fresh storage over a list dropped unread (the camera moved
+      // on): writing it again unread had Chrome warn ("READ-usage buffer was
+      // written, then fenced, but written again before being read back").
+      if (flowerTf.size < total || flowerTf.unread) {
+        flowerTf.size = Math.max(flowerTf.size, total);
+        flowerTf.unread = false;
         gl.bindBuffer(gl.TRANSFORM_FEEDBACK_BUFFER, flowerTf.buf);
-        gl.bufferData(gl.TRANSFORM_FEEDBACK_BUFFER, total * 4, gl.STREAM_READ);
+        gl.bufferData(gl.TRANSFORM_FEEDBACK_BUFFER, flowerTf.size * 4, gl.STREAM_READ);
         gl.bindBuffer(gl.TRANSFORM_FEEDBACK_BUFFER, null);
-        flowerTf.size = total;
       }
       gl.uniform1i(g.u('uLive'), 1);
       gl.enable(gl.RASTERIZER_DISCARD);
@@ -3856,13 +3870,14 @@ export default function MistCanvas({ recipe, onFail }) {
       if (p.key !== currentKey) {
         gl.deleteSync(p.fence);
         flowerListPending = null;
+        flowerTf.unread = true;
         return;
       }
       const st = gl.clientWaitSync(p.fence, 0, 0);
       if (st === gl.TIMEOUT_EXPIRED) return;
       gl.deleteSync(p.fence);
       flowerListPending = null;
-      if (st === gl.WAIT_FAILED) return;
+      if (st === gl.WAIT_FAILED) return void (flowerTf.unread = true);
       const flags = new Uint32Array(p.total);
       gl.bindBuffer(gl.TRANSFORM_FEEDBACK_BUFFER, flowerTf.buf);
       gl.getBufferSubData(gl.TRANSFORM_FEEDBACK_BUFFER, 0, flags);
@@ -5003,9 +5018,36 @@ export default function MistCanvas({ recipe, onFail }) {
         gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
       } else gl.bindTexture(gl.TEXTURE_2D, screenBlank);
     };
+    // (0.6.6) Unit 9 is also the house's sun shadow (`uShadow`, makeShadow(gl,
+    // 9)), bound only when the map is drawn: with the screen left there, a
+    // frame with the desk and the house both in it failed the house's draws
+    // ("Mismatch between texture format and sampler type"), from 0.6.1 on.
+    // Each use of unit 9 for the screen puts the shadow back after it.
+    const restoreShadowUnit = () => {
+      if (shadow?.map) shadow.map.bind();
+    };
     let screenFading = false;
     let screenGlassDirty = false;
     let screenFailed = false;
+    // (0.6.6) What the screen's texture was last drawn from: an unchanged
+    // frame (Reduce Motion, ?freeze=1, the clock stopped, the panes still)
+    // keeps it, with no wallpaper, glass or mipmaps.
+    const screenLast = { t: NaN, night: NaN, px: NaN, py: NaN, w: 0, h: 0, glass: false, n: -1, panes: new Float64Array(24 * 10) };
+    let screenDrawnAt = 0;
+    // (0.6.6) The screen's targets (~60–75 MB with the wallpaper's 4× MSAA)
+    // freed once the desk has been out of view a moment (the house, the pool
+    // and the opening never show them); remade when it's back.
+    function releaseDeviceScreen() {
+      if (screenOut) {
+        gl.deleteFramebuffer(screenOut.fb);
+        gl.deleteTexture(screenOut.tex);
+        screenOut = null;
+      }
+      screenWp?.release();
+      screenGlass?.release();
+      screenReady = false;
+      screenLast.w = 0;
+    }
     function disposeDeviceScreen() {
       if (screenOut) {
         gl.deleteFramebuffer(screenOut.fb);
@@ -5110,8 +5152,7 @@ export default function MistCanvas({ recipe, onFail }) {
           if (easeTint(pane, dt, instant)) moving = true;
           const amt = pane.amt * screenUi;
           if (amt <= 0.001) continue;
-          const css = parseFloat(getComputedStyle(pane.el).borderTopLeftRadius) || 0;
-          const radius = Math.min(css, r.width / 2, r.height / 2);
+          const radius = paneRadius(pane, r.width, r.height, nowMs);
           screenPaneList.push({
             x: r.left * screenDpr,
             y: r.top * screenDpr,
@@ -5136,12 +5177,45 @@ export default function MistCanvas({ recipe, onFail }) {
         osRoot.__osN = osN;
         osRoot.style.setProperty('--os-n', osN);
       }
-      screenWp.draw(screenElapsed, sNight, screenGlass.target(sw, sh), sw, sh, screenPtr);
-      screenGlass.draw(screenPaneList, sNight, screenDpr, screenOut.fb);
+      // (0.6.6) Nothing changed since the last draw: keep the texture.
+      const nPanes = Math.min(screenPaneList.length, 24);
+      const useGlass = nPanes > 0;
+      const L = screenLast;
+      let same = screenReady && L.t === screenElapsed && L.night === sNight && L.px === screenPtr[0] && L.py === screenPtr[1] && L.w === sw && L.h === sh && L.glass === useGlass && L.n === nPanes;
+      for (let i = 0; i < nPanes; i++) {
+        const q = screenPaneList[i];
+        const o = i * 10;
+        const v = [q.x, q.y, q.w, q.h, q.radius, q.amt, q.shadow, q.refract, q.frost, q.tint];
+        for (let k = 0; k < 10; k++) {
+          if (L.panes[o + k] !== v[k]) {
+            same = false;
+            L.panes[o + k] = v[k];
+          }
+        }
+      }
+      screenDrawnAt = performance.now();
+      if (same) return true;
+      L.t = screenElapsed;
+      L.night = sNight;
+      L.px = screenPtr[0];
+      L.py = screenPtr[1];
+      L.w = sw;
+      L.h = sh;
+      L.glass = useGlass;
+      L.n = nPanes;
+      if (useGlass) {
+        screenWp.draw(screenElapsed, sNight, screenGlass.target(sw, sh), sw, sh, screenPtr);
+        screenGlass.draw(screenPaneList, sNight, screenDpr, screenOut.fb);
+      } else {
+        // (0.6.6) No panes (the Duo, always): the wallpaper composes straight
+        // into the screen's texture; the glass pass would only copy it.
+        screenWp.draw(screenElapsed, sNight, screenOut.fb, sw, sh, screenPtr);
+      }
       // Generate mipmaps for alias-free angled sampling & deck reflections.
       gl.activeTexture(gl.TEXTURE9);
       gl.bindTexture(gl.TEXTURE_2D, screenOut.tex);
       gl.generateMipmap(gl.TEXTURE_2D);
+      restoreShadowUnit();
       // Restore MistCanvas GL state cleanly.
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
       gl.viewport(0, 0, fw(), fh());
@@ -5201,6 +5275,7 @@ export default function MistCanvas({ recipe, onFail }) {
       gl.bindVertexArray(g.vao);
       gl.drawArrays(gl.TRIANGLES, 0, g.count);
       gl.bindVertexArray(null);
+      restoreShadowUnit();
       gl.useProgram(prog);
     }
 
@@ -5249,6 +5324,7 @@ export default function MistCanvas({ recipe, onFail }) {
       gl.bindVertexArray(g.vao);
       gl.drawArrays(gl.TRIANGLES, 0, g.count);
       gl.bindVertexArray(null);
+      restoreShadowUnit();
       gl.useProgram(prog);
     }
 
@@ -6714,7 +6790,13 @@ export default function MistCanvas({ recipe, onFail }) {
       frameScale = busy && !frozen ? climbScale() : 1;
       if (busy) rebuild();
       profiler?.frame({ gapMs: gap, poolSeen, houseSeen, ready: houseComplete, ...getDescent() });
-      const tick = !busy && now - lastIdleAt >= 1000 / IDLE_HZ;
+      // (0.6.6) Half a refresh's tolerance on the rates that nap (restNap;
+      // once the refresh is known): a tick or draw due mid-vsync lands on the
+      // nearer vsync, not always the later one, so a nap's wake draws at once
+      // instead of a frame later. Faster rates keep their exact checks.
+      restTol = quality?.refresh > 0 ? quality.refresh * 0.5 : 0;
+      const tolAt = hz => (1000 / hz >= 5 * restTol ? restTol : 0);
+      const tick = !busy && now - lastIdleAt >= 1000 / IDLE_HZ - tolAt(IDLE_HZ);
       let windMoved = false;
       if (tick) {
         lastIdleAt = now;
@@ -6763,14 +6845,14 @@ export default function MistCanvas({ recipe, onFail }) {
       let slowRest = false;
       if (canThrottleRest) {
         if (peaksAlone) {
-          slowRest = !windMoved && now - lastPeaksAt < 1000 / PEAKS_REST_HZ;
+          slowRest = !windMoved && now - lastPeaksAt < 1000 / PEAKS_REST_HZ - tolAt(PEAKS_REST_HZ);
         } else if (poolSeen) {
           // Pool water & caustics only update at 60 Hz; fireflies/birds < 0.5 px at 60 Hz.
           slowRest = !waterStepped && !windMoved && (now - lastRestDrawAt < 1000 / 60);
         } else if (grassAt || meadowShown) {
           // Desk wind ticks at IDLE_HZ (30 Hz); bump to 60 Hz only when birds fly.
           const restHz = birdWeight > 0 ? 60 : IDLE_HZ;
-          slowRest = !windMoved && (now - lastRestDrawAt < 1000 / restHz);
+          slowRest = !windMoved && (now - lastRestDrawAt < 1000 / restHz - tolAt(restHz));
         }
       }
       if (!slowRest && (busy || crestMoved || windMoved || living || probing || peaksWork || screenFading || screenGlassDirty || (tick && changed(vs)))) {
@@ -6783,6 +6865,7 @@ export default function MistCanvas({ recipe, onFail }) {
       }
 
       syncHouseReadiness();
+      if (screenOut && !deskSeen && performance.now() - screenDrawnAt > 1500) releaseDeviceScreen();
       const moving = !settled();
       const drifting = !motion.matches && !frozen;
       // The preparation queue wakes us when a resource finishes. While waiting
@@ -6791,12 +6874,59 @@ export default function MistCanvas({ recipe, onFail }) {
       // (0.4.39) Unless a kick during this frame already asked for the next
       // one: two callbacks a vsync drew the whole scene twice (and stepped the
       // water twice).
-      if (!raf && (moving || drifting || living || probing || preparingHouse || peaksWork || screenFading) && visible && onScreen) raf = requestAnimationFrame(frame);
+      if (!raf && (moving || drifting || living || probing || preparingHouse || peaksWork || screenFading) && visible && onScreen) {
+        // (0.6.6) At rest the throttled views draw at 4–60 Hz; between their
+        // draws the loop sleeps (≤ 40 ms, under dt's 50 ms clamp, so every
+        // clock advances exactly as before) instead of waking every vsync.
+        // Only once the display's refresh is known: those wakes aren't sampled.
+        const nap = canThrottleRest && !moving && !preparingHouse && restTol > 0 ? restNap(peaksAlone, performance.now()) : 0;
+        restDebug = { can: canThrottleRest, moving, preparingHouse, tol: restTol, nap: Math.round(nap * 10) / 10, birds: birdWeight > 0, pool: poolSeen, alone: peaksAlone };
+        if (nap >= 4) napT = setTimeout(wakeFromNap, nap);
+        else raf = requestAnimationFrame(frame);
+      }
+    }
+    // How long to sleep, in ms from now, until the next throttled draw (or
+    // idle tick) is due; 0 where the view draws every frame. It wakes half a
+    // refresh past due: a frame asked for between vsyncs can run at once,
+    // stamped with the vsync before it, and that stamp must reach the due
+    // time (less restTol), or the frame skips and a second one follows.
+    // Only rates at least 2.5 refreshes apart sleep (the opening's 4 Hz, the
+    // desk's 30 on a 120 Hz display): a 60 Hz view's one skipped vsync isn't
+    // worth the cadence a timer can cost it.
+    function restNap(peaksAlone, now) {
+      const r = restTol * 2;
+      let due;
+      if (peaksAlone) due = lastPeaksAt + 1000 / PEAKS_REST_HZ;
+      else if (poolSeen) return 0;
+      else if (grassAt || meadowShown) {
+        const hz = birdWeight > 0 ? 60 : IDLE_HZ;
+        if (1000 / hz < 2.5 * r) return 0;
+        due = lastRestDrawAt + 1000 / hz;
+      } else return 0;
+      if (1000 / IDLE_HZ >= 2.5 * r) due = Math.min(due, lastIdleAt + 1000 / IDLE_HZ);
+      return Math.min(40, due - now + restTol);
+    }
+    function wakeFromNap() {
+      napT = 0;
+      if (stopped || raf || !visible || !onScreen) return;
+      woke = true; // a nap's gap says nothing of the GPU or the refresh
+      raf = requestAnimationFrame(frame);
     }
 
     // Like Wl, the clock starts when the loop does, so the first step's dt is
     // the time to the first view.
     const kick = () => {
+      // (0.6.6) A kick mid-nap wakes the loop now, its clock running on from
+      // the last frame (the nap's time still counts).
+      if (napT) {
+        clearTimeout(napT);
+        napT = 0;
+        if (!stopped && !raf && visible && onScreen) {
+          woke = true;
+          raf = requestAnimationFrame(frame);
+        }
+        return;
+      }
       if (!stopped && !raf && visible && onScreen) {
         last = performance.now();
         woke = true;
@@ -6847,6 +6977,7 @@ export default function MistCanvas({ recipe, onFail }) {
     window.__houseCam = setFreeCam;
     window.__pinDescent = pinDescent;
     window.__debugHouse = () => ({ houseBuilt: !!houseBuilt, house: !!house, lightmap: !!house?.lightmap, lightmapCache: lmTimes, meadowAt: !!meadowAt, ready: houseComplete, probesStale: !!probesStale(), times: getHouseTimes(), verticesReleased: !!houseBuilt && !houseBuilt.house.vertices && !houseBuilt.house.indices });
+    window.__debugRest = () => restDebug;
     window.__debugIntro = () => ({ phase: document.documentElement.dataset.intro ?? null, full: introFull, holdEma: introHoldEma, emaGap: Math.round(emaGap * 10) / 10, touchDevice, scale: peaksGeo?.scale ?? null, refining: !!peaksGeo?.refining, ready: !!peaksGeo?.ready, shown: peaksShown, bakeStep: peaksBake?.step ?? 0, outerReady: !!peaksBake?.outerReady });
     window.__warmAllProbes = () => {
       buildHouse();
@@ -6885,6 +7016,8 @@ export default function MistCanvas({ recipe, onFail }) {
       lmReadback?.();
       cancelAnimationFrame(raf);
       raf = 0;
+      clearTimeout(napT);
+      napT = 0;
       const d = getDescent();
       onFail?.(Object.assign(new Error(`webgl context lost (about=${d.about.toFixed(2)},desk=${d.desk.toFixed(2)},contact=${d.contact.toFixed(2)},house=${houseComplete ? 'ready' : houseBuilt ? `mesh:${warmStage}` : 'init'})`), { lost: true }));
     };
@@ -6938,6 +7071,7 @@ export default function MistCanvas({ recipe, onFail }) {
       clearProbeFence();
       if (profiler) { profiler.dispose(); delete window.__houseProfile; }
       cancelAnimationFrame(raf);
+      clearTimeout(napT);
       for (const id of warmIdles) (window.cancelIdleCallback ?? clearTimeout)(id);
       houseWorker?.terminate();
       lmReadback?.();

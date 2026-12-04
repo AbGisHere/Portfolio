@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useTheme } from '../ThemeProvider';
 import { createWallpaper } from './wallpaperShader';
 import { createGlass } from './glassShader';
-import { glassPanes, kickGlass, setGlassKick, easeTint } from './glassStore';
+import { glassPanes, kickGlass, setGlassKick, easeTint, paneRadius } from './glassStore';
 import { setEmbedScreenEl, setScreenPointer } from '../gradient/screenSpot';
 import { APPS } from './apps';
 import { blurAll, openApp, useWindows } from './windowStore';
@@ -158,7 +158,7 @@ export default function MacDesktop({ embed = null, paused = false }) {
       return n === screenEl ? { left: x, top: y, width: el.offsetWidth, height: el.offsetHeight } : null;
     };
     const list = [];
-    const readPanes = (dt, instant) => {
+    const readPanes = (dt, instant, now) => {
       list.length = 0;
       let moving = false;
       for (const pane of glassPanes().values()) {
@@ -172,8 +172,7 @@ export default function MacDesktop({ embed = null, paused = false }) {
         const r = layoutBox(pane.el);
         if (!r || r.width <= 0) continue;
         // The radius is the element's own (CSS is the one source of the curves).
-        const css = parseFloat(getComputedStyle(pane.el).borderTopLeftRadius) || 0;
-        const radius = Math.min(css, r.width / 2, r.height / 2);
+        const radius = paneRadius(pane, r.width, r.height, now);
         list.push({
           x: r.left * dpr,
           y: r.top * dpr,
@@ -219,7 +218,7 @@ export default function MacDesktop({ embed = null, paused = false }) {
       ptr[0] += (ptrTarget[0] - ptr[0]) * ptrAlpha;
       ptr[1] += (ptrTarget[1] - ptr[1]) * ptrAlpha;
 
-      const fading = readPanes(dt, instant);
+      const fading = readPanes(dt, instant, now);
       wp.draw(elapsed, night, glass.target(canvas.width, canvas.height), canvas.width, canvas.height, ptr);
       glass.draw(list, night, dpr);
       // Frozen: draw only on demand, until a pane's fade settles.

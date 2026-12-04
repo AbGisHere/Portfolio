@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { APPS, DESKTOP_MENUS } from './apps';
 import { closeApp, focusApp, minimiseApp, toggleZoom, useWindows } from './windowStore';
 import { useGlass } from './glassStore';
@@ -117,6 +117,15 @@ function GlassPanel({ windows, className, children, ...rest }) {
   // (0.6.5) Clear, as Control Centre's cards: no frost.
   const glassRef = useGlass({ refract: 0.7, frost: 0, layer: 1 }, !over);
   const box = useRef(null);
+  // (0.6.6) One ref callback for the panel's life: an inline one is new each
+  // render, so React detached and re-registered the pane every render.
+  const panelRef = useCallback(
+    el => {
+      box.current = el;
+      glassRef(el);
+    },
+    [glassRef],
+  );
   useLayoutEffect(() => {
     const el = box.current;
     const screen = el?.closest('[data-screen]');
@@ -139,10 +148,7 @@ function GlassPanel({ windows, className, children, ...rest }) {
   }, [windows]);
   return (
     <div
-      ref={el => {
-        box.current = el;
-        glassRef(el);
-      }}
+      ref={panelRef}
       className={className}
       data-glass={!over || undefined}
       {...rest}

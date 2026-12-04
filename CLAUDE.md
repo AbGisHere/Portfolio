@@ -740,6 +740,15 @@ framed closer (`READ`), wide short frames closer still. Control Centre's
 Wi-Fi and Bluetooth cards grow into menus; anything on is gold glass (a
 glass `tint`); the OS's colours blend with the wallpaper (`--os-n`).
 
+**0.6.6** (2026-12-04) lightens the device screen and the page at rest,
+same picture: the screen redrawn only on a change, straight into its
+texture with no panes (the Duo), its targets freed 1.5 s off the desk
+(`releaseDeviceScreen`); pane radii cached (`paneRadius`); the loop naps
+between slow rest draws (`restNap`, `__debugRest()`); Lenis frames only
+while it animates. Fixes the house's draws failing with the desk in view
+(unit 9 is the screen's and the sun shadow's: `restoreShadowUnit`), the
+grass and flower lists' readback warnings and the kept frame's lamp key.
+
 **0.5.45** (2026-11-27) eliminates the 0.5.37–0.5.39 scroll FPS regression
 (`MistCanvas.jsx`, `peaksShader.js`, `SmoothScroll.jsx`,
 `docs/parts/atmosphere.md`):

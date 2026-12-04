@@ -55,6 +55,22 @@ export default function SmoothScroll() {
     // Each track: { name, start, span }, in page order.
     let tracks = [];
     let lenis = null;
+    // (0.6.6) Lenis's frames run only while it animates (Lenis's own
+    // autoRaf woke every vsync for good, idle or not).
+    let lenisRaf = 0;
+    const lenisStep = t => {
+      lenisRaf = 0;
+      if (!lenis) return;
+      if (lenis.time && t < lenis.time) lenis.time = t;
+      lenis.raf(t);
+      if (lenis.animate.isRunning) lenisRaf = requestAnimationFrame(lenisStep);
+    };
+    const lenisKick = () => {
+      if (!lenis || lenisRaf) return;
+      // Its clock from now: a stale one would land the scroll in one step.
+      lenis.time = performance.now();
+      lenisRaf = requestAnimationFrame(lenisStep);
+    };
     let loading = false;
     let dead = false;
     let idleId = null;
@@ -123,7 +139,10 @@ export default function SmoothScroll() {
         }
       }
       if (best == null) return;
-      if (lenis) lenis.scrollTo(best, { duration: 0.9 });
+      if (lenis) {
+        lenis.scrollTo(best, { duration: 0.9 });
+        lenisKick();
+      }
       else window.scrollTo({ top: best, behavior: 'smooth' });
     };
     const schedule = () => {
@@ -155,8 +174,9 @@ export default function SmoothScroll() {
       import('lenis').then(({ default: Lenis }) => {
         loading = false;
         if (dead || lenis || native()) return;
-        lenis = new Lenis({ autoRaf: true, smoothWheel: true, anchors: false });
+        lenis = new Lenis({ smoothWheel: true, anchors: false });
         lenis.on('scroll', onLenis);
+        lenis.on('virtual-scroll', lenisKick);
         if (isIntroLocked()) lenis.stop();
         window.removeEventListener('scroll', onNative);
         measure();
@@ -168,6 +188,8 @@ export default function SmoothScroll() {
 
     const stopLenis = () => {
       if (!lenis) return;
+      cancelAnimationFrame(lenisRaf);
+      lenisRaf = 0;
       lenis.destroy();
       lenis = null;
       window.addEventListener('scroll', onNative, { passive: true });
@@ -250,6 +272,7 @@ export default function SmoothScroll() {
       reduce.removeEventListener('change', onMotionPref);
       touch.removeEventListener('change', onMotionPref);
       ro.disconnect();
+      cancelAnimationFrame(lenisRaf);
       lenis?.destroy();
     };
   }, []);

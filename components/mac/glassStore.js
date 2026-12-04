@@ -75,6 +75,28 @@ export function easeTint(pane, dt, instant) {
   }
   return true;
 }
+/**
+ * (0.6.6) A pane's corner radius in CSS px, clamped to its half-size: the
+ * element's own border-radius (CSS is the one source of the curves), read
+ * when its size or class changes and for 0.6 s after (a radius that
+ * transitions with the size, as a Control Centre card growing into its
+ * menu), not every frame: getComputedStyle each frame forced a style
+ * recalculation over the OS.
+ */
+export function paneRadius(pane, w, h, now) {
+  const el = pane.el;
+  const cls = el.className;
+  if (pane.rW !== w || pane.rH !== h || pane.rCls !== cls || pane.rEl !== el) {
+    pane.rW = w;
+    pane.rH = h;
+    pane.rCls = cls;
+    pane.rEl = el;
+    pane.rUntil = now + 600;
+    pane.rCss = null;
+  }
+  if (pane.rCss == null || now < pane.rUntil) pane.rCss = parseFloat(getComputedStyle(el).borderTopLeftRadius) || 0;
+  return Math.min(pane.rCss, w / 2, h / 2);
+}
 export function glassRemove(id) {
   panes.delete(id);
   ordered = null;
