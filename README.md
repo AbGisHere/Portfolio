@@ -5,7 +5,7 @@ page of stacked sections.
 
 **Live:** [abgupta.me](https://abgupta.me)
 
-![Version 0.6.16](https://img.shields.io/badge/version-0.6.16-informational)
+![Version 0.6.17](https://img.shields.io/badge/version-0.6.17-informational)
 ![Next.js 16](https://img.shields.io/badge/Next.js-16-black?logo=next.js)
 ![License: all rights reserved](https://img.shields.io/badge/license-all%20rights%20reserved-lightgrey)
 
@@ -17,7 +17,7 @@ beat of that scene instead of paging through sections: down a valley onto a
 desk in a meadow, to a laptop running an OS of the site's own, then round to
 a house on a hill and its pool.
 
-**Where it stands (0.6.16):** the atmosphere, the camera pull-back, the desk,
+**Where it stands (0.6.17):** the atmosphere, the camera pull-back, the desk,
 the house with its pool, and the 3D opening peaks (`0.5.x`) are built. `0.6.x`
 (the device screen) is underway: the laptop on the desk runs an OS of the
 site's own (live wallpaper, real glass, menu bar, dock, windows, Notification
@@ -104,14 +104,16 @@ laptop's place. Its apps, header navigation and real content follow
 
 - [Next.js 16](https://nextjs.org) (App Router) and React 19, in plain JS/JSX
   (no TypeScript)
-- A hand-written WebGL2 renderer (fragment shaders, no three.js), with a
-  layered DOM fallback
+- A hand-written WebGL2 renderer (its own shaders and meshes built in code,
+  no three.js), with a layered DOM fallback
 - [Lenis](https://lenis.darkroom.engineering) for smooth scrolling, and no
   other animation library
 - Plain CSS: CSS Modules per component, global tokens and reset in
   `app/globals.css`. No Tailwind.
 - Fonts self-hosted through `next/font/local`: Unbounded (display) and
   JetBrains Mono (body and labels)
+- [Vercel Web Analytics](https://vercel.com/docs/analytics) (cookieless),
+  only on Vercel builds
 - [Playwright](https://playwright.dev) (Chromium) for the local GPU harness
   (parity, perf, switch, intro, startup, screen);
   [BrowserStack](https://www.browserstack.com) for real phones; Node's
@@ -182,7 +184,8 @@ resolves it in this order:
 | *(neither set)* | Falls back to `http://localhost:3000` |
 
 No other environment variables are needed to run the site, and none are
-required locally. To set one, copy [`.env.example`](./.env.example) to
+required locally. `npm run device-profile` reads `BROWSERSTACK_USERNAME`
+and `BROWSERSTACK_ACCESS_KEY` from `.env.local`. To set one, copy [`.env.example`](./.env.example) to
 `.env.local`.
 
 ## Debug and test URL hooks
@@ -216,7 +219,7 @@ components/
     layers/          layered DOM fallback
     recipes/         the day and night scenes, as data
 styles/              global utilities
-docs/                each part's internals; optimisation records
+docs/parts/          each part's internals (the atmosphere, the house)
 scripts/             the GPU harness, real-phone profiling, unit tests, hygiene, the house's build steps
 .env.example         optional environment variables
 LICENSE              all rights reserved
@@ -228,36 +231,60 @@ The full, annotated tree is in [`CLAUDE.md`](./CLAUDE.md#project-structure).
 
 **Scenes are data.** Nothing about the look lives in a renderer. Each scene is
 a recipe file in `components/gradient/recipes/` (`dusk-ember.js` for day,
-`moonlit.js` for night) holding the ridge shape, haze, sun position, colour
-stops and grain, plus how a switch into that scene runs: its length, the arc
-the sun and moon ride, and the skies it passes through on the way. Adding a
-scene means adding a recipe and registering it in `themes.js`.
+`moonlit.js` for night) holding its palette, sky, haze, sun and grain, plus
+how a switch into it runs: its length, the arc the sun and moon ride, and
+the skies it passes through. Each frame comes from one pure function,
+`sceneAt` (`scene.js`), built on the shared camera, switch, colour and sky
+maths; a renderer only maps it to shader uniforms or CSS.
 
-**Two renderers, one look.** The WebGL2 renderer composites the whole scene in
-one fullscreen fragment shader, with the ridge outlines computed on the GPU
-into a texture. The layered fallback draws the same scene as stacked DOM
-layers, so the browser composites rather than repaints, with each ridge's
-silhouette computed as a mask from the shader's own maths. Both are loaded
-dynamically after mount, with a CSS gradient of the sky painted behind them
-until they arrive. Each frame's scene comes from one shared pure function
-(`sceneAt`), built on the shared switch, camera, colour and sky maths and the
-sun and moon looks, so a renderer only maps it to shader uniforms or CSS.
-`npm run parity` keeps them visually identical at every scroll position
-(the current state is in [`docs/parts/atmosphere.md`](./docs/parts/atmosphere.md#renderers)).
+**One world, one WebGL2 context.** The default renderer (`MistCanvas.jsx`)
+draws the whole site in one canvas, mounted once in the root layout and
+fixed behind every page. The opening is raymarched (`peaks.js`,
+`peaksShader.js`): the terrain baked once at load, the shape and mist
+marched into float targets per view, then lit, so a day/night switch only
+relights. The meadow, desk, house and pool are real meshes built in code and
+drawn in passes (shadows, depth and AO, the frame, the glass and water, the
+night's bloom). The layered DOM renderer is the fallback, drawing the 2D
+scene from the same `sceneAt`; `npm run parity` keeps the two in step where
+they share a scene ([`docs/parts/atmosphere.md`](./docs/parts/atmosphere.md#renderers)).
 
-**One clock per job.** At rest, an exponential smoothing step holds the scene.
-During a switch, one eased clock carries the sun and moon along their arc,
-moves the palette through its keyframes, and reshapes and relights the ridges
-together, so nothing runs ahead of anything else (`npm run switch` checks that
-no frame jumps). The sky interpolates its colours; it
-never crossfades two layers.
+**Loaded in the order it's met.** The first download carries the opening
+alone. The desk's shaders and meshes are their own chunk
+(`deskSubsystem.js`), loaded after the intro; the house's code
+(`houseSubsystem.js`) and its data come on a first scroll, or after 8 s at
+the top. A worker (`houseWorker.js`) fetches the house prebuilt at build time
+on a fast link, or builds it on a slow or metered one, and the result is kept
+in IndexedDB for the next visit. The lighting is baked and shipped
+(`public/lightmap/`), and the trees are laid out in their own worker. Shaders
+compile in parallel and are warmed in idle time, so a first scroll doesn't
+stall on them.
 
-**Scroll is one number.** The scroll layer publishes a single progress value
-to a small store outside React, so a scroll frame never re-renders a
-component. The renderers and the sun toggle subscribe to it.
+**Drawn only when something changes.** At rest the opening redraws a few
+times a second, and the desk and pool keep a still frame of everything that
+doesn't move, redrawing only the wind, water and birds over it. While the
+camera moves, the mountains may draw at a lower resolution, and the frame
+the scroll stops on is always full quality.
 
-The details are in [`docs/parts/atmosphere.md`](./docs/parts/atmosphere.md), and the
-measured numbers behind these choices in [`CHANGELOG.md`](./CHANGELOG.md).
+**The device screen is real DOM.** The laptop's (and the Duo's) wallpaper and
+glass are drawn by the same context into a texture on the screen's mesh. The
+OS (`components/mac/`: menu bar, island, dock, windows, Notification and
+Control Centres) is HTML laid over it with a `matrix3d` onto the screen's
+corners, so it stays live and clickable. It redraws its texture only on a change.
+
+**Few clocks.** At rest a smoothing step holds the scene. During a switch,
+one eased clock carries the sun and moon along their arc, moves the palette
+through its keyframes and relights everything together, so nothing runs
+ahead (`npm run switch` checks no frame jumps); the sky interpolates, it
+never crossfades. The wind, birds, water, the lamp's flicker and the
+intro's tilt all tick inside the renderer's one frame loop.
+
+**Scroll is a store, not state.** The scroll layer publishes three progress
+values (`about`, `desk`, `contact`: the pull-back, the descent to the desk,
+the house) to a small store outside React (`scroll/descent.js`), so a scroll
+frame never re-renders a component. The camera is a pure function of them.
+
+The details are in [`docs/parts/`](./docs/parts/), and the measured numbers
+behind these choices in [`CHANGELOG.md`](./CHANGELOG.md).
 
 ## Performance and accessibility
 
@@ -274,11 +301,13 @@ measured numbers behind these choices in [`CHANGELOG.md`](./CHANGELOG.md).
   quality, sharp on 5K and 6K. `npm run parity` catches visual drift.
 - **Reduced motion.** With `prefers-reduced-motion`, the intro is
   skipped, a sky switch is a cut, Lenis doesn't load, and the
-  scroll camera moves only part of the way. The OS's own Reduce Motion
+  2D pull-back's camera moves only part of the way (the 3D flight and the
+  desk's path don't yet). The OS's own Reduce Motion
   stills it too.
 - **Semantics.** The home page and the 404 each have one `<h1>` and an intro
-  in the server-rendered HTML. The scene is decorative and hidden from assistive tech, except the
-  sun, which is a real button.
+  in the server-rendered HTML. The scene is decorative and hidden from assistive tech, except its
+  controls: the sun (or moon) and the desk lamp are real buttons, and the
+  laptop's OS is real, focusable DOM.
 
 ## Browser support
 

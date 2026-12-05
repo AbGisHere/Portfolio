@@ -6,6 +6,28 @@ in `CLAUDE.md` and `docs/parts/`. Measurements are production builds on an Apple
 Chromium unless noted. "GPU ms" is `?bench` (median of interleaved runs,
 budget 8.33 ms at 120 Hz); "idle" is main-thread ms per second at rest.
 
+## 0.6.17 — 2026-12-05
+
+Every doc checked line by line against the code, and two derived surfaces
+brought up to `0.6`. Pushed without `qa`, on the owner's call (a clean
+production build, `hygiene` 23/23).
+
+- **The crash page** (`global-error`, `ErrorScreen`): the opening's sky as
+  a still (`public/intro/`, the intro's backdrop) in place of the 2D
+  recipes' skies, and the visitor's theme read again (its own `<html>` never
+  got `data-theme`, so night visitors saw day).
+- **`llms.txt`:** the flight down the valley, the laptop's OS and the
+  foldable phone on portrait screens.
+- **Docs:** CLAUDE.md trimmed to the current state (1,327 → ~450 lines; the
+  per-release notes are here), with the gotchas the code relies on; its
+  structure tree, `qa` tiers and open tasks corrected. `docs/optimization-*.md`
+  removed (in git at their tags; links repointed). `docs/parts/house.md`'s
+  module list and mirrors, `atmosphere.md`'s renderer overview, parity
+  state, hooks (every flag), cameras under the 3D opening, laptop and rest
+  drawing; the README's architecture, stack and accessibility; ROADMAP's
+  privacy state, the pool, loading and device tiers; PRODUCT.md's stack;
+  DESIGN.md's windows; `scripts/README.md`.
+
 ## 0.6.16 — 2026-12-05
 
 The device screen's windows get a new look, and the docs catch up with
@@ -2162,7 +2184,7 @@ the owner's call.
 ## 0.4.46 — 2026-11-08
 
 Less drawn and shaded on the pool climb, with the same picture. Record:
-`docs/optimization-0.4.46.md`.
+`docs/optimization-0.4.46.md` (in git at `v0.4.46`).
 
 - **Patterns only where seen:** the house's sub-centimetre material detail
   is computed only where its `detail()` fade is above 0.
@@ -2186,7 +2208,7 @@ Less drawn and shaded on the pool climb, with the same picture. Record:
 ## 0.4.45 — 2026-11-07
 
 The lamps' light on the lawn and the roof baked on the device, and tighter
-light cells, with the same picture. Record: `docs/optimization-0.4.45.md`.
+light cells, with the same picture. Record: `docs/optimization-0.4.45.md` (in git at `v0.4.45`).
 
 - `houseLightmap.js` (new): a 1024² RGBA16F lightmap drawn on the GPU as the
   house is prepared (the lawn from its own triangles, the roof's deck); by
@@ -2205,7 +2227,7 @@ light cells, with the same picture. Record: `docs/optimization-0.4.45.md`.
 ## 0.4.44 — 2026-11-07
 
 The built house kept in the browser for return visits, and the house's
-shading costed on phones. Record: `docs/optimization-0.4.44.md`.
+shading costed on phones. Record: `docs/optimization-0.4.44.md` (in git at `v0.4.44`).
 
 - `houseWorker.js`: stores the built house and curtains in IndexedDB,
   keyed by the worker's content-hashed URL (a changed house rebuilds;
@@ -2224,7 +2246,7 @@ shading costed on phones. Record: `docs/optimization-0.4.44.md`.
 ## 0.4.43 — 2026-11-06
 
 The house drawn only where the camera can see it from its path, with the
-same picture. Record: `docs/optimization-0.4.43.md`.
+same picture. Record: `docs/optimization-0.4.43.md` (in git at `v0.4.43`).
 
 - Profiled with `?skip=` on the phones: the house is ~6 ms of the OnePlus
   11R's frame, every other pass ~1 ms; the Moto G71 is slow every frame.
@@ -2271,14 +2293,14 @@ parity matrix couldn't show it.
   (Adreno 730) and Pixel 7 (Mali-G710): wall, steps and stepping stones lit
   on both. Unit tests 69/69. `npm run qa` was skipped on the owner's call;
   0.4.40's full QA result (perf 0/6, the layered renderer failing as well)
-  is now in `docs/optimization-0.4.40.md`.
+  is now in `docs/optimization-0.4.40.md` (in git at `v0.4.41`).
 
 ## 0.4.40 — 2026-10-30
 
 The pool climb on real phones: each pixel walks only the lights that can
 reach it, hidden house pixels are no longer shaded, and the house is drawn
 only where a view can see it. Same picture. Detail and every measurement:
-[`docs/optimization-0.4.40.md`](docs/optimization-0.4.40.md).
+`docs/optimization-0.4.40.md` (in git at `v0.4.41`).
 
 - **Light cells (`houseLights.js`, `houseShader.js`).** A 1 m grid over all
   of the lights' reach lists, per cell, the lamps and strips that meet it;
@@ -2320,7 +2342,7 @@ on the owner's call after the house parity matrix and the unit tests (69/69);
 
 The house matches the 0.4.35 reference again, and the pool climb is drawn
 once a frame, with only the plants the camera can see. Detail and every
-measurement: [`docs/optimization-0.4.39.md`](docs/optimization-0.4.39.md).
+measurement: `docs/optimization-0.4.39.md` (in git at `v0.4.39`).
 
 - **The fitting glow, per pixel where it must be (`houseLights.js`,
   `houseShader.js`).** Since 0.4.36 each lamp triangle took one fitting's
@@ -2397,8 +2419,8 @@ measurement: [`docs/optimization-0.4.39.md`](docs/optimization-0.4.39.md).
   resources; no performance gain is claimed. Existing reference-image
   failures remain. The owner explicitly approved publishing this batch and
   moving image-parity fixes, remaining pool-climb optimization and clean
-  benchmarks to **0.4.39**. Evidence: [0.4.38 record](docs/optimization-0.4.38.md);
-  follow-up: [0.4.39 plan](docs/optimization-0.4.39.md).
+  benchmarks to **0.4.39**. Evidence: 0.4.38 record (`docs/optimization-0.4.38.md` (in git at `v0.4.38`), in git at `v0.4.38`);
+  follow-up: 0.4.39 plan (`docs/optimization-0.4.39.md` (in git at `v0.4.39`), in git at `v0.4.39`).
 - Production build passes. Full QA: standard GL/layered parity **46/46
   passes**; performance/memory-stress stage stopped after 21 minutes and
   marked incomplete (the process-close error is from that interruption).
@@ -2443,7 +2465,7 @@ This snapshot is not a verified deployment; no push is requested for it.
   not establish the checkpoint's performance.
 - **Next:** 0.4.38 profiles the climb, completes GPU preparation and tests
   lossless rendering/memory improvements. No implementation before the
-  owner's compact. [Plan, evidence and continuation record](docs/optimization-0.4.38.md).
+  owner's compact. Plan, evidence and continuation record (`docs/optimization-0.4.38.md` (in git at `v0.4.38`), in git at `v0.4.38`).
 
 ## 0.4.36 — 2026-10-26
 

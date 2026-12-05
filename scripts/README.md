@@ -68,7 +68,7 @@ check (its key numbers and time), then a table. A failing check adds only
 its failing cases (ten at most) and where the detail is (`scripts/out/<check>/`:
 per-case reports, diff PNGs, dropped-tile frames). It keeps going after a
 failure and exits 1 if any check failed; a check that needs the server fails
-at once if nothing answers at `--base`. A passing full run prints 16
+at once if nothing answers at `--base`. A passing full run prints 18
 lines.
 
 Every script takes `--quiet` (one summary line, or the failing cases then the
@@ -122,8 +122,8 @@ vertices/bytes by module; it does not measure GPU storage or process RAM.
 The packing and readiness tests run in `npm run test:unit`.
 
 The history of the gate and its evidence is in
-[`docs/optimization-0.4.38.md`](../docs/optimization-0.4.38.md) and
-[`docs/optimization-0.4.39.md`](../docs/optimization-0.4.39.md).
+`docs/optimization-0.4.38.md` (in git at `v0.4.38`) and
+`docs/optimization-0.4.39.md` (in git at `v0.4.39`).
 
 ## `npm run parity`
 
@@ -358,8 +358,9 @@ same push: `test:unit` fails on any exported shader missing from it. A device
 Automate doesn't offer reads `n/a` (fix its name with `--list`); it isn't a
 failure. Keys: `BROWSERSTACK_USERNAME` and `BROWSERSTACK_ACCESS_KEY` in
 the environment or `.env.local` (never committed). Without them it skips.
-One device at a time (one parallel): about 1–2 min each, ~45 min for all. Not in `qa`:
-the owner runs it as needed (a reminder every couple of code pushes). Detail: `scripts/out/devices/` (results.json, screenshots).
+One device at a time (one parallel): about 1–2 min each, ~45 min for all. Not in `qa`,
+and superseded by `device-profile` since 2026-12-04; kept for its compile sweep.
+Detail: `scripts/out/devices/` (results.json, screenshots).
 
 ## `npm run switch`
 
@@ -493,7 +494,7 @@ and in the scripts together. What the harness assumes on top of it:
   `layers` shows.
 
 
-## 0.4.38 pool-climb diagnostics
+## House diagnostics (0.4.38–0.4.39)
 
 `node scripts/pool-profile.mjs --base URL --gpu 0` records opt-in CPU pass
 submission times and frame markers. Omit `--gpu 0` for sparsely sampled
@@ -534,5 +535,5 @@ reference separately; use `--prepared-reference --settle 0` with
 `house-parity.mjs`. Production serves root views; dev servers serve `/house`.
 The reference geometry, shaders, resolution and strict pixel limits stay
 unchanged. Raw-reference differences remain documented in
-`docs/optimization-0.4.39.md`. Arbitrary `--candidate-query`/`--reference-query`
+`docs/optimization-0.4.39.md` (in git at `v0.4.39`). Arbitrary `--candidate-query`/`--reference-query`
 overrides are diagnostic and cannot label a report as a full acceptance matrix.

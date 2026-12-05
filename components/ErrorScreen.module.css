@@ -1,14 +1,17 @@
 /* 404 and error pages: the scene with a way out, set on the near ridges. */
 
-/* Stand-in for the live scene when the renderer can't be trusted (global-error). */
+/* Stand-in for the live scene when the renderer can't be trusted
+   (global-error): the 3D opening's sky, looking up, as the site shows it
+   before WebGL starts (public/intro/, the same layers as the intro's
+   backdrop in AtmosphereField.module.css; keep the two in step). */
 .staticSky {
   position: absolute;
   inset: 0;
-  background: var(--sky-day);
+  background: url('/intro/sky-day.jpg') center / cover no-repeat, linear-gradient(to bottom, #3f68a6 0%, #6f91bd 55%, #c2d3e0 100%);
 }
 
 :global(:root[data-theme='night']) .staticSky {
-  background: var(--sky-night);
+  background: url('/intro/sky-night.jpg') center / cover no-repeat, linear-gradient(to bottom, #161b2a 0%, #1e222f 55%, #2b2e3b 100%);
 }
 
 .copy {

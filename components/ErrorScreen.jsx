@@ -1,6 +1,5 @@
 import Stage from './Stage';
 import themes from './gradient/themes';
-import { SKY_VARS } from './gradient/sky';
 import styles from './ErrorScreen.module.css';
 
 // The scrim takes its tint from each scene's deepest stop, so it belongs to
@@ -15,8 +14,8 @@ const TINTS = {
  * error, so the three can't drift apart. `live` pages sit on the real
  * atmosphere, which the root layout keeps running across routes (so "Back
  * to the start" carries on from the same sky); global-error has no
- * layout, passes `live={false}` and gets the recipes' skies as plain CSS,
- * since whatever broke may be the renderer itself.
+ * layout, passes `live={false}` and gets the opening's sky as a still
+ * (public/intro/), since whatever broke may be the renderer itself.
  *
  * These are derived surfaces: see "Derived surfaces follow the site" in
  * CLAUDE.md.
@@ -24,7 +23,7 @@ const TINTS = {
 export default function ErrorScreen({ title, message, children, live = true }) {
   return (
     <Stage>
-      {!live && <div className={styles.staticSky} style={SKY_VARS} aria-hidden="true" />}
+      {!live && <div className={styles.staticSky} aria-hidden="true" />}
       <div className={styles.copy} style={TINTS}>
         <h1 className={styles.title}>{title}</h1>
         <p className={styles.message}>{message}</p>

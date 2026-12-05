@@ -14,7 +14,7 @@ as the site takes shape.
 | `0.2.x` | About me: the camera pulls back from the mountains as you scroll, tilting down slightly and rising a little, while the sky turns toward evening (see "The descent"). Done: `0.2.0` pull-back, `0.2.1` ridge conveyor (GL), `0.2.2` the look (GL), `0.2.3` the sun and moon at any scroll, `0.2.4` performance headroom (GL), `0.2.5` ridge light at rest (GL), `0.2.6` the fallback catches up, `0.2.7` the switch cut fix, `0.2.8` the audit's clean-up, `0.2.9` the fallback's tile dropout in Chrome, `0.2.10` the custom domain and a terrain reference (docs), `0.2.11` sharpness on large high-DPI displays and the per-part docs, `0.2.12` the design audit's fixes and `DESIGN.md`, `0.2.13` the audit's owner decisions (docs). Per-release history: `CHANGELOG.md`. |
 | `0.3.x` | The desk: `0.3.0` the camera, `0.3.1` the meadow and grass, `0.3.2` boot prints, `0.3.3` the mountains' foot, `0.3.4` the grass on Adreno phones, `0.3.5` flowers and trees, `0.3.6` the desk, `0.3.7` frame headroom, `0.3.8` the laptop, `0.3.9` the laptop made real, `0.3.10` the tablet, `0.3.11` the lamp, `0.3.12` the stationery and accessories, `0.3.13` a brighter lamp, `0.3.14` a closer final shot. The descent proper (both arcs of the S), from where `0.2` leaves the camera onto a desk in a meadow, ending at a laptop (a tablet on portrait viewports; an iPhone Duo from `0.6.5`). Done; its screen is `0.6.x`. |
 | `0.4.x` | Contact / reach out (done to `0.4.69`; the contact form, the walker and new curtains and clothes are still to come): the camera turns from the desk to a house on the hill and comes down over its balcony pool, where the contact form is planned (see "0.4 — contact: the house and the pool"). Started 2026-10-24, ahead of the device screen (the owner): `0.4.0` the camera over grey boxes, `0.4.1` the house in 3D, `0.4.2` the house rebuilt room by room, its glass, the pool's water, `0.4.3` caustics, the mirrored house, grass on the hill, contact shadows, `0.4.4` real birds, sliding glass, curtains tied by day and closed by night; `0.4.5` clean frames, wishbone chairs, a marble table, hotel beds, `0.4.6` lighting by night, `0.4.7` the stair, the bookcases, birds by the desk, `0.4.8` books, pillows, marble counters, a glass balustrade, the planters, tied curtains, `0.4.9` limestone paving and steps, daylight indoors, the stair's handrail, `0.4.10` the camera on foot from the desk through the house to the pool (replaced), `0.4.11` the turn made looking straight down over the desk, `0.4.12` the meadow running on behind the house, the hill's lawn its grass, `0.4.13` no stall on the first turn to the house, `0.4.14` no flicker on the kitchen and pictures, the upstairs glass open, curtains untied by night, `0.4.15` CI's hygiene fixed, the house in perf (info), `0.4.16` flowers and grass to the house, twigs, the entrance planting, the land behind, `0.4.17` the roof built up, the olive's pot, the pool inside the glass, brass rails, the stair's rail and lights, `0.4.18` doors' grain, real handles and pulls, mirrors that reflect, `0.4.19` pillows and cushions at rest, the throw clear of the arm, braided ties, `0.4.20` the shelves styled, real frames and prints, the table laid, `0.4.21` garments on hangers, the coat rail, the wardrobe built, `0.4.22` the terrace's bar, sockets and switches, the Home display, `0.4.23` marble washrooms with toilets, wide mirrors and a walk-in shower, `0.4.24` butterflies, the walker designed, `0.4.25` the pool fitted to every frame, `0.4.26` no flicker from afar on frames, rails and the bar's lights, the roof paved, Calacatta veining, mirrors that see out, fireflies, roses on the table, a robe and towels by the pool, `0.4.27` light by room, a table for two, the art varied, the marble cut on purpose, `0.4.28` the house lit to the lighting brief: floating ceilings, a cascade through the stair's void, statement pieces, every corner lit; `0.4.30` the lights fixed on Adreno phones; `0.4.31` the lived-in styling; `0.4.32` full-quality loading and non-blocking parallel compile; `0.4.33` compilation pacing and pop-in removal; `0.4.34` compile concurrency limiter and queue deadlock resolution; `0.4.35` zero-delta spatial light reach pruning and glass-penetration culling; `0.4.36` phones and the turn to the pool; `0.4.37` a local indexed-house/loading checkpoint with unresolved visual parity; `0.4.38` sharing/preparation/readiness batch; `0.4.39`–`0.4.67` image parity and the pool climb's speed (light cells, the path's visible set, the house cached, prebuilt and instanced, baked lamp light; `CHANGELOG.md`), `0.4.68`–`0.4.69` docs. |
-| `0.5.x` | The opening hills in 3D: the first scene's mountains rebuilt as real 3D terrain, meshed in code like the desk and the house, to the same quality (the owner, 2026-11-19; moved the device screen, the header and the content one line on). Done through `0.5.45`. |
+| `0.5.x` | The opening hills in 3D: the first scene's mountains rebuilt as real 3D terrain (raymarched from maths in code, `peaks.js`), to the desk's and the house's quality (the owner, 2026-11-19; moved the device screen, the header and the content one line on). Done through `0.5.45`. |
 | `0.6.x` | Current line — the device screen: an OS of the site's own inside the laptop and the Duo, its apps carrying the projects (see "The device screen"; moved here from `0.3.15`+, the owner, 2026-10-24). Started 2026-12-01: `0.6.0` the live wallpaper and `/mac`, `0.6.1` the shell on the laptop (menu bar, island, glass dock, windows), `0.6.2` Notification Centre, `0.6.3` the battery and Reduce Motion, `0.6.4` Control Centre, `0.6.5` the iPhone Duo, `0.6.6`–`0.6.15` a lighter, quicker page, `0.6.16` the windows' look (`CHANGELOG.md`). |
 | `0.7.x` | A header on top of the site to navigate between the sections. |
 | `0.8.x` | Populating the site with the real content. |
@@ -27,9 +27,10 @@ tell-tale signs of a vibe-coded site. Each item below is built once. Keeping it
 from regressing afterwards is the per-push checklist in `CLAUDE.md`
 ("Pre-push checks").
 
-State at `0.1.11`: `lang`, title template, description, canonical, OG and
-Twitter cards, Person JSON-LD, favicon, custom 404, robots, sitemap and
-llms.txt are in place. Browser source maps are off, and there is no
+State at `0.1.11`, still true at `0.6.16` (with security headers, a
+current `llms.txt` and richer JSON-LD since `0.5.44`): `lang`, title
+template, description, canonical, OG and Twitter cards, Person JSON-LD,
+favicon, custom 404, robots, sitemap and llms.txt are in place. Browser source maps are off, and there is no
 boilerplate and no `three`. The `<h1>` and intro ship as server HTML but stay
 visually hidden. The open items below are the ones that need real content,
 or a decision not yet made.
@@ -39,8 +40,8 @@ metadata, JSON-LD, sitemap and llms.txt all reflect the site. Re-check them at
 every version-line bump (`0.x` → `0.y`) so they keep up with UI decisions.
 
 - [ ] **Real server-rendered content.** View source currently shows an almost
-      empty page: the scene is client-only (`ssr: false`) and there is no
-      text. Name, role, and the real content must render on the server
+      empty page: the scene is client-only (`ssr: false`), and the only text
+      is a visually hidden `<h1>` (the name) and one line of description. Name, role, and the real content must render on the server
       (static HTML), with the atmosphere layered on top. Lands naturally with
       the first content layer. Don't leave it to the end.
 - [ ] **Exactly one `<h1>` per page, and visible.** The home `<h1>` exists
@@ -104,10 +105,10 @@ every version-line bump (`0.x` → `0.y`) so they keep up with UI decisions.
 
 ## Testing: only what a change touches
 
-**Status:** agreed 2026-09-30, for every version from here on. `0.2.9`
-brought `npm run qa` with two tiers (docs-only against everything); the
-per-part selection below is built when `0.3` starts, since nearly every
-`0.2.x` file is shared by the whole scene.
+**Status:** agreed 2026-09-30. `0.2.9` brought `npm run qa` with two tiers
+(docs-only against everything). The per-part selection below was planned
+for `0.3` but **isn't built yet**: as of `0.6.16` the full tier still runs
+every check. The reading half of the rule (below) is in force.
 
 The rule: a push tests the parts it changed, **and every part those changes
 reach**, and nothing else. Parts that weren't touched were proven in the
@@ -153,11 +154,14 @@ release that last changed them.
 version line where it starts to matter, and all of it is part of the `1.0.0`
 gate. Standing rules apply from now on.
 
-**Today** (`0.2.6`) the site collects nothing. It has no analytics, forms,
-accounts or cookies, and it makes no third-party requests at runtime
-(`next/font` self-hosts the fonts at build). The one thing stored is the
-theme choice in `localStorage` (`abg-theme`), a preference the visitor sets
-themselves, which is strictly necessary and needs no consent.
+**Today** (`0.6.16`) the site has no forms, accounts or cookies, and makes
+no third-party requests at runtime (the fonts are self-hosted). It has
+cookieless Vercel Web Analytics on Vercel builds (below). What it stores in
+the browser is all the visitor's own or a cache, and none needs consent:
+the theme (`localStorage['abg-theme']`), the copses' seed (`abg-trees`), a
+dragged lamp's pose (`abg-lamp`), whether this tab has seen the intro
+(`sessionStorage['abg-intro-seen']`), and the house and its lightmap cached
+in IndexedDB so a return visit skips the download.
 
 Standing rules:
 
@@ -175,16 +179,16 @@ Standing rules:
 
 By version line:
 
-- [ ] **Analytics: who visits** (Vercel Web Analytics). Cookieless,
-      already on Vercel (`@vercel/analytics`, gated on `process.env.VERCEL`
+- [x] **Analytics: who visits** (Vercel Web Analytics, live). Cookieless,
+      on Vercel (`@vercel/analytics`, gated on `process.env.VERCEL`
       so local QA and BrowserStack tunnels never 404 or log console errors:
       views, referrers, country, device and UTM tags). It pairs with the planned
-      `/privacy` route in `0.4`. Aggregates only: no individual visitor tracking.
+      `/privacy` route (not built yet). Aggregates only: no individual visitor tracking.
       To tell recruiters apart, share UTM-tagged links (`?utm_source=linkedin`),
       and use the contact form.
-- [ ] **Privacy policy** (`0.4`): a `/privacy` route, in the sitemap. Nothing
+- [ ] **Privacy policy** (planned for `0.4`, not built yet): a `/privacy` route, in the sitemap. Nothing
       links to it until the `0.7` header or a footer. It covers the host
-      (Vercel), the theme in `localStorage`, the analytics, the contact
+      (Vercel), what's kept in the browser (above), the analytics, the contact
       form's data and retention, how to ask for deletion, and that the site
       isn't directed at children. It must stay true, and it's a derived
       surface, re-checked with every version line.
@@ -204,9 +208,10 @@ By version line:
       isn't directed at children and has no accounts, so an age gate would
       collect data for no reason. The privacy policy says so. Revisit only
       if accounts or profile data ever appear.
-- [ ] **Keyboard navigation** (`0.6`, `0.7`). Today the sun is a real button
-      with a visible focus ring, and scrolling works with the keyboard.
-      `0.6`: project cards are focusable, and an opened project's iframe can
+- [ ] **Keyboard navigation** (`0.6`, `0.7`). Today the sun and the lamp are
+      real buttons with visible focus rings (the lamp's arrow keys move it),
+      scrolling works with the keyboard, and the laptop's OS is real DOM.
+      `0.6`: the OS's apps and project windows are focusable, and an opened project's iframe can
       be left with the keyboard. `0.7`: a skip link, a logical tab order
       through the header, and visible focus everywhere.
 - [ ] **Colour contrast** (`0.8`, and every derived surface). Text meets WCAG
@@ -218,8 +223,8 @@ By version line:
       meaningful `alt`. Decorative ones use `alt=""`. `npm run hygiene`
       checks every `<img>` has one.
 - [ ] **Third-party audit** (every version line). Today's runtime
-      dependencies are `next`, `react`, `react-dom` and `lenis` (`gsap` was
-      removed in `0.2.8`). `0.6`'s project iframes load third-party pages, so
+      dependencies are `next`, `react`, `react-dom`, `lenis` and
+      `@vercel/analytics` (`gsap` was removed in `0.2.8`). `0.6`'s project iframes load third-party pages, so
       sandbox them (`sandbox`, `allow` kept to what each project needs, no
       `allow-top-navigation`).
 - [x] **Unsupported claims** (audited at `0.2.4`). The site copy, metadata,
@@ -236,6 +241,11 @@ below, a CSS 3D device, zoom until the screen fills the viewport). **Changed
 while building `0.2`:** `0.2` is not the start of arc 1. It pulls the camera
 back (see "0.2"), and both arcs, the whole S, happen in `0.3`, starting from
 where `0.2` leaves the camera.
+
+**Since `0.5`** the move starts in the 3D opening and flies down a valley
+onto the desk (`peaks.js`, `DESK_PATH_3D`); the sketch below is the 2D
+pull-back and S path as `0.2`–`0.3` built them, which `?peaks=0` and the
+fallback still run.
 
 `0.1` → `0.2` → `0.3` is **one continuous camera move**, not three effects
 stitched together. Scroll position drives a camera along one path: from
@@ -419,10 +429,12 @@ the grass, then the table, then the laptop, the lamp and the accessories.
 | `0.3.14` | **Shipped.** A closer final shot (the owner, 2026-10-23, after the home-page critique: more of the laptop's screen, since it will hold the projects): the screen about 57% of a 16:10 frame's width (was 41%), from an eye 1.0 m up (was 1.07) and 10.5° of pitch, so the mountains stay over the lid; the tablet unchanged. |
 | `0.3.15`+ | The device screen, moved to `0.6.x` (the owner, 2026-10-24): `0.3` closes with the desk. |
 
-**Still owed by the `0.3` camera** (before the line closes): the fallback's
-stills (it holds the pull-back's end for now), a reduced-motion version of
-the path (it runs the full move today), and `perf`, `parity` and `switch`
-over the `0.3` stretch (they cover `0.2` only).
+**Still owed by the `0.3` camera** (still open at `0.6.16`; the line closed
+without them): the fallback's stills (it holds the pull-back's end; with the
+3D opening, parity reports the opening as a gap), a reduced-motion version
+of the 3D flight and the desk path (they run the full move today), and
+`parity` and `switch` over those stretches. `perf` sweeps the whole page
+since `0.3`, and `regress` covers the desk's stops since `0.5.13`.
 
 **The grass is drawn, and real** (the owner, 2026-10-01). Anime grass, a
 mix of Ghibli and a Doraemon film: cel-shaded blades with clear shapes and
@@ -502,7 +514,9 @@ It's the sun toggle's counterpart at the other end of the page.
 - At the final shot the sky is visible behind the laptop, so a click plays
   the whole sky turn in the background.
 
-**Portrait viewports get a tablet.** A 16:10 laptop screen in a portrait
+**Portrait viewports get a tablet** (since `0.6.5` an iPhone Duo in its
+place, the books kept: "The device screen" and `docs/parts/atmosphere.md`;
+the reasoning below still holds). A 16:10 laptop screen in a portrait
 viewport leaves the project tiles tiny. [2026-09-24: user's idea, proposed.]
 On portrait viewports an iPad-like tablet stands on the desk in the
 laptop's place, and the path's last stretch looks down onto its screen: the
@@ -533,9 +547,9 @@ no laptop, a landscape frame no tablet.]
 
 ### Rendering
 
-The mountains are effectively at infinity, so they can stay 2D (superseded
-2026-10-23: they move to stylised 3D, see "Later — the mountains in
-stylised 3D"). The desk
+The mountains are effectively at infinity, so they can stay 2D (superseded:
+since `0.5` the opening's mountains are real 3D terrain, see "0.5 — the
+opening hills in 3D: the look brief"). The desk
 can't be faked: a hinge opening while the camera orbits from above to the
 front needs real geometry.
 
@@ -626,6 +640,15 @@ Rules for all of them:
 
 Nothing should load all at once, and nobody should have to scroll and wait.
 
+**Built** (by `0.6.16`; `docs/parts/atmosphere.md`, "Renderers"): the
+renderer's chunk fetched as the page loads (`0.5.12`), shaders compiled in
+parallel and warmed in idle time, paused during the intro and while
+scrolling (`0.4.32`–`0.5.31`); the desk's code its own chunk after the
+intro (`0.6.9`); the house on a first scroll or after 8 s at the top
+(`0.6.7`), fetched prebuilt and decoded as it streams in a worker, built
+there on a slow link, and kept in IndexedDB (`0.4.44`–`0.6.15`). The plan
+as first written:
+
 1. **Open.** HTML, the server-rendered text and the CSS backdrop sky paint
    first, then the `0.1` renderer, as today. Nothing else competes with it.
 2. **Once `0.1` has painted and the browser is idle:** load the `0.3`
@@ -659,10 +682,11 @@ stands. From `components/gradient/gl/deviceProfile.js` (0.5.16), which
 today gives every device the same answers but the connection's: add the
 GPU class (from its name: Apple M, discrete NVIDIA/AMD, Intel integrated,
 Mali/Adreno/PowerVR, software; unknown takes the safe path), memory and
-cores there, and the choices follow. First rules: the shipped lightmap
-(H1) for integrated GPUs and phones, baked on fast GPUs; the prebuilt
-house (every device on a fast link today) and the compile pacing on the
-same profile.
+cores there, and the choices follow. Today both
+loading choices hang on the connection alone: on a fast link every device
+gets the prebuilt house and the shipped lightmap (`wantsShippedLightmap`),
+on a slow or metered one it builds and bakes them itself. The tiers would
+add the GPU class to those choices and to the compile pacing.
 
 ### Performance and feel
 
@@ -710,6 +734,8 @@ The rule: it must never feel slow, laggy or buggy.
   Spotlight, Settings and Mail, and the Duo's layout.
 - **The screen is real DOM** from the moment it's visible, placed on the
   screen with the camera's projection, so it stays live and interactive.
+  Today that's the laptop's; the Duo shows the wallpaper until its own
+  layout is built.
 - **Day/night carries through:** at night the screen glows and the lamp is
   warm; by day the light is flatter. The OS turns with the scene (`--os-n`,
   eased by the wallpaper) and has its own Dark Mode in Control Centre.
@@ -825,15 +851,15 @@ the plan as written on 2026-11-06; those version numbers shipped other work
 | `0.4.35` | **Zero-delta house light spatial pruning and reach culling.** Shipped. Geometric reach and glass-penetration analysis proved 34 of 39 interior lamps can physically never reach through the glass opening ($l_z + r \le \text{glassZ}$); pruned `room == 0` loops to the 5 valid lamps. Bounded foreground pixels beyond maximum reach ($p.z > -60.62$ skips front lamps, $p.z > -53.45$ skips 19 outdoor strips). Added zero-falloff specular early-outs and normal diffuse alignment checks. Eliminates 170+ redundant texture fetches per pixel across exterior views with exact 0.00% mathematical parity. Measured switch p95 frame time dropped from 16.6 ms to 9.4 ms (-43%) and house sweep framerate rose to 99.6 fps on retina desktop. | Exact mathematical parity (0.00% difference across 100,000 tested points, identical sub-pixel rendering). Zero load-time penalty. Switch p95 reduced to 9.4 ms. Verified across unit (42/42) and adaptive (9/9) test suites. |
 | `0.4.36` | **Phones and the turn to the pool, with no visible change (the owner, 2026-10-26).** Shipped. Precomputed invariant constant room ambient fills ($L_C \cdot k \cdot 0.04$ and cove fills) into rows 13–16 of `HOUSE_LIGHT_DATA`, unlocking instant reach-distance culling without GGX specular or distance roots. Tagged all 68,892 lamp vertices in `aST.x` during mesh generation, reducing `fittingGlow` from $O(209)$ loops to $O(1)$ lookups with exact zero difference across all vertices. Pre-allocated reflection and AO targets; moved mirror probe face warmup into the idle queue, and restricted active probing to camera rest (`settled()`), eliminating 2 extra redundant house draw calls per frame mid-turn. Locked adaptive quality resize steps until camera is at rest. Measured 120.0 fps (p50 8.3 ms, 0 frames > 20 ms) across the house stretch on both desktop and mobile viewports. | Exact mathematical parity across all lamp vertices and lighting fills (0 mismatches across 68,892 vertices). 46/46 parity passed (worst mean 0.96, p99 3). 120.0 fps on both desktop and mobile viewports during the contact turn with 0 frames > 20 ms. 42/42 unit tests, 9/9 adaptive quality tests pass. |
 | `0.4.37` | **Local checkpoint: indexed house and readiness-based loading.** Triangle-wide lamp tags with flat IDs; full Float32 indexed house/curtains in original triangle order; CPU arrays released after upload; approach/direct-entry generation; overhead-desk and laptop holds driven by mesh/graphics readiness; direct-entry veil and comparison tools. Original full geometry is restored. The unsuccessful diagnostic disabling sharing for architectural IDs 0–13 remains in this snapshot. | **Not release-verified.** 55/55 unit tests pass. Exact combined house/curtain buffers: 161,094,312 raw bytes → 70,890,912 packed bytes (56.0% reduction; not total RAM). Night approach max 7/255, 34 pixels above the 2/255 limit; full 104-view parity, current production QA, median performance and physical-device checks pending. The owner reports renewed pool-climb jank. Earlier ~43–46 MB and 120 FPS figures do not describe this snapshot. See the continuation plan. |
-| `0.4.38` | **Publish the completed optimization batch.** Full vertex sharing, earlier scene-copy/bloom target preparation, state-preserving water warm-up, asynchronous GPU readiness and uniform caching. Diagnostic tooling and evidence documented. | 55.15 MB combined geometry buffers; full original geometry/Float32 attributes retained. 61 unit and 9 adaptive checks pass; wheel/touch-emulated/reduced-motion readiness passes; eight warm-up controls have max 0/255. Owner explicitly accepts existing image differences and provisional performance evidence for this release, assigning the remainder to 0.4.39. [Evidence](docs/optimization-0.4.38.md). |
-| `0.4.39` | **Image parity and a faster pool climb.** Shipped (pushed on the owner's call before `npm run qa`, which runs after). 104/104 views within 2/255 of the owner-approved prepared 0.4.35 reference (the fitting glow per pixel in the 705 lamp triangles whose nearest fitting changes inside them); each frame drawn once, not twice (a `kick()` during `frame()` scheduled a second callback a vsync); grass and flowers culled to the strips the camera can see, in their own order. The climb ~1.9× faster on the M4 (night 1440×900@2 40.4 → 75.8 fps); real phones still far below their screens (OnePlus 11R ~37 fps on 90 Hz, Pixel 7 ~25, Moto G71 ~4 on 60 Hz). | Full 104-view matrix, unit/adaptive tests, paired median-of-three sweeps against 0.4.38 at three viewports and both themes, `devices --climb` on three real phones. [Record](docs/optimization-0.4.39.md). |
-| `0.4.40` | **The pool climb on real phones: light cells, no double depth, the house culled to each view.** Shipped (pushed on the owner's call after the house parity matrix and unit tests; `npm run qa` follows). Light cells: a 1 m grid lists the lamps and strips reaching each cell, so a pixel walks only those (exact; 1.2 MB) instead of its room's whole ranges; per-vertex baking was dropped (it couldn't hold 2/255 on large triangles, for 12–24 MB). The colour pass no longer writes depth (phone GPUs keep their early depth test). The house drawn in 2,048-triangle runs culled per view, in order; the reflection skips runs below the water or inside rooms. OnePlus 11R 36 → 51 fps (90 Hz), Moto G71 5 → 6.7 (60 Hz); no change on the M4. Load timed: build 6.7 s / GPU preparation 5.7 s (OnePlus), 10.1 / 15.5 s (Moto). Record: `docs/optimization-0.4.40.md`. | 104/104 at 2/255; `devices --climb` on the OnePlus 11R and Moto G71; paired M4 sweeps (before the light cells). |
+| `0.4.38` | **Publish the completed optimization batch.** Full vertex sharing, earlier scene-copy/bloom target preparation, state-preserving water warm-up, asynchronous GPU readiness and uniform caching. Diagnostic tooling and evidence documented. | 55.15 MB combined geometry buffers; full original geometry/Float32 attributes retained. 61 unit and 9 adaptive checks pass; wheel/touch-emulated/reduced-motion readiness passes; eight warm-up controls have max 0/255. Owner explicitly accepts existing image differences and provisional performance evidence for this release, assigning the remainder to 0.4.39. Evidence (`docs/optimization-0.4.38.md` (in git at `v0.4.38`), in git at `v0.4.38`). |
+| `0.4.39` | **Image parity and a faster pool climb.** Shipped (pushed on the owner's call before `npm run qa`, which runs after). 104/104 views within 2/255 of the owner-approved prepared 0.4.35 reference (the fitting glow per pixel in the 705 lamp triangles whose nearest fitting changes inside them); each frame drawn once, not twice (a `kick()` during `frame()` scheduled a second callback a vsync); grass and flowers culled to the strips the camera can see, in their own order. The climb ~1.9× faster on the M4 (night 1440×900@2 40.4 → 75.8 fps); real phones still far below their screens (OnePlus 11R ~37 fps on 90 Hz, Pixel 7 ~25, Moto G71 ~4 on 60 Hz). | Full 104-view matrix, unit/adaptive tests, paired median-of-three sweeps against 0.4.38 at three viewports and both themes, `devices --climb` on three real phones. Record (`docs/optimization-0.4.39.md` (in git at `v0.4.39`), in git at `v0.4.39`). |
+| `0.4.40` | **The pool climb on real phones: light cells, no double depth, the house culled to each view.** Shipped (pushed on the owner's call after the house parity matrix and unit tests; `npm run qa` follows). Light cells: a 1 m grid lists the lamps and strips reaching each cell, so a pixel walks only those (exact; 1.2 MB) instead of its room's whole ranges; per-vertex baking was dropped (it couldn't hold 2/255 on large triangles, for 12–24 MB). The colour pass no longer writes depth (phone GPUs keep their early depth test). The house drawn in 2,048-triangle runs culled per view, in order; the reflection skips runs below the water or inside rooms. OnePlus 11R 36 → 51 fps (90 Hz), Moto G71 5 → 6.7 (60 Hz); no change on the M4. Load timed: build 6.7 s / GPU preparation 5.7 s (OnePlus), 10.1 / 15.5 s (Moto). Record: `docs/optimization-0.4.40.md` (in git at `v0.4.41`). | 104/104 at 2/255; `devices --climb` on the OnePlus 11R and Moto G71; paired M4 sweeps (before the light cells). |
 | `0.4.41` | **Fix 0.4.40's dark garden on phones (found by the owner on a Xiaomi 12 Pro, 2026-10-30). Done.** By night the front wall, the steps and the garden were unlit on Adreno and Mali while the rooms inside glowed; the M4 matched the reference. Cause: no `precision highp int` in the house's fragment shaders, so ints were mediump (16-bit on phones) and the light cells' indices (to ~58,000) overflowed. Fixed with `precision highp int`; checked with BrowserStack night screenshots on the OnePlus 11R (Adreno 730) and Pixel 7 (Mali-G710) against 0.4.40. `devices` now waits for the house before its screenshot. | Phone screenshots, unit tests. `npm run qa` skipped on the owner's call (the change is inert on the M4). |
 | `0.4.42` | **The plan and a profiling flag (the owner, 2026-11-06).** The ways browser games stay fast, fitted to this site's quality rule, planned as 0.4.44–0.4.48 below; `?skip=<pass,…>` leaves named passes out of the frame (`scene`, `meadow`, `house-colour-depth`, `house-depth-ao`, `pool-reflection`, `lawn`, `glass`, `trees`, `shadows`, `desk`, `desk-things`, `grass`, `flowers`, `birds`) to cost each on phones, where GPU timers aren't available. Found while adding it: the sky is already drawn after the solid things, only where none stands (0.3.7), so 0.4.43's step (2) is left to the meadow. | No visible change (the flag is off by default); unit tests. |
-| `0.4.43` | **The path's visible set (the owner, 2026-11-06). Done.** The camera's position on the contact path depends only on the device, and the house is static, so `scripts/house-pvs.mjs` records offline which of its 659 runs can be seen from 401 points of the path per device (only surfaces of 0.25 m² or more occlude, so leaves and slivers are always kept); the renderer draws only those (`?pvs=0` off). Also first profiled the phones with `?skip=`: the house is ~6 ms of the OnePlus's frame, everything else ~1 ms; the Moto is slow every frame. OnePlus 11R 48.8 → 53.6 fps; Moto unchanged. Record: `docs/optimization-0.4.43.md`. | 140/140 with and without the set (14 points × 5 screens × day, night); phone climbs. |
-| `0.4.44` | **The pool climb at the screen's rate (the owner, 2026-10-29), continued.** The goal: 60 fps on 60 Hz phones and 120 on 120 Hz, on normal phones, and 120 on the M4 with headroom (other computers are slower than it); not failing that is the priority. Full quality holds (no lower resolution, precision, samples or geometry), so the work does the same picture with less. 0.4.40's profiling (`docs/optimization-0.4.40.md`) puts the OnePlus 11R's remaining frame at: the base scene (sky, meadow, the house's shape, desk, trees) ~11.3 ms on its own, grass, caustics, bloom, reflection and AO ~4 ms, the house's other shading ~2 ms, the glass ~0.9 ms; the Moto G71 stays near 17 fps with almost all of it off. Next, in order, each measured on the phones (`devices --climb`) and held to the parity matrix plus the phone screenshot: (1) **profile the base scene** (sky, meadow, the house's shape, desk, trees) with URL flags on the OnePlus 11R and Moto G71, before building; (2) **the sky drawn last, only where nothing covers it** (depth-tested behind the opaque scene; at the climb most of the screen is house and lawn), and the meadow's ground pass likewise behind the house; (3) **positions in their own block** of the house's buffer, so the depth passes read 12 bytes a vertex instead of 36 (same memory, same picture); (4) **one depth pass for both the AO and the pre-pass**; (5) **back-face culling** on the house, if it isn't on: kept only where the parity matrix shows no surface meant to be seen from both sides; (6) the glass, caustics and bloom drawing only what's seen, and the reflection skipping more of what can't show in the water; (7) the per-frame JavaScript trimmed (uniform uploads, `sceneAt`, culling: ~7–8 ms of CPU a frame on the OnePlus, most of a 90 Hz budget); (8) grass culled once per blade (transform feedback); 16-bit index batches on old Adreno. **Measured or ruled out in 0.4.43** (`docs/optimization-0.4.43.md`): (1) done; (2) the sky was already last (0.3.7); (3) built and timed, no gain on the OnePlus (53.1 vs 53.6 fps), reverted: the house is bound by its per-pixel shading, not by reading vertices, so (4) is set aside for the same reason; (5) rejected: 518k leaf triangles are meant two-sided and many parts (fabric, cushions, clothes, books) have mixed winding. **Measured in 0.4.44** (`docs/optimization-0.4.44.md`): the house's shading is ~4.6 ms of the OnePlus's frame (lamps ~2.9, material patterns next); with all of it off, 69 fps of 90 (Moto 11 of 60), so the rest of the frame needs work too. The lamps' highlights are free but view-dependent, and without them 2/26 night views hold 2/255, so a lossless lamp bake isn't possible (see 0.4.46). The built house is now kept in the browser for return visits (M4 ready 7.8 → 1.6 s). Loading: cache the built house in the browser for return visits (or ship it as a file, below), and start compiling the house's shader earlier, during the pull-back and the desk, so GPU preparation (15.5 s on the Moto) is done by the laptop. Steady frame pacing (an even 30 where 60 can't hold) is the owner's call, and only a fallback. The two loading holds (the closed laptop: the house's build; the open one: its GPU preparation) are timed on the same phones (`devices --climb` prints both); with the build's time now known (6.7–10 s), decide (the owner's idea, 2026-10-30) between building on the device and caching it for return visits, and shipping the built house as a file fetched from the page's start (~30–40 MB compressed, estimated; Vercel bandwidth and visitors' data are its cost). | Each step: the full 104-view matrix at 2/255 (mean < 0.2), paired median-of-three Mac sweeps against 0.4.40, and `devices --climb` on the OnePlus 11R, Pixel 7 and Moto G71 (plus others before closing). Phone GPU timers aren't available to web pages (Android Chrome), so phone costs are isolated with URL flags; the M4's timer queries over-report (queueing), so the Mac too. No source edits while a comparison runs (the `/house` dev server reloads). `npm run qa` before the push. |
+| `0.4.43` | **The path's visible set (the owner, 2026-11-06). Done.** The camera's position on the contact path depends only on the device, and the house is static, so `scripts/house-pvs.mjs` records offline which of its 659 runs can be seen from 401 points of the path per device (only surfaces of 0.25 m² or more occlude, so leaves and slivers are always kept); the renderer draws only those (`?pvs=0` off). Also first profiled the phones with `?skip=`: the house is ~6 ms of the OnePlus's frame, everything else ~1 ms; the Moto is slow every frame. OnePlus 11R 48.8 → 53.6 fps; Moto unchanged. Record: `docs/optimization-0.4.43.md` (in git at `v0.4.43`). | 140/140 with and without the set (14 points × 5 screens × day, night); phone climbs. |
+| `0.4.44` | **The pool climb at the screen's rate (the owner, 2026-10-29), continued.** The goal: 60 fps on 60 Hz phones and 120 on 120 Hz, on normal phones, and 120 on the M4 with headroom (other computers are slower than it); not failing that is the priority. Full quality holds (no lower resolution, precision, samples or geometry), so the work does the same picture with less. 0.4.40's profiling (`docs/optimization-0.4.40.md` (in git at `v0.4.41`)) puts the OnePlus 11R's remaining frame at: the base scene (sky, meadow, the house's shape, desk, trees) ~11.3 ms on its own, grass, caustics, bloom, reflection and AO ~4 ms, the house's other shading ~2 ms, the glass ~0.9 ms; the Moto G71 stays near 17 fps with almost all of it off. Next, in order, each measured on the phones (`devices --climb`) and held to the parity matrix plus the phone screenshot: (1) **profile the base scene** (sky, meadow, the house's shape, desk, trees) with URL flags on the OnePlus 11R and Moto G71, before building; (2) **the sky drawn last, only where nothing covers it** (depth-tested behind the opaque scene; at the climb most of the screen is house and lawn), and the meadow's ground pass likewise behind the house; (3) **positions in their own block** of the house's buffer, so the depth passes read 12 bytes a vertex instead of 36 (same memory, same picture); (4) **one depth pass for both the AO and the pre-pass**; (5) **back-face culling** on the house, if it isn't on: kept only where the parity matrix shows no surface meant to be seen from both sides; (6) the glass, caustics and bloom drawing only what's seen, and the reflection skipping more of what can't show in the water; (7) the per-frame JavaScript trimmed (uniform uploads, `sceneAt`, culling: ~7–8 ms of CPU a frame on the OnePlus, most of a 90 Hz budget); (8) grass culled once per blade (transform feedback); 16-bit index batches on old Adreno. **Measured or ruled out in 0.4.43** (`docs/optimization-0.4.43.md` (in git at `v0.4.43`)): (1) done; (2) the sky was already last (0.3.7); (3) built and timed, no gain on the OnePlus (53.1 vs 53.6 fps), reverted: the house is bound by its per-pixel shading, not by reading vertices, so (4) is set aside for the same reason; (5) rejected: 518k leaf triangles are meant two-sided and many parts (fabric, cushions, clothes, books) have mixed winding. **Measured in 0.4.44** (`docs/optimization-0.4.44.md` (in git at `v0.4.44`)): the house's shading is ~4.6 ms of the OnePlus's frame (lamps ~2.9, material patterns next); with all of it off, 69 fps of 90 (Moto 11 of 60), so the rest of the frame needs work too. The lamps' highlights are free but view-dependent, and without them 2/26 night views hold 2/255, so a lossless lamp bake isn't possible (see 0.4.46). The built house is now kept in the browser for return visits (M4 ready 7.8 → 1.6 s). Loading: cache the built house in the browser for return visits (or ship it as a file, below), and start compiling the house's shader earlier, during the pull-back and the desk, so GPU preparation (15.5 s on the Moto) is done by the laptop. Steady frame pacing (an even 30 where 60 can't hold) is the owner's call, and only a fallback. The two loading holds (the closed laptop: the house's build; the open one: its GPU preparation) are timed on the same phones (`devices --climb` prints both); with the build's time now known (6.7–10 s), decide (the owner's idea, 2026-10-30) between building on the device and caching it for return visits, and shipping the built house as a file fetched from the page's start (~30–40 MB compressed, estimated; Vercel bandwidth and visitors' data are its cost). | Each step: the full 104-view matrix at 2/255 (mean < 0.2), paired median-of-three Mac sweeps against 0.4.40, and `devices --climb` on the OnePlus 11R, Pixel 7 and Moto G71 (plus others before closing). Phone GPU timers aren't available to web pages (Android Chrome), so phone costs are isolated with URL flags; the M4's timer queries over-report (queueing), so the Mac too. No source edits while a comparison runs (the `/house` dev server reloads). `npm run qa` before the push. |
 | `0.4.45` | **The house shipped prebuilt and its shader compiled early.** The built, indexed house as a compressed file (Draco/meshopt-style), fetched from the page's start, instead of built on the phone (6.7–10 s); the house program compiled during the pull-back and the desk, so GPU preparation (5.7–15.5 s) is done by the laptop. Cost: the file's size (bandwidth, visitors' data), measured before deciding. | Load holds from `devices --climb`; parity unchanged. |
-| `0.4.46` | **Baked lighting in textures.** The house's lamps and strips (static, like the house) baked into lightmap textures at a texel density holding 2/255 on the largest walls, built offline and shipped; the shader reads the light instead of walking lights. Moving or view-dependent parts (specular, glass, water, the flicker) stay live. Per-vertex baking failed 2/255 in 0.4.40; texels don't share that limit. Size measured first. **Ruled out in 0.4.44:** the lamps' highlights depend on the camera, can't be baked, and fail 2/255 when left out (night 2/26, max 188); keeping them live keeps the walk over the lamps, which is the lamps' whole cost (the highlights alone measured free on the phones). Only revisit with an exact way to find the lamps whose highlight can reach a pixel. **Partly done in 0.4.45** (the owner's design, `docs/optimization-0.4.45.md`): where the highlight doesn't depend on the camera (the lawn, roughness 1) or holds 2/255 anyway (the roof's deck), the lamps' light is baked on the device; 104/104, Moto G71 +0.2–0.8 fps, OnePlus unchanged. **0.4.46 shipped other work instead** (the owner's, `docs/optimization-0.4.46.md`): material patterns only where they can be seen, the meadow's hill test only with the lawn in view, grass, flowers, trees and glass culled to the frame, the off-screen passes first for tiled GPUs; OnePlus 11R ~53 → 57.5 fps, Moto G71 ~7 → 7.5. | The full matrix at 2/255 (mean < 0.2), night; phone climbs, especially the Moto G71. |
+| `0.4.46` | **Baked lighting in textures.** The house's lamps and strips (static, like the house) baked into lightmap textures at a texel density holding 2/255 on the largest walls, built offline and shipped; the shader reads the light instead of walking lights. Moving or view-dependent parts (specular, glass, water, the flicker) stay live. Per-vertex baking failed 2/255 in 0.4.40; texels don't share that limit. Size measured first. **Ruled out in 0.4.44:** the lamps' highlights depend on the camera, can't be baked, and fail 2/255 when left out (night 2/26, max 188); keeping them live keeps the walk over the lamps, which is the lamps' whole cost (the highlights alone measured free on the phones). Only revisit with an exact way to find the lamps whose highlight can reach a pixel. **Partly done in 0.4.45** (the owner's design, `docs/optimization-0.4.45.md` (in git at `v0.4.45`)): where the highlight doesn't depend on the camera (the lawn, roughness 1) or holds 2/255 anyway (the roof's deck), the lamps' light is baked on the device; 104/104, Moto G71 +0.2–0.8 fps, OnePlus unchanged. **0.4.46 shipped other work instead** (the owner's, `docs/optimization-0.4.46.md` (in git at `v0.4.46`)): material patterns only where they can be seen, the meadow's hill test only with the lawn in view, grass, flowers, trees and glass culled to the frame, the off-screen passes first for tiled GPUs; OnePlus 11R ~53 → 57.5 fps, Moto G71 ~7 → 7.5. | The full matrix at 2/255 (mean < 0.2), night; phone climbs, especially the Moto G71. |
 | `0.4.47` | **Shader variants, and the curtains and clothes out (done, 2026-11-19).** The house's shader compiled again for the lawn and for leaf runs (`HOUSE_VARIANTS`), same order and picture; the curtains and garments removed on the owner's call, new ones to come. |
 | `0.4.48` | **The house's plants as instances (done, 2026-11-19).** Every `leaf()` (15,000) now an instance of one of four templates (`leafInstances.js`), 0.84 MB in place of 21.6 MB of vertices and indices, drawn after the solid runs by the same programs (`uLeaf`); the leaves' runs culled to the view, not by the PVS. Planned: The olive and the lavender (most of the house's 15 MB of leaf vertices) drawn like the meadow's trees: a leaf shape and a transform per leaf, through every house pass. |
 | `0.4.69` | The README trimmed to what's current (docs) |
@@ -853,7 +879,7 @@ the plan as written on 2026-11-06; those version numbers shipped other work
 | Planned | **Tighter vertex data (from 0.4.56; normals done in 0.6.15 as oct16).** Quantised positions (16-bit, relative to their run), and normals (done: oct16, an `RG16I` table): smaller buffers and download. It changes every pass's input (the house, depth, shadow, AO, lightmap, the visible set), so all of them move together. | Parity holds, or it's dropped. |
 | Planned | **Device tiers (owner's idea, 2026-11-19).** One tier per device, picked once at load from what can be known (touch or not, cores, memory, GPU name, the first frames' timing), overridable with `?tier=`. The top tier stays exactly today's pipeline, so house parity and `npm run qa` keep their baselines. What a tier decides: **loading first** — the house prebuilt (0.4.56; every device on a fast link since 0.6.15, which made it lossless and smaller) or built on the device where that's quicker; then, only on the owner's call per item (they bend the full-quality rule): resolution while moving, half-resolution AO, the paving's baked light. | Each tier's own parity baseline; the top tier equal to today's; phone climbs per tier. |
 | `0.5.10` | **The vertex tables on phones (done, 2026-11-20).** A/B verified neutral on phones in `0.5.10`; 20-byte packed vertex tables kept. | Phone climbs, both paths. |
-| Planned | **The lawn's edge on Adreno and Mali (from 0.4.58's audit).** The lawn goes into the AO by MIN blending into R16F: legal in WebGL2, clean on the M4, unchecked on phone drivers. Night screenshots (`devices`) of the lawn meeting the house on an Adreno and a Mali phone. | Screenshots match the M4's. |
+| Planned | **The lawn's edge on Adreno and Mali (from 0.4.58's audit).** The lawn goes into the AO by MIN blending into R16F: legal in WebGL2, clean on the M4, unchecked on phone drivers. Night stills (`device-profile`'s front garden; `devices` before it) of the lawn meeting the house on an Adreno and a Mali phone. | Screenshots match the M4's. |
 | Planned | **The mirror probes, cheaper to prepare (from the 0.4.64 audit).** Measure the probes' share of GPU preparation first (Moto G71 with `?mirror=0` against without; ~16 s in all). If it's seconds: keep the atlas in IndexedDB keyed by everything it's drawn from (night, sun, sky, shadow map, build), or cull each face to what its mirror can see through doors and glass (not by the room's box alone, which drops what a mirror shows). | Same picture (house parity); the Moto's preparation hold. |
 | `0.5.13` | **The lamp loops' second scan (done, 2026-11-20).** Shipped in `0.5.13`: outside (`room == 0`) resumes the front-room scan from `jb` where the room's own lights end. | Same picture (house parity). |
 | `0.4.56` | **The house shipped prebuilt (done, 2026-11-19).** Built at build time, fetched gzipped; builds on any failure. Tighter vertex data deferred. | Unit test (byte for byte); parity; phone load holds. |
@@ -994,7 +1020,7 @@ heights, bends, colours and wind phases. Do not substitute identical parallel
 blades or simplify the artwork to achieve a performance result. Record the
 baseline, applied changes and measured gains; do not promise speedups before
 profiling. The completed batch shipped as 0.4.38, its follow-ups as 0.4.39 and 0.4.40
-(the records: `docs/optimization-0.4.39.md`, `docs/optimization-0.4.40.md`);
+(the records: `docs/optimization-0.4.39.md` (in git at `v0.4.39`), `docs/optimization-0.4.40.md` (in git at `v0.4.41`));
 0.4.44 continues toward the screen's rate on real phones.
 
 **Future plans from the owner's review (2026-10-25):** not yet scheduled.
@@ -1066,6 +1092,9 @@ above: the mountains are at −Z and the camera never rolls.
 
 ### The story: the person walks up to the pool
 
+**State at `0.6.16`:** not built. The walker is designed (`0.4.24`,
+`personMesh.js`, `?person=`) but doesn't walk, and the swim isn't started.
+
 - **During arc 3** the person from the desk is seen from a distance walking
   up the path to the house, putting on a robe on the way (or carrying a
   towel: the details are open). **During arc 4** they reach the balcony. By
@@ -1088,8 +1117,12 @@ above: the mountains are at −Z and the camera never rolls.
 
 ### The pool
 
+**Built** (`0.4.2`–`0.4.3`, `poolWater.js`): the water, its refraction,
+caustics and reflection, and the pointer's ripples. **Still to come:** the
+swimmer and the contact form.
+
 - **Water:** a GPU height-field simulation (the classic WebGL water
-  technique), around 256² cells. The pool floor is refracted through the
+  technique), 256 × 112 cells stepped at 60 Hz (`WATER`). The pool floor is refracted through the
   surface, with caustics on the tiles, all seen from above. It runs in the
   same WebGL2 context, only while the pool is on screen.
 - **Mouse and touch make ripples.** Each pointer move drops a small splash
@@ -1113,7 +1146,8 @@ above: the mountains are at −Z and the camera never rolls.
 - **The house** is built in code in 3D, like the desk (the owner,
   2026-10-24: not a painted silhouette), with windows lit at night. The
   camera comes close enough over the balcony that it must hold up.
-- **The character** is the one heavy asset: a low-poly, rigged, stylised
+- **The character** is the one heavy asset (as planned; the design built
+  in `0.4.24` is meshed in code on a pose's joints instead): a low-poly, rigged, stylised
   figure with a walk, a robe, the entry into the water and the swim moods.
   Mixamo (free rigs and animations) and Spline or Blender for the look,
   exported as glTF. The renderer gains GPU skinning in the vertex shader (a
@@ -1208,8 +1242,12 @@ layer 9 km up; by night a navy sky, stars and the Milky Way); the cloud sea
 became **valley mist**; the peaks sit between spires and domes (firm
 summits, eroded faces, plenty of snow); the moon is the real moon (NASA's
 LRO map, public domain, `public/moon.jpg`, 23 KB); the bodies move like a
-timelapse, sliding sideways on a curve as they set and rise. Open: the
-2D handover's colours (until 0.5.3), the fallback's stills, the phones.
+timelapse, sliding sideways on a curve as they set and rise. Since then
+(`0.5.1`–`0.5.45`, `CHANGELOG.md`): one world from the peaks to the house
+with no 2D handover (`0.5.3`), the meadow on its own plateau, a white day
+(`0.5.8`), the intro's tilt (`0.5.38`). From this brief, not built: the
+lake, spindrift and falling snow, the aurora. Still open: the fallback's
+stills.
 
 **Afternoon and night, the click a real dusk.** Afternoon: a low sun, light
 on the snow warming white to amber. The click plays the change: the sun

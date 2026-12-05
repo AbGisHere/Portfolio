@@ -235,7 +235,10 @@ gold, night black and gold: every OS colour is a `color-mix` on `--os-n`
 (1 night, 0 day), which the wallpaper's renderer eases at its own pace so
 the OS turns with it. Glass is real: a WebGL pass refracts the wallpaper
 under each registered pane (the dock, menus, Control Centre's cards), and
-anything switched on is gold glass, never gold paint. The wallpaper is a
+anything switched on is gold glass, never gold paint. Windows (`0.6.16`)
+are the one solid surface: a near-opaque body, white by day and black by
+night like Finder's, inside a thin (3.5 px) glass rim, with matte traffic
+lights concentric with the corner. The wallpaper is a
 live 3D sculpture of glass ribbons, obsidian, platinum and champagne gold.
 Every control hides easter eggs, logged in `EasterEggs.md`.
 

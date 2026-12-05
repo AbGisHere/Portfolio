@@ -2,11 +2,25 @@
 
 The house on the hill behind the desk (`0.4`, ROADMAP.md "0.4 — contact:
 the house and the pool"). It's built in code, room by room, in
-`components/gradient/gl/houseShape.js` (sizes, places, lights),
-`houseMesh.js` (the mesh), `plantMesh.js` (its plants), `houseShader.js`
-(its surfaces), `houseShadow.js` (the sun's shadow map) and
-`houseGlass.js` (the glass and the water). `/house` (dev only) flies a
-free camera through it.
+`components/gradient/gl/`:
+
+- **Shape and mesh:** `houseShape.js` (sizes, places, zones),
+  `houseMesh.js` (the shell), `houseRooms.js` (the rooms), `furniture.js`,
+  `washrooms.js`, `homeDetails.js`, `garments.js` (the towels),
+  `plantMesh.js` (its plants), `leafInstances.js` (leaves and lavender as
+  instances), `personMesh.js` (the walker's design); `houseBuild.js` puts
+  them together.
+- **Light:** `houseLightPlan.js` (the brief as data), `houseLights.js`,
+  `lightFixtures.js`; `houseLightmap.js`, `lightmapBaked.js` and
+  `lightmapCache.js` (the baked lamps).
+- **Drawing:** `houseShader.js` (its surfaces), `houseShadow.js` (the
+  sun's shadow map), `houseGlass.js` (the glass), `poolWater.js` (the
+  pool's waves and caustics), `mirrorProbe.js`, `housePvs.js` (the visible
+  set); `houseSubsystem.js` loads them.
+- **Shipping:** `houseWorker.js`, `houseBlob.js`, `houseVertices.js`
+  ("Building it", below).
+
+`/house` (dev only) flies a free camera through it.
 
 Coordinates are metres from the desk's centre: x across, y up, z toward
 the mountains. The house faces +z, back across the meadow at the desk.
@@ -113,15 +127,9 @@ brass lever on a rose each side (`lever()` in `meshKit.js`).
   One stands open on each floor, in the middle: the ground floor's third
   panel slid over the second (open x −1.0 … 1.6), the upper floor's middle
   panel over the first (open in the bedroom, x −3.2 … −0.7).
-- **Curtains** (`curtainMesh()`): none since `0.4.47` (the owner's call;
-  something else will go there). `CURTAINS` is empty, so the mesh is too;
-  the code stays for now. Before: linen on ceiling tracks before the front
-  glass, two shapes in one buffer, morphed by the switch (`uMorph`). By day
-  each is tied back at its end by a slim braided jute cord wrapped snug
-  round its gathered waist from the hook, a small tassel at the knot
-  (`0.4.19`; a thick rope ring before); by night it's
-  untied, hanging straight from the head in a stack of folds at the same
-  end (none close).
+- **Curtains** (`curtainMesh()` in `houseRooms.js`): none since `0.4.47`
+  (the owner's call; something else will go there). `CURTAINS` is empty,
+  so the mesh is too; the code and its draw stay until the replacement.
 - **No coplanar skins:** surfaces under a few millimetres apart flicker
   from the garden, so things are built as they're made. Cabinet and drawer
   fronts are 19 mm doors 2 mm off their carcasses (`DOOR`, `HINGE` in
@@ -236,8 +244,9 @@ brass lever on a rose each side (`lever()` in `meshKit.js`).
   atlas (texture unit 15). A mirror's pixel follows its reflected ray to
   its room's box (a `ZONES` box, or its own for the foyer) and reads the
   probe there, so the reflection moves with the viewing angle. Faces are
-  drawn one a frame while the house is in view and the mirror within
-  28 m, and again as the switch relights the house; inside a probe the
+  drawn in idle time before the house is reached, one in flight at a time
+  (`warmProbes`, 0.5.31 and 0.5.36), redrawn while the mirror is within
+  28 m (`PROBE.reach`) and as the switch relights the house; inside a probe the
   mirrors are plain glass. Past a window a probe shows the outdoors,
   softly (`0.4.26`): the hill's lawn, then a backdrop pass
   (`PROBE_BACKDROP`) of the sky, the woods' crowns along the horizon and
@@ -321,10 +330,10 @@ when it's stale), uploaded as `R11F_G11F_B10F` and kept in IndexedDB too
 
 Its programs, shader variants (`HOUSE_VARIANTS`), the shadow map, the
 mirror probes, the water, the birds and the bloom are prepared a few at a
-time in idle moments while the reader is still at the desk (`warmHouse`
+time in idle moments before the visitor reaches it (`warmHouse`
 in `MistCanvas.jsx`, paced by `passPreparation.js`). When drawn, the house
 is culled in runs to the view and to what the camera's point on the path
 can see (`housePvs.js`, from `scripts/house-pvs.mjs`; rerun it when the
 mesh changes), and each pixel walks only the lights reaching its 1 m cell.
 The passes run only while the house is in the frame (`boxSeen`). The
-history and measurements are in `CHANGELOG.md` and `docs/optimization-*.md`.
+history and measurements are in `CHANGELOG.md`.

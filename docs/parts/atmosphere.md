@@ -74,7 +74,37 @@ light, meadow, sky, air) comes from one pure `sceneAt` (`scene.js`); a
 renderer only maps it to uniforms or CSS. (The studio's SVG engine that GL
 was ported from is in git history before `0.1.8`.)
 
-- **WebGL (default)**, `components/gradient/gl/`. `mistGeometry.js` ports
+**The WebGL renderer today** (`MistCanvas.jsx`, one WebGL2 context for the
+whole site) draws far more than the 2D scene below:
+
+- **The opening** is raymarched (`peaks.js`, `gl/peaksShader.js`): the
+  terrain baked into heightmaps at load (the far ranges too, `BAKE.outer`),
+  the shape and mist marched into float targets once per view, then lit from
+  them, so a switch only relights. While the camera moves the march may run
+  at a lower resolution and reproject the last frame (`?reproj=0` off); the
+  frame it stops on is full size, refined in bands on slow GPUs.
+- **The meadow, desk, house and pool** are meshes built in code, drawn in
+  passes: the sun's shadow map, a depth and AO pass the frame reuses
+  (`aoPass`), the frame itself, glass and water, the night's bloom. The
+  desk's code is its own chunk (`deskSubsystem.js`, after the intro); the
+  house's (`houseSubsystem.js`) and its data load on a first scroll or after
+  8 s at the top (`houseMayLoad`). How the house is built, shipped and cached
+  is in [`house.md`](house.md).
+- **At rest** the opening redraws at 4 Hz (`PEAKS_REST_HZ`); the desk and
+  pool keep a still frame of what doesn't move (`still`, `stillWorld`) and
+  redraw the wind, water and birds over it, napping between rest draws
+  (`restNap`).
+- **The device screen** (0.6): the wallpaper and glass drawn into a texture
+  on unit 9 for the laptop's or the Duo's screen (`drawDeviceScreen`), only
+  on a change; the OS (`components/mac/`) is DOM laid over it.
+- **Loading** follows the order things are met: shaders compile in parallel
+  and warm in idle time (`passPreparation.js`), paused during the intro.
+
+The 2D scene's path, which the rest of this section describes, draws the
+whole frame under `?peaks=0`; with the 3D opening its ridge work is skipped
+where the peaks cover the frame (0.5.22).
+
+- **WebGL, the 2D scene**, `components/gradient/gl/`. `mistGeometry.js` ports
   the studio's MIST maths one for one (ridge noise, `layout`, veil
   timings); `mistShader.js` composites sky → sun/moon glow and disc (two
   mid-switch) → per ridge (fill, blurred edge, crest rim, veil) → air →
@@ -162,10 +192,14 @@ was ported from is in git history before `0.1.8`.)
 **Parity.** The two must look the same at rest, under the camera and
 through a switch. `npm run parity` compares `layers` against `gl` over 7
 viewports × 2 themes × `--scrolls` 0, .5, 1 (42 cases) and fails above a
-mean of 2/255 or a p99 of 24. **Current state (since `0.2.9`): 42/42**
-(worst mean 0.96, p99 4), the hit target within .02 px of the painted body
-in every case. `npm run switch` passes 12/12 (worst step ×2.9, limit ×3).
-They run before every push (`npm run qa`, two tiers).
+mean of 2/255 or a p99 of 24. It held 42/42 from `0.2.9` (worst mean 0.96,
+p99 4). Since `0.5.0` the fallback still draws the 2D opening, so a case where
+GL drew the 3D opening and only the mean or p99 fails is reported as a
+**gap**, not a failure, until the fallback's stills are redone
+([`scripts/README.md`](../../scripts/README.md)); console errors, overflow
+and the hit target (within .02 px of the painted body) still fail it.
+`npm run switch` checks no frame of a switch jumps (limit ×3). Both run in
+`npm run qa`'s full tier.
 
 **Shared, so the two can't drift:** `sceneAt` (`scene.js`), ridge paint
 (`ridgePaint`, `rimWidth`, `grainOpacity`, `grainTexels` in
@@ -193,7 +227,7 @@ blanked every ridge fill.
 | `data-sun-toggle` on the sun button | Stable selector for the harness (not `aria-pressed`: the button has none; its accessible name matches `/switch to/i`) |
 | `data-busy` on the sun button | Set while a switch runs (clicks are ignored) |
 | `data-lamp-toggle` on the lamp button | The desk lamp's control (0.3.11): hidden unless the lamp is in the frame; `data-busy` as the sun's, `data-dragging` while its top half is dragged |
-| `?intro=0` | No opening intro (0.5.38): the page opens on the mountains, not tilting down from the sky. Also skipped under `?freeze=1`, a pinned scroll, reduced motion, `?peaks=0`, or a load below the top. `data-intro` on `<html>` reads `hold`, `tilt`, `done`. The harnesses' `sceneUrl` sets it. During the intro, desktops (`!touchDevice`) render full `1.0×` with temporal reprojection through the tilt and a fresh `1.0×` landing march (0.5.41–0.5.43), while touch devices run hold and tilt at `moveScale` (`0.5×`, no mid-tilt scale switches) and refine to `1.0×` in TDR-safe bands (`prev` + `prevHor`) after landing; the hold waits up to `12 s` (`INTRO_HOLD_MS`) so slower mobile GPUs finish shader compile and heightmap bake before tilting. During scroll motion, the 3D peaks march at `moveScale` (`0.5×`, capped at `650k px` above `5.2M px`); on fast GPUs (`emaGap < 12 ms`), Lenis's coasting deceleration tail (after wheel input pauses `> 140 ms`) sharpens smoothly through `+30% → +62%` before banded `1.0×` settle finishes at rest, while active scrolling stays at `baseScale` and slower phones refine in bands once motion stops (0.5.39, 0.5.45) |
+| `?intro=0` | No opening intro (0.5.38): the page opens on the mountains, not tilting down from the sky. Also skipped under `?freeze=1`, a pinned scroll, reduced motion, `?peaks=0`, or a load below the top. `data-intro` on `<html>` reads `hold`, `tilt`, `done`; the harnesses' `sceneUrl` sets it. How the intro and a scroll pick their resolution is under "Resolution while moving" below |
 | `?introhold=1` | The intro holds in the sky for good (0.5.40; `scripts/intro-backdrop.mjs` renders the backdrop stills from it). `--intro-p` on `<html>` is the loading line's progress, 0–1 |
 | `sessionStorage['abg-intro-seen']` | A return visit in the same tab: the tilt runs 0.9 s, not 2.2 s |
 | `localStorage['abg-trees']` | The copses' seed (0.3.11, `treeSeed.js`): kept across refreshes, drawn anew on a hard refresh; none under `?freeze=1` (the copses as placed) |
@@ -208,9 +242,31 @@ blanked every ridge fill.
 | `?bench=200` (GL) | Redraw the settled frame that many times, synced by a 1-px `readPixels`; writes `data-bench` and `data-bench-base` (a bare clear) on the scene wrapper, as "median p90" ms |
 | `?adapt=0` (GL) | Hold full resolution (no adaptive quality) |
 | `?cap=0` (GL) | Lift the 4K pixel cap (`MAX_PIXELS`): draw at native, still at most `MAX_DPR`. For `npm run sharp` |
-| `?houseindexed=0` (GL, diagnostic) | Expand the indexed house/curtains for a drawArrays comparison; normal visitors use indexed drawing |
-| `data-house-ready` on the scene wrapper (GL) | Current house preparation milestone reached; 0.4.38 includes GPU completion; remaining first-use work is in 0.4.39 |
+| `?houseindexed=0` (GL, diagnostic) | Expand the indexed house for a drawArrays comparison; normal visitors use indexed drawing |
+| `data-house-ready` on the scene wrapper (GL) | `true` once the house is built, uploaded and warmed (its programs, shadows and mirror probes); `window.__debugHouse()` gives the stage |
+| `?peaks=0` (GL) | The 2D opening in place of the 3D one (no intro) |
+| `data-opening`, `data-peaks-scale`, `data-frame-scale` on `<html>` (GL) | Which opening drew (`3d` or not); the scale the peaks and the frame drew at (1 at rest) |
+| `data-grass-list`, `data-flower-list` on the scene wrapper (GL) | How many blades and flowers the desk's transform-feedback lists hold at rest (0.5.26, 0.5.28) |
+| `?skyt=12` (GL) | Start the closing sky's clock (birds, clouds) there; with `?freeze=1`, stills at a given moment |
+| `?dpr=1` (GL) | Cap the device pixel ratio, to cost a view on phones |
+| `?profile=1` (GL) | Time each pass (`createPassProfiler`; `?profilegpu=0` CPU only, `?profileevery=` the sampling) |
+| `?skip=<pass,…>`, `?hskip=<part,…>` (GL) | Skip whole passes (`scene`, `meadow`, `peaks-geo`, …) or parts of the house's shading, to cost them on phones; the picture is wrong on purpose |
+| `?<part>=0` (GL) | Leave a part out, to cost it: `grass`, `trees`, `table`, `laptop`, `lamp`, `props`, `house`, `glass`, `mirror`, `caustics`, `bloom`, `hao` |
+| `?<optimisation>=0` (GL) | Turn one optimisation off for an A/B, same picture expected (each is named in its `CHANGELOG.md` entry): `prebuilt`, `housecache`, `lightmap`, `lmbaked`, `lmcache`, `pvs`, `housecull`, `earlyz`, `variants`, `ucache`, `invalidate`, `bloommerge`, `bloomcache`, `still`, `stillworld`, `restthrottle`, `poolruns`, `poolcopy`, `causticssync`, `meadowmesh`, `grasslist`, `flowerlist`, `deskcull`, `reproj`, `motionres`, `outer`, `peaksprep`, `peakscull`, `pconsts`, `bearuse`; `?climbres=1` turns the climb's half-size frame back on, `?stillcheck=1` compares the still frame with a full draw, `?framegrab=1` measures change per frame |
 | `data-quality` on the scene wrapper (GL) | The current resolution step (1, .875 or .75 of the capped DPR) |
+
+**Resolution while moving** (GL, the owner's exception to full quality:
+lower resolution only while the camera moves, never on the frame it stops
+on). During a scroll the 3D peaks march at `moveScale` (`0.5×`, capped at
+`650k px` above `5.2M px`); on fast GPUs (`emaGap < 12 ms`) Lenis's coasting
+tail (wheel paused `> 140 ms`) sharpens through `+30% → +62%`, and a banded
+`1.0×` settle finishes at rest; slower phones refine in bands once motion
+stops (0.5.39, 0.5.45). Through the intro, desktops (`!touchDevice`) draw
+full `1.0×` with reprojection and land on a fresh `1.0×` march (0.5.41–0.5.43);
+touch devices hold and tilt at `moveScale` and refine to `1.0×` in
+TDR-safe bands (`prev` + `prevHor`) after landing. The hold waits up to
+12 s (`INTRO_HOLD_MS`) so slow GPUs finish compiling and baking first. The
+climb's half-size frame has been off since 0.5.20 (`?climbres=1`).
 
 **Framing** (`layout`, both renderers). **Aspect lock:** ridge noise is
 sampled per unit of `height × aspect` around the frame centre, so a viewport
@@ -296,6 +352,13 @@ footprints' (see "The meadow (0.3.1)"). Don't add another animation loop.
 
 ## The camera (0.2)
 
+**Under the 3D opening** (the default since `0.5`) `about` flies a camera
+down the valley instead (`peaksCameraAt` in `peaks.js`, keyed on `about`;
+`lift` is the intro's tilt), and from `about` .85 (`FLIGHT_JOIN` in
+`scene.js`) it eases into the desk path's first camera, so there's no cut.
+What follows is the 2D pull-back, which `?peaks=0` and the layered
+renderer still draw.
+
 Scrolling the home page's `about` track pulls the camera back from the
 mountains, tilting down slightly and rising a little, while the sky turns
 toward evening. The maths (`camera.js`, composed by `sceneAt`) is a **pure
@@ -378,7 +441,11 @@ Past the pull-back, the `desk` track (`TRACK_LVH.desk` 400, four screens)
 carries the camera down onto the desk and round to face it
 (`deskCamera.js`, composed by `sceneAt` when `desk` > 0). Like `0.2`'s, it's
 a **pure function of `desk`**, never sprung. At `desk` 0 it is `0.2`'s
-camera at `about` 1 exactly (unit-tested).
+camera at `about` 1 exactly (unit-tested). Under the 3D opening it runs
+`DESK_PATH_3D` instead of `DESK_PATH`: it picks up over the meadow where
+the flight leaves the camera, the desk 42 m ahead, and has one stop
+(`DESK_STOPS_3D`, the top-down shot at .5); the keys, stops and holds
+below are the 2D path's.
 
 - **Progress.** A later track starts where the one before ends (its start a
   viewport above its top) and runs its whole height, so `about` 1 and
@@ -442,7 +509,7 @@ camera at `about` 1 exactly (unit-tested).
   camera (3 cm, never under 5 CSS px, so never a sparkle), added on after
   the sky's pass, wandering 0.3–1.6 m up and flashing on its own rhythm
   of a few seconds; by night only (`houseNight`), none under reduced
-  motion. While they show, frames keep coming.
+  motion. While they show, the pool redraws on 60 Hz ticks.
 - **Known gaps:** the layered fallback ignores `desk` and `contact` (it
   holds the pull-back's end), and reduced motion runs the full desk path.
   Parity and switch still cover the `0.2` stretch. From `0.4.15`, perf also
@@ -482,7 +549,14 @@ it while there's grass, so `0.2` frames are untouched).
   grain. Hazed into the painted meadow like the ground.
 - **Wind:** rolling waves and gusts across the meadow plus a flutter, on
   the wind's clock (`windPhase`; still under reduced motion and `?freeze`).
-  While grass shows, GL redraws every frame, not on the idle tick.
+  While the camera moves, GL redraws every frame; at rest the desk redraws
+  on 30 Hz wind ticks over its kept still frame (60 Hz while birds fly;
+  0.5.30, `?restthrottle=0` off).
+- **At rest, only the blades that show** (`0.5.26`): when the camera holds,
+  a transform-feedback pass lists the blades that grow (`?grasslist=0`
+  off), and the flowers likewise, near ones whole and far ones as heads
+  (`0.5.28`, `?flowerlist=0` off): desk 87k → 47k blades. Counts in
+  `data-grass-list` and `data-flower-list`.
 - **Footsteps** (`gl/footsteps.js`, the third clock: seconds since a print
   landed): the pointer is cast onto the ground (`groundAt`); a moving mouse
   lays alternating prints `STRIDE` (.36 m) apart, `GAIT` (.09 m) either side
@@ -557,7 +631,8 @@ it while there's grass, so `0.2` frames are untouched).
   the prints through the shared `PRINTS_GLSL`/`PUSH_SUM`) and a head: a
   disc facing up along the stem, turned partly toward the eye, or for the
   pom-pom a camera-facing ball. Stems and heads never go under a pixel.
-- **Trees** (`0.3.5`, `gl/treeShader.js`): a layout (`treeLayout(seed)`):
+- **Trees** (`0.3.5`, `gl/treeShader.js`): a layout (`treeLayout(seed)`,
+  worked out in `treeWorker.js` off the main thread since `0.6.7`):
   the lone tree at (-6.4, 9.5) m, fixed, its crown overhanging the
   closing shot, and five copses 34–72 m out, all inside that shot and
   short of where its mountains' foot lies (~85 m; a unit test keeps the
@@ -633,7 +708,11 @@ it while there's grass, so `0.2` frames are untouched).
   edge; b the trackpad, and the keys' legends on the caps; a the logo (a
   dark grey mirror, upright from behind the open lid). The screen is a
   glow from `screenTop` to `screenFoot` under black glass with a rubber
-  rim, a notch and a camera lens, waking over 20–80° of lid. As a light
+  rim and the camera's Dynamic Island (`0.4.52`, the notch before), waking
+  over 20–80° of lid. Since `0.6.1` the screen shows the device screen's
+  texture (`uScreenTex`, unit 9: the OS's wallpaper and glass,
+  `drawDeviceScreen`), with the OS's DOM laid over it. Its size is the
+  14-inch MacBook Pro's (`0.4.52`–`0.4.54`, measured off Apple's images). As a light
   (`laptopGlow`, a soft panel, cosine at both ends over distance squared;
   `uGlow`, faint by day, strong by night), it lights the deck and the desk
   in front. By night the keyboard's backlight (`uBacklight`) shines
@@ -737,9 +816,9 @@ it while there's grass, so `0.2` frames are untouched).
   incoming one's on the switch's `e` (it used to take the incoming one's
   at once).
 - **Flags:** `?grass=0` leaves the blades out (profiling); `?trees=0` the
-  trees; `?table=0` the desk; `?laptop=0` the laptop or tablet; `?lamp=0` the lamp; `?props=0` the things on the desk, their shadows and the steam; `?boot=<n>` draws boot n instead of a random one (stills).
-- **Budget** (M4, `perf --query desk=…`): 118–120 fps at 1728×1117@2 from
-  the top-down shot to the closing one; at 3008×1692@2, 116–120 at rest,
+  trees; `?table=0` the desk; `?laptop=0` the laptop or the Duo; `?lamp=0` the lamp; `?props=0` the things on the desk, their shadows and the steam; `?boot=<n>` draws boot n instead of a random one (stills).
+- **Budget** (M4, `perf --query desk=…`, measured in `0.3.x`): 118–120 fps
+  at 1728×1117@2 from the top-down shot to the closing one; at 3008×1692@2, 116–120 at rest,
   a day/night switch on the low shots 107–108.
 
 ## The camera (0.4)
@@ -750,15 +829,15 @@ pool: `CONTACT_PATH` in `deskCamera.js`, keyed like the `0.3` path plus
 `yaw` (degrees from facing the mountains, toward +x first; 180 faces the
 house) and `x` (metres across).
 
-- **Preparation holds** (`0.4.37` checkpoint): `houseReadiness.js` publishes
-  idle/loading/mesh-ready/ready/failed. Forward travel can stop at desk .5
-  while geometry builds, then at contact .02 while graphics prepare. Holds
-  are readiness-driven, not fixed delays; reverse travel is free and pinned
-  routes bypass the scroll clamp. Direct house entries use a sky-colour veil.
-  Version 0.4.38 allocates copy/bloom targets earlier, warms water without
-  advancing it, and polls a GPU fence before the initial graphics milestone.
-  It still needs to cover every remaining first-use draw path;
-  see [the continuation plan](../optimization-0.4.38.md).
+- **Preparation holds** (`0.4.37`): `components/scroll/houseReadiness.js`
+  publishes idle/loading/mesh-ready/ready/failed, which the renderer sets.
+  Forward travel stops at the desk's last stop (`DESK_STOPS`, .5) while the
+  house is still loading, and at contact's first (`CONTACT_STOPS`, .02)
+  while its graphics are prepared (`getHouseHold`). The holds wait on
+  readiness, never on a timer; travel back is free, and pinned scrolls skip
+  them. Since 0.5.31 and 0.6.7 the house usually finishes long before
+  either: it starts on a first scroll (or 8 s at the top) and is prepared
+  in idle time.
 - **The turn happens looking straight down** (the owner, `0.4.11`): it
   rises back over the desk to its top-down view and only then turns, the
   ground turning 180° under it as it drifts back and up, so the meadow's
@@ -783,7 +862,10 @@ house) and `x` (metres across).
   each ray over the hill's foot onto it (`groundHit`) and writes the
   hill's depth there, so the paint, prints and painted flowers go up it.
   The blades and flowers grow on it at its height (`MOUND_GLSL`), and stop
-  only at the stone base and its steps (`underHouse`).
+  only at the stone base and its steps (`underHouse`). Since `0.5.22` the
+  paint and painted flowers are drawn on the lawn's own mesh where it's in
+  view (`MEADOW_LAWN_FRAGMENT`, `MEADOW_LAWN_FLOWERS`, depth-tested early; `?meadowmesh=0` goes back
+  to the ray march).
 - **The house's passes run only when it's in the frame** (`boxSeen`, by
   its box, the pool's and the hill's), not merely turned toward.
 - **Flags:** `?house=0` leaves the house and pool out; `?hao=0`,
@@ -809,7 +891,9 @@ house) and `x` (metres across).
   `?variants=0` (0.4.47) draws the whole house with its full shader
   instead of the lawn's and leaves' variants (`HOUSE_VARIANTS`).
   `?lightmap=0` (0.4.45) lights the lawn and the roof's deck live instead
-  of from the lightmap baked as the house is prepared (`houseLightmap.js`).
+  of from the lightmap (shipped baked since 0.5.16, `?lmbaked=0` bakes it on
+  the device; `houseLightmap.js`). Later flags are in the hooks table under
+  "Renderers".
   `/house` (dev only) flies a free camera through it.
 
 ## Adding a scene
