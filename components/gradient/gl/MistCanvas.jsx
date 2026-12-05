@@ -1722,38 +1722,41 @@ export default function MistCanvas({ recipe, onFail }) {
       }
       return reflect;
     };
-    // The frame so far, into the glass's copy: only where the house is on
-    // the screen (its bounds' corners projected; the whole frame if any
-    // corner is behind the camera).
-    const houseRect = () => {
+    // Tight screen-pixel union of one or more 3D AABBs (padded in CSS px for
+    // glass/water refraction), falling back to full frame if any corner is behind camera.
+    const boxesRectPx = (boxes, padCss = 0) => {
       const { pitch: P, cm: c } = meadowAt;
-      const { lo, hi } = HOUSE_BOUNDS;
       let x0 = Infinity;
       let y0 = Infinity;
       let x1 = -Infinity;
       let y1 = -Infinity;
-      for (let i = 0; i < 8; i++) {
-        const p = [i & 1 ? hi[0] : lo[0], i & 2 ? hi[1] : lo[1], i & 4 ? hi[2] : lo[2]];
-        const dx = p[0] - c.x;
-        const dz = p[2] - c.z;
-        const q = [dx * P.yc - dz * P.ys, p[1] - c.y, dx * P.ys + dz * P.yc];
-        const zp = -q[1] * P.sin + q[2] * P.cos;
-        if (zp <= 0.05) return [0, 0, fw(), fh()];
-        const vp = -q[1] * P.cos - q[2] * P.sin;
-        const sx = P.sx + (P.zoom * P.f * q[0]) / zp;
-        const sy = P.sy + (P.zoom * P.f * vp) / zp;
-        x0 = Math.min(x0, sx);
-        x1 = Math.max(x1, sx);
-        y0 = Math.min(y0, sy);
-        y1 = Math.max(y1, sy);
+      for (let bi = 0; bi < boxes.length; bi++) {
+        const [lo, hi] = boxes[bi];
+        for (let i = 0; i < 8; i++) {
+          const p = [i & 1 ? hi[0] : lo[0], i & 2 ? hi[1] : lo[1], i & 4 ? hi[2] : lo[2]];
+          const dx = p[0] - c.x;
+          const dz = p[2] - c.z;
+          const q = [dx * P.yc - dz * P.ys, p[1] - c.y, dx * P.ys + dz * P.yc];
+          const zp = -q[1] * P.sin + q[2] * P.cos;
+          if (zp <= 0.05) return [0, 0, fw(), fh()];
+          const vp = -q[1] * P.cos - q[2] * P.sin;
+          const sx = P.sx + (P.zoom * P.f * q[0]) / zp;
+          const sy = P.sy + (P.zoom * P.f * vp) / zp;
+          x0 = Math.min(x0, sx);
+          x1 = Math.max(x1, sx);
+          y0 = Math.min(y0, sy);
+          y1 = Math.max(y1, sy);
+        }
       }
       const k = fw() / w;
-      const X0 = Math.max(0, Math.floor(x0 * k) - 4);
-      const X1 = Math.min(fw(), Math.ceil(x1 * k) + 4);
-      const Y0 = Math.max(0, fh() - Math.ceil(y1 * k) - 4);
-      const Y1 = Math.min(fh(), fh() - Math.floor(y0 * k) + 4);
+      const pad = Math.ceil(padCss * k) + 4;
+      const X0 = Math.max(0, Math.floor(x0 * k) - pad);
+      const X1 = Math.min(fw(), Math.ceil(x1 * k) + pad);
+      const Y0 = Math.max(0, fh() - Math.ceil(y1 * k) - pad);
+      const Y1 = Math.min(fh(), fh() - Math.floor(y0 * k) + pad);
       return X1 > X0 && Y1 > Y0 ? [X0, Y0, X1 - X0, Y1 - Y0] : null;
     };
+    const houseRect = () => boxesRectPx([[HOUSE_BOUNDS.lo, HOUSE_BOUNDS.hi]], 0);
     const prepareFrameCopy = (g, tiny = false) => {
       const tw = tiny && g.size[0] === 0 ? 1 : canvas.width;
       const th = tiny && g.size[0] === 0 ? 1 : canvas.height;
@@ -1820,7 +1823,7 @@ export default function MistCanvas({ recipe, onFail }) {
       const Y1 = Math.min(fh(), fh() - Math.floor(pr[1] * k) + 4);
       return X1 > X0 && Y1 > Y0 ? [X0, Y0, X1 - X0, Y1 - Y0] : null;
     };
-    const copyFrame = (g, full = false) => {
+    const copyFrame = (g, full = false, customRect = null) => {
       prepareFrameCopy(g);
       // At rest off the pool when nothing behind windows/rails moved, reuse glass.tex.
       if (!full && !poolSeen && stillWorldHit && !birdWeight && stillWorldKey && glassCopyKey === stillWorldKey) return;
@@ -1828,7 +1831,7 @@ export default function MistCanvas({ recipe, onFail }) {
       gl.bindTexture(gl.TEXTURE_2D, g.tex);
       const baseKey = poolSeen && stillHit ? stillKey : (stillWorldHit ? stillWorldKey : stillHit ? stillKey : null);
       const poolOnly = !full && !noPoolCopy && !!baseKey && glassCopyKey === baseKey && poolSeen;
-      const r = full ? [0, 0, fw(), fh()] : (poolOnly ? poolRectPx() : null) ?? houseRect();
+      const r = full ? [0, 0, fw(), fh()] : (poolOnly ? poolRectPx() : null) ?? customRect ?? houseRect();
       if (r) gl.copyTexSubImage2D(gl.TEXTURE_2D, 0, r[0], r[1], r[0], r[1], r[2], r[3]);
       if (!full && !poolOnly) glassCopyKey = poolSeen && stillKey ? stillKey : (stillWorldKey ?? stillKey ?? null);
       gl.activeTexture(gl.TEXTURE0);
@@ -3495,6 +3498,7 @@ export default function MistCanvas({ recipe, onFail }) {
       applyThemeColor(hex, ri, gi, bi, now);
     };
     let screenUi = 0;
+    let screenQuad = null;
     function rebuild() {
       const r = recipeRef.current;
       const { about, desk, contact = 0 } = getDescent();
@@ -3837,6 +3841,7 @@ export default function MistCanvas({ recipe, onFail }) {
         };
         const ui = hit ? sm(0.25, 0.85, wake) * sm(0.22, 0.55, hit.facing) : 0;
         screenUi = ui;
+        screenQuad = hit && ui > 0.9 ? hit.q : null;
         publishScreenSpot(hit ? { q: hit.q, wake, ui } : null);
       }
       // The grass, once the camera is low enough to see blades.
@@ -4266,7 +4271,39 @@ export default function MistCanvas({ recipe, onFail }) {
         else if (treeOpaqueAsync.failed) g.opaque = false;
       }
       const { pitch: P, cm: c, colours, a, mist, farM } = meadowAt;
-      const seen = (lo, hi) => boxSeen(P, c, w, h, lo, hi);
+      // When the opaque laptop screen fills most of the frame, cull tree copses
+      // whose projected 2D AABB sits completely behind the screen's inner box.
+      let occ = null;
+      if (!shade && screenQuad && meadowAt.device !== 'tablet' && !noLaptop) {
+        const q = screenQuad;
+        const x0 = Math.max(q[0], q[6]) + 4;
+        const x1 = Math.min(q[2], q[4]) - 4;
+        const y0 = Math.max(q[1], q[3]) + 4;
+        const y1 = Math.min(q[5], q[7]) - 4;
+        if (x1 > x0 && y1 > y0) occ = [x0, y0, x1, y1];
+      }
+      const seen = (lo, hi) => {
+        if (!boxSeen(P, c, w, h, lo, hi)) return false;
+        if (!occ) return true;
+        let sx0 = Infinity, sy0 = Infinity, sx1 = -Infinity, sy1 = -Infinity;
+        for (let i = 0; i < 8; i++) {
+          const px = (i & 1 ? hi[0] : lo[0]) - c.x;
+          const py = (i & 2 ? hi[1] : lo[1]) - c.y;
+          const pz = (i & 4 ? hi[2] : lo[2]) - c.z;
+          const qx = px * P.yc - pz * P.ys;
+          const qz = px * P.ys + pz * P.yc;
+          const zp = -py * P.sin + qz * P.cos;
+          if (zp <= 1.5) return true;
+          const vp = -py * P.cos - qz * P.sin;
+          const sx = P.sx + (P.zoom * P.f * qx) / zp;
+          const sy = P.sy + (P.zoom * P.f * vp) / zp;
+          if (sx < sx0) sx0 = sx;
+          if (sx > sx1) sx1 = sx;
+          if (sy < sy0) sy0 = sy;
+          if (sy > sy1) sy1 = sy;
+        }
+        return !(sx0 >= occ[0] && sx1 <= occ[2] && sy0 >= occ[1] && sy1 <= occ[3]);
+      };
       const sRuns = shade ? D.treeRanges(g.shadowRuns, seen) : null;
       const wRuns = !shade && part !== 'leaves' ? D.treeRanges(g.woodRuns, seen) : null;
       const lRuns = !shade && part !== 'wood' ? D.treeRanges(g.leafRuns, seen) : null;
@@ -5160,8 +5197,23 @@ export default function MistCanvas({ recipe, onFail }) {
     // windows and the water, then the terrace's glass in front of them.
     function drawPoolReflection() {
       if (!poolSeen || noMirror || !glassProgram()) return false;
+      mirrorRect = noHouseCull ? null : poolRect();
+      if (!noHouseCull && !mirrorRect) return false;
+      const hg = houseProgram(false);
+      if (hg && !noHouseCull && hg.runs) {
+        const mCtx = { mirror: true, P: meadowAt.pitch, c: meadowAt.cm, fw: w, fh: h, keep: null };
+        const sEmpty = solidRanges(hg, mCtx).length === 0;
+        const lEmpty = !hg.leaves?.length || leafRangesFor(hg, mCtx).every(l => l.length === 0);
+        if (sEmpty && lEmpty && !(hg.curtains?.count > 0)) {
+          mirrorRect = null;
+          return false;
+        }
+      }
       const rt = reflectTarget();
-      if (!rt) return false;
+      if (!rt) {
+        mirrorRect = null;
+        return false;
+      }
       gl.bindFramebuffer(gl.FRAMEBUFFER, rt.fbo);
       // (0.5.17) At the frame's scale, in the target's corner.
       const rw = frameScale < 1 ? Math.max(1, Math.ceil(rt.size[0] * frameScale)) : rt.size[0];
@@ -5173,7 +5225,6 @@ export default function MistCanvas({ recipe, onFail }) {
       gl.depthMask(true);
       gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
       gl.depthFunc(gl.LESS);
-      mirrorRect = noHouseCull ? null : poolRect();
       if (mirrorRect) {
         const sx0 = Math.max(0, Math.floor((mirrorRect[0] / w) * rw));
         const sy0 = Math.max(0, Math.floor(((h - mirrorRect[3]) / h) * rh));
@@ -5207,7 +5258,11 @@ export default function MistCanvas({ recipe, onFail }) {
       gl.enable(gl.DEPTH_TEST);
       gl.depthFunc(gl.LEQUAL);
       gl.depthMask(false);
-      copyFrame(g);
+      const copyBoxes = [];
+      if (winSeen) copyBoxes.push(windowsBox);
+      if (poolSeen) copyBoxes.push(POOL_BOX);
+      if (railSeen) copyBoxes.push(railsBox);
+      copyFrame(g, false, boxesRectPx(copyBoxes, 28));
       const night = houseNight();
       const fuvX = fw() / (glass?.size?.[0] || fw());
       const fuvY = fh() / (glass?.size?.[1] || fh());
@@ -6770,7 +6825,7 @@ export default function MistCanvas({ recipe, onFail }) {
       const wasRequired = requiredPass;
       requiredPass = true;
       try {
-        const rawLb = frozen || onHouseRoute ? 0 : letterboxShare(w, h, getDescent());
+        const rawLb = frozen || onHouseRoute || restFrame ? 0 : letterboxShare(w, h, getDescent());
         lbShare = rawLb > 0.005 ? rawLb : 0;
         const dprNow = fw() / Math.max(w, 1);
         lbPadPx = houseSeen && houseNight() > 0.01 && !noBloom ? Math.ceil(24 * dprNow) : Math.ceil(6 * dprNow);
@@ -6836,7 +6891,7 @@ export default function MistCanvas({ recipe, onFail }) {
         // Wait until any banded 1.0× mountain refinement finishes before baking
         // `still`, so `stillHit` can never freeze half-res or unready peaks.
         const peaksSettled = !peaksNow?.behind || peaksNow.skipGeo || !peaksMode?.geo || (!!peaksGeo?.ready && peaksGeo.scale === 1 && !peaksGeo.reprojDirty && !peaksGeo.use && !peaksGeo.refining);
-        const stillOk = lbShare === 0 && restFrame && !noStill && !probing && deskOn && !!meadowAt && frameScale === 1 && !noEarlyZ && peaksSettled && (houseSeen ? (!noHouse && !noAO && !!aoPass?.frameOk) : deskSeen);
+        const stillOk = restFrame && !noStill && !probing && deskOn && !!meadowAt && frameScale === 1 && !noEarlyZ && peaksSettled && (houseSeen ? (!noHouse && !noAO && !!aoPass?.frameOk) : deskSeen);
         if (!stillOk) {
           stillKey = null;
           stillWorldKey = null;

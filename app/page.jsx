@@ -1,6 +1,6 @@
 import Stage from '@/components/Stage';
 import DescentTrack from '@/components/scroll/DescentTrack';
-import Letterbox from '@/components/scroll/Letterbox';
+import LetterboxLoader from '@/components/scroll/LetterboxLoader';
 import { SITE } from './site';
 
 // Server component: the heading and intro ship as real HTML, so the page has
@@ -20,7 +20,7 @@ export default function Home() {
       <DescentTrack name="about" />
       <DescentTrack name="desk" />
       <DescentTrack name="contact" />
-      <Letterbox />
+      <LetterboxLoader />
     </Stage>
   );
 }

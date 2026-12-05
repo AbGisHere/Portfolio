@@ -6,6 +6,35 @@ in `CLAUDE.md` and `docs/parts/`. Measurements are production builds on an Apple
 Chromium unless noted. "GPU ms" is `?bench` (median of interleaved runs,
 budget 8.33 ms at 120 Hz); "idle" is main-thread ms per second at rest.
 
+## 0.6.21 — 2026-12-06
+
+Pool rest regression fix, lazy-loaded letterbox, and reflection/glass/tree GPU trims.
+Pushed without `qa`, on the owner's call (CI runs the unit tests, build and hygiene).
+
+- **Fixed `0.6.20` Pool at-rest draw-call regression (`107 / 103 → 11` calls/frame)**
+  (`components/gradient/gl/MistCanvas.jsx`): gated `lbShare` on `!restFrame` instead
+  of gating `stillOk` on `lbShare === 0`, so active glides keep letterbox scissoring
+  while resting views (`?contact=0.6` and reduced-motion pauses) keep `still`/`stillWorld`
+  caching cleanly.
+- **Lazy-loaded `Letterbox` & `SpeedLines` (`152.8 → 151.9 KB` first-load JS gz)**
+  (`components/scroll/LetterboxLoader.jsx`, `app/page.jsx`): kept film bars and speed
+  lines out of initial JS and off the intro mount path; loads on first non-zero scroll/pin
+  or as soon as the intro releases its lock.
+- **Skip empty `drawPoolReflection()`** (`MistCanvas.jsx`): checks cached `solidRanges`
+  and `leafRangesFor` against `mirrorRect` before binding/clearing `reflect.fbo`; skips
+  the entire offscreen pass and sets `uReflectOn = 0` when nothing projects into the water
+  reflection (e.g. straight down over the pool).
+- **Tighter `copyFrame()` glass/water copy rect** (`MistCanvas.jsx`): projects only the
+  visible glass/water boxes (`windowsBox`, `POOL_BOX`, `railsBox`, +28 CSS px refraction
+  margin) instead of all `HOUSE_BOUNDS`.
+- **Tree GPU trims** (`MistCanvas.jsx`, `components/gradient/gl/treeShader.js`): culls
+  tree copses whose projected 2D AABB lies strictly behind the opaque laptop screen quad
+  (`screenUi > 0.9`, `zp > 1.5 m`); gates `TREE_FRAGMENT`'s 4×4 Bayer dither lookup inside
+  `if (vFade < 1.0)`.
+- Checked locally: `test:adaptive` (9/9), `test:unit` (96/96), stripped WebGL2 shader
+  compile/link (60/60), `compare.mjs --only downloads,rest` (`151.9 KB` first-load,
+  `Pool` rest `11` calls), and production `next build` pass.
+
 ## 0.6.20 — 2026-12-05
 
 Scroll & OS polish, `0.6.15` follow-ups closed, and strict-parity GPU speedups.
