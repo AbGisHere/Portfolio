@@ -24,9 +24,9 @@ dropped). `CHANGELOG.md` holds what each release changed and measured.
 
 ## Current release and follow-up
 
-**0.6.17** (2026-12-05) is current (docs brought up to date, the crash
-page's sky and `llms.txt` caught up; pushed without `qa`, on the owner's
-call): the `0.6.x` device screen, its shell
+**0.6.18** (2026-12-05) is current (CLAUDE.md's subagent rule matched to
+the owner's; `0.6.17` brought the docs up to date and the crash page's sky
+and `llms.txt` with them; both pushed without `qa`, on the owner's call): the `0.6.x` device screen, its shell
 built (menu bar, the laptop's Dynamic Island, a glass dock, windows with
 solid bodies in a glass rim, Notification and Control Centres, the battery,
 easter eggs in every control: `EasterEggs.md`), on the desk's laptop, with
@@ -53,7 +53,7 @@ Things the code relies on that are easy to break:
   without comments (`scripts/glsl-strip-loader.cjs`), and the baked
   lightmap is keyed by the stripped text (`glslKey`).
 - **Pushes without `qa`** have been the owner's call release by release
-  (`0.6.12`–`0.6.17`); the rule below still stands unless they say so.
+  (`0.6.12`–`0.6.18`); the rule below still stands unless they say so.
 
 **Next:** the `0.6.x` device screen goes on (`ROADMAP.md`, "The device
 screen"): the apps (Finder/Projects
@@ -215,8 +215,12 @@ A project rule, for every session and every subagent brief:
   `tail`/`grep` for the summary lines. Write long reports to a file and read
   back only what's needed. Look at a screenshot only when you need to judge
   something visually, and crop it to the region first.
-- **Delegate big sweeps** (docs passes, wide searches) to a subagent, which
-  returns a summary instead of the raw reads.
+- **Subagents sparingly** (the owner, 2026-10-01: each one reloads the
+  whole context, which costs more than it saves). Spawn one only when the
+  owner asks, or when a job is too big to do inline in about ten steps;
+  never for speculative work. Otherwise do the work inline with batched
+  tool calls. A subagent's brief names the exact files and the one or two
+  rules it needs (never "read CLAUDE.md").
 - **Passing checks cost one line.** Harnesses print a single summary line
   per check when it passes; detail (per-case tables, diff images, frame
   dumps) is written to their out dir and printed only for what failed.

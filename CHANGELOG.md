@@ -6,6 +6,14 @@ in `CLAUDE.md` and `docs/parts/`. Measurements are production builds on an Apple
 Chromium unless noted. "GPU ms" is `?bench` (median of interleaved runs,
 budget 8.33 ms at 120 Hz); "idle" is main-thread ms per second at rest.
 
+## 0.6.18 — 2026-12-05
+
+Docs only. Pushed without `qa`, on the owner's call.
+
+- **CLAUDE.md:** "Delegate big sweeps to a subagent" replaced by the
+  owner's rule from 2026-10-01: subagents sparingly, only when asked or when
+  a job is too big to do inline, briefed with exact files.
+
 ## 0.6.17 — 2026-12-05
 
 Every doc checked line by line against the code, and two derived surfaces
