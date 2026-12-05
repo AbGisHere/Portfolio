@@ -85,7 +85,9 @@ export const DESK_PATH = {
     // width, a strip of lawn over the lid, half the F-key row below.
     // (0.3.10) A portrait frame looks down onto the tablet's screen, its
     // middle at the frame's, the mountains over its top.
-    { at: 0.92, ...READ },
+    // (0.6.19) Held from 0.97, not 0.92: the glide from the desk top
+    // arrives moving, not early and waiting.
+    { at: 0.97, ...READ },
     { at: 1, ...READ },
   ],
 };
@@ -134,16 +136,18 @@ export const CONTACT_PATH = {
     { at: 0, ...READ },
     { at: 0.03, ...READ },
     // Back up over the desk, straight down at it.
+    // (0.6.19) No lingering here (its 0.17 key went): the scroll glides
+    // at one pace between viewpoints (../scroll/viewpoints.js), and a
+    // near-still stretch read as a pause.
     { at: 0.13, d: 0, y: 2.8, pitch: 90, centre: 1, zoom: 1 },
-    { at: 0.17, d: 0, y: 3.2, pitch: 90, centre: 1, zoom: 1 },
     // Still straight down, the ground turning under it as it drifts back
     // and up toward the house, until it faces it.
     { at: 0.32, d: -2.5, y: 9, pitch: 90, centre: 1, zoom: 1, yaw: 180 },
     // Tilting up to the house, along the path.
     { at: 0.45, d: -12, y: 6.5, pitch: 20, centre: 1, zoom: 1, yaw: 180 },
-    // The house on the hill, faced.
+    // The house on the hill, faced, passed through without lingering
+    // (0.6.19: its 0.66 key went, for the same reason).
     { at: 0.6, d: -34, y: 5, pitch: 5, centre: 1, zoom: 1, yaw: 180 },
-    { at: 0.66, d: -37, y: 5, pitch: 5, centre: 1, zoom: 1, yaw: 180 },
     // Up and over, onto the pool: the contact hold.
     { at: 0.82, d: -52, y: 15, pitch: 50, centre: 1, zoom: 1, yaw: 180 },
     // (A portrait frame from higher up, so the pool fits its width.)
@@ -152,13 +156,19 @@ export const CONTACT_PATH = {
   ],
 };
 
-/** Precompute Fritsch–Carlson monotone cubic tangents (flat at both ends). */
+/** Precompute Fritsch–Carlson monotone cubic tangents (flat at the end;
+ * the start keeps its first segment's slope, 0.6.19). */
 function compileMonotone(xs, ys) {
   const n = xs.length;
   const dk = new Float64Array(n - 1);
   for (let i = 0; i < n - 1; i++) dk[i] = (ys[i + 1] - ys[i]) / (xs[i + 1] - xs[i]);
   const m = new Float64Array(n);
   for (let i = 1; i < n - 1; i++) m[i] = dk[i - 1] * dk[i] <= 0 ? 0 : (dk[i - 1] + dk[i]) / 2;
+  // (0.6.19) A path's start keeps its first segment's speed. Only
+  // DESK_PATH_3D starts unheld (it picks up the flight from the peaks,
+  // still moving: peaks.js slopes); a held start's first segment is flat,
+  // so its tangent stays 0.
+  m[0] = dk[0];
   for (let i = 0; i < n - 1; i++) {
     if (dk[i] === 0) {
       m[i] = 0;

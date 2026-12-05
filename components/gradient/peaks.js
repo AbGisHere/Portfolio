@@ -111,7 +111,10 @@ function slopes(xs, ys) {
   for (let i = 0; i < n - 1; i++) dk.push((ys[i + 1] - ys[i]) / (xs[i + 1] - xs[i]));
   const m = [0];
   for (let i = 1; i < n - 1; i++) m.push(dk[i - 1] * dk[i] <= 0 ? 0 : (dk[i - 1] + dk[i]) / 2);
-  m.push(0);
+  // (0.6.19) The flight's end keeps its last segment's speed: the desk's
+  // path picks it up moving (deskCamera.js compileMonotone), so the glide
+  // from the peaks to the desk never slows to a stop at the handoff.
+  m.push(dk[n - 2]);
   for (let i = 0; i < n - 1; i++) {
     if (dk[i] === 0) {
       m[i] = m[i + 1] = 0;

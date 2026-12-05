@@ -6,6 +6,35 @@ in `CLAUDE.md` and `docs/parts/`. Measurements are production builds on an Apple
 Chromium unless noted. "GPU ms" is `?bench` (median of interleaved runs,
 budget 8.33 ms at 120 Hz); "idle" is main-thread ms per second at rest.
 
+## 0.6.19 — 2026-12-05
+
+The scroll as film. Pushed without `qa`, on the owner's call (CI runs the
+unit tests, build and hygiene).
+
+- **Four viewpoints** (`components/scroll/viewpoints.js`): the peaks, the
+  desk top, the laptop and the pool. A wheel, swipe or key glides all the
+  way to the next one, at one pace (1.35 screen heights a second, short
+  ramps at each end); the page never rests between them. Input during a
+  glide, and a trackpad's inertia after it, is swallowed; a scroll left
+  between viewpoints (the scrollbar) glides to the nearest. The house's
+  loading holds still apply. Reduced motion keeps free scrolling and the
+  old stops.
+- **Letterbox** (`components/scroll/Letterbox.jsx`): the peaks-to-desk and
+  laptop-to-pool journeys close to 2.39:1 (portrait capped at 17% a bar),
+  open before each rest. A pure function of scroll; no clock of its own.
+- **Speed lines** (`SpeedLines.jsx`): white wedges in from the frame's
+  edges, streaming outward, strength from screen heights a second times
+  the letterbox, so both journeys draw the same shade. Hidden under
+  reduced motion.
+- **No lingering between viewpoints:** the contact path's 0.17 and 0.66
+  keys went (a near-still stretch over the desk and facing the house read
+  as pauses at one pace); the flight from the peaks hands off to the
+  desk's path still moving (its end and `DESK_PATH_3D`'s start keep their
+  segment's slope); the reading position holds from desk 0.97, not 0.92.
+  `housePvs.js` regenerated for the new path.
+- Not measured: `regress` will differ between viewpoints (the camera's
+  path changed there), so its baseline wants a fresh `npm run baseline`.
+
 ## 0.6.18 — 2026-12-05
 
 Docs only. Pushed without `qa`, on the owner's call.

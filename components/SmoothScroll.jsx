@@ -4,6 +4,7 @@ import { useEffect, useRef } from 'react';
 import { usePathname } from 'next/navigation';
 import { isPinned, setDescent } from './scroll/descent';
 import { CONTACT_STOPS, DESK_STOPS, DESK_STOPS_3D, STOP_REACH } from './scroll/stops';
+import { glideEase, glideSeconds, nearestViewpoint, nextViewpoint, viewpointYs } from './scroll/viewpoints';
 import { getHouseHold, getHouseReadiness, subscribeHouseReadiness } from './scroll/houseReadiness';
 import { isIntroLocked, subscribeIntro } from './scroll/intro';
 import styles from './SmoothScroll.module.css';
@@ -24,6 +25,11 @@ import styles from './SmoothScroll.module.css';
  *   scrolling comes to rest within STOP_REACH of one, it glides onto it
  *   (Lenis, or a smooth native scroll). A fast scroll passes straight
  *   through; reduced motion never snaps (the camera's holds still pause).
+ *   (0.6.19) Except under reduced motion, the scroll goes further: it
+ *   moves only between the four viewpoints (./scroll/viewpoints.js). A
+ *   wheel, swipe or key glides all the way to the next one; input during
+ *   a glide (and a trackpad's inertia after it) is swallowed, and a scroll
+ *   left between them (the scrollbar dragged) glides to the nearest.
  * - Smooths wheel scrolling with Lenis, loaded after first paint (idle) so it
  *   stays out of first-load JS. Until then, under reduced motion, and on
  *   touch-first devices (no Lenis at all), a passive native scroll listener
@@ -82,6 +88,7 @@ export default function SmoothScroll() {
     const holdForHouse = y => {
       const stop = getHouseHold(tracks, getHouseReadiness(), y, isPinned());
       if (stop == null) return y;
+      endGlide();
       if (!correctingScroll) {
         correctingScroll = true;
         try {
@@ -118,14 +125,97 @@ export default function SmoothScroll() {
     };
     remeasure.current = measure;
 
+    // (0.6.19) The glide between viewpoints.
+    const glides = () => !pinned && !reduce.matches && tracks.length > 0;
+    let gliding = false;
+    let glideRaf = 0;
+    let lastInput = 0;
+    const GESTURE_GAP = 200;
+    function endGlide() {
+      gliding = false;
+      cancelAnimationFrame(glideRaf);
+      glideRaf = 0;
+    }
+    const glideTo = target => {
+      const from = lenis ? lenis.animatedScroll : window.scrollY;
+      const vh = probe.current?.offsetHeight || window.innerHeight;
+      const seconds = glideSeconds(Math.abs(target - from), vh);
+      endGlide();
+      gliding = true;
+      if (lenis) {
+        lenis.scrollTo(target, {
+          duration: seconds,
+          easing: glideEase,
+          lock: true,
+          force: true,
+          onComplete: () => { gliding = false; },
+        });
+        lenisKick();
+        return;
+      }
+      const t0 = performance.now();
+      const step = now => {
+        const k = Math.min(1, (now - t0) / (seconds * 1000));
+        window.scrollTo(0, from + (target - from) * glideEase(k));
+        if (k < 1 && gliding) glideRaf = requestAnimationFrame(step);
+        else endGlide();
+      };
+      glideRaf = requestAnimationFrame(step);
+    };
+    // One gesture, one glide: input counts only after a quiet gap, so a
+    // trackpad's inertia can't carry on past the viewpoint it reached.
+    const intent = dir => {
+      const now = performance.now();
+      const fresh = now - lastInput > GESTURE_GAP;
+      lastInput = now;
+      if (gliding || !fresh || !dir || isIntroLocked()) return;
+      const y = lenis ? lenis.animatedScroll : window.scrollY;
+      const target = nextViewpoint(viewpointYs(tracks), y, dir);
+      if (target != null) glideTo(target);
+    };
+    const onWheel = e => {
+      if (!glides() || isIntroLocked()) return;
+      e.preventDefault();
+      if (Math.abs(e.deltaY) < 2) return;
+      intent(Math.sign(e.deltaY));
+    };
+    let touchY = null;
+    const onTouchStartGlide = e => { touchY = e.touches[0]?.clientY ?? null; };
+    const onTouchMoveGlide = e => {
+      if (!glides() || isIntroLocked() || touchY == null) return;
+      e.preventDefault();
+      const dy = touchY - (e.touches[0]?.clientY ?? touchY);
+      if (Math.abs(dy) < 24) return;
+      touchY = null;
+      lastInput = 0;
+      intent(Math.sign(dy));
+    };
+    const GLIDE_KEYS = { ArrowDown: 1, PageDown: 1, ' ': 1, ArrowUp: -1, PageUp: -1 };
+    const onKeyGlide = e => {
+      if (!glides() || isIntroLocked()) return;
+      let dir = GLIDE_KEYS[e.key];
+      if (e.key === ' ' && e.shiftKey) dir = -1;
+      if (!dir) return;
+      const t = e.target;
+      if (t instanceof Element && (t.isContentEditable || t.closest('button, a[href], input, textarea, select, [role="button"], [role="slider"]'))) return;
+      e.preventDefault();
+      lastInput = 0;
+      intent(dir);
+    };
+
     // The stops: once scrolling has rested a moment (and no finger is
     // down), glide onto the nearest one in reach.
     let snapId = 0;
     let touching = false;
     const settle = () => {
       if (pinned || reduce.matches || touching) return;
-      if (lenis?.isScrolling) return void schedule();
+      if (lenis?.isScrolling || gliding) return void schedule();
       const y = lenis ? lenis.animatedScroll : window.scrollY;
+      if (glides()) {
+        const v = nearestViewpoint(viewpointYs(tracks), y);
+        if (v != null && Math.abs(v - y) > 2) glideTo(v);
+        return;
+      }
       const vh = probe.current?.offsetHeight || window.innerHeight;
       let best = null;
       // (0.5.3) Under the 3D opening the desk's path has no pull-back hold.
@@ -174,7 +264,7 @@ export default function SmoothScroll() {
       import('lenis').then(({ default: Lenis }) => {
         loading = false;
         if (dead || lenis || native()) return;
-        lenis = new Lenis({ smoothWheel: true, anchors: false });
+        lenis = new Lenis({ smoothWheel: true, anchors: false, virtualScroll: () => !glides() });
         lenis.on('scroll', onLenis);
         lenis.on('virtual-scroll', lenisKick);
         if (isIntroLocked()) lenis.stop();
@@ -202,6 +292,10 @@ export default function SmoothScroll() {
     window.addEventListener('resize', measure);
     window.addEventListener('touchstart', onTouch, { passive: true });
     window.addEventListener('touchend', onTouch, { passive: true });
+    window.addEventListener('wheel', onWheel, { passive: false });
+    window.addEventListener('touchstart', onTouchStartGlide, { passive: true });
+    window.addEventListener('touchmove', onTouchMoveGlide, { passive: false });
+    window.addEventListener('keydown', onKeyGlide);
     reduce.addEventListener('change', onMotionPref);
     touch.addEventListener('change', onMotionPref);
     // Catches the track mounting or unmounting, and content changing height.
@@ -268,6 +362,11 @@ export default function SmoothScroll() {
       window.removeEventListener('resize', measure);
       window.removeEventListener('touchstart', onTouch);
       window.removeEventListener('touchend', onTouch);
+      window.removeEventListener('wheel', onWheel);
+      window.removeEventListener('touchstart', onTouchStartGlide);
+      window.removeEventListener('touchmove', onTouchMoveGlide);
+      window.removeEventListener('keydown', onKeyGlide);
+      endGlide();
       window.clearTimeout(snapId);
       reduce.removeEventListener('change', onMotionPref);
       touch.removeEventListener('change', onMotionPref);

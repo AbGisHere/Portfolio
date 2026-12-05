@@ -5,7 +5,7 @@ page of stacked sections.
 
 **Live:** [abgupta.me](https://abgupta.me)
 
-![Version 0.6.18](https://img.shields.io/badge/version-0.6.18-informational)
+![Version 0.6.19](https://img.shields.io/badge/version-0.6.19-informational)
 ![Next.js 16](https://img.shields.io/badge/Next.js-16-black?logo=next.js)
 ![License: all rights reserved](https://img.shields.io/badge/license-all%20rights%20reserved-lightgrey)
 
@@ -17,12 +17,14 @@ beat of that scene instead of paging through sections: down a valley onto a
 desk in a meadow, to a laptop running an OS of the site's own, then round to
 a house on a hill and its pool.
 
-**Where it stands (0.6.18):** the atmosphere, the camera pull-back, the desk,
+**Where it stands (0.6.19):** the atmosphere, the camera pull-back, the desk,
 the house with its pool, and the 3D opening peaks (`0.5.x`) are built. `0.6.x`
 (the device screen) is underway: the laptop on the desk runs an OS of the
 site's own (live wallpaper, real glass, menu bar, dock, windows, Notification
 and Control Centres), and on portrait screens an iPhone Duo takes the
-laptop's place. Its apps, header navigation and real content follow
+laptop's place. Since `0.6.19` the scroll glides at one pace between four
+viewpoints (the peaks, the desk top, the laptop, the pool), the journeys
+between them letterboxed with speed lines. Its apps, header navigation and real content follow
 (see [Versioning](#versioning)). What each release changed and measured is in
 [`CHANGELOG.md`](./CHANGELOG.md).
 
@@ -64,8 +66,9 @@ laptop's place. Its apps, header navigation and real content follow
 **The descent** (`0.2`–`0.3`)
 
 - Smooth wheel scrolling with [Lenis](https://lenis.darkroom.engineering) on
-  desktop, loaded after first paint. Touch devices scroll natively, and
-  keyboard scrolling stays native everywhere.
+  desktop, loaded after first paint. (`0.6.19`) Wheel, swipe and keys glide
+  at one pace between four viewpoints, never resting between them;
+  reduced motion keeps free, native scrolling.
 - Scrolling flies the camera back and down a valley through the range, with
   no cut, onto a trestle desk in a meadow on its own mountain, the range
   behind it. Everything is built in 3D in code: the grass blade by blade,
