@@ -109,6 +109,7 @@ export default function MacStandaloneCanvas({ theme, paused, screenRef }) {
           refract: pane.refract ?? 1,
           frost: pane.frost || 0,
           tint: pane.tintNow || 0,
+          body: pane.body || 0,
         });
       }
       endLayoutReads(reads);

@@ -1,13 +1,28 @@
 # The atmosphere
 
 How the scene behind every page works: recipes, the two renderers, the
-switch, the `0.2` camera, and the hooks the harness relies on. Read this
+switch, the `0.2`, `0.3` and `0.4` cameras, the meadow and desk, and the
+hooks the harness relies on. Read this
 when changing the atmosphere; work on another part reads only the
 interfaces it reaches (`sceneAt`, `sunSpot.js`, the descent store). Rules
 for every session are in [`CLAUDE.md`](../../CLAUDE.md); history and
 measurements in [`CHANGELOG.md`](../../CHANGELOG.md).
 
-The page is one full-bleed scene: mountain ridges under drifting haze, with a
+The page is one full-bleed scene. Since `0.5` the WebGL renderer opens on
+the hills in 3D: a hero peak and its range, raymarched, in valley mist
+under a physically lit sky with the real moon by night
+(`components/gradient/peaks.js`, `gl/peaksShader.js`; in `sceneAt` as
+`peaks`; `?peaks=0` gives the 2D opening), entered by the intro's tilt down
+from the sky (`components/scroll/intro.js`, hooks below), and the same
+mountains stand behind the desk and the house. Its switch is a timelapse:
+the body going crosses the sky and sets as the other rises. The code is the
+record for the 3D opening (`CLAUDE.md`'s release notes, `0.5.0`–`0.5.45`,
+say where each piece lives). The device screen's OS (`0.6`) is drawn onto
+the laptop and the Duo by the same renderer (`components/mac/`,
+`drawDeviceScreen` in `MistCanvas.jsx`).
+
+The rest of this section is the 2D scene, which the layered fallback still
+draws whole: mountain ridges under drifting haze, with a
 sun in the sky (at night a moon, with seas and craters). Clicking the sun
 turns the sky: dusk → night (1.5s), the sun sets down-left behind the ridges
 as the moon rises on the right, through a blue hour; night → dusk (4s), the
@@ -375,8 +390,8 @@ camera at `about` 1 exactly (unit-tested).
   `zoom` and `fit` (`0.3.8`: how far the zoom gives way so a narrow frame
   still holds the device's screen, at most 80% of its width for the
   laptop, 74% for the tablet; `pitchOf`, `SCREEN_FIT`), and per key a
-  `tablet` override (`0.3.10`: the reading position looks down 19° onto
-  the tablet, zoom 1.5),
+  `tablet` override (`0.3.10`; since `0.6.5` the Duo's `TABLET_END`,
+  pitch 28°, zoom 2.6),
   each through a monotone cubic, flat at both ends and wherever two
   keys repeat (a hold). One world unit is the rest eye height, `WORLD_M` 40
   m; the desk (`DESK_BOX`, its top's size; the table is `gl/deskShader.js`) sits `d0` 60 m behind where
@@ -627,31 +642,29 @@ it while there's grass, so `0.2` frames are untouched).
   (`laptopBase`, in the desk's shader) the lid's, the base's (from the
   shut lid's top, softening away from it) and a contact halo all round.
 - **The device** (`0.3.10`, `deviceFor` in `deskCamera.js`, the frame's
-  `device`): a portrait frame (taller than wide) gets the tablet in the
-  laptop's place, anything else the laptop; never both. Chosen per frame,
+  `device`): a portrait frame (taller than wide) gets the tablet (an
+  iPhone Duo since `0.6.5`) in the laptop's place, anything else the
+  laptop; never both. Chosen per frame,
   so a rotation swaps it at once; `deskCameraAt` takes it for the
   path's end.
-- **The tablet** (`0.3.10`, `gl/tabletShader.js`; its size, books,
-  shadow and light in `gl/tabletShape.js`): a 13-inch 3:4 slab
-  (215.5 × 281.6 × 5.1 mm) leaning back at 72° (the laptop screen's tilt)
-  on five cloth hardbacks (`BOOKS`), its back resting on the top book's
-  front edge above its middle (`REST_AT`), the stack off to the right so
-  it shows past the tablet. All of it is placed once in JS (positions and
-  normals baked into the mesh, with each part's own frame for shading),
-  one draw. The finish and its light are the laptop's (`METAL_GLSL`,
-  shared from `laptopShader.js`; `slab` and `appleLogo` too), skipped on
-  the glass face. Its back texture (`tabletTexels`, unit 7): r the
-  camera island, g its lenses, b the flash, a the logo, mirrored to read
-  from behind. The face is black glass to the edge over a screen glow
-  (`screenTop` → `screenFoot`, waking with `lidAt` as the lid would), a
-  front camera in the left border. Books: cloth with a weave and the
-  hinge groove, cream page edges between the boards, foil bands and a
-  title on the spines (gold on dark cloth, ink on light). On the desk
-  (`tabletShade`, with `uTablet`): each book's footprint cast at its top,
-  middle and foot (unrolled, only inside a capsule round the stack and
-  its shadow), the tablet's plane, a halo round the stack and a line at
-  its foot; its screen's light (`tabletGlow`) at under half the laptop's
-  weight, being nearer the desk.
+- **The Duo** (`0.6.5`, in place of `0.3.10`'s 13-inch tablet;
+  `gl/tabletShader.js`, its size, pose, books, shadow and light in
+  `gl/tabletShape.js`; the names stay the tablet's): an iPhone Duo to
+  Apple's specs (164.6 × 117.8 × 5.2 mm open, the inner screen 7.6", the
+  outer 5.4") in Night Sky titanium, two halves meeting at a soft crease,
+  its camera bar and logo on the back. Its pose follows the laptop's lid
+  (`duoPose`, `DUO_POSE_GLSL`, from `uLid`): in the top-down view it lies
+  shut in the middle of the desk, upright as a phone, its fold on the
+  left; it turns a quarter onto its side as it unfolds like a book, then
+  stands at 72° (the laptop screen's tilt) against three cloth hardbacks
+  (`BOOKS`, 76 mm, so it rests just under the fold). The finish and its
+  light are the laptop's (`METAL_GLSL`, shared from `laptopShader.js`).
+  Both screens stay dark while shut; open, the inner one shows the OS's
+  wallpaper (`drawDeviceScreen`). On the desk (`tabletShade`, with
+  `uTablet`): the books' footprints, the Duo's shadow through every step
+  of its pose, a halo round the stack; its screen's light (`tabletGlow`)
+  moves with it. At 393×852 its screen is ~85% of the frame's width
+  (`TABLET_END`, `SCREEN_FIT.tablet`).
 - **The lamp** (`0.3.11`, `gl/lampShader.js`; its size, pose, light,
   shadow, flicker and on-screen outline in `gl/lampShape.js`): an
   anglepoise at the desk's back right corner (`LAMP.at`), on every frame

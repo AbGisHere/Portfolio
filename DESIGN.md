@@ -1,6 +1,6 @@
 ---
 name: AbG — Abhinav Gupta's portfolio
-description: One continuous camera move through a painted mountain scene, from the sky down to a desk and onward to a house and pool.
+description: One continuous camera move through a 3D mountain scene, from the sky down to a desk, its laptop's own OS, and onward to a house and pool.
 colors:
   night-charcoal: "#0c0c0d"
   signal-ember: "#ff5a1f"
@@ -65,24 +65,28 @@ components:
 
 **Creative North Star: "The Descent"**
 
-The whole site is one camera move. It starts in the sky over a range of
-painted mountains, pulls back as the visitor scrolls (`0.2`), comes down
-onto a desk in a meadow with a laptop or tablet (`0.3`), then turns toward
-a house and ends over its terrace pool (`0.4`). The project screen (`0.6`)
-and contact form over the pool are still to come.
+The whole site is one camera move. It starts tilted up into the sky and
+eases down onto a range of 3D mountains in valley mist (`0.5`), flies back
+and down a valley as the visitor scrolls (`0.2`, rebuilt in `0.5`), comes
+down onto a desk in a meadow with a laptop, or an iPhone Duo on portrait
+screens (`0.3`, the Duo from `0.6.5`), whose screen runs an OS of the
+site's own (`0.6`, underway), then turns toward a house and ends over its
+terrace pool (`0.4`). The OS's apps and the contact form over the pool are
+still to come.
 Every visual decision is staged along that move: a new layer earns its place
 by being somewhere the camera passes, not by being a section on a page.
 
 The mood is cinematic, quiet and painterly. The scene leads and the
 interface recedes; motion is slow, continuous and driven by the visitor's
 scroll, never by timers competing for attention. Light and time of day carry
-the identity: a golden-hour day that sinks into sunset, and a blue night
-under a moon with a face.
+the identity: a crisp white day, and a blue night under the real moon, the
+switch between them a timelapse.
 
 Anti-references: a stack of sections below a hero (the category's default),
-a bare markdown CV (its opposite), and the retired fake desktop OS. The
-laptop screen at the end is a painted background with project cards, not an
-operating system.
+a bare markdown CV (its opposite), and the retired fake desktop OS that
+filled the page (its name and branding stay dropped). The OS now lives only
+inside the laptop's screen, as an object in the scene (the owner,
+2026-12-04).
 
 **Key Characteristics:**
 - One full-bleed scene behind every route, mounted once and never cut.
@@ -95,8 +99,10 @@ operating system.
 
 The scene carries two palettes, each a six-stop ramp from the sky down to
 the nearest ridge, defined in the recipes (`components/gradient/recipes/`)
-and never in a renderer. The interface sits on top with four tokens of its
-own (`app/globals.css`).
+and never in a renderer. They are the 2D scene's (and the fallback's); the
+3D opening lights its own sky physically (`peaksShader.js`). The interface
+sits on top with four tokens of its own (`app/globals.css`); the device
+screen's OS has its own (see "The device screen's OS" under Components).
 
 ### Primary
 - **Signal Ember** (#ff5a1f): the only accent. Interactive emphasis
@@ -131,8 +137,8 @@ the visitor: hover, focus, selection. It never decorates.
 
 ## Typography
 
-**Display Font:** Unbounded (variable, via `next/font`, no weight list)
-**Body Font:** JetBrains Mono (400–600, via `next/font`)
+**Display Font:** Unbounded (800 only, self-hosted via `next/font/local`)
+**Body Font:** JetBrains Mono (400–600, self-hosted via `next/font/local`)
 
 Unbounded's wide, rounded geometry is the one loud voice; JetBrains Mono
 carries everything that is read or measured. `--font-display` and
@@ -149,7 +155,8 @@ CSS, which would bypass their size-adjusted fallbacks.
 
 ### Named Rules
 **The Two Voices Rule.** No third family, and no system display face
-standing in for Unbounded.
+standing in for Unbounded. The one exception is inside the device screen:
+its OS speaks in the system UI face, as an OS would.
 
 ## Layout
 
@@ -176,9 +183,9 @@ light on the crests. Interface text sits on a tinted scrim that fades in
 over a long run, so it has no visible top edge.
 
 ### Named Rules
-**The No Panels Rule.** No cards, boxes or raised surfaces over the scene
-until the desk, where the laptop's screen is the one surface that holds
-cards.
+**The No Panels Rule.** No cards, boxes or raised surfaces over the scene.
+The laptop's screen is the one surface that holds them: its OS has glass,
+windows and shadows, all inside the screen and lit by its wallpaper.
 
 ## Shapes
 
@@ -189,8 +196,8 @@ The lamp's hit target takes the lamp's own outline, for the same reason.
 ## Components
 
 The content layers are not built yet; the visitor will scroll through the
-whole descent before the content is designed. The interface components
-and desk props documented below already exist.
+whole descent before the content is designed. The interface components,
+desk props and the device screen's shell documented below already exist.
 
 ### The sun (signature component)
 The painted sun or moon is the day/night switch. Its button is invisible
@@ -218,6 +225,20 @@ on the pages and the notes is illegible by design (strokes, never words),
 so no copy lives on it. Only the mug changes with the theme, tea by day
 and coffee by night (since `0.4.0`), turning with the sky's switch.
 
+### The device screen's OS (0.6)
+An OS of the site's own on the laptop's screen (`components/mac/`; `/mac`
+in development): real DOM laid onto the screen with the camera's
+projection, so it stays live. Everything is sized in the laptop's
+millimetres (`--mm`), with one radius (`--os-r`, 6.6 mm) and smaller
+concentric ones for the dock (5 mm) and menus (3.6 mm). Day is white and
+gold, night black and gold: every OS colour is a `color-mix` on `--os-n`
+(1 night, 0 day), which the wallpaper's renderer eases at its own pace so
+the OS turns with it. Glass is real: a WebGL pass refracts the wallpaper
+under each registered pane (the dock, menus, Control Centre's cards), and
+anything switched on is gold glass, never gold paint. The wallpaper is a
+live 3D sculpture of glass ribbons, obsidian, platinum and champagne gold.
+Every control hides easter eggs, logged in `EasterEggs.md`.
+
 ### Action links (error screens)
 Underlined text in Warm Ink with no background, border or padding, at least
 44px tall. The underline sits at 0.3em, half-strength at rest, and turns
@@ -236,24 +257,22 @@ outline offset by 4px.
 - **Do** measure any new resolution cap or quality step on 5K and 6K at 2×
   before it ships.
 
-### Full-quality motion contract (0.4.38)
+### Full-quality motion contract
 
-Camera movement should feel light through consistent frame delivery. Preserve
-the established path, full scene detail, Float32 geometry precision and
-rendering quality while improving preparation and execution. Preparation holds
-at the overhead desk and laptop release on readiness, not fixed timers;
-reverse travel remains possible. Keep captions out of this patch.
-
-The house image gate against v0.4.35 remains at most 2/255 per RGB channel
-and mean below 0.2/255; memory savings alone do not justify a visual change.
-Implementation priorities and pending evidence are in
-[the 0.4.38 plan](docs/optimization-0.4.38.md).
+Camera movement should feel light through consistent frame delivery, never
+by giving up the picture: the established path, full scene detail,
+geometry precision and rendering quality hold. Preparation holds release on
+readiness, not fixed timers, and reverse travel always works. A pass may
+render at lower resolution only while the camera moves; every frame the
+scroll stops on is full quality, and checked as such by parity.
 
 ### Don't:
 - **Don't** stack sections below a hero, or fall back to a plain CV page.
-- **Don't** bring back the fake desktop OS or its "AbG OS" name.
-- **Don't** add another animation loop; the scene has three clocks (the spring, the switch, the footprints), and everything else that moves ticks on GL's frame loop.
+- **Don't** bring back the fake desktop OS as the page, or its "AbG OS" name;
+  the OS belongs inside the laptop's screen.
+- **Don't** add another animation loop; the scene has three clocks (the spring, the switch, the footprints), and everything else that moves (the intro's tilt included) ticks on GL's frame loop.
 - **Don't** use Signal Ember as a fill, or gradient text anywhere.
-- **Don't** put panels, cards or glass over the scene before the desk.
+- **Don't** put panels, cards or glass over the scene; they belong inside the
+  device's screen.
 - **Don't** invent facts, metrics or testimonials; the content is real or
   absent.

@@ -35,8 +35,20 @@
   --os-shadow:
     0 24px 60px color-mix(in srgb, rgb(0 0 0 / 55%) var(--os-k), rgb(70 50 20 / 26%)),
     0 2px 8px color-mix(in srgb, rgb(0 0 0 / 40%) var(--os-k), rgb(70 50 20 / 16%));
-  --os-window: color-mix(in srgb, #15110d var(--os-k), #fdfaf4);
-  --os-titlebar: color-mix(in srgb, #211b14 var(--os-k), #f3ecdf);
+  /* (0.6.16) Windows: a near-solid black or white body with a glass rim
+     (glassShader.js `body`); this is that body as CSS, for a window over
+     another (the WebGL glass sees only the wallpaper), matched to it. */
+  --os-window-glass: color-mix(in srgb, rgb(29 29 29 / 95%) var(--os-k), rgb(249 249 249 / 95%));
+  --os-window-rim: color-mix(in srgb, rgb(255 255 255 / 16%) var(--os-k), rgb(255 255 255 / 90%));
+  --os-window-edge: color-mix(in srgb, rgb(0 0 0 / 60%) var(--os-k), rgb(0 0 0 / 14%));
+  --os-window-shadow:
+    0 0.5px 1px color-mix(in srgb, rgb(0 0 0 / 40%) var(--os-k), rgb(70 50 20 / 14%)),
+    0 8px 18px -4px color-mix(in srgb, rgb(0 0 0 / 42%) var(--os-k), rgb(70 50 20 / 14%)),
+    0 30px 70px -10px color-mix(in srgb, rgb(0 0 0 / 62%) var(--os-k), rgb(70 50 20 / 26%));
+  --os-window-shadow-rest:
+    0 0.5px 1px color-mix(in srgb, rgb(0 0 0 / 30%) var(--os-k), rgb(70 50 20 / 10%)),
+    0 6px 14px -4px color-mix(in srgb, rgb(0 0 0 / 30%) var(--os-k), rgb(70 50 20 / 10%)),
+    0 16px 36px -10px color-mix(in srgb, rgb(0 0 0 / 38%) var(--os-k), rgb(70 50 20 / 14%));
   --os-text-shadow: 0 1px 2px color-mix(in srgb, rgb(0 0 0 / 45%) var(--os-k), rgb(255 248 235 / 55%));
 }
 
@@ -56,8 +68,11 @@
     --os-glass-strong: rgb(18 14 10 / 72%);
     --os-line: rgb(232 200 140 / 16%);
     --os-shadow: 0 24px 60px rgb(0 0 0 / 55%), 0 2px 8px rgb(0 0 0 / 40%);
-    --os-window: #15110d;
-    --os-titlebar: #211b14;
+    --os-window-glass: rgb(29 29 29 / 95%);
+    --os-window-rim: rgb(255 255 255 / 16%);
+    --os-window-edge: rgb(0 0 0 / 60%);
+    --os-window-shadow: 0 0.5px 1px rgb(0 0 0 / 40%), 0 8px 18px -4px rgb(0 0 0 / 42%), 0 30px 70px -10px rgb(0 0 0 / 62%);
+    --os-window-shadow-rest: 0 0.5px 1px rgb(0 0 0 / 30%), 0 6px 14px -4px rgb(0 0 0 / 30%), 0 16px 36px -10px rgb(0 0 0 / 38%);
     --os-text-shadow: 0 1px 2px rgb(0 0 0 / 45%);
   }
 
@@ -70,8 +85,11 @@
     --os-glass-strong: rgb(255 251 243 / 70%);
     --os-line: rgb(120 88 40 / 18%);
     --os-shadow: 0 24px 60px rgb(70 50 20 / 26%), 0 2px 8px rgb(70 50 20 / 16%);
-    --os-window: #fdfaf4;
-    --os-titlebar: #f3ecdf;
+    --os-window-glass: rgb(249 249 249 / 95%);
+    --os-window-rim: rgb(255 255 255 / 90%);
+    --os-window-edge: rgb(0 0 0 / 14%);
+    --os-window-shadow: 0 0.5px 1px rgb(70 50 20 / 14%), 0 8px 18px -4px rgb(70 50 20 / 14%), 0 30px 70px -10px rgb(70 50 20 / 26%);
+    --os-window-shadow-rest: 0 0.5px 1px rgb(70 50 20 / 10%), 0 6px 14px -4px rgb(70 50 20 / 10%), 0 16px 36px -10px rgb(70 50 20 / 14%);
     --os-text-shadow: 0 1px 2px rgb(255 248 235 / 55%);
   }
 }

@@ -17,8 +17,8 @@ resurrect that metaphor or its name unasked. `ROADMAP.md` holds agreed future
 plans: the ship-hygiene gate for `1.0.0`, and "the descent" (`0.2.x`–`0.3.x`):
 one continuous scroll-driven camera move that pulls back from the mountains
 (`0.2`, live from `0.2.0`), then comes down onto a desk in a meadow, ending
-on an open laptop (a tablet on portrait viewports) with the mountains behind
-it (`0.3`). The device screen runs an OS of the site's own (`0.6.x`,
+on an open laptop (an iPhone Duo on portrait viewports, from `0.6.5`) with
+the mountains behind it (`0.3`); since `0.5` it opens on the hills in 3D. The device screen runs an OS of the site's own (`0.6.x`,
 `ROADMAP.md`, "The device screen"; the retired OS's name and branding stay
 dropped). `CHANGELOG.md` holds what each release changed and measured.
 
@@ -678,6 +678,132 @@ scroll/settle mist, rock-detail, and horizon-shadow transition artifacts:
   during all 10 refine bands), `test:unit 88/88`, `test:adaptive 9/9`,
   `hygiene 21/21`.
 
+**0.5.39** (2026-11-25) makes the opening intro pan silky smooth on phones &
+tablets, replaces post-scroll resolution snaps with gradual deceleration
+sharpening, removes close moving-mist diagonal weave, and dynamically tints the
+browser toolbar to follow the scene:
+- Smooth mobile/tablet intro pan (`MistCanvas.jsx`): paused `preparation`
+  background shader compilation and PSO warm-up in `canRun()` while `intro` is
+  active (resuming inside `endIntro()`), waited for `peaksBake.outerReady`
+  during `'hold'` (driven at full frame rate via `bakePending` in `peaksWork`)
+  so zero terrain baking or `prevCam` wipes happen mid-pan, and ran the fast
+  middle of the tilt (`k < 0.72`) at `moveScale` (`4×` fewer pixels on phones &
+  tablets) before ramping progressively through `+30% → +62% → 1.0×` over the
+  final `600 ms` smootherstep ease-out on fast GPUs (`emaGap < 24 ms`, keeping
+  TDR-safe banded `1.0×` post-landing settle on slow mobile GPUs).
+- Gradual scroll deceleration settle & silky close mist (`MistCanvas.jsx`,
+  `peaksShader.js`): tracked frame-time-normalized screen-space camera speed
+  (`movePx`) during Lenis deceleration on fast GPUs (`emaGap < 24 ms`) to step
+  monotonically through `base → +30% → +62% → 1.0×` while coasting into rest
+  (with `canReproj` disabled on upward resolution steps and `stillWait >= 12`
+  before silent `reprojDirty`/`use` refreshes), and gated moving IGN mist jitter
+  by `smoothstep(150., 600., dt)` to remove the `2×2` diagonal weave in close
+  mist while keeping far valley mist band-free and resting `uMotion == 0`
+  bit-identical.
+- Dynamic browser chrome colour (`MistCanvas.jsx`, `app/layout.jsx`,
+  `ThemeProvider.jsx`): added throttled `syncThemeColor()` (60 ms cadence +
+  trailing flush, zero GPU readbacks) updating `<meta name="theme-color">` and
+  root `backgroundColor` to match the top edge of the viewport across scroll
+  beats (opening/laptop/house sky `#3f68a6`/`#5f88b8` → top-down meadow
+  `#4a6f28` → pool timber deck `#473124` by day; `#161b2a`/`#1b2234` →
+  `#152218` → `#1d1511` by night, warming through dusk glow on switches).
+- Verified: headless Chromium phone `393×852@3` intro (`120.0 fps`, `p95 9.0 ms`,
+  `max 9.3 ms`, `0.5 → 0.65 → 0.81 → 1.0`), Lenis deceleration trace
+  (`1 → 0.5 → 0.65 → 0.81 → 1`, zero bounce), all 8 day/night `theme-color`
+  beats, `test:unit 88/88`, `test:adaptive 9/9`, `hygiene 21/21`.
+
+**0.5.40** (2026-11-26) keeps the intro's landing unchanged at rest (no
+reprojected `1.0×` intro frames, a fresh landing march on desktop), holds
+until the mountains are ready (`4 s` cap), adds a loading line, the 3D
+up-sky as the pre-WebGL backdrop (`npm run intro-backdrop`), a Milky Way,
+and `npm run intro` (in `qa`) with an intro phase in `device-profile`.
+
+**0.5.41** (2026-11-26) draws the intro's tilt at full size with the full
+march (no `moveScale`, no `uMotion`; reprojection only while moving), so the
+tilt looks like the frame it lands on: 1440×900@2 tilt 78 / 65 fps day / night.
+
+**0.5.42** (2026-11-26) aligns the intro tilt's full-quality gate with its
+landing gate (`MistCanvas.jsx`, `docs/parts/atmosphere.md`): caches
+`touchDevice` (`(hover: none) and (pointer: coarse)`) and applies the same
+`!touchDevice || emaGap < 24` check to both `keepFull` and `introLand`. Desktops
+and fast touch GPUs keep full `1.0×` + full march (`uMotion = 0`) with temporal
+reprojection through the tilt and a fresh `1.0×` march on landing; slow touch
+GPUs (`touchDevice && emaGap >= 24 ms`) stay on rung 0 (`moveScale`) through the
+tilt and refine to `1.0×` in TDR-safe bands (`prev` + `prevHor`) on landing
+instead of risking TDR or dropping `1.0× → 0.5×` on the landing frame. Removes
+the dead intro-rung branch and stale comments in `MistCanvas.jsx`, and updates
+`docs/parts/atmosphere.md`. Verified: `test:unit 88/88`, `test:adaptive 9/9`,
+`hygiene 21/21`, `npm run intro` `6/6` (1440×900@2 `76.3 / 65.2 fps`,
+1728×1117@2 `52.1 / 59.3 fps`, 393×852@2 `120 / 119.1 fps`, all landings
+`<= drift`), and day `parity` spot-check (`6/6`, `mean 0.00–0.23, p99 0–1`,
+`settle after a scroll: shape 1 at rest`).
+
+**0.5.43** (2026-11-26) fixes real-device touch intro flicker, slow-phone
+unbanded landing, and premature mid-bake tilts (`MistCanvas.jsx`,
+`components/scroll/intro.js`, `docs/parts/atmosphere.md`):
+- Locks `intro.full = !touchDevice` once at intro start instead of re-reading
+  `emaGap < 24` each frame (BrowserStack showed sky-only `hold` reads `13 ms`
+  even on OnePlus 11R Adreno 730, causing `77–155 ms` frames once mountains
+  rise at `1.0×`, while re-reading `emaGap` mid-tilt risked scale oscillation
+  and flipped `introLand` true after cheap `moveScale` frames). Desktops keep
+  full `1.0×` + full march through the tilt and land with a fresh `1.0×` march;
+  touch devices run `hold` and `tilt` at `moveScale` (`0.5×`, `scales=[0.5]`,
+  `0` scale switches) and refine to `1.0×` in TDR-safe bands after landing.
+- Guards resting `1.0×` refinement with `!intro` so `hold` and frame 0 of
+  `tilt` (`k = 0`) never kick off a wasted `1.0×` refinement before the tilt
+  drops to `0.5×`.
+- Raises `INTRO_HOLD_MS` (`4000 → 12000 ms`, `scripts/intro.mjs` `HOLD_CAP_MS`
+  matched to `12000 ms`) and `LOCK_CAP_MS` (`8000 → 18000 ms`, leaving headroom
+  past a 12 s hold + slow-frame 2.2 s tilt) so slow mobile GPUs (Adreno 619:
+  Moto G71 5G & Galaxy Tab A9+) finish shader compilation and all 18 heightmap
+  bake slices before tilting instead of tilting onto `!peaksShown` mountains
+  (fast devices still exit hold in ~1–3 s as soon as ready). Adds
+  `window.__debugIntro()` alongside `__debugHouse()`.
+- Verified: `test:unit 88/88`, `test:adaptive 9/9`, `hygiene 21/21`, `npm run
+  intro` `4/4` (`1440×900@2` `74.8 / 70.6 fps`, `393×852@2` `106.7 / 119.5 fps`,
+  worst frame `58.8 ms`), and BrowserStack real phones (iPhone 13 `hold 1102 ms`,
+  `60 fps, p95 17 ms, max 18 ms, sw=0`; OnePlus 11R `56 fps, p95 44.4 ms, max
+  55.6 ms, sw=0` vs `43.6 fps, max 155.2 ms`; Moto G71 5G & Galaxy Tab A9+
+  complete all 18 bake steps before tilting with `land.ready = true`).
+
+**0.5.44** (2026-11-27) declares `precision highp int` in 35 shaders
+across 15 files (the trees' and desk's 32-bit hashes ran at mediump on phone
+GPUs; `houseLightmap.js` left as is, its hash covers the shader text), has
+the house worker post its errors (the page falls back to building on the
+main thread), close its database and version its cache (`MESH_CACHE_V`,
+production only), keeps the intro's scroll lock off controls and under
+reduced motion, and adds security headers (CSP, HSTS, `nosniff`,
+`frame-ancestors 'none'`), a new share image, a current `llms.txt`,
+richer JSON-LD and "Back to the start" on the error pages.
+
+**0.5.45** (2026-11-27) eliminates the 0.5.37–0.5.39 scroll FPS regression
+(`MistCanvas.jsx`, `peaksShader.js`, `SmoothScroll.jsx`,
+`docs/parts/atmosphere.md`):
+- Fixes the `0.5.39` scroll deceleration rungs (`MistCanvas.jsx`), which were
+  climbing to unbanded `1.0×` (`uMotion = 0`) during steady scrolling in
+  `0–30%` of the track (`285–383` frames at `19–22 ms`, `95–97%` of all `>20 ms`
+  frames): tracks passive `wheel` timestamps (`lastWheelAt`), only steps
+  rungs while coasting (`>140 ms` after wheel), strictly decelerating, on
+  `emaGap < 12 ms` GPUs, and caps coasting rungs at `+30% → +62%` so the
+  TDR-safe banded settle finishes `1.0×` at rest. Restores the `650_000 px`
+  motion budget above `5.2M px` and widens `syncThemeColor()` throttling
+  (`diff >= 5`, `180 ms`).
+- Restores `v0.5.35`'s `uMotion` fast path in `peaksShader.js` (`128` march
+  steps, `(1. + t * .0024)` step floor, `aaMid`/`aaFine` skipped in motion,
+  `8` moving mist steps while keeping `0.5.39`'s smooth `dt`-gated IGN jitter)
+  and adds bit-exact early-outs to `stars()` (`rd.y <= .02`) and `milkyWay()`
+  (`abs(lat) > .48`), lifting `1728×1117@2` night switch `95.2 → 110.8 fps`.
+  Resting `uMotion == 0` frames remain bit-identical.
+- Attaches `SmoothScroll.jsx`'s non-passive `wheel`/`touchmove`/`keydown`
+  intro blockers only while `isIntroLocked()` is active and removes them once
+  the intro finishes.
+- Verified (Apple M4, Battery Power A/B): `1440×900@2` scroll `82.5 → 106.9 fps`
+  (`194 → 1` `>20 ms`, `max 58.5 → 24.3 ms`, matching unmodified `v0.5.35`'s
+  `107.4 fps / 5 >20 ms`), `1728×1117@2` `74.9 → 97.9–98.5 fps` (`275 → 2`
+  `>20 ms`, `max 48.9 → 25.0 ms` vs `v0.5.35`'s `101.4 fps`), `393×852@2`
+  `119.9 fps (1 >20 ms)`; `test:unit 88/88`, `test:adaptive 9/9`, `hygiene
+  21/21`, `intro 4/4` (`worst 48.6 ms`), day `parity 6/6` (`mean 0.00, p99 0`).
+
 **0.6.0** (2026-12-01) starts the `0.6.x` device-screen line with the
 procedural 3D WebGL2 live wallpaper and dev-only `/mac` preview
 (`app/mac/page.jsx`, `components/mac/MacDesktop.jsx`,
@@ -781,26 +907,6 @@ byte-identical); seven dead exports removed. The checks catch up with
 open laptop in `perf`'s rests, `device-profile` (replacing `devices`)
 with the screen, the rests' state and stills per GPU; new unit tests.
 
-**0.6.15** (2026-12-04) makes the house lighter and the frames cheaper:
-oct16 normals and a planar-predicted lightmap codec (LMB2, `houseBlob.js`),
-the lightmap uploaded as `R11F_G11F_B10F`, the house worker fetching the
-prebuilt house first, the trees' layout left to `treeWorker`, paced desktop
-warm-up, the pool's water read from the caustics slope grid, instanced
-wallpaper ribbons and a one-pass bloom, the dock's glass scissored to what
-changed; `scripts/compare.mjs` (`npm run compare`) puts builds side by side.
-Pushed without `qa` on the owner's call.
-
-**0.6.14** (2026-12-04) clears two WebGL errors: the desk's warm-up
-draws take the screen's unit-9 guard, and programs torn down mid-link are
-deleted once linked (`passPreparation.js` `deleteWhenLinked`).
-
-**0.6.13** (2026-12-04) fixes 0.6.12's Control Centre crash (`useEffect`
-not imported), makes the dock's swell follow the pointer frame for frame
-(from the icons' rest places), draws the OS's glass pills from exact boxes
-(`glassStore.js` `beginLayoutReads`), centres the battery, and ships the
-shaders without comments (`scripts/glsl-strip-loader.cjs`, production only;
-the baked lightmap keyed by `glslKey`). Pushed without `qa`, on the owner's call.
-
 **0.6.12** (2026-12-04) closes five 0.6.6–0.6.11 bugs (`meadowTexture()`/`D`
 race, `treeProgram(false)` terminating `treeWorker` before reply, `?adapt=0`
 suppressing rest naps & `device-profile` missing `restState.opening`,
@@ -822,145 +928,45 @@ compositor `SunToggle`, dynamic `LaptopScreen` `will-change`, direct
 (`test:unit` 96/96, `test:adaptive` 9/9, 53/53 WebGL2 shaders compile/link,
 isolated `next build` clean).
 
-**0.5.45** (2026-11-27) eliminates the 0.5.37–0.5.39 scroll FPS regression
-(`MistCanvas.jsx`, `peaksShader.js`, `SmoothScroll.jsx`,
-`docs/parts/atmosphere.md`):
-- Fixes the `0.5.39` scroll deceleration rungs (`MistCanvas.jsx`), which were
-  climbing to unbanded `1.0×` (`uMotion = 0`) during steady scrolling in
-  `0–30%` of the track (`285–383` frames at `19–22 ms`, `95–97%` of all `>20 ms`
-  frames): tracks passive `wheel` timestamps (`lastWheelAt`), only steps
-  rungs while coasting (`>140 ms` after wheel), strictly decelerating, on
-  `emaGap < 12 ms` GPUs, and caps coasting rungs at `+30% → +62%` so the
-  TDR-safe banded settle finishes `1.0×` at rest. Restores the `650_000 px`
-  motion budget above `5.2M px` and widens `syncThemeColor()` throttling
-  (`diff >= 5`, `180 ms`).
-- Restores `v0.5.35`'s `uMotion` fast path in `peaksShader.js` (`128` march
-  steps, `(1. + t * .0024)` step floor, `aaMid`/`aaFine` skipped in motion,
-  `8` moving mist steps while keeping `0.5.39`'s smooth `dt`-gated IGN jitter)
-  and adds bit-exact early-outs to `stars()` (`rd.y <= .02`) and `milkyWay()`
-  (`abs(lat) > .48`), lifting `1728×1117@2` night switch `95.2 → 110.8 fps`.
-  Resting `uMotion == 0` frames remain bit-identical.
-- Attaches `SmoothScroll.jsx`'s non-passive `wheel`/`touchmove`/`keydown`
-  intro blockers only while `isIntroLocked()` is active and removes them once
-  the intro finishes.
-- Verified (Apple M4, Battery Power A/B): `1440×900@2` scroll `82.5 → 106.9 fps`
-  (`194 → 1` `>20 ms`, `max 58.5 → 24.3 ms`, matching unmodified `v0.5.35`'s
-  `107.4 fps / 5 >20 ms`), `1728×1117@2` `74.9 → 97.9–98.5 fps` (`275 → 2`
-  `>20 ms`, `max 48.9 → 25.0 ms` vs `v0.5.35`'s `101.4 fps`), `393×852@2`
-  `119.9 fps (1 >20 ms)`; `test:unit 88/88`, `test:adaptive 9/9`, `hygiene
-  21/21`, `intro 4/4` (`worst 48.6 ms`), day `parity 6/6` (`mean 0.00, p99 0`).
+**0.6.13** (2026-12-04) fixes 0.6.12's Control Centre crash (`useEffect`
+not imported), makes the dock's swell follow the pointer frame for frame
+(from the icons' rest places), draws the OS's glass pills from exact boxes
+(`glassStore.js` `beginLayoutReads`), centres the battery, and ships the
+shaders without comments (`scripts/glsl-strip-loader.cjs`, production only;
+the baked lightmap keyed by `glslKey`). Pushed without `qa`, on the owner's call.
 
-**0.5.44** (2026-11-27) declares `precision highp int` in 35 shaders
-across 15 files (the trees' and desk's 32-bit hashes ran at mediump on phone
-GPUs; `houseLightmap.js` left as is, its hash covers the shader text), has
-the house worker post its errors (the page falls back to building on the
-main thread), close its database and version its cache (`MESH_CACHE_V`,
-production only), keeps the intro's scroll lock off controls and under
-reduced motion, and adds security headers (CSP, HSTS, `nosniff`,
-`frame-ancestors 'none'`), a new share image, a current `llms.txt`,
-richer JSON-LD and "Back to the start" on the error pages.
+**0.6.14** (2026-12-04) clears two WebGL errors: the desk's warm-up
+draws take the screen's unit-9 guard, and programs torn down mid-link are
+deleted once linked (`passPreparation.js` `deleteWhenLinked`).
 
-**0.5.43** (2026-11-26) fixes real-device touch intro flicker, slow-phone
-unbanded landing, and premature mid-bake tilts (`MistCanvas.jsx`,
-`components/scroll/intro.js`, `docs/parts/atmosphere.md`):
-- Locks `intro.full = !touchDevice` once at intro start instead of re-reading
-  `emaGap < 24` each frame (BrowserStack showed sky-only `hold` reads `13 ms`
-  even on OnePlus 11R Adreno 730, causing `77–155 ms` frames once mountains
-  rise at `1.0×`, while re-reading `emaGap` mid-tilt risked scale oscillation
-  and flipped `introLand` true after cheap `moveScale` frames). Desktops keep
-  full `1.0×` + full march through the tilt and land with a fresh `1.0×` march;
-  touch devices run `hold` and `tilt` at `moveScale` (`0.5×`, `scales=[0.5]`,
-  `0` scale switches) and refine to `1.0×` in TDR-safe bands after landing.
-- Guards resting `1.0×` refinement with `!intro` so `hold` and frame 0 of
-  `tilt` (`k = 0`) never kick off a wasted `1.0×` refinement before the tilt
-  drops to `0.5×`.
-- Raises `INTRO_HOLD_MS` (`4000 → 12000 ms`, `scripts/intro.mjs` `HOLD_CAP_MS`
-  matched to `12000 ms`) and `LOCK_CAP_MS` (`8000 → 18000 ms`, leaving headroom
-  past a 12 s hold + slow-frame 2.2 s tilt) so slow mobile GPUs (Adreno 619:
-  Moto G71 5G & Galaxy Tab A9+) finish shader compilation and all 18 heightmap
-  bake slices before tilting instead of tilting onto `!peaksShown` mountains
-  (fast devices still exit hold in ~1–3 s as soon as ready). Adds
-  `window.__debugIntro()` alongside `__debugHouse()`.
-- Verified: `test:unit 88/88`, `test:adaptive 9/9`, `hygiene 21/21`, `npm run
-  intro` `4/4` (`1440×900@2` `74.8 / 70.6 fps`, `393×852@2` `106.7 / 119.5 fps`,
-  worst frame `58.8 ms`), and BrowserStack real phones (iPhone 13 `hold 1102 ms`,
-  `60 fps, p95 17 ms, max 18 ms, sw=0`; OnePlus 11R `56 fps, p95 44.4 ms, max
-  55.6 ms, sw=0` vs `43.6 fps, max 155.2 ms`; Moto G71 5G & Galaxy Tab A9+
-  complete all 18 bake steps before tilting with `land.ready = true`).
+**0.6.15** (2026-12-04) makes the house lighter and the frames cheaper:
+oct16 normals and a planar-predicted lightmap codec (LMB2, `houseBlob.js`),
+the lightmap uploaded as `R11F_G11F_B10F`, the house worker fetching the
+prebuilt house first, the trees' layout left to `treeWorker`, paced desktop
+warm-up, the pool's water read from the caustics slope grid, instanced
+wallpaper ribbons and a one-pass bloom, the dock's glass scissored to what
+changed; `scripts/compare.mjs` (`npm run compare`) puts builds side by side.
+Pushed without `qa` on the owner's call.
 
-**0.5.42** (2026-11-26) aligns the intro tilt's full-quality gate with its
-landing gate (`MistCanvas.jsx`, `docs/parts/atmosphere.md`): caches
-`touchDevice` (`(hover: none) and (pointer: coarse)`) and applies the same
-`!touchDevice || emaGap < 24` check to both `keepFull` and `introLand`. Desktops
-and fast touch GPUs keep full `1.0×` + full march (`uMotion = 0`) with temporal
-reprojection through the tilt and a fresh `1.0×` march on landing; slow touch
-GPUs (`touchDevice && emaGap >= 24 ms`) stay on rung 0 (`moveScale`) through the
-tilt and refine to `1.0×` in TDR-safe bands (`prev` + `prevHor`) on landing
-instead of risking TDR or dropping `1.0× → 0.5×` on the landing frame. Removes
-the dead intro-rung branch and stale comments in `MistCanvas.jsx`, and updates
-`docs/parts/atmosphere.md`. Verified: `test:unit 88/88`, `test:adaptive 9/9`,
-`hygiene 21/21`, `npm run intro` `6/6` (1440×900@2 `76.3 / 65.2 fps`,
-1728×1117@2 `52.1 / 59.3 fps`, 393×852@2 `120 / 119.1 fps`, all landings
-`<= drift`), and day `parity` spot-check (`6/6`, `mean 0.00–0.23, p99 0–1`,
-`settle after a scroll: shape 1 at rest`).
+**0.6.16** (2026-12-05) gives the device screen's windows a near-solid
+body (white by day, black by night) in a thin glass rim (a pane's `body`
+in `glassShader.js`), bigger matte traffic lights and no shake on a drop,
+and brings every doc up to 0.6.15. Pushed without `qa`, on the owner's call.
 
-**0.5.41** (2026-11-26) draws the intro's tilt at full size with the full
-march (no `moveScale`, no `uMotion`; reprojection only while moving), so the
-tilt looks like the frame it lands on: 1440×900@2 tilt 78 / 65 fps day / night.
-
-**0.5.40** (2026-11-26) keeps the intro's landing unchanged at rest (no
-reprojected `1.0×` intro frames, a fresh landing march on desktop), holds
-until the mountains are ready (`4 s` cap), adds a loading line, the 3D
-up-sky as the pre-WebGL backdrop (`npm run intro-backdrop`), a Milky Way,
-and `npm run intro` (in `qa`) with an intro phase in `device-profile`.
-
-**0.5.39** (2026-11-25) makes the opening intro pan silky smooth on phones &
-tablets, replaces post-scroll resolution snaps with gradual deceleration
-sharpening, removes close moving-mist diagonal weave, and dynamically tints the
-browser toolbar to follow the scene:
-- Smooth mobile/tablet intro pan (`MistCanvas.jsx`): paused `preparation`
-  background shader compilation and PSO warm-up in `canRun()` while `intro` is
-  active (resuming inside `endIntro()`), waited for `peaksBake.outerReady`
-  during `'hold'` (driven at full frame rate via `bakePending` in `peaksWork`)
-  so zero terrain baking or `prevCam` wipes happen mid-pan, and ran the fast
-  middle of the tilt (`k < 0.72`) at `moveScale` (`4×` fewer pixels on phones &
-  tablets) before ramping progressively through `+30% → +62% → 1.0×` over the
-  final `600 ms` smootherstep ease-out on fast GPUs (`emaGap < 24 ms`, keeping
-  TDR-safe banded `1.0×` post-landing settle on slow mobile GPUs).
-- Gradual scroll deceleration settle & silky close mist (`MistCanvas.jsx`,
-  `peaksShader.js`): tracked frame-time-normalized screen-space camera speed
-  (`movePx`) during Lenis deceleration on fast GPUs (`emaGap < 24 ms`) to step
-  monotonically through `base → +30% → +62% → 1.0×` while coasting into rest
-  (with `canReproj` disabled on upward resolution steps and `stillWait >= 12`
-  before silent `reprojDirty`/`use` refreshes), and gated moving IGN mist jitter
-  by `smoothstep(150., 600., dt)` to remove the `2×2` diagonal weave in close
-  mist while keeping far valley mist band-free and resting `uMotion == 0`
-  bit-identical.
-- Dynamic browser chrome colour (`MistCanvas.jsx`, `app/layout.jsx`,
-  `ThemeProvider.jsx`): added throttled `syncThemeColor()` (60 ms cadence +
-  trailing flush, zero GPU readbacks) updating `<meta name="theme-color">` and
-  root `backgroundColor` to match the top edge of the viewport across scroll
-  beats (opening/laptop/house sky `#3f68a6`/`#5f88b8` → top-down meadow
-  `#4a6f28` → pool timber deck `#473124` by day; `#161b2a`/`#1b2234` →
-  `#152218` → `#1d1511` by night, warming through dusk glow on switches).
-- Verified: headless Chromium phone `393×852@3` intro (`120.0 fps`, `p95 9.0 ms`,
-  `max 9.3 ms`, `0.5 → 0.65 → 0.81 → 1.0`), Lenis deceleration trace
-  (`1 → 0.5 → 0.65 → 0.81 → 1`, zero bounce), all 8 day/night `theme-color`
-  beats, `test:unit 88/88`, `test:adaptive 9/9`, `hygiene 21/21`.
-
-**Next:** the climb on phones (`devices -- --climb --costs peaks-behind`);
-deferred R-series research (temporal reprojection, deferred shading, device
-tiers); then the owner's next steps on the valley flight, the cliffs' own
-detail and the fallback's stills.
-After that: the owner's next steps on the valley flight, the cliffs' own
-detail, the phones and the fallback's stills. The pool climb work stays open (`ROADMAP.md`, Planned), toward the pool climb at the screen's rate: 60 fps on 60 Hz
-phones and 120 on 120 Hz, on normal phones, and 120 on the M4 with headroom
-(`ROADMAP.md`, the 0.4.44 row). The house is the OnePlus's main cost; the
-Moto G71 is slow every frame (its GPU, at full resolution). Measure
-real phones with `npm run devices -- --climb` (BrowserStack, authorised by
-the owner for this; it also prints the two loading holds) and the owner's
-phone; phone GPU timers aren't available to web pages, so isolate costs with
-URL flags (`?dpr=`, `?grass=0`, `?hao=0`, `?housecull=0`, `?earlyz=0`, `?skip=scene,meadow`, `?pvs=0`, …).
+**Next:** the `0.6.x` device screen goes on (`ROADMAP.md`, "The device
+screen"): the apps (Finder/Projects
+and About, Terminal and the first eggs, Spotlight, Settings and Mail) and
+the Duo's layout. 0.6.15's open items: the opening at rest draws 8 calls a
+frame (5 in 0.6.14), the dock's shadow scissor pads 52·dpr where the shadow
+reaches 96·dpr, the slope grid's UV is half a texel off. Still open from
+before: the owner's next steps on the valley flight, the cliffs' own detail
+and the fallback's stills; the pool climb at the screen's rate (60 fps on
+60 Hz phones, 120 on 120 Hz, 120 on the M4 with headroom; `ROADMAP.md`,
+Planned). Measure real phones with `npm run device-profile` (BrowserStack,
+authorised by the owner; keys in `.env.local`); phone GPU timers aren't
+available to web pages, so isolate costs with URL flags (`?dpr=`,
+`?grass=0`, `?hao=0`, `?housecull=0`, `?earlyz=0`, `?skip=scene,meadow`,
+`?pvs=0`, …).
 
 On 2026-10-29 the owner approved fully preparing the 0.4.35 reference
 mirrors before strict comparisons. Use `scripts/prepare-house-reference.mjs`
@@ -980,16 +986,18 @@ checks still frames. Not the whole frame on the desk-to-pool climb, though
 
 The rebuild goes layer by layer, and the version line tracks which layer:
 `0.1.x` the atmosphere (done), `0.2.x` about me (the camera pull-back,
-done), `0.3.x` projects (the desk), `0.4.x` contact (current), `0.5.x` the
-opening hills in 3D (next, from `0.5.0`), `0.6.x` the device screen, `0.7.x` header navigation, `0.8.x` real content, `1.0.0`
-ship. The table, with where the
+done), `0.3.x` projects (the desk, done), `0.4.x` contact (the house and
+pool, done to `0.4.69`), `0.5.x` the opening hills in 3D (done to
+`0.5.45`), `0.6.x` the device screen (current, from `0.6.0`), `0.7.x`
+header navigation, `0.8.x` real content, `1.0.0` ship. The table, with where the
 current line stands, is "Version lines" in `ROADMAP.md`; it's the user's
 current thinking and will change.
 
 **Before every commit, ask which version to bump to** — never pick one
 unilaterally — then update `package.json` and any other file carrying a
-version (the README badge, PRODUCT.md's current version, a `CHANGELOG.md`
-entry) so nothing drifts from the git tag. Do not add Claude co-author or
+version (the README badge and "Where it stands", PRODUCT.md's current version,
+`package-lock.json`, a `CHANGELOG.md` entry and a note here under "Current
+release and follow-up") so nothing drifts from the git tag. Do not add Claude co-author or
 attribution trailers to commits or PRs.
 
 ### Commit messages
@@ -1142,6 +1150,9 @@ npm run screen         # the device screen: drawn on the laptop and the Duo, the
 npm run device-profile # real phones (BrowserStack): rests, moves, switch, the device screen, stills per GPU; replaces `devices` (on the owner's call)
 npm run intro-backdrop # renders public/intro/sky-{day,night}.jpg from a running prod server
 npm run sharp          # 5K/6K crest and grain crops, capped vs uncapped (local, GPU; not in qa)
+npm run compare        # builds side by side: downloads, loading, rests, GPU ms per view (`-- --bases label=url,…`)
+npm run lightmap-bake  # rebake public/lightmap/ (the unit test fails when it's stale)
+npm run baseline       # save regress's GL baseline (scripts/out/baseline)
 npm run devices        # superseded by device-profile (2026-12-04): every shader on 31 real phones and tablets
 ```
 
@@ -1152,8 +1163,10 @@ npm run devices        # superseded by device-profile (2026-12-04): every shader
   floor is 16.4), with `instrumentation-client.js` filling in the built-ins
   older Safari lacks. A newer API goes there too, or behind a check.
 - The atmosphere: a WebGL2 renderer (`components/gradient/gl/`) drawing the
-  animated mountain scene from recipe files, with a layered DOM renderer
-  (`components/gradient/layers/`) as the fallback.
+  whole scene (the 3D opening peaks, the meadow and desk, the house and
+  pool, the device screen's wallpaper and glass) with the palette from
+  recipe files, and a layered DOM renderer (`components/gradient/layers/`)
+  as the fallback (the 2D scene).
 - **Lenis** smooths wheel scrolling on desktop (`components/SmoothScroll.jsx`,
   loaded when the browser is idle, in its own chunk). Touch-first devices
   (`(hover: none) and (pointer: coarse)`) and reduced motion never load it:
@@ -1163,10 +1176,12 @@ npm run devices        # superseded by device-profile (2026-12-04): every shader
   tokens, reset and base type, and `styles/utilities.css` for global helpers
   like `.visually-hidden`. No Tailwind. New component styles go in the
   component's own module, never in `globals.css`.
-- Fonts via `next/font/google` in `app/fonts.js`: **Unbounded** (display,
-  weight 800 only, the `h1`'s; 0.5.12) + **JetBrains Mono** (body/labels, weights
-  400–600: its whole axis is 9 KB more to preload), exposed as
-  `--font-display` / `--font-mono` on `<html>`. Don't redefine those
+- Fonts via `next/font/local` in `app/fonts.js`, self-hosted from
+  `app/fonts/` (0.5.32; Google's latin files): **Unbounded** (display,
+  weight 800 only, the `h1`'s; 0.5.12) + **JetBrains Mono** (body/labels),
+  neither preloaded (0.5.17), exposed as
+  `--font-display` / `--font-mono` on `<html>`. The device screen's OS
+  uses the system UI face, as an OS would. Don't redefine those
   variables in CSS, because that bypasses next/font's size-adjusted
   fallbacks.
 - Tests: Node's `node --test` for the pure maths (`scripts/`), Playwright
@@ -1183,7 +1198,7 @@ app/
   house/page.jsx   — dev only (404 in production): a free camera through the house (components/HouseExplorer.jsx)
   not-found.jsx, error.jsx — render components/ErrorScreen
   global-error.jsx — root-layout failure: own <html>, static sky, no renderer
-  fonts.js         — next/font instances (layout and global-error)
+  fonts.js, fonts/ — next/font/local instances (layout and global-error) and their self-hosted files
   site.js          — site facts; url from SITE_URL, else Vercel's production domain, else localhost
   robots.js, sitemap.js, llms.txt/route.js — generated crawler files
   icon.svg, apple-icon.png, opengraph-image.jpg (+ .alt.txt; also twitter:image)
@@ -1249,8 +1264,11 @@ components/
   (each component's styles sit beside it as Component.module.css)
 docs/parts/       — one doc per part's internals (atmosphere.md, house.md); see "Parts"
 .github/workflows/ci.yml — test:adaptive, test:unit, build, hygiene (no GPU checks)
-scripts/          — qa (runs the rest), parity, perf, switch, sharp, devices, adaptive-test, unit-test, hygiene;
-                    lib/: console (shared console check), dropout (tile dropout), programs (every shader, for devices), resolve-js
+scripts/          — qa (runs the rest), parity, perf, switch, intro, startup, screen, sharp, compare, hygiene,
+                    device-profile (real phones; devices before it), adaptive-test, unit-test and the other *-test files;
+                    the house's offline steps: house-prebuild (run by build), house-pvs, lightmap-bake, house-parity;
+                    glsl-strip-loader (shaders without comments in production);
+                    lib/: console (shared console check), dropout (tile dropout), programs (every shader), harness, resolve-js
 instrumentation-client.js — polyfills for older Safari (iOS 13 on; `browserslist` in package.json)
 .env.example      — optional config (SITE_URL); LICENSE — all rights reserved
 ```
@@ -1291,8 +1309,8 @@ The invariants any change must keep, whatever part it touches:
 |---|
 | Content layers: real projects, resume, dev log, contact (the descent and the desk: see `ROADMAP.md`) |
 | The about-me content on the pull-back: sky lanterns are the favourite, not final (`ROADMAP.md`, "0.2") |
-| `0.4.x`: contact, the house and the pool (`ROADMAP.md`, "0.4"); the house built (to `0.4.15`); `0.4.16`–`0.4.25` the owner's feedback batch, `0.4.26` its review and the flicker from afar, `0.4.27` the interiors' design pass (`ROADMAP.md`, "Upcoming patch releases"), `0.4.28` lighting every corner; `0.4.30` the lights fixed on Adreno; `0.4.31` the lived-in styling; `0.4.32`–`0.4.36` loading/rendering optimization; `0.4.37` the indexed-mesh/loading checkpoint with unresolved parity; `0.4.38` publishes the sharing/preparation/readiness batch; `0.4.39` image parity and a ~1.9× faster pool climb (`docs/optimization-0.4.39.md`); `0.4.40` light cells and culling, faster on real phones (`docs/optimization-0.4.40.md`); next `0.4.41` the climb at the screen's rate on real phones; then remaining walk/contact work |
-| `0.6.x`: the device screen (`ROADMAP.md`, "The device screen") |
+| `0.6.x` (current): the device screen (`ROADMAP.md`, "The device screen"): the shell is built (menu bar, island, dock, windows, Notification and Control Centres, battery); the apps carrying the content come next |
+| The house and pool's remaining work: the contact form over the pool, the walker, new curtains and clothes (`ROADMAP.md`, "0.4"); the pool climb at the screen's rate on phones (`ROADMAP.md`, Planned) |
 | Before `0.3` closes: the fallback's stills under the `0.3` camera (it holds the pull-back's end for now), reduced motion on the `0.3` path, and perf and parity over the `0.3` stretch |
 | Ship hygiene before `1.0.0`: see `ROADMAP.md` (H1, SSR content, bundle) |
 | Trust, privacy and accessibility (`ROADMAP.md`): analytics (Vercel, cookieless) and `/privacy` with `0.4`, form consent, keyboard, contrast, third-party audit; no fabricated facts |

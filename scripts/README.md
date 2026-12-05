@@ -1,11 +1,15 @@
 # Renderer harness
 
-Three scripts check the atmosphere's renderers: WebGL (`gl`) and the layered
+The harness checks the scene's renderers: WebGL (`gl`) and the layered
 DOM fallback (`layers`). By default parity and perf run `layers` against
-`gl`. They all run before every push (`npm run qa`). Parity proves the
-look didn't move (and that no page logs an error or scrolls sideways), perf
-proves the frames hold 120 fps, and switch proves a day/night switch has no
-cut. They drive Playwright's Chromium only; WebKit is checked by hand. Two
+`gl`. They run before every push (`npm run qa`). Parity proves the
+look didn't move (and that no page logs an error or scrolls sideways),
+`regress` that no part broke against the last release, perf that the frames
+hold 120 fps, switch that a day/night switch has no cut, intro that the
+opening's tilt lands unchanged, startup that things load when they should,
+and screen that the device screen is drawn with its OS over it. `compare`
+(builds side by side), `sharp` and `device-profile` (real phones) run by
+hand. They drive Playwright's Chromium only; WebKit is checked by hand. Two
 `node --test` suites (`test:adaptive`, `test:unit`) cover the pure maths
 without a browser, and `hygiene` checks the served site. Each check lives in
 exactly one script; `qa` only runs them.
@@ -87,7 +91,7 @@ npm run perf   -- --base http://localhost:3002
 `--base` defaults to `http://localhost:3001`. Output goes to `scripts/out/`
 (gitignored).
 
-## Cross-version house checks (0.4.37 checkpoint)
+## Cross-version house checks (`house-parity.mjs`)
 
 `scripts/house-parity.mjs` compares candidate and reference house renders;
 normal GL/layered parity cannot validate the house. Example, with matching
@@ -107,16 +111,19 @@ flags. `--views`, `--themes`, `--viewports`, `--settle` and `--out` select
 focused diagnostics. `--candidate-query houseindexed=0` exercises the
 expanded reference path only. Results include PNGs, ×32 differences and JSON.
 
-Gate: max channel difference <= 2/255 and mean < 0.2/255. It currently fails
-at the night approach; no threshold relaxation. Before the full 0.4.38 run,
-replace the fixed-settle/existence check with an actual readiness wait.
-`scripts/house-mesh-stats.mjs` attributes raw generated vertices/bytes by
-module; it does not measure GPU storage or process RAM. The packing and
-readiness tests are included in `npm run test:unit` (55 pass at checkpoint).
+Gate: max channel difference <= 2/255 and mean < 0.2/255, with no threshold
+relaxation. It waits for the candidate's readiness and its mirror probes
+before capturing. Night passes 52/52 against the prepared reference since
+0.5.36; since then releases are also compared against the previous one
+(`--reference` at the last tag), where sub-pixel float rounding is
+recorded rather than waived (0.6.11: 70/104 exact, the rest one-pixel
+moves). `scripts/house-mesh-stats.mjs` attributes raw generated
+vertices/bytes by module; it does not measure GPU storage or process RAM.
+The packing and readiness tests run in `npm run test:unit`.
 
-See [the 0.4.38 plan](../docs/optimization-0.4.38.md) for exact snapshot
-numbers, current limitations, median-of-three performance requirements and
-physical-device checks. Do not infer current FPS gains from older reports.
+The history of the gate and its evidence is in
+[`docs/optimization-0.4.38.md`](../docs/optimization-0.4.38.md) and
+[`docs/optimization-0.4.39.md`](../docs/optimization-0.4.39.md).
 
 ## `npm run parity`
 
@@ -400,6 +407,31 @@ compositor's real clock, not the fake one). It doesn't judge GL's
 intended gradual reshape, only steps against their neighbours. It needs a
 GPU, so it's local, like parity and perf.
 
+## `npm run intro`
+
+The opening's intro (0.5.40), on a fresh context per theme × viewport
+(default `1440x900@2,393x852@2`): the hold ends before its cap; the tilt's
+frame times (info); and the landing: the frame at `data-intro=done`, 600 ms
+later and 600 ms after that, where the first step may not exceed the mist's
+own drift by more than a slack. No console errors, and the scroll held
+through the tilt. In `qa`'s full tier.
+
+## `npm run compare`
+
+Builds side by side (0.6.15): point it at one production server per build
+(a worktree each, its own `NEXT_DIST_DIR` and port):
+
+```bash
+npm run compare -- --bases 0.6.14=http://localhost:3192,now=http://localhost:3191 [--runs 3] [--only downloads,loading,rest,gpu] [--json out.json]
+```
+
+It prints four tables, a column a build: downloads (the prebuilt house, the
+lightmap, the icon, first-load JS, all JS by the time the house is ready);
+loading (median of `--runs`: the house ready entered at the pool, desktop
+and phone size; the intro done; the JS heap); frames drawn a second at rest
+and draw calls a frame; GPU ms per full redraw (`?bench=60&still=0`). Never
+run it beside another GPU benchmark. Not in `qa`.
+
 ## `npm run test:unit`
 
 `unit-test.mjs` (`node --test`) checks the scene's pure maths without a
@@ -407,7 +439,12 @@ browser or a GPU: the colour module's round trips (`colour.js`: hex ↔ RGB,
 hex ↔ oklab, `mix` landing on its ends, every recipe colour a 6-digit hex),
 `paletteAt` hitting every keyframe exactly with no overshoot (`skyKeys.js`),
 and `sceneAt` (`scene.js`) at rest, at `about` 1, under reduced motion and
-mid-switch. The components import each other without file extensions, as
+mid-switch; the cameras (`peaks.js`, `deskCamera.js`), the desk's layouts,
+the lamp and every shader's presence in `lib/programs.mjs`. It imports the
+other `*-test.mjs` files: the house's packing, blob codec, visible set,
+light cells and fittings, the leaf instances, the lightmap cache and its
+staleness, mesh waste, readiness, pass preparation and profiling, GPU
+completion, the grass ranges and the desk's chunk. The components import each other without file extensions, as
 the bundler allows, so the script runs under a resolve hook,
 `lib/resolve-js.mjs` (`node --import ./scripts/lib/resolve-js.mjs`). CI runs
 it beside `test:adaptive`.

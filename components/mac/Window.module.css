@@ -1,13 +1,22 @@
-/* Windows share the screen's radius (`--os-r`). */
+/* (0.6.16) A window: a near-solid black (night) or white (day) body with a
+   glass rim, drawn by the WebGL pane under it (glassShader.js `body`), so
+   the box paints no fill; over another window (`data-glass` css) the same
+   body is CSS. Windows share the screen's radius (`--os-r`); the traffic
+   lights sit concentric in its corner (`--win-light`, centred `--win-c` in
+   from the top and left edges, ~0.8 of the radius, as macOS). */
 .window {
+  --win-light: calc(var(--mm) * 3.2);
+  --win-c: calc(var(--os-r) * 0.8);
+  --win-bar: calc(var(--win-c) * 2);
+
   position: absolute;
-  display: flex;
-  flex-direction: column;
   color: var(--os-ink);
-  background: var(--os-window);
-  border: 1px solid var(--os-line);
+  background-color: transparent;
   border-radius: var(--os-r);
-  box-shadow: var(--os-shadow);
+  box-shadow:
+    0 0 0 0.5px var(--os-window-edge),
+    inset 0 0.5px 0 var(--os-window-rim),
+    var(--os-window-shadow);
   opacity: 1;
   transform-origin: 50% 50%;
   transition:
@@ -16,42 +25,64 @@
     left 0.3s cubic-bezier(0.4, 0, 0.2, 1),
     top 0.3s cubic-bezier(0.4, 0, 0.2, 1),
     width 0.3s cubic-bezier(0.4, 0, 0.2, 1),
-    height 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    height 0.3s cubic-bezier(0.4, 0, 0.2, 1),
+    box-shadow 0.24s ease,
+    background-color 0.16s ease;
   animation: open 0.26s cubic-bezier(0.2, 0.9, 0.3, 1.1);
 }
 
-/* On the 3D laptop, give open windows a whisper of cover-glass sky reflection
-   so they feel seated behind the display's glass too. */
-:global([data-embed-screen]) .window::after {
+.window[data-glass='css'] {
+  background-color: var(--os-window-glass);
+  -webkit-backdrop-filter: blur(calc(var(--mm) * 5)) saturate(1.5);
+  backdrop-filter: blur(calc(var(--mm) * 5)) saturate(1.5);
+  box-shadow:
+    0 0 0 0.5px var(--os-window-edge),
+    inset 0 0.5px 0 var(--os-window-rim),
+    inset 0 0 0 0.5px color-mix(in srgb, var(--os-window-rim) 45%, transparent),
+    var(--os-window-shadow);
+}
+
+/* Dragged or resized: the box follows the pointer with no easing; only the
+   glass's switch to and from CSS still fades. */
+/* As CSS, the rim's light the shader gives the glass: brightest up-left,
+   a fainter kick down-right, a hairline between. */
+.window[data-glass='css']::before {
   content: '';
   position: absolute;
   inset: 0;
+  z-index: 2;
+  padding: 1px;
   border-radius: inherit;
   background: linear-gradient(
-    142deg,
-    rgb(220 232 248 / 9%) 0%,
-    rgb(220 232 248 / 2%) 38%,
-    transparent 62%,
-    rgb(255 245 225 / 3%) 100%
+    135deg,
+    color-mix(in srgb, var(--os-window-rim) 100%, transparent) 0%,
+    color-mix(in srgb, var(--os-window-rim) 30%, transparent) 22%,
+    transparent 50%,
+    color-mix(in srgb, var(--os-window-rim) 25%, transparent) 85%,
+    color-mix(in srgb, var(--os-window-rim) 55%, transparent) 100%
   );
+  -webkit-mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
   pointer-events: none;
 }
 
-:global([data-embed-screen][data-tone='night']) .window::after {
-  background: linear-gradient(
-    142deg,
-    rgb(150 175 220 / 6%) 0%,
-    rgb(150 175 220 / 1.5%) 38%,
-    transparent 65%
-  );
-}
-
 .window[data-dragging] {
-  transition: none;
+  transition: background-color 0.16s ease;
 }
 
 .window:not([data-focused]) {
-  box-shadow: 0 12px 34px rgb(0 0 0 / 28%);
+  box-shadow:
+    0 0 0 0.5px var(--os-window-edge),
+    inset 0 0.5px 0 var(--os-window-rim),
+    var(--os-window-shadow-rest);
+}
+
+.window[data-glass='css']:not([data-focused]) {
+  box-shadow:
+    0 0 0 0.5px var(--os-window-edge),
+    inset 0 0.5px 0 var(--os-window-rim),
+    inset 0 0 0 0.5px color-mix(in srgb, var(--os-window-rim) 45%, transparent),
+    var(--os-window-shadow-rest);
 }
 
 .window[data-min] {
@@ -59,15 +90,15 @@
   pointer-events: none;
 }
 
+/* The title sits on the glass; the content scrolls up under it and fades. */
 .titlebar {
-  position: relative;
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 1;
   display: flex;
-  flex: none;
   align-items: center;
-  height: calc(var(--mm) * 8);
-  padding: 0 calc(var(--mm) * 3);
-  background: var(--os-titlebar);
-  border-bottom: 1px solid var(--os-line);
+  height: var(--win-bar);
+  padding: 0 0 0 calc(var(--win-c) - var(--win-light) / 2);
   border-radius: var(--os-r) var(--os-r) 0 0;
   cursor: default;
   touch-action: none;
@@ -76,10 +107,16 @@
 .title {
   position: absolute;
   left: 50%;
+  max-width: calc(100% - var(--mm) * 34);
   margin: 0;
-  font-size: calc(var(--mm) * 2.75);
+  overflow: hidden;
+  font-size: calc(var(--mm) * 2.9);
   font-weight: 600;
+  letter-spacing: -0.005em;
+  white-space: nowrap;
+  text-overflow: ellipsis;
   transform: translateX(-50%);
+  transition: color 0.2s ease;
   pointer-events: none;
 }
 
@@ -91,50 +128,58 @@
   position: relative;
   z-index: 1;
   display: flex;
-  gap: calc(var(--mm) * 1.7);
+  gap: calc(var(--win-light) * 0.62);
 }
 
-/* Own take on the window buttons: gold-family rings, the glyph on hover. */
+/* Own take on the window buttons: matte gold-family discs (a faint fall of
+   tone top to bottom, a soft inner hairline, no shine), their glyph on
+   hover. Out of focus they go grey. */
 .light {
   display: grid;
   place-items: center;
-  width: calc(var(--mm) * 2.75);
-  height: calc(var(--mm) * 2.75);
+  width: var(--win-light);
+  height: var(--win-light);
   padding: 0;
   border: 0;
   border-radius: 50%;
+  background-image: linear-gradient(rgb(255 255 255 / 7%), rgb(0 0 0 / 5%));
+  box-shadow: inset 0 0 0 0.5px rgb(60 36 8 / 22%);
   cursor: default;
+  transition: background-color 0.2s ease;
 }
 
 .light[data-kind='close'] {
-  background: #e0a85a;
+  background-color: #e3a957;
 }
 
 .light[data-kind='min'] {
-  background: #c99a52;
-  background: color-mix(in oklab, #e0a85a 70%, var(--os-ink) 15%);
+  background-color: #c99a52;
+  background-color: color-mix(in oklab, #e0a85a 70%, var(--os-ink) 15%);
 }
 
 .light[data-kind='zoom'] {
-  background: #b9b09f;
+  background-color: #bdb3a1;
 }
 
 .window:not([data-focused]) .light {
-  background: var(--os-line);
+  background-color: color-mix(in srgb, var(--os-ink) 16%, transparent);
+  background-image: none;
+  box-shadow: inset 0 0 0 0.5px color-mix(in srgb, var(--os-ink) 10%, transparent);
 }
 
 .light svg {
-  width: calc(var(--mm) * 1.9);
-  height: calc(var(--mm) * 1.9);
-  stroke: #2a1d0c;
+  width: calc(var(--win-light) * 0.68);
+  height: calc(var(--win-light) * 0.68);
+  stroke: rgb(52 32 8 / 82%);
   stroke-width: 1.4;
   stroke-linecap: round;
   fill: none;
   opacity: 0;
+  transition: opacity 0.12s ease;
 }
 
 .light[data-kind='zoom'] svg {
-  fill: #2a1d0c;
+  fill: rgb(52 32 8 / 82%);
   stroke: none;
 }
 
@@ -143,16 +188,31 @@
   opacity: 1;
 }
 
+.light:active {
+  filter: brightness(0.86);
+}
+
 .light:focus-visible {
   outline: 2px solid var(--os-gold);
   outline-offset: 2px;
 }
 
 .body {
-  flex: 1;
-  min-height: 0;
+  position: absolute;
+  inset: 0;
+  padding-top: var(--win-bar);
   overflow: auto;
+  border-radius: inherit;
+  -webkit-mask-image: linear-gradient(to bottom, transparent calc(var(--win-bar) - var(--mm) * 1.2), #000 calc(var(--win-bar) + var(--mm) * 2.4));
+  mask-image: linear-gradient(to bottom, transparent calc(var(--win-bar) - var(--mm) * 1.2), #000 calc(var(--win-bar) + var(--mm) * 2.4));
+  scrollbar-color: color-mix(in srgb, var(--os-ink) 26%, transparent) transparent;
+  scrollbar-width: thin;
   user-select: text;
+}
+
+.body ::selection {
+  color: var(--os-ink);
+  background: var(--os-gold-soft);
 }
 
 .placeholder {
@@ -160,16 +220,16 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  height: 100%;
-  min-height: 160px;
-  padding: 24px;
+  min-height: 100%;
+  padding: calc(var(--mm) * 4) calc(var(--mm) * 6) calc(var(--mm) * 6);
   text-align: center;
 }
 
 .placeholderIcon {
-  width: 72px;
-  height: 72px;
-  margin-bottom: 12px;
+  width: calc(var(--mm) * 15);
+  height: calc(var(--mm) * 15);
+  margin-bottom: calc(var(--mm) * 3.4);
+  filter: drop-shadow(0 calc(var(--mm) * 1.2) calc(var(--mm) * 2.4) var(--os-window-edge));
 }
 
 .placeholderIcon :global(.tile) {
@@ -195,24 +255,31 @@
 
 .placeholderTitle {
   margin: 0;
-  font-size: 17px;
-  font-weight: 600;
+  color: var(--os-ink);
+  font-size: calc(var(--mm) * 3.9);
+  font-weight: 650;
+  letter-spacing: -0.012em;
 }
 
 .placeholderNote {
-  max-width: 34ch;
-  margin: 6px 0 0;
+  max-width: 36ch;
+  margin: calc(var(--mm) * 1.3) 0 0;
   color: var(--os-ink-dim);
-  font-size: 13px;
+  font-size: calc(var(--mm) * 2.85);
   line-height: 1.45;
+  text-wrap: balance;
 }
 
 .placeholderSoon {
-  margin: 14px 0 0;
+  margin: calc(var(--mm) * 4) 0 0;
+  padding: calc(var(--mm) * 0.9) calc(var(--mm) * 2.6);
   color: var(--os-gold);
-  font-size: 11.5px;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+  font-size: calc(var(--mm) * 2.35);
+  font-weight: 550;
+  letter-spacing: 0.01em;
+  background: var(--os-gold-soft);
+  border-radius: 999px;
+  box-shadow: inset 0 0 0 0.5px color-mix(in srgb, var(--os-gold) 30%, transparent);
 }
 
 .edge {

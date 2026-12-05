@@ -5,21 +5,24 @@ page of stacked sections.
 
 **Live:** [abgupta.me](https://abgupta.me)
 
-![Version 0.6.15](https://img.shields.io/badge/version-0.6.15-informational)
+![Version 0.6.16](https://img.shields.io/badge/version-0.6.16-informational)
 ![Next.js 16](https://img.shields.io/badge/Next.js-16-black?logo=next.js)
 ![License: all rights reserved](https://img.shields.io/badge/license-all%20rights%20reserved-lightgrey)
 
 ![Abhinav Gupta — software engineer. Sculpted obsidian, platinum-silver and champagne-gold 3D ribbons weaving across ABHINAV GUPTA](./app/opengraph-image.jpg)
 
-The whole site sits on a single full-bleed scene: mountain ridges under
-drifting haze, with a sun (or at night, a moon) in the sky. Every scroll delta
-stages the next beat of that scene instead of paging through sections.
+The whole site sits on a single full-bleed scene: real 3D mountains in valley
+mist under a sun (or at night, the moon). Every scroll delta stages the next
+beat of that scene instead of paging through sections: down a valley onto a
+desk in a meadow, to a laptop running an OS of the site's own, then round to
+a house on a hill and its pool.
 
-**Where it stands (0.6.15):** the atmosphere, the camera pull-back, the desk,
+**Where it stands (0.6.16):** the atmosphere, the camera pull-back, the desk,
 the house with its pool, and the 3D opening peaks (`0.5.x`) are built. `0.6.x`
 (the device screen) is underway: the laptop on the desk runs an OS of the
-site's own (live wallpaper, real glass, menu bar, Notification and Control
-Centres), and on portrait screens an iPhone Duo takes the tablet's place. Header navigation and real content follow
+site's own (live wallpaper, real glass, menu bar, dock, windows, Notification
+and Control Centres), and on portrait screens an iPhone Duo takes the
+laptop's place. Its apps, header navigation and real content follow
 (see [Versioning](#versioning)). What each release changed and measured is in
 [`CHANGELOG.md`](./CHANGELOG.md).
 
@@ -43,55 +46,46 @@ Centres), and on portrait screens an iPhone Duo takes the tablet's place. Header
 
 ## Features
 
-**The atmosphere** (`0.1.x`)
+**The opening** (`0.5`)
 
-- A WebGL2 renderer draws the mountain scene. Where WebGL2 is missing or fails,
-  a layered DOM renderer draws the same scene from stacked CSS layers.
-- Click the sun to turn the sky. Dusk to night (1.5s): the sun sets behind the
-  ridges as the moon rises, through a blue hour. Night to dusk (4s): the moon
-  fades with the morning while the sun crosses the sky, through dawn, day and
-  late afternoon. The ridges reshape and are relit the whole way.
-- At rest the ridges slowly drift, over about a minute (WebGL only).
-- The theme is remembered across visits and set before first paint, so a night
-  visitor never sees a day flash.
-- The scene is mounted once in the root layout, so it keeps running across
-  routes, including the 404.
-- Reduced motion freezes the haze and turns the sky switch into a cut.
+- The page opens tilted up into the sky while the mountains get ready, then
+  eases down onto them: a hero peak and its range, raymarched in 3D, their
+  feet in drifting valley mist, under a physically lit sky (cirrus by day;
+  stars, the Milky Way and the real moon by night).
+- Click the sun or moon to switch day and night as a timelapse: the body
+  going crosses the sky and sets as the other rises, the light, mist and
+  clouds following.
+- Where WebGL2 is missing or fails, a layered DOM renderer draws the
+  original 2D mountain scene from stacked CSS layers.
+- The theme is remembered across visits and set before first paint, so a
+  night visitor never sees a day flash. The browser's toolbar tint follows
+  the scene.
 
-**Scroll** (new in `0.2`)
+**The descent** (`0.2`–`0.3`)
 
 - Smooth wheel scrolling with [Lenis](https://lenis.darkroom.engineering) on
-  desktop, loaded after first paint so it stays out of first-load JS. Touch
-  devices scroll natively, and keyboard scrolling stays native everywhere.
-- Scroll progress drives a camera that pulls back from the mountains with a
-  slight tilt, with a faint strip of sky above and a little meadow at the
-  bottom. The ridges behave like terrain: each keeps its silhouette, the
-  front one recedes as a new one slides up from below, and distant ranges
-  rise from behind the far ridge and step into the haze. The ridges keep
-  breathing at every scroll position (WebGL), and both renderers draw all
-  of it alike. Release by release, see [`CHANGELOG.md`](./CHANGELOG.md).
-- Warm light catches the crests in the sun's column (a faint silver one
-  under the moon), softly at rest and deepening as the body sets.
-- Time of day moves with scroll. By day the sky turns from golden hour to
-  sunset and the sun sets into the ridges; by night the moon sinks too,
-  warming toward amber.
-- The sun and moon can be clicked at any scroll position: the hit target
-  follows the painted body, and a switch mid-scroll blends with the camera.
-- The WebGL renderer skips ridges hidden behind nearer ones and adapts its
-  resolution under load, so large high-DPI laptops hold full frame rate.
-
-**The desk** (`0.3`)
-
-- The camera carries on down out of the sky onto a meadow, to a trestle
-  desk with an open laptop on it (a tablet, leaning on books, on portrait
-  screens), the mountains behind it. Everything is built in 3D in code:
-  the grass blade by blade, wildflowers, trees, the desk, the device, an
-  anglepoise lamp, a notebook and pen, a mug (tea by day, coffee by night),
-  sticky notes, glasses.
+  desktop, loaded after first paint. Touch devices scroll natively, and
+  keyboard scrolling stays native everywhere.
+- Scrolling flies the camera back and down a valley through the range, with
+  no cut, onto a trestle desk in a meadow on its own mountain, the range
+  behind it. Everything is built in 3D in code: the grass blade by blade,
+  wildflowers, trees, the desk, a 14-inch MacBook Pro, an anglepoise lamp, a
+  notebook and pen, a mug (tea by day, coffee by night), sticky notes,
+  glasses. On portrait screens an iPhone Duo lies shut on the desk, then
+  turns, unfolds and stands against a stack of books.
 - The lamp is a control: click it to switch day and night, drag its head to
   move its light. Your pointer leaves boot prints in the grass.
 
-**The house** (`0.4`, in progress)
+**The device screen** (`0.6`, in progress)
+
+- The laptop runs an OS of the site's own, drawn by the scene onto its
+  screen: a live 3D wallpaper of glass ribbons (white and gold by day, black
+  and gold by night), with a menu bar, the laptop's own Dynamic Island, a
+  glass dock, windows, Notification Centre, Control Centre and a battery
+  menu laid over it as real, interactive DOM. The glass is real: a WebGL
+  pass refracts the wallpaper under each pane. Easter eggs throughout.
+
+**The house** (`0.4`)
 
 - Past the desk the camera rises to look straight down, turns round as the
   ground turns under it, and tilts up to a house on a hill looking back at
@@ -100,9 +94,11 @@ Centres), and on portrait screens an iPhone Duo takes the tablet's place. Header
 - The house is built room by room in 3D, furnished and lit: real glass
   (refraction, dispersion, Fresnel), a pool with simulated water and
   caustics, sun shadows and ambient occlusion, mirrors, lamps and LED
-  strips by night, swallows, kites, geese, butterflies and fireflies in 3D.
-  Phones fetch the house prebuilt at build time; desktops build it in a
-  worker, and both keep it in the browser for return visits.
+  strips by night (their light baked into a shipped lightmap), swallows,
+  kites, geese, butterflies and fireflies in 3D. It ships prebuilt and
+  losslessly compressed (1.84 MB with its lightmap), fetched once the
+  visitor first scrolls (or after 8 s at the top); a slow or metered connection builds it in a worker
+  instead, and both keep it in the browser for return visits.
 
 ## Tech stack
 
@@ -114,11 +110,12 @@ Centres), and on portrait screens an iPhone Duo takes the tablet's place. Header
   other animation library
 - Plain CSS: CSS Modules per component, global tokens and reset in
   `app/globals.css`. No Tailwind.
-- Fonts via `next/font/google`: Unbounded (display) and JetBrains Mono
-  (body and labels)
-- [Playwright](https://playwright.dev) (Chromium) for the renderer parity,
-  performance and switch harness; Node's built-in test runner for the unit
-  tests
+- Fonts self-hosted through `next/font/local`: Unbounded (display) and
+  JetBrains Mono (body and labels)
+- [Playwright](https://playwright.dev) (Chromium) for the local GPU harness
+  (parity, perf, switch, intro, startup, screen);
+  [BrowserStack](https://www.browserstack.com) for real phones; Node's
+  built-in test runner for the unit tests
 
 ## Getting started
 
@@ -139,7 +136,7 @@ npm run build
 npm run start      # serves the build on http://localhost:3000
 ```
 
-The parity, perf and switch scripts drive a real browser through Playwright. If
+The harness scripts drive a real browser through Playwright. If
 Chromium isn't installed yet, run `npx playwright install chromium` first.
 
 ## Scripts
@@ -149,21 +146,26 @@ Chromium isn't installed yet, run `npx playwright install chromium` first.
 | `npm run dev` | Starts the Next.js dev server |
 | `npm run build` | Builds for production |
 | `npm run start` | Serves the production build |
-| `npm run qa` | Runs every check below against a running production server, one line each, before every push: a quick tier for docs-only changes (about 2 min), the full set otherwise (about 20 min) |
-| `npm run parity` | Compares the layered renderer against WebGL, pixel by pixel, across viewports, both themes and three scroll positions (`--scrolls`, default top, middle and end). Fails above a mean difference of 2/255 or a p99 of 24. |
-| `npm run perf` | Measures frame timing and main-thread time per renderer, during sky switches, at rest and through a scroll sweep; with `--gate`, fails under 118 fps or on tiles dropping out under a capped GPU memory |
+| `npm run qa` | Runs the checks below against a running production server, one line each, before every push: a quick tier for docs-only changes (parity at the top of the page), the full set otherwise (parity at every scroll, `regress`, perf with its gate, switch, intro, startup, screen) |
+| `npm run parity` | Compares the layered renderer against WebGL, pixel by pixel, across viewports, both themes and scroll positions (`--scrolls`). Fails above a mean difference of 2/255 or a p99 of 24. `qa`'s `regress` runs it GL against a saved GL baseline (`npm run baseline`). |
+| `npm run perf` | Measures frame timing and main-thread time during sky switches, at rest and through scroll sweeps; with `--gate`, fails under 118 fps or on tiles dropping out; `-- --house` sweeps the house alone |
 | `npm run switch` | Steps each day/night switch frame by frame on a fake clock, per renderer and scroll position, and fails on a cut: a frame step over 3× the steps around it |
+| `npm run intro` | The opening's intro: the hold, the tilt's frames, and a landing identical to the page at rest |
+| `npm run startup` | What loads when: the first-load JS budget, the desk's chunk after the intro, the house after a first scroll |
+| `npm run screen` | The device screen: drawn on the laptop and the Duo, and the OS laid over the laptop's |
+| `npm run compare` | Builds side by side: downloads, loading on desktop and phone, frames at rest and GPU time per view (`-- --bases label=url,…`) |
 | `npm run sharp` | Renders 5K and 6K frames at 2× with the 4K pixel cap and without, and compares the crests and grain for softness (not part of `qa`) |
+| `npm run device-profile` | Real phones and tablets through BrowserStack (keys in `.env.local`): load, rests, flight, desk, climb, switch, the device screen and a still per GPU (not part of `qa`; replaces `npm run devices`) |
 | `npm run test:adaptive` | Unit tests for the WebGL renderer's adaptive quality, fed synthetic frame timings (no GPU needed) |
-| `npm run test:unit` | Unit tests for the scene's pure maths: the colour conversions, the switch palette's keyframes, and one frame of the scene at rest, scrolled and mid-switch (no GPU needed) |
-| `npm run devices` | Compiles every shader on real phones and tablets through BrowserStack (keys in `.env.local`); `-- --climb` times the pool climb on them (not part of `qa`) |
-| `npm run hygiene` | Checks a running production server for the basics: `lang`, titles, descriptions, one `<h1>`, alt text, canonical, OG image, JSON-LD, the 404, robots, sitemap, llms.txt and no shipped source maps |
+| `npm run test:unit` | Unit tests for the pure maths and data: colour, the switch palette, `sceneAt`, the cameras, the house's packing, visible set and lightmap (no GPU needed) |
+| `npm run hygiene` | Checks a running production server for the basics: `lang`, titles, descriptions, one `<h1>`, alt text, canonical, OG image, JSON-LD, the 404, the dev routes, robots, sitemap, llms.txt and no shipped source maps |
+| `npm run lightmap-bake` | Rebakes the house's shipped lightmap (`public/lightmap/`); `npm run build` also builds the prebuilt house (`public/house/`) |
 
 CI (GitHub Actions, `.github/workflows/ci.yml`) runs `test:adaptive`,
 `test:unit`, the build and `hygiene` on every push to `main` and every pull
-request. Parity, perf and switch need a real GPU, so they run locally.
+request. The rest need a real GPU, so they run locally.
 
-Run `parity`, `perf`, `switch` and `hygiene` against a production server, not `next dev`. Flags,
+Run the harness and `hygiene` against a production server, not `next dev`. Flags,
 output and how to read the numbers are in
 [`scripts/README.md`](./scripts/README.md).
 
@@ -199,19 +201,23 @@ running). The full list is the hook table in
 app/                 routes, metadata, JSON-LD, robots/sitemap/llms.txt, icons, share image
   layout.jsx         root layout: mounts the atmosphere and the scroll layer once
   page.jsx           home
-  house/             dev only: a free camera through the house
+  mac/, house/       dev only: the laptop's OS full screen; a free camera through the house
+  fonts/             the self-hosted font files
   site.js            shared site facts (URL, name, role, links)
 components/
   AtmosphereField.jsx  the scene behind every page; picks a renderer
   SmoothScroll.jsx     Lenis and the scroll progress the scene reads
   SunToggle.jsx        the click target on the painted sun
-  scroll/              scroll progress store and the scroll track
+  LampToggle.jsx       the desk lamp as a switch and a drag
+  scroll/              scroll progress store, the intro and the scroll track
+  mac/                 the device screen's OS: shell, dock, windows, menus, wallpaper and glass shaders
   gradient/
-    gl/              WebGL2 renderer and shaders
+    gl/              WebGL2 renderer, shaders and meshes (peaks, desk, house, pool)
     layers/          layered DOM fallback
     recipes/         the day and night scenes, as data
 styles/              global utilities
-scripts/             renderer parity, perf and switch harness, unit tests, hygiene checks
+docs/                each part's internals; optimisation records
+scripts/             the GPU harness, real-phone profiling, unit tests, hygiene, the house's build steps
 .env.example         optional environment variables
 LICENSE              all rights reserved
 ```
@@ -255,18 +261,21 @@ measured numbers behind these choices in [`CHANGELOG.md`](./CHANGELOG.md).
 
 ## Performance and accessibility
 
-- **Lean first load.** Both renderers and Lenis are loaded after first paint,
-  so none of them is in first-load JS. The scroll layer itself adds about
-  1.4 KB gzipped.
-- **Cheap at rest.** The WebGL renderer redraws only when the haze has moved
-  visibly, and caps ridge-drift updates at 30 per second. The layered fallback
-  runs nothing on the main thread at rest: its haze drifts on the compositor.
-- **Measured, not guessed.** `npm run perf` records frame times and
-  main-thread cost per renderer; `npm run parity` catches any visual drift
-  between them.
-- **Reduced motion.** With `prefers-reduced-motion`, the haze holds still, a
-  sky switch is a cut, Lenis doesn't load, and the scroll camera moves only
-  part of the way.
+- **Loaded in the order it's met.** About 151 KB of first-load JS
+  (gzipped); the renderer, Lenis, the desk's shaders and meshes, and the
+  house each load when they're next needed, so the house waits for a first
+  scroll or a pause at the top.
+- **Cheap at rest.** The scene redraws only what changes: the opening a few
+  times a second, the desk and pool over a kept still frame, the laptop's
+  screen only when its OS changes. The loop sleeps between rest frames.
+- **Full quality on every display.** The frame budget is 120 fps on the
+  sweeps in `npm run perf`; anything that runs at lower resolution does so
+  only while the camera moves, and every frame the scroll stops on is full
+  quality, sharp on 5K and 6K. `npm run parity` catches visual drift.
+- **Reduced motion.** With `prefers-reduced-motion`, the intro is
+  skipped, a sky switch is a cut, Lenis doesn't load, and the
+  scroll camera moves only part of the way. The OS's own Reduce Motion
+  stills it too.
 - **Semantics.** The home page and the 404 each have one `<h1>` and an intro
   in the server-rendered HTML. The scene is decorative and hidden from assistive tech, except the
   sun, which is a real button.

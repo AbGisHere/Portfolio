@@ -6,6 +6,23 @@ in `CLAUDE.md` and `docs/parts/`. Measurements are production builds on an Apple
 Chromium unless noted. "GPU ms" is `?bench` (median of interleaved runs,
 budget 8.33 ms at 120 Hz); "idle" is main-thread ms per second at rest.
 
+## 0.6.16 — 2026-12-05
+
+The device screen's windows get a new look, and the docs catch up with
+0.6.15. Pushed without `qa`, on the owner's call (a clean production build).
+
+- **Windows** (`Window.jsx`, `Window.module.css`, `glassShader.js`): a
+  near-solid body like Finder's, white by day and black by night, inside a
+  thin (3.5 px) glass rim drawn by the screen's glass pass (a pane's new
+  `body`, passed by `MistCanvas.jsx` and `MacStandaloneCanvas.jsx`); bigger,
+  matte traffic lights, concentric with the window's corner; no shake when a
+  dragged window is dropped.
+- **Docs:** README, CLAUDE.md, PRODUCT.md, DESIGN.md, ROADMAP.md,
+  `docs/parts/` and `scripts/README.md` brought up to 0.6.15: the 3D opening,
+  the Duo, the device screen's OS, the prebuilt house for every visitor on a
+  fast link, every check and script. PRODUCT.md's copied changelog (~37 KB)
+  is gone; the history lives here.
+
 ## 0.6.15 — 2026-12-04
 
 A lighter, quicker house and cheaper frames. Pushed on the owner's call

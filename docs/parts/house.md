@@ -11,43 +11,6 @@ free camera through it.
 Coordinates are metres from the desk's centre: x across, y up, z toward
 the mountains. The house faces +z, back across the meadow at the desk.
 
-## Rendering checkpoint (0.4.37)
-
-The complete original house and curtain geometry is retained. `houseLights.js`
-packs bit-identical Float32 records into vertex/index buffers while preserving
-triangle order. Lamp-fitting IDs are assigned per triangle and passed flat
-to prevent interpolated IDs selecting unrelated lights. The worker transfers
-the buffers, and the renderer clears CPU array references after upload.
-
-Generation begins on approach to the desk or direct house entry. Scroll
-readiness has separate mesh and graphics milestones (see atmosphere.md).
-The current checkpoint retains an unsuccessful diagnostic: architectural
-material IDs 0–13 do not share vertices. Combined house/curtain buffer
-storage is 70,890,912 bytes, not the earlier cleanup experiment's ~43–46 MB.
-The `?houseindexed=0` path expands indices for diagnosis only.
-
-The night approach still fails visual parity (max 7/255; allowed 2/255).
-Full image/performance verification is pending. The next patch profiles the
-pool reveal, prepares first-use resources, investigates repeated depth work
-and further lossless storage. See the
-[0.4.38 plan](../optimization-0.4.38.md) for evidence and acceptance rules.
-
-## 0.4.38 optimization batch
-
-Version 0.4.38 removes the checkpoint's sharing exceptions: combined
-geometry buffers are now 55,150,236 bytes, with all original geometry and
-Float32 attributes. Scene-copy/bloom targets are allocated in preparation;
-water's drop/step programs warm without advancing its state or random
-sequence. Graphics readiness also polls a GPU fence without blocking.
-Uniform lookups cache absent locations as well as valid ones.
-
-Eight desktop/phone-size day/night approach/pool captures are bit-identical
-to the pre-warm-up candidate, but the inherited 0.4.35 comparison failures
-remain. Native touch emulation, reduced-motion and wheel readiness flows
-pass. The owner approved publishing this batch with the inherited image
-failures documented; remaining work is assigned to
-[0.4.39](../optimization-0.4.39.md).
-
 ## Ground floor (floor at 3.6 m, ceiling 6.85 m)
 
 Interior: x −7.72 … 7.72, z −78.72 … −63.28.
@@ -338,9 +301,30 @@ the house's pass (`person` part). `?person=` stands it in the scene.
 
 ## Building it
 
-The mesh is about 3 million vertices and takes about 2 s, so it's built in
-a worker (`houseWorker.js`) as the page loads, and its programs, the
-shadow map, the water, the birds and the bloom are made one to an idle
-moment while the reader is still at the desk (`warmHouse` in
-`MistCanvas.jsx`). Small leaves (under 8 cm) are 3 × 2 grids. The passes
-run only while the house is in the frame (`boxSeen`).
+The house is built in code (`houseBuild.js`, `houseMesh.js` and the
+modules it calls) and shipped prebuilt: `npm run build` runs
+`scripts/house-prebuild.mjs` into `public/house/` (not committed), the
+mesh packed (20-byte vertices read through tables, `houseVertices.js`;
+oct16 normals) and losslessly filtered (`houseBlob.js`): ~457,000
+triangles, 1.33 MB gzipped. Leaves, the lavender's whorls and its stems
+are instances of a few templates (`leafInstances.js`), not mesh.
+
+It loads after the opening: on a first scroll, or after 8 s idle at the
+top (`houseMayLoad`). The worker (`houseWorker.js`) fetches the prebuilt
+file and decodes it as it streams; on a slow or metered link, or if the
+fetch fails, it builds the house itself (the builder lazy-loaded). Either
+way the result is kept in IndexedDB for return visits (`MESH_CACHE_V`).
+The lamps' light on the lawn and the roof deck is baked offline
+(`npm run lightmap-bake`, `public/lightmap/`, 0.52 MB; the unit test fails
+when it's stale), uploaded as `R11F_G11F_B10F` and kept in IndexedDB too
+(`lightmapCache.js`).
+
+Its programs, shader variants (`HOUSE_VARIANTS`), the shadow map, the
+mirror probes, the water, the birds and the bloom are prepared a few at a
+time in idle moments while the reader is still at the desk (`warmHouse`
+in `MistCanvas.jsx`, paced by `passPreparation.js`). When drawn, the house
+is culled in runs to the view and to what the camera's point on the path
+can see (`housePvs.js`, from `scripts/house-pvs.mjs`; rerun it when the
+mesh changes), and each pixel walks only the lights reaching its 1 m cell.
+The passes run only while the house is in the frame (`boxSeen`). The
+history and measurements are in `CHANGELOG.md` and `docs/optimization-*.md`.

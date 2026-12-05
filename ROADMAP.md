@@ -12,10 +12,10 @@ as the site takes shape.
 |---|---|
 | `0.1.x` | The atmosphere: the day/night mountain scene. Done as of `0.1.11`. |
 | `0.2.x` | About me: the camera pulls back from the mountains as you scroll, tilting down slightly and rising a little, while the sky turns toward evening (see "The descent"). Done: `0.2.0` pull-back, `0.2.1` ridge conveyor (GL), `0.2.2` the look (GL), `0.2.3` the sun and moon at any scroll, `0.2.4` performance headroom (GL), `0.2.5` ridge light at rest (GL), `0.2.6` the fallback catches up, `0.2.7` the switch cut fix, `0.2.8` the audit's clean-up, `0.2.9` the fallback's tile dropout in Chrome, `0.2.10` the custom domain and a terrain reference (docs), `0.2.11` sharpness on large high-DPI displays and the per-part docs, `0.2.12` the design audit's fixes and `DESIGN.md`, `0.2.13` the audit's owner decisions (docs). Per-release history: `CHANGELOG.md`. |
-| `0.3.x` | The desk: `0.3.0` the camera, `0.3.1` the meadow and grass, `0.3.2` boot prints, `0.3.3` the mountains' foot, `0.3.4` the grass on Adreno phones, `0.3.5` flowers and trees, `0.3.6` the desk, `0.3.7` frame headroom, `0.3.8` the laptop, `0.3.9` the laptop made real, `0.3.10` the tablet, `0.3.11` the lamp, `0.3.12` the stationery and accessories, `0.3.13` a brighter lamp, `0.3.14` a closer final shot. The descent proper (both arcs of the S), from where `0.2` leaves the camera onto a desk in a meadow, ending at a laptop (a tablet on portrait viewports). Its project screen comes in `0.6.x`. |
-| `0.4.x` | Current line — contact / reach out: the camera turns from the desk to a house on the hill and comes down over its balcony pool, where the contact form is planned (see "0.4 — contact: the house and the pool"). Started 2026-10-24, ahead of the device screen (the owner): `0.4.0` the camera over grey boxes, `0.4.1` the house in 3D, `0.4.2` the house rebuilt room by room, its glass, the pool's water, `0.4.3` caustics, the mirrored house, grass on the hill, contact shadows, `0.4.4` real birds, sliding glass, curtains tied by day and closed by night; `0.4.5` clean frames, wishbone chairs, a marble table, hotel beds, `0.4.6` lighting by night, `0.4.7` the stair, the bookcases, birds by the desk, `0.4.8` books, pillows, marble counters, a glass balustrade, the planters, tied curtains, `0.4.9` limestone paving and steps, daylight indoors, the stair's handrail, `0.4.10` the camera on foot from the desk through the house to the pool (replaced), `0.4.11` the turn made looking straight down over the desk, `0.4.12` the meadow running on behind the house, the hill's lawn its grass, `0.4.13` no stall on the first turn to the house, `0.4.14` no flicker on the kitchen and pictures, the upstairs glass open, curtains untied by night, `0.4.15` CI's hygiene fixed, the house in perf (info), `0.4.16` flowers and grass to the house, twigs, the entrance planting, the land behind, `0.4.17` the roof built up, the olive's pot, the pool inside the glass, brass rails, the stair's rail and lights, `0.4.18` doors' grain, real handles and pulls, mirrors that reflect, `0.4.19` pillows and cushions at rest, the throw clear of the arm, braided ties, `0.4.20` the shelves styled, real frames and prints, the table laid, `0.4.21` garments on hangers, the coat rail, the wardrobe built, `0.4.22` the terrace's bar, sockets and switches, the Home display, `0.4.23` marble washrooms with toilets, wide mirrors and a walk-in shower, `0.4.24` butterflies, the walker designed, `0.4.25` the pool fitted to every frame, `0.4.26` no flicker from afar on frames, rails and the bar's lights, the roof paved, Calacatta veining, mirrors that see out, fireflies, roses on the table, a robe and towels by the pool, `0.4.27` light by room, a table for two, the art varied, the marble cut on purpose, `0.4.28` the house lit to the lighting brief: floating ceilings, a cascade through the stair's void, statement pieces, every corner lit; `0.4.30` the lights fixed on Adreno phones; `0.4.31` the lived-in styling; `0.4.32` full-quality loading and non-blocking parallel compile; `0.4.33` compilation pacing and pop-in removal; `0.4.34` compile concurrency limiter and queue deadlock resolution; `0.4.35` zero-delta spatial light reach pruning and glass-penetration culling; `0.4.36` phones and the turn to the pool; `0.4.37` a local indexed-house/loading checkpoint with unresolved visual parity; `0.4.38` sharing/preparation/readiness batch; next `0.4.39` image parity, pool-climb work and clean performance validation. |
+| `0.3.x` | The desk: `0.3.0` the camera, `0.3.1` the meadow and grass, `0.3.2` boot prints, `0.3.3` the mountains' foot, `0.3.4` the grass on Adreno phones, `0.3.5` flowers and trees, `0.3.6` the desk, `0.3.7` frame headroom, `0.3.8` the laptop, `0.3.9` the laptop made real, `0.3.10` the tablet, `0.3.11` the lamp, `0.3.12` the stationery and accessories, `0.3.13` a brighter lamp, `0.3.14` a closer final shot. The descent proper (both arcs of the S), from where `0.2` leaves the camera onto a desk in a meadow, ending at a laptop (a tablet on portrait viewports; an iPhone Duo from `0.6.5`). Done; its screen is `0.6.x`. |
+| `0.4.x` | Contact / reach out (done to `0.4.69`; the contact form, the walker and new curtains and clothes are still to come): the camera turns from the desk to a house on the hill and comes down over its balcony pool, where the contact form is planned (see "0.4 — contact: the house and the pool"). Started 2026-10-24, ahead of the device screen (the owner): `0.4.0` the camera over grey boxes, `0.4.1` the house in 3D, `0.4.2` the house rebuilt room by room, its glass, the pool's water, `0.4.3` caustics, the mirrored house, grass on the hill, contact shadows, `0.4.4` real birds, sliding glass, curtains tied by day and closed by night; `0.4.5` clean frames, wishbone chairs, a marble table, hotel beds, `0.4.6` lighting by night, `0.4.7` the stair, the bookcases, birds by the desk, `0.4.8` books, pillows, marble counters, a glass balustrade, the planters, tied curtains, `0.4.9` limestone paving and steps, daylight indoors, the stair's handrail, `0.4.10` the camera on foot from the desk through the house to the pool (replaced), `0.4.11` the turn made looking straight down over the desk, `0.4.12` the meadow running on behind the house, the hill's lawn its grass, `0.4.13` no stall on the first turn to the house, `0.4.14` no flicker on the kitchen and pictures, the upstairs glass open, curtains untied by night, `0.4.15` CI's hygiene fixed, the house in perf (info), `0.4.16` flowers and grass to the house, twigs, the entrance planting, the land behind, `0.4.17` the roof built up, the olive's pot, the pool inside the glass, brass rails, the stair's rail and lights, `0.4.18` doors' grain, real handles and pulls, mirrors that reflect, `0.4.19` pillows and cushions at rest, the throw clear of the arm, braided ties, `0.4.20` the shelves styled, real frames and prints, the table laid, `0.4.21` garments on hangers, the coat rail, the wardrobe built, `0.4.22` the terrace's bar, sockets and switches, the Home display, `0.4.23` marble washrooms with toilets, wide mirrors and a walk-in shower, `0.4.24` butterflies, the walker designed, `0.4.25` the pool fitted to every frame, `0.4.26` no flicker from afar on frames, rails and the bar's lights, the roof paved, Calacatta veining, mirrors that see out, fireflies, roses on the table, a robe and towels by the pool, `0.4.27` light by room, a table for two, the art varied, the marble cut on purpose, `0.4.28` the house lit to the lighting brief: floating ceilings, a cascade through the stair's void, statement pieces, every corner lit; `0.4.30` the lights fixed on Adreno phones; `0.4.31` the lived-in styling; `0.4.32` full-quality loading and non-blocking parallel compile; `0.4.33` compilation pacing and pop-in removal; `0.4.34` compile concurrency limiter and queue deadlock resolution; `0.4.35` zero-delta spatial light reach pruning and glass-penetration culling; `0.4.36` phones and the turn to the pool; `0.4.37` a local indexed-house/loading checkpoint with unresolved visual parity; `0.4.38` sharing/preparation/readiness batch; `0.4.39`–`0.4.67` image parity and the pool climb's speed (light cells, the path's visible set, the house cached, prebuilt and instanced, baked lamp light; `CHANGELOG.md`), `0.4.68`–`0.4.69` docs. |
 | `0.5.x` | The opening hills in 3D: the first scene's mountains rebuilt as real 3D terrain, meshed in code like the desk and the house, to the same quality (the owner, 2026-11-19; moved the device screen, the header and the content one line on). Done through `0.5.45`. |
-| `0.6.x` | Current line — the device screen: the projects inside the laptop and the tablet (see "The device screen"; moved here from `0.3.15`+, the owner, 2026-10-24). Started 2026-12-01 with `0.6.0` (the procedural 3D live wallpaper & `/mac` dev preview). |
+| `0.6.x` | Current line — the device screen: an OS of the site's own inside the laptop and the Duo, its apps carrying the projects (see "The device screen"; moved here from `0.3.15`+, the owner, 2026-10-24). Started 2026-12-01: `0.6.0` the live wallpaper and `/mac`, `0.6.1` the shell on the laptop (menu bar, island, glass dock, windows), `0.6.2` Notification Centre, `0.6.3` the battery and Reduce Motion, `0.6.4` Control Centre, `0.6.5` the iPhone Duo, `0.6.6`–`0.6.15` a lighter, quicker page, `0.6.16` the windows' look (`CHANGELOG.md`). |
 | `0.7.x` | A header on top of the site to navigate between the sections. |
 | `0.8.x` | Populating the site with the real content. |
 | `1.0.0` | Ship, once "Before 1.0.0" below is clear. |
@@ -55,7 +55,8 @@ every version-line bump (`0.x` → `0.y`) so they keep up with UI decisions.
       (or `generateMetadata`), using a `title.template` in the root layout, so
       no two pages share a title once routes like `/projects/<slug>` exist.
 - [x] **Canonical URL.** `metadataBase` + `alternates.canonical` on every
-      route. Needs the production domain, which is not decided yet.
+      route, from `SITE_URL` or Vercel's primary production domain
+      (abgupta.me since `0.2.10`).
 - [x] **Open Graph / Twitter cards.** `og:title`, `og:description`,
       `og:image` (1200×630, `app/opengraph-image.jpg`, a render of the scene),
       `twitter:card=summary_large_image`, with `twitter:image` filled by Next
@@ -85,6 +86,9 @@ every version-line bump (`0.x` → `0.y`) so they keep up with UI decisions.
       JS. `three` is already gone. Since `0.2.0`, Lenis loads in its own chunk
       when the browser is idle (the scroll layer added ~1.4 KB gzip to
       first-load JS). `gsap` and its unused primitives were removed in `0.2.8`.
+      Today (`0.6.15`) first-load JS is ~151 KB gzipped; `npm run startup`
+      fails it over 160 KB and `npm run compare` puts builds side by side. Still
+      to do: a written budget per chunk.
 - [ ] **A notice for the fallback renderer.** A small, kind, playful note
       for visitors who are on the layered fallback for good. Spec in "Later —
       a notice for the fallback renderer" below.
@@ -657,7 +661,8 @@ GPU class (from its name: Apple M, discrete NVIDIA/AMD, Intel integrated,
 Mali/Adreno/PowerVR, software; unknown takes the safe path), memory and
 cores there, and the choices follow. First rules: the shipped lightmap
 (H1) for integrated GPUs and phones, baked on fast GPUs; the prebuilt
-house (touch only today) and the compile pacing on the same profile.
+house (every device on a fast link today) and the compile pacing on the
+same profile.
 
 ### Performance and feel
 
@@ -697,13 +702,17 @@ The rule: it must never feel slow, laggy or buggy.
   glass dock, windows, and apps carrying the projects, about and résumé,
   the dev log and contact, with many easter eggs. Day white and gold, night
   black and gold. Built on `/mac` (dev only), drawn by the laptop's screen
-  in the scene from `0.6.1`. Planned order: `0.6.1` the shell and window
-  manager on the laptop; then Finder/Projects and About, Terminal and the
-  first eggs, Spotlight, Settings and Mail, the tablet's layout.
+  in the scene from `0.6.1`. Built: the shell and window manager on the
+  laptop (`0.6.1`), Notification Centre (`0.6.2`), the battery menu and
+  Reduce Motion (`0.6.3`), Control Centre (`0.6.4`), the iPhone Duo in the
+  tablet's place (`0.6.5`), eggs in every control (`EasterEggs.md`), and
+  the windows' look (`0.6.16`). Next: Finder/Projects and About, Terminal,
+  Spotlight, Settings and Mail, and the Duo's layout.
 - **The screen is real DOM** from the moment it's visible, placed on the
   screen with the camera's projection, so it stays live and interactive.
 - **Day/night carries through:** at night the screen glows and the lamp is
-  warm; by day the light is flatter.
+  warm; by day the light is flatter. The OS turns with the scene (`--os-n`,
+  eased by the wallpaper) and has its own Dark Mode in Control Centre.
 
 ### Opening a project
 
@@ -713,7 +722,7 @@ Every project is already deployed. Each tile opens its live deployment in an
 ```js
 { slug: 'foo', name: 'Foo', icon: '/icons/foo.png', url: 'https://foo.vercel.app',
   embed: true,   // false → opens in a new tab instead
-  mobile: true } // false → scale a desktop view down inside the tablet, or flag "best on desktop"
+  mobile: true } // false → scale a desktop view down inside the Duo, or flag "best on desktop"
 ```
 
 Known catches:
@@ -727,12 +736,12 @@ Known catches:
    `embed: false`.
 3. **Cold starts.** Free-tier hosts sleep (30s+). An app-launch splash (icon +
    loader) holds until the iframe's `onload`.
-4. **Responsiveness.** On a phone, the tablet's screen gives projects a
+4. **Responsiveness.** On a phone, the Duo's screen gives projects a
    phone-width viewport — see the `mobile` flag.
 5. **Lazy loading.** No iframe exists until its app is opened; it unloads on
    close.
 6. **Closing and Back.** Iframe navigation adds history entries. Provide a
-   clear close (a home-bar swipe on the tablet, a close control on the laptop) and handle
+   clear close (a home-bar swipe on the Duo, a close control on the laptop) and handle
    Back on the portfolio's own route.
 
 ### Routing and access
@@ -757,19 +766,17 @@ Known catches:
   Touch ID–style unlock on the laptop, or a lock screen and Face ID glyph on
   a portrait device. Not revisited since the descent was agreed.
 - Where the about text sits in `0.2`.
-- The form of the project tiles (play-cards, widgets, icons) and the
-  background they sit on.
+- The form of the projects inside the OS (a Finder-like app, widgets,
+  icons). The background is settled: the live wallpaper (`0.6.0`).
 - Where the resume and dev log live relative to the device. Contact comes
   after the desk, at the pool (`0.4`).
 
-### First steps, when it's picked up
+### Next steps
 
-1. Use the shipped desk camera and device geometry (`0.3.0`–`0.3.14`) to
-   prototype the live DOM screen at the reading holds on both frame shapes.
-2. List every project with its deployed URL and check its response headers
+1. List every project with its deployed URL and check its response headers
    for embeddability. This sizes how many projects need changes.
-3. Choose the screen's background and project tiles, then build them as
-   accessible DOM projected onto the existing laptop and tablet screens.
+2. Build the apps that carry the content (Finder/Projects first) as
+   accessible DOM in the OS's windows, on the laptop and the Duo.
 
 ## 0.4 — contact: the house and the pool
 
@@ -789,11 +796,12 @@ The owner has finished the current feedback pass and delegated release ordering.
 Group related fixes into coherent releases rather than one version per fix.
 Each release below retains the detailed requests and acceptance checks gathered
 so far. Further feedback can extend the plan; visual choices marked open still
-need design exploration within their release. Rows retain their historical scope and status. The current code checkpoint
-is `0.4.37`, with known verification failures; it is not a verified deployment.
-The owner requested a local checkpoint commit, then `/compact`, before work
-on `0.4.38`. No push is requested for the checkpoint. The detailed
-[continuation plan](docs/optimization-0.4.38.md) records the evidence and next steps.
+need design exploration within their release. Rows retain their historical
+scope and status; what each release actually shipped is in `CHANGELOG.md`.
+The rows marked "Planned" are still open. The `0.4.44`–`0.4.46` rows record
+the plan as written on 2026-11-06; those version numbers shipped other work
+(see their notes), and the plan's items landed later (the house prebuilt in
+`0.4.56`, the lamps' light baked in `0.4.45`/`0.5.16`).
 
 | Version | Scope | Acceptance |
 |---|---|---|
@@ -842,8 +850,8 @@ on `0.4.38`. No push is requested for the checkpoint. The detailed
 | `0.4.58` | **The lawn's depth copy gone (done, 2026-11-19).** MIN blending in place of a second depth buffer. | Parity. |
 | `0.4.57` | **Loading split, phone-GPU traffic, faster parity (done, 2026-11-19).** The prebuilt house on phones only; invalidated buffers; the night's frame and glow in one pass; an allocation-free uniform cache; house parity ~15× faster. Leaf grouping tried and dropped. | Parity. |
 | `0.4.59`/`0.5.16` | **The house's GPU preparation, faster (mostly done; only mirror probe caching remains below).** `0.4.59` cached the lightmap in IndexedDB, `0.4.61` paced compiles and deferred variants past the first frame, and `0.5.16` shipped `lightmap.bin.gz`. Mirror probe caching is tracked separately below. | Same picture (house parity); load holds on the phones. |
-| Planned | **Tighter vertex data (from 0.4.56).** Quantised positions (16-bit, relative to their run) and normals (10-bit): smaller buffers and download. It changes every pass's input (the house, depth, shadow, AO, lightmap, the visible set), so all of them move together. | Parity holds, or it's dropped. |
-| Planned | **Device tiers (owner's idea, 2026-11-19).** One tier per device, picked once at load from what can be known (touch or not, cores, memory, GPU name, the first frames' timing), overridable with `?tier=`. The top tier stays exactly today's pipeline, so house parity and `npm run qa` keep their baselines. What a tier decides: **loading first** — the house prebuilt (0.4.56) only where building is slow (phones: 5–8 s), built on the device where that's quicker (desktops: ~1.4 s on the M4; 0.4.56 made the first scroll to the house slower there); then, only on the owner's call per item (they bend the full-quality rule): resolution while moving, half-resolution AO, the paving's baked light. | Each tier's own parity baseline; the top tier equal to today's; phone climbs per tier. |
+| Planned | **Tighter vertex data (from 0.4.56; normals done in 0.6.15 as oct16).** Quantised positions (16-bit, relative to their run), and normals (done: oct16, an `RG16I` table): smaller buffers and download. It changes every pass's input (the house, depth, shadow, AO, lightmap, the visible set), so all of them move together. | Parity holds, or it's dropped. |
+| Planned | **Device tiers (owner's idea, 2026-11-19).** One tier per device, picked once at load from what can be known (touch or not, cores, memory, GPU name, the first frames' timing), overridable with `?tier=`. The top tier stays exactly today's pipeline, so house parity and `npm run qa` keep their baselines. What a tier decides: **loading first** — the house prebuilt (0.4.56; every device on a fast link since 0.6.15, which made it lossless and smaller) or built on the device where that's quicker; then, only on the owner's call per item (they bend the full-quality rule): resolution while moving, half-resolution AO, the paving's baked light. | Each tier's own parity baseline; the top tier equal to today's; phone climbs per tier. |
 | `0.5.10` | **The vertex tables on phones (done, 2026-11-20).** A/B verified neutral on phones in `0.5.10`; 20-byte packed vertex tables kept. | Phone climbs, both paths. |
 | Planned | **The lawn's edge on Adreno and Mali (from 0.4.58's audit).** The lawn goes into the AO by MIN blending into R16F: legal in WebGL2, clean on the M4, unchecked on phone drivers. Night screenshots (`devices`) of the lawn meeting the house on an Adreno and a Mali phone. | Screenshots match the M4's. |
 | Planned | **The mirror probes, cheaper to prepare (from the 0.4.64 audit).** Measure the probes' share of GPU preparation first (Moto G71 with `?mirror=0` against without; ~16 s in all). If it's seconds: keep the atlas in IndexedDB keyed by everything it's drawn from (night, sun, sky, shadow map, build), or cull each face to what its mirror can see through doors and glass (not by the room's box alone, which drops what a mirror shows). | Same picture (house parity); the Moto's preparation hold. |
@@ -1226,8 +1234,10 @@ with no cut, and the 0.2/0.3 cameras rebuilt as the descent above.
 ## Later — faster opening mount on slow phones
 
 **Status:** recorded 2026-12-01 after BrowserStack cold/warm profiling on
-`v0.5.45` (`https://abgupta.me`). Deferred while `0.6.x` (the device screen)
-is underway.
+`v0.5.45` (`https://abgupta.me`). Partly done in `0.6.7`/`0.6.9`: the far
+peaks programs wait for the intro (`peaksFar`), the house waits for a first
+scroll or 8 s idle (`houseMayLoad`), and the desk's shaders and meshes load
+after the intro (`deskSubsystem.js`). Not yet re-profiled on the phones.
 
 **Rejected idea — IndexedDB heightmap cache:** caching the three baked
 heightmaps (`near` 2048² RGBA16F = 32 MiB, `far` 1024² RGBA16F = 8 MiB,
@@ -1249,13 +1259,13 @@ gap between `DOMContentLoaded` and `MistCanvas`'s `useEffect` finishing on
 Adreno 619 (`1.1–2.8 s` on Adreno 730). When picked up, profile that mount
 window and defer non-opening work until after the intro lands:
 
-- **Defer unused peaks shaders in `startPeaksPrograms()` (`MistCanvas.jsx`):**
+- **(The far-plane programs done in `0.6.7`, `peaksFar`.) Defer unused peaks shaders in `startPeaksPrograms()` (`MistCanvas.jsx`):**
   do not compile/link all 10 programs upfront on mount (`behind`, `geoFar`,
   and any non-intro passes are not needed until after landing / desk approach).
 - **Defer the 2D ridge shader (`createProgram(gl, VERTEX, FRAGMENT)`):**
   currently compiled and linked synchronously on mount even though 3D peaks
   cover the opening.
-- **Defer `loadHouseSub(true)` until after the intro lands:** currently starts
+- **(Done in `0.6.7`, `houseMayLoad`.) Defer `loadHouseSub(true)` until after the intro lands:** it started
   importing `houseSubsystem`, spawning `houseWorker`, and fetching the `7.5 MB`
   `house.bin.gz` immediately on mount, competing with the intro hold for CPU,
   network, and memory.

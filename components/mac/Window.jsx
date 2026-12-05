@@ -1,7 +1,8 @@
 'use client';
 
-import { memo, useLayoutEffect, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { APPS, AppIcon } from './apps';
+import { glassLiveFor, kickGlass, useGlass } from './glassStore';
 import { closeApp, focusApp, minimiseApp, moveApp, resizeApp, toggleZoom } from './windowStore';
 import styles from './Window.module.css';
 
@@ -10,11 +11,33 @@ import styles from './Window.module.css';
  * corners, double-click the title bar to zoom, and the three buttons (close,
  * minimise into the dock, zoom). `area` is the desktop between the menu bar
  * and the dock, which windows keep their title bars inside.
+ *
+ * (0.6.16) A window is one piece of glass (glassShader.js `body`): the
+ * wallpaper frosted behind it, a body you read on, a refracting lit rim; the
+ * title sits on the glass and the content fades out under it. The WebGL
+ * glass sees only the wallpaper, so a window over another (`over`, from the
+ * desktop; worked out live while it's dragged) is the same body as CSS.
  */
 
 const MIN_W = 320;
 const MIN_H = 200;
 const EDGES = ['n', 'e', 's', 'w', 'ne', 'se', 'sw', 'nw'];
+const GLASS = { refract: 0.6, body: 1, layer: -1 };
+// The glass follows the box through the CSS transitions (open 0.26 s,
+// place and size 0.3 s, minimise 0.38 s) and a margin.
+const SETTLE_MS = 450;
+
+/** Is the box (layout px) over any visible window below `z`? Reads the
+ * siblings' layout boxes, so it works mid-drag, before the store moves. */
+function overAnother(winEl, x, y, w, h, z) {
+  for (const sib of winEl.parentElement?.children || []) {
+    if (sib === winEl || sib.dataset.min !== undefined || !(Number(sib.style.zIndex) < z)) continue;
+    const l = sib.offsetLeft;
+    const t = sib.offsetTop;
+    if (l < x + w && l + sib.offsetWidth > x && t < y + h && t + sib.offsetHeight > y) return true;
+  }
+  return false;
+}
 
 function AppPlaceholder({ app }) {
   return (
@@ -27,11 +50,27 @@ function AppPlaceholder({ app }) {
   );
 }
 
-export default memo(function Window({ win, focused, area }) {
+export default memo(function Window({ win, focused, area, over }) {
   const { app } = win;
   const ref = useRef(null);
   const [toDock, setToDock] = useState(null);
   const [dragging, setDragging] = useState(false);
+  // While dragged, whether it's over another window (null: use `over`).
+  const [liveOver, setLiveOver] = useState(null);
+  const onGlass = !win.min && !(liveOver ?? over);
+  const glassRef = useGlass(GLASS, onGlass);
+  const setRef = useCallback(
+    el => {
+      ref.current = el;
+      glassRef(el);
+    },
+    [glassRef],
+  );
+
+  // Keep the glass on the box while it eases somewhere new.
+  useEffect(() => {
+    glassLiveFor(SETTLE_MS);
+  }, [win.x, win.y, win.w, win.h, win.max, win.min, onGlass]);
 
   // Where the dock's icon is, so minimising shrinks the window into it.
   useLayoutEffect(() => {
@@ -76,14 +115,28 @@ export default memo(function Window({ win, focused, area }) {
     setDragging(true);
     let lastX = ox;
     let lastY = oy;
+    let lastOver = null;
     const move = ev => {
       lastX = Math.round(Math.min(area.x + area.w - 80, Math.max(area.x + 80 - win.w, ox + (ev.clientX - sx) * kx)));
       lastY = Math.round(Math.min(area.y + area.h - 40, Math.max(area.y, oy + (ev.clientY - sy) * ky)));
-      if (winEl) winEl.style.transform = `translate3d(${lastX - ox}px, ${lastY - oy}px, 0)`;
+      if (!winEl) return;
+      winEl.style.transform = `translate3d(${lastX - ox}px, ${lastY - oy}px, 0)`;
+      const o = overAnother(winEl, lastX, lastY, win.w, win.h, Number(winEl.style.zIndex));
+      if (o !== lastOver) setLiveOver((lastOver = o));
+      kickGlass();
     };
     const up = () => {
-      if (winEl) winEl.style.transform = '';
+      // The new place goes in with the transform's removal, resolved while
+      // transitions are still off: committed after them, the transform eased
+      // back as left/top eased forward, on other curves (the drop shook).
+      if (winEl) {
+        winEl.style.left = `${lastX}px`;
+        winEl.style.top = `${lastY}px`;
+        winEl.style.transform = '';
+        void winEl.offsetLeft;
+      }
       if (lastX !== ox || lastY !== oy) moveApp(app, lastX, lastY);
+      setLiveOver(null);
       setDragging(false);
       el.removeEventListener('pointermove', move);
       el.removeEventListener('pointerup', up);
@@ -108,6 +161,7 @@ export default memo(function Window({ win, focused, area }) {
     el.setPointerCapture(e.pointerId);
     setDragging(true);
     let last = { x: o.x, y: o.y, w: o.w, h: o.h };
+    let lastOver = null;
     const move = ev => {
       const dx = (ev.clientX - sx) * kx;
       const dy = (ev.clientY - sy) * ky;
@@ -134,12 +188,16 @@ export default memo(function Window({ win, focused, area }) {
         winEl.style.top = `${last.y}px`;
         winEl.style.width = `${last.w}px`;
         winEl.style.height = `${last.h}px`;
+        const ov = overAnother(winEl, last.x, last.y, last.w, last.h, Number(winEl.style.zIndex));
+        if (ov !== lastOver) setLiveOver((lastOver = ov));
+        kickGlass();
       }
     };
     const up = () => {
       if (last.x !== o.x || last.y !== o.y || last.w !== o.w || last.h !== o.h) {
         resizeApp(app, last);
       }
+      setLiveOver(null);
       setDragging(false);
       el.removeEventListener('pointermove', move);
       el.removeEventListener('pointerup', up);
@@ -159,8 +217,9 @@ export default memo(function Window({ win, focused, area }) {
 
   return (
     <section
-      ref={ref}
+      ref={setRef}
       className={styles.window}
+      data-glass={onGlass ? 'gl' : 'css'}
       data-focused={focused || undefined}
       data-min={win.min || undefined}
       data-max={win.max || undefined}

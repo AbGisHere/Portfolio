@@ -5283,7 +5283,7 @@ export default function MistCanvas({ recipe, onFail }) {
     let screenLastAt = 0;
     const screenPtr = [0, 0];
     const screenPaneList = [];
-    const screenPanePool = Array.from({ length: 24 }, () => ({ x: 0, y: 0, w: 0, h: 0, radius: 0, amt: 0, shadow: 0, refract: 1, frost: 0, tint: 0 }));
+    const screenPanePool = Array.from({ length: 24 }, () => ({ x: 0, y: 0, w: 0, h: 0, radius: 0, amt: 0, shadow: 0, refract: 1, frost: 0, tint: 0, body: 0 }));
     let screenPendingDt = 0;
     let screenReady = false;
     // (0.6.3) Unit 9 must always hold a float texture for the laptop's and
@@ -5319,7 +5319,7 @@ export default function MistCanvas({ recipe, onFail }) {
     // (0.6.6) What the screen's texture was last drawn from: an unchanged
     // frame (Reduce Motion, ?freeze=1, the clock stopped, the panes still)
     // keeps it, with no wallpaper, glass or mipmaps.
-    const screenLast = { t: NaN, night: NaN, px: NaN, py: NaN, w: 0, h: 0, glass: false, n: -1, panes: new Float64Array(24 * 10) };
+    const screenLast = { t: NaN, night: NaN, px: NaN, py: NaN, w: 0, h: 0, glass: false, n: -1, panes: new Float64Array(24 * 11) };
     let screenDrawnAt = 0;
     // (0.6.11) Redraws of its texture (not the unchanged frames), for the harnesses.
     let screenRedraws = 0;
@@ -5448,6 +5448,7 @@ export default function MistCanvas({ recipe, onFail }) {
             slot.refract = pane.refract ?? 1;
             slot.frost = pane.frost || 0;
             slot.tint = pane.tintNow || 0;
+            slot.body = pane.body || 0;
             screenPaneList.push(slot);
           }
         }
@@ -5471,16 +5472,18 @@ export default function MistCanvas({ recipe, onFail }) {
       let panesSame = L.glass === useGlass && L.n === nPanes;
       for (let i = 0; i < nPanes; i++) {
         const q = screenPaneList[i];
-        const o = i * 10;
+        const o = i * 11;
         if (
           L.panes[o] !== q.x || L.panes[o + 1] !== q.y || L.panes[o + 2] !== q.w || L.panes[o + 3] !== q.h ||
           L.panes[o + 4] !== q.radius || L.panes[o + 5] !== q.amt || L.panes[o + 6] !== q.shadow ||
-          L.panes[o + 7] !== q.refract || L.panes[o + 8] !== q.frost || L.panes[o + 9] !== q.tint
+          L.panes[o + 7] !== q.refract || L.panes[o + 8] !== q.frost || L.panes[o + 9] !== q.tint ||
+          L.panes[o + 10] !== q.body
         ) {
           panesSame = false;
           L.panes[o] = q.x; L.panes[o + 1] = q.y; L.panes[o + 2] = q.w; L.panes[o + 3] = q.h;
           L.panes[o + 4] = q.radius; L.panes[o + 5] = q.amt; L.panes[o + 6] = q.shadow;
           L.panes[o + 7] = q.refract; L.panes[o + 8] = q.frost; L.panes[o + 9] = q.tint;
+          L.panes[o + 10] = q.body;
         }
       }
       const staticInputs = screenReady && panesSame && L.night === sNight && L.px === screenPtr[0] && L.py === screenPtr[1] && L.w === sw && L.h === sh;

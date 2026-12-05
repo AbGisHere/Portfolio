@@ -24,6 +24,21 @@ const DOCK_MM = 19;
  * The screen's box in the viewport: the laptop's 302.3 × 197.9 mm panel,
  * as large as fits, centred; `mm` is CSS px per millimetre.
  */
+/** (0.6.16) A window's box: zoomed, the desktop inset by the dock's gap (as Window.jsx). */
+const boxOf = (w, area) => (w.max ? { x: area.x + area.gap, y: area.y, w: area.w - 2 * area.gap, h: area.h } : w);
+
+/** (0.6.16) Is `w` over another visible window? Its WebGL glass would sit
+ * under that window's content, so it draws its glass as CSS instead. */
+function overAnother(windows, w, area) {
+  if (w.min) return false;
+  const a = boxOf(w, area);
+  return windows.some(v => {
+    if (v === w || v.min || v.z >= w.z) return false;
+    const b = boxOf(v, area);
+    return b.x < a.x + a.w && b.x + b.w > a.x && b.y < a.y + a.h && b.y + b.h > a.y;
+  });
+}
+
 function useScreenBox(fixed) {
   const [box, setBox] = useState(fixed ?? { w: 1440, h: 943, mm: 1440 / MM.w });
   useEffect(() => {
@@ -132,7 +147,7 @@ export default function MacDesktop({ embed = null, paused = false }) {
           }}
         >
           {windows.map(w => (
-            <Window key={w.app} win={w} focused={focus === w.app} area={area} />
+            <Window key={w.app} win={w} focused={focus === w.app} area={area} over={overAnother(windows, w, area)} />
           ))}
         </div>
         <MenuBar embedded={Boolean(embed)} onLaunch={launch} />

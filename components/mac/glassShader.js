@@ -15,7 +15,10 @@
  *   - `frost` 2 is a blur alone, feathered at its edges, with no glass
  *     (Notification Centre's backdrop, drawn under its cards);
  *   - `frost` (0..1) turns a pane matte: a soft, even blur, a milky body,
- *     and almost no shine or colour split (the menu bar's hover pills).
+ *     and almost no shine or colour split (the menu bar's hover pills);
+ *   - (0.6.16) `body` (0..1) makes a window: a near-solid neutral body
+ *     (black by night, white by day) over a deep frost, clearing across a
+ *     hairline bevel (3.5 px) to a crisp, refracting, lit glass rim.
  * Everything is in device pixels, GL's origin (bottom-left).
  */
 
@@ -39,8 +42,7 @@ uniform vec2 uRes;
 uniform int uCount;
 uniform vec4 uRect[${MAX}];  // x, y (bottom-left), w, h
 uniform vec4 uOpt[${MAX}];   // radius, amount (0..1), shadow, refraction scale
-uniform float uFrost[${MAX}]; // 0 clear glass … 1 matte frosted
-uniform float uTint[${MAX}];  // (0.6.5) 0 clear … 1 gold glass (a control that's on)
+uniform vec4 uMat[${MAX}];    // frost (0 clear … 1 matte, 2 blur alone); (0.6.5) gold tint (0 … 1, a control that's on); (0.6.16) window body (0 … 1)
 uniform float uNight;
 uniform float uDpr;
 out vec4 outColor;
@@ -63,7 +65,9 @@ void main() {
     vec4 R = uRect[i];
     vec4 o = uOpt[i];
     float amt = o.y;
-    float fr = uFrost[i];
+    vec4 m = uMat[i];
+    float fr = m.x;
+    float body = m.z;
     if (amt <= .001) continue;
     vec2 c = R.xy + R.zw * .5;
     vec2 hb = R.zw * .5;
@@ -91,7 +95,7 @@ void main() {
     if (d > 1.) continue;
 
     // The bevel: a quarter-round over the outer \`bev\` pixels.
-    float bev = min(r * 1.05, min(hb.x, hb.y));
+    float bev = min(mix(r * 1.05, 3.5 * uDpr, body), min(hb.x, hb.y)); // (0.6.16) a window's rim is a hairline of glass
     float e = clamp(-d, 0., bev);
     float t = 1. - e / bev;                       // 1 at the rim, 0 inside
     float slope = t / sqrt(max(1. - t * t, .02)); // circle's dz/dx
@@ -104,12 +108,20 @@ void main() {
     float bend = min(slope, 6.) * bev * .3 * k;     // refraction at the rim
     vec2 mag = -lp * .04 * k;                          // the flat middle lifts the scene a touch
     vec2 base = p + mag - n * bend;
-    float disp = (2. + 10. * t * t) * uDpr * k * (1. - .85 * fr); // dispersion grows to the rim
+    float disp = (2. + 10. * t * t) * uDpr * k * (1. - .85 * fr) * (1. - .65 * body); // dispersion grows to the rim (a window's, long, splits less)
     float lod = mix(mix(1.4, .6, t), 4.2, fr);        // frosted middle, crisper rim; matte all over
-    vec3 g;
-    g.r = tap(base + n * disp * .9, lod).r;
-    g.g = tap(base, lod).g;
-    g.b = tap(base - n * disp * 1.1, lod).b;
+    vec3 g = vec3(0.);
+    // (0.6.16) A window: one deep-frost tap under its near-solid body
+    // (a few percent shows), clearing to the crisp rim across the bevel.
+    float clear = body > 0. ? smoothstep(0., .7, t) : 1.;
+    if (clear < 1.) g = tap(base, 4.6);
+    if (clear > 0.) {
+      vec3 c;
+      c.r = tap(base + n * disp * .9, lod).r;
+      c.g = tap(base, lod).g;
+      c.b = tap(base - n * disp * 1.1, lod).b;
+      g = mix(g, c, clear);
+    }
 
     // The glass's own body: a whisper of milk by day, smoke by night.
     vec3 tint = mix(vec3(1., .985, .955), vec3(.05, .04, .03), uNight);
@@ -119,9 +131,15 @@ void main() {
     vec3 milk = mix(vec3(1., .985, .955), vec3(.30, .26, .21), uNight);
     g = mix(g, milk, fr * mix(.26, .5, uNight));
     g *= mix(1.02, .94, uNight);
+    // (0.6.16) A window's body: black by night, white by day, over the
+    // frost, thinning across the bevel so the rim stays glass.
+    if (body > 0.) {
+      vec3 bc = mix(vec3(.976), vec3(.112), uNight);
+      g = mix(g, bc, body * .965 * (1. - .85 * t * t));
+    }
     // (0.6.5) Gold glass: the scene through it filtered gold, a body of
     // gold in it, so it stays glass (bent, dispersed, lit) and reads gold.
-    float tn = uTint[i];
+    float tn = m.y;
     if (tn > .001) {
       vec3 au = mix(vec3(.80, .58, .25), vec3(.85, .66, .34), uNight);
       vec3 gg = mix(g * au * 1.25, au, .55);
@@ -179,7 +197,7 @@ export function createGlass(gl) {
   gl.linkProgram(prog);
   if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(`glass: ${gl.getProgramInfoLog(prog)}`);
   const loc = {};
-  for (const n of ['uSrc', 'uRes', 'uCount', 'uRect', 'uOpt', 'uFrost', 'uTint', 'uNight', 'uDpr']) loc[n] = gl.getUniformLocation(prog, n);
+  for (const n of ['uSrc', 'uRes', 'uCount', 'uRect', 'uOpt', 'uMat', 'uNight', 'uDpr']) loc[n] = gl.getUniformLocation(prog, n);
 
   const vao = gl.createVertexArray();
   const buf = gl.createBuffer();
@@ -201,8 +219,7 @@ export function createGlass(gl) {
   };
   const rects = new Float32Array(MAX * 4);
   const opts = new Float32Array(MAX * 4);
-  const frost = new Float32Array(MAX);
-  const tint = new Float32Array(MAX);
+  const mat = new Float32Array(MAX * 4);
 
   return {
     /** (0.6.6) Frees its target, keeping the program; the next target() remakes it. */
@@ -233,7 +250,7 @@ export function createGlass(gl) {
     },
     /**
      * Draws the composed wallpaper to `target` (null = default canvas) through the panes:
-     * [{ x, y, w, h (device px, top-left origin), radius, amt, shadow, refract, frost }].
+     * [{ x, y, w, h (device px, top-left origin), radius, amt, shadow, refract, frost, tint, body }].
      */
     draw(panes, night, dpr, target = null) {
       const n = Math.min(panes.length, MAX);
@@ -250,8 +267,9 @@ export function createGlass(gl) {
         opts[o + 1] = q.amt;
         opts[o + 2] = q.shadow || 0;
         opts[o + 3] = q.refract ?? 1;
-        frost[i] = q.frost || 0;
-        tint[i] = q.tint || 0;
+        mat[o] = q.frost || 0;
+        mat[o + 1] = q.tint || 0;
+        mat[o + 2] = q.body || 0;
         const pad = q.shadow ? Math.ceil(52 * dpr) : Math.ceil(4 * dpr);
         bx0 = Math.min(bx0, Math.floor(q.x) - pad);
         by0 = Math.min(by0, Math.floor(gy) - pad);
@@ -285,8 +303,7 @@ export function createGlass(gl) {
       gl.uniform1i(loc.uCount, n);
       gl.uniform4fv(loc.uRect, rects);
       gl.uniform4fv(loc.uOpt, opts);
-      gl.uniform1fv(loc.uFrost, frost);
-      gl.uniform1fv(loc.uTint, tint);
+      gl.uniform4fv(loc.uMat, mat);
       gl.uniform1f(loc.uNight, night);
       gl.uniform1f(loc.uDpr, dpr);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
