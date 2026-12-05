@@ -63,6 +63,7 @@ import {
   veilAt,
 } from '../camera';
 import { getDescent, isPinned, pinDescent, subscribeDescent } from '../../scroll/descent';
+import { letterboxShare } from '../../scroll/letterbox';
 import { getHouseTimes, setHouseReadiness } from '../../scroll/houseReadiness';
 import { setIntroLock } from '../../scroll/intro';
 import { getFreeCam, setFreeCam, subscribeFreeCam } from '../freeCam';
@@ -1447,14 +1448,20 @@ export default function MistCanvas({ recipe, onFail }) {
       if (!a) return false;
       const { pitch: P, cm: c } = meadowAt;
       gl.bindFramebuffer(gl.FRAMEBUFFER, a.fbo);
-      // (0.5.17) At the frame's size: its depth is the frame's own
-      // (climbScale only halves it where the target is the canvas's size).
-      gl.viewport(0, 0, frameScale < 1 ? fw() : a.size[0], frameScale < 1 ? fh() : a.size[1]);
+      const aw = frameScale < 1 ? fw() : a.size[0];
+      const ah = frameScale < 1 ? fh() : a.size[1];
+      gl.viewport(0, 0, aw, ah);
       gl.clearColor(1e4, 0, 0, 1);
       gl.enable(gl.DEPTH_TEST);
       gl.depthMask(true);
       gl.depthFunc(gl.LESS);
+      gl.disable(gl.SCISSOR_TEST);
       gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+      const lbAoY = lbInset(ah, Math.max(lbPadPx, Math.ceil(20 * (aw / Math.max(w, 1)))));
+      if (lbAoY > 0) {
+        gl.enable(gl.SCISSOR_TEST);
+        gl.scissor(0, lbAoY, aw, ah - 2 * lbAoY);
+      }
       const bindDepthU = u => {
         gl.uniform4f(u('uPitch'), P.cos, P.sin, P.f, P.zoom);
         gl.uniform2f(u('uYaw'), P.yc, P.ys);
@@ -1490,6 +1497,7 @@ export default function MistCanvas({ recipe, onFail }) {
         bindDepthU(a.u);
         houseGeometry(g, a.u, 'all', ctx);
       }
+      if (lbAoY > 0) gl.disable(gl.SCISSOR_TEST);
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
       gl.viewport(0, 0, fw(), fh());
       gl.activeTexture(gl.TEXTURE13);
@@ -1664,16 +1672,25 @@ export default function MistCanvas({ recipe, onFail }) {
       glassCopyKey = null;
     };
     // From a kept buffer into the active frame target (or the reverse), colour and depth.
-    const copyBuf = (buf, toBuf) => {
+    // When restoring at Pool rest and nothing outside the pool basin tests depth,
+    // `depthRect` blits DEPTH_BUFFER_BIT only over the pool box (nearly halving bandwidth).
+    const copyBuf = (buf, toBuf, depthRect = null) => {
       const ft = frameInTarget;
       const [cw, ch] = ft.size;
+      gl.disable(gl.SCISSOR_TEST);
       gl.bindFramebuffer(gl.READ_FRAMEBUFFER, toBuf ? ft.fbo : buf.fbo);
       gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, toBuf ? buf.fbo : ft.fbo);
-      gl.blitFramebuffer(0, 0, cw, ch, 0, 0, cw, ch, gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT, gl.NEAREST);
+      if (!toBuf && depthRect) {
+        gl.blitFramebuffer(0, 0, cw, ch, 0, 0, cw, ch, gl.COLOR_BUFFER_BIT, gl.NEAREST);
+        const [rx, ry, rw, rh] = depthRect;
+        gl.blitFramebuffer(rx, ry, rx + rw, ry + rh, rx, ry, rx + rw, ry + rh, gl.DEPTH_BUFFER_BIT, gl.NEAREST);
+      } else {
+        gl.blitFramebuffer(0, 0, cw, ch, 0, 0, cw, ch, gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT, gl.NEAREST);
+      }
       gl.bindFramebuffer(gl.FRAMEBUFFER, ft.fbo);
     };
     const copyStill = toStill => copyBuf(still, toStill);
-    const copyStillWorld = toWorld => copyBuf(stillWorld, toWorld);
+    const copyStillWorld = (toWorld, depthRect = null) => copyBuf(stillWorld, toWorld, depthRect);
     // (0.4.2) The pool's mirror image's target: a quarter of the canvas (the
     // water's ripples blur it anyway), its depth.
     let reflect = null;
@@ -4699,10 +4716,12 @@ export default function MistCanvas({ recipe, onFail }) {
           drawSolid(g, u, ctx);
           drawLeaves(g, u, ctx);
         }
-        gl.uniform1f(u('uMorph'), houseNight());
-        gl.bindVertexArray(g.curtains.vao);
-        if (g.indexed) gl.drawElements(gl.TRIANGLES, g.curtains.count, gl.UNSIGNED_INT, 0);
-        else gl.drawArrays(gl.TRIANGLES, 0, g.curtains.count);
+        if (g.curtains?.count > 0) {
+          gl.uniform1f(u('uMorph'), houseNight());
+          gl.bindVertexArray(g.curtains.vao);
+          if (g.indexed) gl.drawElements(gl.TRIANGLES, g.curtains.count, gl.UNSIGNED_INT, 0);
+          else gl.drawArrays(gl.TRIANGLES, 0, g.curtains.count);
+        }
       }
       gl.bindVertexArray(null);
     }
@@ -5283,6 +5302,8 @@ export default function MistCanvas({ recipe, onFail }) {
     let screenLastAt = 0;
     const screenPtr = [0, 0];
     const screenPaneList = [];
+    // What the pane list was read for (0.6.20).
+    const screenPaneKey = { el: null, ui: -1, dpr: 0 };
     const screenPanePool = Array.from({ length: 24 }, () => ({ x: 0, y: 0, w: 0, h: 0, radius: 0, amt: 0, shadow: 0, refract: 1, frost: 0, tint: 0, body: 0 }));
     let screenPendingDt = 0;
     let screenReady = false;
@@ -5417,11 +5438,20 @@ export default function MistCanvas({ recipe, onFail }) {
       if (Math.abs(ty - screenPtr[1]) < 1e-4) screenPtr[1] = ty;
       const ptrStill = screenPtr[0] === tx && screenPtr[1] === ty;
 
-      screenPaneList.length = 0;
       let moving = glassLive(performance.now());
       const embedEl = !isTablet && screenUi > 0.001 ? getEmbedScreenEl() : null;
       const screenDpr = sw / SCREEN_EMBED_W;
-      if (embedEl) {
+      // (0.6.20) Nothing changed since the last draw (no kick, no pane or
+      // tint easing, the same screen at the same size): reuse the panes
+      // as they were. Reading them forces a layout of the whole OS, which
+      // at rest on the laptop ran every draw.
+      const sameScreen = !screenGlassDirty && !screenFading && !moving
+        && embedEl === screenPaneKey.el && screenUi === screenPaneKey.ui && screenDpr === screenPaneKey.dpr;
+      screenPaneKey.el = embedEl;
+      screenPaneKey.ui = screenUi;
+      screenPaneKey.dpr = screenDpr;
+      if (!sameScreen) screenPaneList.length = 0;
+      if (embedEl && !sameScreen) {
         const reads = beginLayoutReads(embedEl);
         for (const pane of glassPanes().values()) {
           if (!pane.el?.isConnected) continue;
@@ -6103,15 +6133,20 @@ export default function MistCanvas({ recipe, onFail }) {
       timed('peaks-consts', () => gl.drawArrays(gl.TRIANGLES, 0, 3));
       peaksConsts.key = key;
     }
+    // (0.6.19) Letterbox scissor on the two journeys: top & bottom black bars
+    // cover up to 34% of the frame, so passes clip strictly inside them.
+    let lbShare = 0;
+    let lbPadPx = 0; // safety margin inside bars (full-res device px, covers AO/bloom kernels)
+    const lbInset = (th, pad = 0) => (lbShare > 0 ? Math.max(0, Math.floor(lbShare * th) - pad) : 0);
     function floatTarget(W, H, n, fmts = null) {
       gl.activeTexture(gl.TEXTURE0 + PEAKS_SPARE);
       const fbo = gl.createFramebuffer();
       gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
       const texs = [];
       for (let i = 0; i < n; i++) {
-        const t = texture(gl, gl.NEAREST);
         const fmt = fmts?.[i] ?? 'rgba16f';
-        if (fmt === 'rgba8') gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, W, H, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+        const t = texture(gl, fmt === 'rgba8-lin' ? gl.LINEAR : gl.NEAREST);
+        if (fmt === 'rgba8' || fmt === 'rgba8-lin') gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, W, H, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
         else if (fmt === 'r16f') gl.texImage2D(gl.TEXTURE_2D, 0, gl.R16F, W, H, 0, gl.RED, gl.HALF_FLOAT, null);
         else gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, W, H, 0, gl.RGBA, gl.HALF_FLOAT, null);
         gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0 + i, gl.TEXTURE_2D, t, 0);
@@ -6233,7 +6268,7 @@ export default function MistCanvas({ recipe, onFail }) {
           // coarse stores 1 distance float → R16F (4× smaller); `prev` & `prevHor` are
           // allocated lazily on smooth moves/settles so scroll=0 saves VRAM on mobile GPUs.
           peaksGeo = {
-            ...floatTarget(W, H, 2, ['rgba16f', 'rgba8']),
+            ...floatTarget(W, H, 2, ['rgba16f', 'rgba8-lin']),
             prev: null,
             prevHor: null,
             coarse: floatTarget(half(W, 4), half(H, 4), 1, ['r16f']),
@@ -6335,7 +6370,7 @@ export default function MistCanvas({ recipe, onFail }) {
           // whenever stepping up in resolution (`pc.gw >= nextGW && pc.gh >= nextGH`).
           const canReproj = !teleport && !noReproj && !frozen && !introLand && peaksShown && (peaksGeo.ready || hadPrev) && !!pc && pc.gw >= nextGW && pc.gh >= nextGH;
           introLand = false;
-          if (canReproj && !peaksGeo.prev) peaksGeo.prev = floatTarget(W, H, 2, ['rgba16f', 'rgba8']);
+          if (canReproj && !peaksGeo.prev) peaksGeo.prev = floatTarget(W, H, 2, ['rgba16f', 'rgba8-lin']);
           if (canReproj && peaksGeo.prev) {
             if (!hadPrev) {
               const tfbo = peaksGeo.fbo, ttexs = peaksGeo.texs;
@@ -6361,7 +6396,7 @@ export default function MistCanvas({ recipe, onFail }) {
           // slow tail): refine cleanly to fresh 1.0× in bands while holding the
           // completed frame visible in `peaksGeo.prev` + `peaksGeo.prevHor`.
           if (!frozen) {
-            if (!peaksGeo.prev) peaksGeo.prev = floatTarget(W, H, 2, ['rgba16f', 'rgba8']);
+            if (!peaksGeo.prev) peaksGeo.prev = floatTarget(W, H, 2, ['rgba16f', 'rgba8-lin']);
             if (!peaksGeo.prevHor) peaksGeo.prevHor = makeHor();
             if (peaksGeo.prev) {
               const tfbo = peaksGeo.fbo, ttexs = peaksGeo.texs;
@@ -6424,20 +6459,25 @@ export default function MistCanvas({ recipe, onFail }) {
           const k = peaksGeo.step;
           if (k === 0) {
             const cw = half(GW, 4), ch = half(GH, 4);
-            const cy0 = clipY > 0 ? Math.max(0, Math.floor(clipY / 4) - 1) : 0;
+            const lbC = lbInset(ch, Math.ceil((lbPadPx * ch) / Math.max(H, 1)) + 2);
+            const cy0 = Math.max(clipY > 0 ? Math.max(0, Math.floor(clipY / 4) - 1) : 0, lbC);
+            const cy1 = ch - lbC;
             gl.bindFramebuffer(gl.FRAMEBUFFER, peaksGeo.coarse.fbo);
             gl.drawBuffers([gl.COLOR_ATTACHMENT0]);
             gl.viewport(0, 0, cw, ch);
             drop(gl.COLOR_ATTACHMENT0);
-            if (cy0 > 0) {
-              gl.enable(gl.SCISSOR_TEST);
-              gl.scissor(0, cy0, cw, ch - cy0);
+            if (cy1 > cy0) {
+              const sc = cy0 > 0 || cy1 < ch;
+              if (sc) {
+                gl.enable(gl.SCISSOR_TEST);
+                gl.scissor(0, cy0, cw, cy1 - cy0);
+              }
+              gl.useProgram(P.coarse);
+              peaksView(P.coarse, pk);
+              gl.uniform2f(peaksU(P.coarse)('uFull'), GW, GH);
+              timed('peaks-coarse', () => gl.drawArrays(gl.TRIANGLES, 0, 3));
+              if (sc) gl.disable(gl.SCISSOR_TEST);
             }
-            gl.useProgram(P.coarse);
-            peaksView(P.coarse, pk);
-            gl.uniform2f(peaksU(P.coarse)('uFull'), GW, GH);
-            timed('peaks-coarse', () => gl.drawArrays(gl.TRIANGLES, 0, 3));
-            if (cy0 > 0) gl.disable(gl.SCISSOR_TEST);
           } else if (k <= BANDS) {
             gl.activeTexture(gl.TEXTURE0 + PEAKS_G2);
             gl.bindTexture(gl.TEXTURE_2D, peaksGeo.coarse.texs[0]);
@@ -6448,8 +6488,9 @@ export default function MistCanvas({ recipe, onFail }) {
             // (0.5.10) Once the opening is shown, a new view is drawn whole
             // in one pass, not in bands.
             const whole = all && k === 1;
-            const y0 = Math.max(clipY, whole ? 0 : Math.floor(((k - 1) * GH) / BANDS));
-            const y1 = whole ? GH : Math.floor((k * GH) / BANDS);
+            const lbG = lbInset(GH, Math.ceil((lbPadPx * GH) / Math.max(H, 1)) + 10);
+            const y0 = Math.max(clipY, lbG, whole ? 0 : Math.floor(((k - 1) * GH) / BANDS));
+            const y1 = Math.min(GH - lbG, whole ? GH : Math.floor((k * GH) / BANDS));
             // (0.5.13, 0.5.33) Behind the house: only where its solid depth leaves
             // the far plane (works for both whole draws and banded 1.0× refinement).
             const cull = prepOnly === 'cull' && P.geoFar && peaksGeo.scale === frameScale && !!aoPass?.depth;
@@ -6528,8 +6569,9 @@ export default function MistCanvas({ recipe, onFail }) {
             gl.drawBuffers([gl.COLOR_ATTACHMENT0]);
             gl.viewport(0, 0, hw, hh);
             const whole = all && b === 0;
-            const y0 = Math.max(hyMin, whole ? 0 : Math.floor((b * hh) / HBANDS));
-            const y1 = whole ? hh : Math.floor(((b + 1) * hh) / HBANDS);
+            const lbH = lbInset(hh, Math.ceil((lbPadPx * hh) / Math.max(H, 1)) + 4);
+            const y0 = Math.max(hyMin, lbH, whole ? 0 : Math.floor((b * hh) / HBANDS));
+            const y1 = Math.min(hh - lbH, whole ? hh : Math.floor(((b + 1) * hh) / HBANDS));
             if (whole) {
               drop(gl.COLOR_ATTACHMENT0);
               peaksGeo.step = STEPS - 1;
@@ -6610,13 +6652,20 @@ export default function MistCanvas({ recipe, onFail }) {
         if (!P.behind) return false;
         gl.useProgram(P.behind);
         gl.bindFramebuffer(gl.FRAMEBUFFER, prev);
-        gl.viewport(0, 0, fw(), fh());
+        const bw = fw(), bh = fh();
+        gl.viewport(0, 0, bw, bh);
+        const lbB = lbInset(bh, lbPadPx);
+        if (lbB > 0) {
+          gl.enable(gl.SCISSOR_TEST);
+          gl.scissor(0, lbB, bw, bh - 2 * lbB);
+        }
         gl.enable(gl.DEPTH_TEST);
         gl.depthFunc(gl.LEQUAL);
         gl.depthMask(false);
         peaksLight(P.behind, pk);
         peaksFlow(P.behind);
         timed('peaks-behind', () => gl.drawArrays(gl.TRIANGLES, 0, 3));
+        if (lbB > 0) gl.disable(gl.SCISSOR_TEST);
         gl.depthMask(true);
         gl.depthFunc(gl.LESS);
         gl.useProgram(prog);
@@ -6627,6 +6676,11 @@ export default function MistCanvas({ recipe, onFail }) {
         gl.useProgram(L);
         gl.bindFramebuffer(gl.FRAMEBUFFER, prev);
         gl.viewport(0, 0, W, H);
+        const lbL = lbInset(H, lbPadPx);
+        if (lbL > 0) {
+          gl.enable(gl.SCISSOR_TEST);
+          gl.scissor(0, lbL, W, H - 2 * lbL);
+        }
         if (pk.a < 1) {
           gl.enable(gl.BLEND);
           gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
@@ -6634,6 +6688,7 @@ export default function MistCanvas({ recipe, onFail }) {
         peaksLight(L, pk);
         peaksFlow(L);
         timed('peaks-lit', () => gl.drawArrays(gl.TRIANGLES, 0, 3));
+        if (lbL > 0) gl.disable(gl.SCISSOR_TEST);
         gl.disable(gl.BLEND);
         gl.useProgram(prog);
         return true;
@@ -6715,6 +6770,10 @@ export default function MistCanvas({ recipe, onFail }) {
       const wasRequired = requiredPass;
       requiredPass = true;
       try {
+        const rawLb = frozen || onHouseRoute ? 0 : letterboxShare(w, h, getDescent());
+        lbShare = rawLb > 0.005 ? rawLb : 0;
+        const dprNow = fw() / Math.max(w, 1);
+        lbPadPx = houseSeen && houseNight() > 0.01 && !noBloom ? Math.ceil(24 * dprNow) : Math.ceil(6 * dprNow);
         gl.disable(gl.SCISSOR_TEST);
         gl.viewport(0, 0, fw(), fh());
         // (0.5.3) Over the drop the 3D opening is the whole frame.
@@ -6777,7 +6836,7 @@ export default function MistCanvas({ recipe, onFail }) {
         // Wait until any banded 1.0× mountain refinement finishes before baking
         // `still`, so `stillHit` can never freeze half-res or unready peaks.
         const peaksSettled = !peaksNow?.behind || peaksNow.skipGeo || !peaksMode?.geo || (!!peaksGeo?.ready && peaksGeo.scale === 1 && !peaksGeo.reprojDirty && !peaksGeo.use && !peaksGeo.refining);
-        const stillOk = restFrame && !noStill && !probing && deskOn && !!meadowAt && frameScale === 1 && !noEarlyZ && peaksSettled && (houseSeen ? (!noHouse && !noAO && !!aoPass?.frameOk) : deskSeen);
+        const stillOk = lbShare === 0 && restFrame && !noStill && !probing && deskOn && !!meadowAt && frameScale === 1 && !noEarlyZ && peaksSettled && (houseSeen ? (!noHouse && !noAO && !!aoPass?.frameOk) : deskSeen);
         if (!stillOk) {
           stillKey = null;
           stillWorldKey = null;
@@ -6860,6 +6919,14 @@ export default function MistCanvas({ recipe, onFail }) {
           }
         } else gl.clear(gl.DEPTH_BUFFER_BIT);
         gl.depthFunc(gl.LESS);
+        const lbColorY = lbInset(fh(), lbPadPx);
+        const applyLbScissor = () => {
+          if (lbColorY > 0) {
+            gl.enable(gl.SCISSOR_TEST);
+            gl.scissor(0, lbColorY, fw(), fh() - 2 * lbColorY);
+          }
+        };
+        applyLbScissor();
         const drawSkyPass = () => {
           gl.useProgram(prog);
           gl.bindVertexArray(null);
@@ -6874,8 +6941,10 @@ export default function MistCanvas({ recipe, onFail }) {
               gl.depthMask(false);
             }
             ensureMoonTex();
+            applyLbScissor();
             timed('scene', () => gl.drawArrays(gl.TRIANGLES, 0, 3));
           }
+          applyLbScissor();
           gl.depthMask(true);
           gl.depthFunc(gl.LESS);
         };
@@ -6925,7 +6994,15 @@ export default function MistCanvas({ recipe, onFail }) {
         };
         peaksIn = false;
         if (stillWorldHit && frameInTarget) {
-          copyStillWorld(false);
+          const liveDeviceChanged = deviceScreenDrawn && screenRedraws !== stillWorldScreenGen;
+          const glassMesh = deskOn && !noHouse && !noGlass && houseSeen ? glass?.mesh : null;
+          const nonPoolGlass = !!(glassMesh && (
+            boxSeen(meadowAt.pitch, meadowAt.cm, w, h, glassMesh.windowsBox[0], glassMesh.windowsBox[1]) ||
+            boxSeen(meadowAt.pitch, meadowAt.cm, w, h, glassMesh.railsBox[0], glassMesh.railsBox[1])
+          ));
+          const needFullDepth = liveDeviceChanged || grassOn || (birdWeight > 0 && !!meadowAt) || (deskOn && steamSeen && !noProps) || (!!meadowAt && !motion.matches && houseNight() > 0.05) || nonPoolGlass;
+          const poolDepthRect = !needFullDepth && poolSeen ? poolRectPx(0, 8) : null;
+          copyStillWorld(false, poolDepthRect);
           peaksIn = stillHasPeaks;
           drawLiveDevice(stillWorldScreenGen);
           if (deskOn && !noHouse && houseSeen && causticsReady && poolSeen) timed('house-under', () => drawHouse(false, false, null, false, true));
@@ -7000,6 +7077,7 @@ export default function MistCanvas({ recipe, onFail }) {
         if (glow && H) bloom ??= H.makeBloom(gl, 14, fxProgram) || false;
         // (0.5.0) The 3D opening fading out over the 2D scene below the clouds.
         if (peaksNow && peaksNow.a < 1 && !peaksNow.behind) drawPeaks(frameTarget());
+        gl.disable(gl.SCISSOR_TEST);
         // (0.4.57) By night with the frame in its own target, the bloom's
         // last pass writes the frame and the glow onto the canvas at once
         // (no copy, no blend); else the frame is copied over first.
@@ -7021,6 +7099,8 @@ export default function MistCanvas({ recipe, onFail }) {
         gl.disable(gl.DEPTH_TEST);
         lastDrawn = vs;
       } finally {
+        lbShare = 0;
+        gl.disable(gl.SCISSOR_TEST);
         showFrame();
         // (0.5.17) A part-size frame is followed by a full one, whether or
         // not the camera moves again.

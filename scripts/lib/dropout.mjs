@@ -118,7 +118,7 @@ export async function measureLayers(cdp, dpr, { reasons: wantReasons = false } =
 
 /**
  * Wheel toward scrollY = `target` in 60 px notches, one per 16 ms, until
- * the page gets there (Lenis scales and smooths the wheel, so the notch
+ * the page gets there (the page once smoothed the wheel, so the notch
  * count isn't known up front; a mid-track target overshoots a little).
  */
 export async function wheelTo(page, target) {

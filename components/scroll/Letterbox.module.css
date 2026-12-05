@@ -1,5 +1,6 @@
 /* (0.6.19) The film bars. Each is a full-height block scaled from
-   its edge, so moving it costs a transform, never a layout. Above the
+   its edge, so moving it costs a transform, never a layout; hidden when
+   fully open (Letterbox), so it holds no layer at rest. Above the
    scene, below the controls (z-index 2), and click-through. */
 .letterbox {
   position: fixed;
@@ -15,7 +16,7 @@
   height: 100%;
   background: #000;
   transform: scaleY(0);
-  will-change: transform;
+  visibility: hidden;
 }
 
 .top {
@@ -35,7 +36,18 @@
   inset: 0;
   opacity: 0;
   transition: opacity 400ms ease-out;
-  will-change: opacity;
+  visibility: hidden;
+}
+
+/* Shown only while the lines are drawn (SpeedLines sets it); otherwise
+   hidden with the animation paused, so nothing ticks at rest. */
+.speed[data-on] {
+  visibility: visible;
+}
+
+.speed:not([data-on]) .setA,
+.speed:not([data-on]) .setB {
+  animation-play-state: paused;
 }
 
 .lines {

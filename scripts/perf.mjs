@@ -396,7 +396,7 @@ async function dropoutPass() {
             timeout: 20000,
           })
           .catch(() => errors.push('layers never ready'));
-        await sleep(1500); // Lenis loads when idle; the masks decode
+        await sleep(1500); // the masks decode
         const cdp = await context.newCDPSession(page);
         const rec = await recordScroll(page, cdp);
         await context.close();

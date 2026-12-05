@@ -1,8 +1,8 @@
 'use client';
 
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { AppIcon } from './apps';
-import { kickGlass, useGlass } from './glassStore';
+import { glassLiveFor, useGlass } from './glassStore';
 import { useWindows } from './windowStore';
 import styles from './Notifications.module.css';
 
@@ -33,17 +33,8 @@ function FrostButton({ over, className, children, ...rest }) {
   const ref = useGlass({ refract: 0.7, frost: 0.35 }, !over);
   // While the pill changes shape, keep the WebGL glass re-reading its box
   // each frame (the GL loop only redraws when kicked).
-  const raf = useRef(0);
-  useEffect(() => () => cancelAnimationFrame(raf.current), []);
-  const follow = () => {
-    cancelAnimationFrame(raf.current);
-    const end = performance.now() + 560;
-    const step = () => {
-      kickGlass();
-      if (performance.now() < end) raf.current = requestAnimationFrame(step);
-    };
-    step();
-  };
+  // (0.6.20) The glass redraws on GL's own frame loop while it follows.
+  const follow = () => glassLiveFor(560);
   return (
     <button
       type="button"

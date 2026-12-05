@@ -1,6 +1,6 @@
 "use client";
 
-import { useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { APPS, AppIcon, DOCK } from "./apps";
 import { glassLiveFor, useGlass } from "./glassStore";
 import { osReduceMotion } from "./motionStore";
@@ -91,6 +91,10 @@ export default function Dock({ onLaunch, windows }) {
 
   const restRef = useRef(null);
   const trackT = useRef(0);
+  // (0.6.20) Whether every slot is at rest: under reduced motion a
+  // pointer move settles once, not on every pixel (each woke the glass).
+  const atRest = useRef(true);
+  useEffect(() => () => clearTimeout(trackT.current), []);
   const rmMql = useRef(null);
   const enter = (e) => {
     if (e.pointerType !== "mouse") return;
@@ -103,7 +107,7 @@ export default function Dock({ onLaunch, windows }) {
   const magnify = (e) => {
     if (e.pointerType !== "mouse") return;
     const mql = rmMql.current || (rmMql.current = window.matchMedia("(prefers-reduced-motion: reduce)"));
-    if (mql.matches || osReduceMotion()) return settle();
+    if (mql.matches || osReduceMotion()) return void (atRest.current || settle());
     const list = listRef.current;
     if (!list) return;
     // The rest layout, kept until the OS's size (a slot's height) changes.
@@ -125,6 +129,7 @@ export default function Dock({ onLaunch, windows }) {
       const s = String(Math.round((1 + GROW * (k * k * (3 - 2 * k))) * 1e4) / 1e4);
       if (el.style.getPropertyValue("--s") !== s) el.style.setProperty("--s", s);
     }
+    atRest.current = false;
     glassLiveFor(list.hasAttribute("data-track") ? 0 : EASE_MS);
   };
   const settle = () => {
@@ -133,6 +138,7 @@ export default function Dock({ onLaunch, windows }) {
     if (!list) return;
     delete list.dataset.track;
     list.querySelectorAll("[data-slot]").forEach((el) => el.style.setProperty("--s", "1"));
+    atRest.current = true;
     glassLiveFor(EASE_MS);
   };
 

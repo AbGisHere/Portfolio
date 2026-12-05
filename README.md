@@ -5,7 +5,7 @@ page of stacked sections.
 
 **Live:** [abgupta.me](https://abgupta.me)
 
-![Version 0.6.19](https://img.shields.io/badge/version-0.6.19-informational)
+![Version 0.6.20](https://img.shields.io/badge/version-0.6.20-informational)
 ![Next.js 16](https://img.shields.io/badge/Next.js-16-black?logo=next.js)
 ![License: all rights reserved](https://img.shields.io/badge/license-all%20rights%20reserved-lightgrey)
 
@@ -17,7 +17,7 @@ beat of that scene instead of paging through sections: down a valley onto a
 desk in a meadow, to a laptop running an OS of the site's own, then round to
 a house on a hill and its pool.
 
-**Where it stands (0.6.19):** the atmosphere, the camera pull-back, the desk,
+**Where it stands (0.6.20):** the atmosphere, the camera pull-back, the desk,
 the house with its pool, and the 3D opening peaks (`0.5.x`) are built. `0.6.x`
 (the device screen) is underway: the laptop on the desk runs an OS of the
 site's own (live wallpaper, real glass, menu bar, dock, windows, Notification
@@ -65,10 +65,10 @@ between them letterboxed with speed lines. Its apps, header navigation and real 
 
 **The descent** (`0.2`–`0.3`)
 
-- Smooth wheel scrolling with [Lenis](https://lenis.darkroom.engineering) on
-  desktop, loaded after first paint. (`0.6.19`) Wheel, swipe and keys glide
-  at one pace between four viewpoints, never resting between them;
-  reduced motion keeps free, native scrolling.
+- (`0.6.19`) Wheel, swipe and keys glide at one pace between four
+  viewpoints, never resting between them; a pinch, an app's own scrolling
+  and a drag on the lamp or a window stay theirs. Reduced motion keeps
+  free, native scrolling.
 - Scrolling flies the camera back and down a valley through the range, with
   no cut, onto a trestle desk in a meadow on its own mountain, the range
   behind it. Everything is built in 3D in code: the grass blade by blade,
@@ -109,8 +109,8 @@ between them letterboxed with speed lines. Its apps, header navigation and real 
   (no TypeScript)
 - A hand-written WebGL2 renderer (its own shaders and meshes built in code,
   no three.js), with a layered DOM fallback
-- [Lenis](https://lenis.darkroom.engineering) for smooth scrolling, and no
-  other animation library
+- No scroll or animation library: the glide between viewpoints is the
+  site's own (Lenis went in `0.6.20`)
 - Plain CSS: CSS Modules per component, global tokens and reset in
   `app/globals.css`. No Tailwind.
 - Fonts self-hosted through `next/font/local`: Unbounded (display) and
@@ -212,7 +212,7 @@ app/                 routes, metadata, JSON-LD, robots/sitemap/llms.txt, icons, 
   site.js            shared site facts (URL, name, role, links)
 components/
   AtmosphereField.jsx  the scene behind every page; picks a renderer
-  SmoothScroll.jsx     Lenis and the scroll progress the scene reads
+  SmoothScroll.jsx     the glide and the scroll progress the scene reads
   SunToggle.jsx        the click target on the painted sun
   LampToggle.jsx       the desk lamp as a switch and a drag
   scroll/              scroll progress store, the intro and the scroll track
@@ -292,7 +292,7 @@ behind these choices in [`CHANGELOG.md`](./CHANGELOG.md).
 ## Performance and accessibility
 
 - **Loaded in the order it's met.** About 151 KB of first-load JS
-  (gzipped); the renderer, Lenis, the desk's shaders and meshes, and the
+  (gzipped); the renderer, the desk's shaders and meshes, and the
   house each load when they're next needed, so the house waits for a first
   scroll or a pause at the top.
 - **Cheap at rest.** The scene redraws only what changes: the opening a few
@@ -303,7 +303,7 @@ behind these choices in [`CHANGELOG.md`](./CHANGELOG.md).
   only while the camera moves, and every frame the scroll stops on is full
   quality, sharp on 5K and 6K. `npm run parity` catches visual drift.
 - **Reduced motion.** With `prefers-reduced-motion`, the intro is
-  skipped, a sky switch is a cut, Lenis doesn't load, and the
+  skipped, a sky switch is a cut, the scroll is free (no glide), and the
   2D pull-back's camera moves only part of the way (the 3D flight and the
   desk's path don't yet). The OS's own Reduce Motion
   stills it too.
@@ -334,7 +334,7 @@ the CPU with identical output.
 **Tested in** Chromium (the Playwright harness), at phone, tablet, laptop and
 ultrawide sizes. WebKit (Safari) is checked by hand; Firefox isn't in the
 automated runs. On touch devices the
-page uses native scrolling; Lenis smooth scrolling is desktop only.
+page glides on a swipe, as the wheel does on desktop.
 
 ## Versioning
 

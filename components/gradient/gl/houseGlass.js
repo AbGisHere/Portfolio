@@ -21,7 +21,7 @@
 import { CAMERA_GLSL, PROJECT_GLSL } from './deskShader';
 import { METAL_GLSL } from './laptopShader';
 import { GLASS_THICK, POOL } from './houseShape';
-import { WATER, WAVES_GLSL } from './poolWater';
+import { CAUSTICS, WATER, WAVES_GLSL } from './poolWater';
 import { box } from './meshKit';
 
 const f = x => (Number.isInteger(x) ? `${x}.0` : x.toFixed(5));
@@ -264,7 +264,10 @@ void main() {
   vec2 slope = vec2(0.0);
   if (uSlopeOn > 0.5) {
     // Reuse caustic pass's baked (h, gx, gy) linearly — includes both sim grad and waveSlope.
-    slope = texture(uWater, uv).gb;
+    // (0.6.20) The bake holds one texel per grid vertex ((gx + 1) × (gz + 1),
+    // vertex i at uv i / gx): sample at the vertices' texel centres.
+    const vec2 SG = vec2(${CAUSTICS.grid[0]}.0, ${CAUSTICS.grid[1]}.0);
+    slope = texture(uWater, (uv * SG + 0.5) / (SG + 1.0)).gb;
   } else {
     if (uWaterOn > 0.5) {
       vec2 e = vec2(1.0 / ${WATER.nx}.0, 1.0 / ${WATER.nz}.0);

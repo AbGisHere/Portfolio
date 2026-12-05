@@ -99,10 +99,18 @@ void main() {
     float e = clamp(-d, 0., bev);
     float t = 1. - e / bev;                       // 1 at the rim, 0 inside
     float slope = t / sqrt(max(1. - t * t, .02)); // circle's dz/dx
-    float ex = .75;
-    vec2 n = normalize(vec2(
-      box(lp + vec2(ex, 0.), hb, r) - box(lp - vec2(ex, 0.), hb, r),
-      box(lp + vec2(0., ex), hb, r) - box(lp - vec2(0., ex), hb, r)) + 1e-6);
+    // (0.6.16) A window: one deep-frost tap under its near-solid body
+    // (a few percent shows), clearing to the crisp rim across the bevel.
+    float clear = body > 0. ? smoothstep(0., .7, t) : 1.;
+    // (0.6.20) The rim's normal, only where it bends or splits the light:
+    // a window's interior (t and clear both 0) never reads it.
+    vec2 n = vec2(0.);
+    if (t > 0. || clear > 0.) {
+      float ex = .75;
+      n = normalize(vec2(
+        box(lp + vec2(ex, 0.), hb, r) - box(lp - vec2(ex, 0.), hb, r),
+        box(lp + vec2(0., ex), hb, r) - box(lp - vec2(0., ex), hb, r)) + 1e-6);
+    }
 
     float k = o.w;
     float bend = min(slope, 6.) * bev * .3 * k;     // refraction at the rim
@@ -111,9 +119,6 @@ void main() {
     float disp = (2. + 10. * t * t) * uDpr * k * (1. - .85 * fr) * (1. - .65 * body); // dispersion grows to the rim (a window's, long, splits less)
     float lod = mix(mix(1.4, .6, t), 4.2, fr);        // frosted middle, crisper rim; matte all over
     vec3 g = vec3(0.);
-    // (0.6.16) A window: one deep-frost tap under its near-solid body
-    // (a few percent shows), clearing to the crisp rim across the bevel.
-    float clear = body > 0. ? smoothstep(0., .7, t) : 1.;
     if (clear < 1.) g = tap(base, 4.6);
     if (clear > 0.) {
       vec3 c;
@@ -270,7 +275,8 @@ export function createGlass(gl) {
         mat[o] = q.frost || 0;
         mat[o + 1] = q.tint || 0;
         mat[o + 2] = q.body || 0;
-        const pad = q.shadow ? Math.ceil(52 * dpr) : Math.ceil(4 * dpr);
+        // (0.6.20) The shadow's reach, as the shader's (96 px a side).
+        const pad = q.shadow ? Math.ceil(96 * dpr) : Math.ceil(4 * dpr);
         bx0 = Math.min(bx0, Math.floor(q.x) - pad);
         by0 = Math.min(by0, Math.floor(gy) - pad);
         bx1 = Math.max(bx1, Math.ceil(q.x + q.w) + pad);
@@ -278,7 +284,8 @@ export function createGlass(gl) {
       }
       gl.activeTexture(gl.TEXTURE0);
       gl.bindTexture(gl.TEXTURE_2D, tex);
-      gl.generateMipmap(gl.TEXTURE_2D);
+      // (0.6.20) Only panes tap the blurred levels.
+      if (n > 0) gl.generateMipmap(gl.TEXTURE_2D);
       bx0 = Math.max(0, bx0);
       by0 = Math.max(0, by0);
       bx1 = Math.min(W, bx1);

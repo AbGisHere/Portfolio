@@ -734,6 +734,7 @@ float ambientAt(int room) {
   if (room == 0 && z > 14.0) return 1.0;
   vec2 uv = gl_FragCoord.xy / uAORes;
   float r = 0.22 * uPitch.w * uPitch.z / max(z, 0.05) / uScreen.z;
+  if (r * uAORes.x < 0.75) return 1.0;
   float a = ign(gl_FragCoord.xy + 17.0) * 6.2832;
   float ca = cos(a) * r;
   float sa = sin(a) * r;
@@ -765,6 +766,7 @@ void main() {
   // (Only what stands above the water is mirrored in it, and never the
   // rooms behind the glass: too dim to show in it.)
   if (uMirror.x > 0.5 && (vWorld.y < uMirror.y || room != 0)) discard;
+  room = 0;
 #endif
   // (0.4.55) Directions, the material and its own light at mediump (phone
   // GPUs: fewer registers); positions, depth, shadow lookups, hashes and
@@ -1505,6 +1507,7 @@ void main() {
   // The sky's light: from above outside; inside, what comes in at the glass,
   // falling off toward the room's back.
   float open = 1.0;
+#ifndef HS_MIRROR
   if (room != 0) {
     float fz = vWorld.y < ${f(TERRACE - 0.1)} ? ${f(G.z[1])} : ${f(U.z[1])};
     float bz = ${f(G.z[0])};
@@ -1516,17 +1519,25 @@ void main() {
     // The rooms off the stair and the hall borrow it too.
     open = max(open, 0.55);
   }
+#endif
   vec3 skyLight = mix(uEnvLow * 0.75 + uWood * 0.25, uEnvTop, 0.5 + 0.5 * N.y) * mix(vec3(1.0), uSky, 0.3);
+#ifndef HS_MIRROR
   // Inside, the daylight has bounced off the floor, the walls and the
   // ceiling first: it comes in warmer and less coloured by the sky.
   if (room != 0) skyLight = mix(skyLight, vec3(dot(skyLight, vec3(0.3, 0.55, 0.15))) * vec3(1.06, 1.0, 0.9), 0.65) * 1.6;
+#endif
   float dim = mix(1.0, 0.3, uNight);
   // (0.4.23) The washrooms keep their lights on by day too (they've only
   // a slot of window; they were dim), less than by night. (0.4.27) And
   // every room in use its lamps (ROOM_DAY; houseLights.js each light's
   // \`day\`).
+#ifdef HS_MIRROR
+  int mirrorK = -1;
+  bool mirrored = false;
+#else
   int mirrorK = vPart == ${P.mirror} && uProbeOn > 0.5 ? probeOf(vWorld) : -1;
   bool mirrored = mirrorK >= 0;
+#endif
 #ifdef HS_LAMPS
   vec3 lamps = vec3(0.0);
 #else
@@ -1573,6 +1584,10 @@ void main() {
     // The sun on the pool's floor is focused by the water (the caustics
     // map), and by night the pool's own light is down there.
     vec3 sunCol = uSun;
+#ifdef HS_MIRROR
+    bool under = false;
+    {
+#else
     bool under = vPart == ${P.tile} && vWorld.y < ${f(POOL.at[1])};
     if (under && uCausticsOn > 0.5) {
       vec2 uv = (vWorld.xz - ${v2([POOL.at[0] - POOL.w / 2, POOL.at[2] - POOL.d / 2])}) / ${v2([POOL.w, POOL.d])};
@@ -1583,6 +1598,7 @@ void main() {
       // a touch darker and greener than what it sees, as silvered glass is.
       col = probeLook(vWorld, R, mirrorK) * vec3(0.9, 0.93, 0.91) + spec * sunCol * dim;
     } else {
+#endif
       float nv = max(dot(N, V), 1e-3);
       vec3 Fv = F0 + (1.0 - F0) * p5(1.0 - nv) * (1.0 - rough * 0.7);
 #ifdef HS_ENV
@@ -1592,12 +1608,14 @@ void main() {
       vec3 envR = room == 0 || R.z > 0.1 ? envAt(R) : vec3(0.0);
       vec3 envMix = mix(envR, (uEnvTop + uEnvLow) * 0.5, rough * 0.85);
       vec3 env = envMix * open * dim;
+#ifndef HS_MIRROR
       // Inside, what a surface mirrors is the room: the glass and the sky
       // past it toward the front, the walls and their light elsewhere.
       if (room != 0) {
         vec3 walls = vec3(0.92, 0.9, 0.86) * (skyLight * 0.35 * dim + lamps * 0.35);
         env = mix(walls, envMix * dim, smoothstep(0.1, 0.6, R.z));
       }
+#endif
 #endif
       vec3 diffuse = (sunCol * sun * 1.05 + skyLight * 0.62 * open) * dim + lamps;
       if (under) diffuse += vec3(0.35, 0.85, 1.0) * 0.9 * uNight;
@@ -1630,8 +1648,6 @@ void main() {
 }
 `;
 
-export const HOUSE_MIRROR_FRAGMENT = HOUSE_FRAGMENT.replace('#version 300 es\n', '#version 300 es\n#define HS_MIRROR\n');
-
 /**
  * (0.4.47) The fragment shader for a run of only these materials
  * (houseShape.js HOUSE_VARIANTS): each test of another material is false,
@@ -1642,3 +1658,15 @@ export function houseVariant(src, parts) {
   const keep = new Set(parts);
   return src.replace(/vPart == (\d+)\b/g, (m, id) => (keep.has(+id) ? m : 'false'));
 }
+
+// Exterior materials that exist above pool height (POOL.at[1]) with room == 0:
+// drops 16 indoor/below-pool materials + AO + mirror probes + caustics from pool-reflection.
+const MIRROR_PARTS = [
+  P.stone, P.render, P.timber, P.frame, P.slab, P.deck, P.tile, P.plaster,
+  P.fabric, P.walnut, P.steel, P.leaf, P.soil, P.lamp, P.cushion, P.bark,
+  P.screen, P.ceramic, P.brass, P.clothes, P.fruit, P.marble, P.roof,
+];
+export const HOUSE_MIRROR_FRAGMENT = houseVariant(
+  HOUSE_FRAGMENT.replace('#version 300 es\n', '#version 300 es\n#define HS_MIRROR\n#define HS_AO\n'),
+  MIRROR_PARTS,
+);

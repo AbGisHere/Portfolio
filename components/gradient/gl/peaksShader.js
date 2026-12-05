@@ -1035,17 +1035,19 @@ vec3 drawSun(vec3 c, vec2 uv, vec3 f, vec3 r, vec3 u, float lens) {
   vec2 wide = dv / R * vec2(.35, 1.2);
   float wd = length(wide);
   float glow = .75 * exp(-d * 1.5) + .5 * exp(-d * .4) + .22 * exp(-d * .14) + .1 * exp(-wd * .1);
-  float ang = atan(dv.y, dv.x);
   float rays = 0.;
-  for (int k = 0; k < 2; k++) {
-    float N = k == 0 ? 14. : 9.;
-    float a0 = ang / 6.2831853 * N + (k == 0 ? 0. : .37);
-    float id = floor(a0 + .5);
-    float off = (a0 - id) * 6.2831853 / N * d;
-    float len = 1.6 + 4.5 * hash(vec2(id, float(k) * 7.1));
-    rays += exp(-off * off / (.006 + .004 * d)) * exp(-d / len) * (k == 0 ? .26 : .16);
+  if (up > .001 && d < 30.) {
+    float ang = atan(dv.y, dv.x);
+    for (int k = 0; k < 2; k++) {
+      float N = k == 0 ? 14. : 9.;
+      float a0 = ang / 6.2831853 * N + (k == 0 ? 0. : .37);
+      float id = floor(a0 + .5);
+      float off = (a0 - id) * 6.2831853 / N * d;
+      float len = 1.6 + 4.5 * hash(vec2(id, float(k) * 7.1));
+      rays += exp(-off * off / (.006 + .004 * d)) * exp(-d / len) * (k == 0 ? .26 : .16);
+    }
+    rays *= smoothstep(.4, 1.1, d);
   }
-  rays *= smoothstep(.4, 1.1, d);
   // Gold where it's strong (mixed in, so it reads gold, not grey-beige
   // over the blue), white at the heart.
   c = mix(c, warm * 1.05, clamp(up * glow * .75, 0., .85));
@@ -1382,42 +1384,50 @@ G readG(vec3 rd) {
     float w11 = fr.x * fr.y;
     float cov = w00 * (a00.x > 0. ? 1. : 0.) + w10 * (a10.x > 0. ? 1. : 0.)
       + w01 * (a01.x > 0. ? 1. : 0.) + w11 * (a11.x > 0. ? 1. : 0.);
+    vec2 g1Uv = (clamp(gc, vec2(0.), vec2(maxPx)) + .5) / vec2(textureSize(uG1, 0));
     if (cov <= .02) {
       a = vec4(-1., 0., 0., 0.);
-      b = texelFetch(uG1, p0, 0) * w00 + texelFetch(uG1, ivec2(p1.x, p0.y), 0) * w10
-        + texelFetch(uG1, ivec2(p0.x, p1.y), 0) * w01 + texelFetch(uG1, p1, 0) * w11;
+      b = texture(uG1, g1Uv);
       hit = 0.;
     } else {
-      vec4 aC = fr.x >= .5 ? (fr.y >= .5 ? a11 : a10) : (fr.y >= .5 ? a01 : a00);
-      float tRef = aC.x;
-      if (tRef <= 0.) {
-        tRef = 1e9;
-        if (a00.x > 0.) tRef = min(tRef, a00.x);
-        if (a10.x > 0.) tRef = min(tRef, a10.x);
-        if (a01.x > 0.) tRef = min(tRef, a01.x);
-        if (a11.x > 0.) tRef = min(tRef, a11.x);
-      }
-      float invRef = 1. / max(tRef, .05);
-      float d00 = (a00.x - tRef) * invRef;
-      float d10 = (a10.x - tRef) * invRef;
-      float d01 = (a01.x - tRef) * invRef;
-      float d11 = (a11.x - tRef) * invRef;
-      float k00 = a00.x > 0. ? w00 * exp(-d00 * d00 * 80.) : 0.;
-      float k10 = a10.x > 0. ? w10 * exp(-d10 * d10 * 80.) : 0.;
-      float k01 = a01.x > 0. ? w01 * exp(-d01 * d01 * 80.) : 0.;
-      float k11 = a11.x > 0. ? w11 * exp(-d11 * d11 * 80.) : 0.;
-      float ks = k00 + k10 + k01 + k11;
-      if (ks > 1e-5) {
-        float invK = 1. / ks;
-        a = (a00 * k00 + a10 * k10 + a01 * k01 + a11 * k11) * invK;
-        b = (texelFetch(uG1, p0, 0) * k00 + texelFetch(uG1, ivec2(p1.x, p0.y), 0) * k10
-          + texelFetch(uG1, ivec2(p0.x, p1.y), 0) * k01 + texelFetch(uG1, p1, 0) * k11) * invK;
+      float minT = min(min(a00.x, a10.x), min(a01.x, a11.x));
+      float maxT = max(max(a00.x, a10.x), max(a01.x, a11.x));
+      if (cov >= .999 && (maxT - minT) < max(maxT, .05) * .04) {
+        a = a00 * w00 + a10 * w10 + a01 * w01 + a11 * w11;
+        b = texture(uG1, g1Uv);
+        hit = 1.;
       } else {
-        a = aC;
-        b = texelFetch(uG1, ivec2(gl_FragCoord.xy * uGeoScale), 0);
+        vec4 aC = fr.x >= .5 ? (fr.y >= .5 ? a11 : a10) : (fr.y >= .5 ? a01 : a00);
+        float tRef = aC.x;
+        if (tRef <= 0.) {
+          tRef = 1e9;
+          if (a00.x > 0.) tRef = min(tRef, a00.x);
+          if (a10.x > 0.) tRef = min(tRef, a10.x);
+          if (a01.x > 0.) tRef = min(tRef, a01.x);
+          if (a11.x > 0.) tRef = min(tRef, a11.x);
+        }
+        float invRef = 1. / max(tRef, .05);
+        float d00 = (a00.x - tRef) * invRef;
+        float d10 = (a10.x - tRef) * invRef;
+        float d01 = (a01.x - tRef) * invRef;
+        float d11 = (a11.x - tRef) * invRef;
+        float k00 = a00.x > 0. ? w00 * exp(-d00 * d00 * 80.) : 0.;
+        float k10 = a10.x > 0. ? w10 * exp(-d10 * d10 * 80.) : 0.;
+        float k01 = a01.x > 0. ? w01 * exp(-d01 * d01 * 80.) : 0.;
+        float k11 = a11.x > 0. ? w11 * exp(-d11 * d11 * 80.) : 0.;
+        float ks = k00 + k10 + k01 + k11;
+        if (ks > 1e-5) {
+          float invK = 1. / ks;
+          a = (a00 * k00 + a10 * k10 + a01 * k01 + a11 * k11) * invK;
+          b = (texelFetch(uG1, p0, 0) * k00 + texelFetch(uG1, ivec2(p1.x, p0.y), 0) * k10
+            + texelFetch(uG1, ivec2(p0.x, p1.y), 0) * k01 + texelFetch(uG1, p1, 0) * k11) * invK;
+        } else {
+          a = aC;
+          b = texelFetch(uG1, ivec2(gl_FragCoord.xy * uGeoScale), 0);
+        }
+        hit = cov >= .999 ? 1. : cov;
+        if (hit < .999) b.x = mix(1., b.x, smoothstep(.12, .88, hit));
       }
-      hit = cov >= .999 ? 1. : cov;
-      if (hit < .999) b.x = mix(1., b.x, smoothstep(.12, .88, hit));
     }
   }
   G g;

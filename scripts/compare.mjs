@@ -124,6 +124,11 @@ async function restRate(browser, base, q) {
     await page.goto(`${base}/?intro=0&${q}`, { waitUntil: 'load' });
     await page.waitForFunction(() => { const h = window.__debugHouse?.(); return !h || !h.houseBuilt || h.ready; }, null, { timeout: 120000 }).catch(() => {});
     await sleep(8000);
+    // (0.6.20) Past 8 s at the top the house starts loading and warming in
+    // the background (houseMayLoad); counting then measured that warm-up,
+    // not the view at rest (0.6.15's "8 calls at the opening"). Wait it out.
+    await page.waitForSelector('[data-house-ready="true"]', { timeout: 60000 }).catch(() => {});
+    await sleep(2000);
     return await page.evaluate(() => new Promise(res => {
       const gl = document.querySelector('[data-renderer="gl"] canvas')?.getContext('webgl2');
       if (!gl) return res(null);

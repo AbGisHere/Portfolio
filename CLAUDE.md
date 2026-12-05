@@ -24,10 +24,7 @@ dropped). `CHANGELOG.md` holds what each release changed and measured.
 
 ## Current release and follow-up
 
-**0.6.19** (2026-12-05) is current (the scroll glides at one pace between
-four viewpoints, `scroll/viewpoints.js`; the journeys between them are
-letterboxed with speed lines, `scroll/Letterbox.jsx`; the camera's lingers
-between viewpoints went; pushed without `qa`, on the owner's call): the `0.6.x` device screen, its shell
+**0.6.20** (2026-12-05) is current (dropped Lenis for native viewpoint glides; fixed gesture passthrough on OS/lamp/pinch-zoom, idle speed-line animations, resting Laptop DOM reflows, and `0.6.15`'s dock shadow scissor, slope UV and `compare.mjs` opening rest window; added Tier 1 GPU speedups: letterbox-band WebGL scissoring on both journeys, stripped `HOUSE_MIRROR_FRAGMENT`, skipped empty curtains draw, tight Pool-rest depth blit, `peaksShader.js` sun/bilateral fast-paths, and `houseShader.js`/`treeShader.js` early-outs; pushed without `qa`, on the owner's call): the `0.6.x` device screen, its shell
 built (menu bar, the laptop's Dynamic Island, a glass dock, windows with
 solid bodies in a glass rim, Notification and Control Centres, the battery,
 easter eggs in every control: `EasterEggs.md`), on the desk's laptop, with
@@ -54,14 +51,12 @@ Things the code relies on that are easy to break:
   without comments (`scripts/glsl-strip-loader.cjs`), and the baked
   lightmap is keyed by the stripped text (`glslKey`).
 - **Pushes without `qa`** have been the owner's call release by release
-  (`0.6.12`–`0.6.19`); the rule below still stands unless they say so.
+  (`0.6.12`–`0.6.20`); the rule below still stands unless they say so.
 
 **Next:** the `0.6.x` device screen goes on (`ROADMAP.md`, "The device
 screen"): the apps (Finder/Projects
 and About, Terminal and the first eggs, Spotlight, Settings and Mail) and
-the Duo's layout. 0.6.15's open items: the opening at rest draws 8 calls a
-frame (5 in 0.6.14), the dock's shadow scissor pads 52·dpr where the shadow
-reaches 96·dpr, the slope grid's UV is half a texel off. Still open from
+the Duo's layout. Still open from
 before: the owner's next steps on the valley flight, the cliffs' own detail
 and the fallback's stills; the pool climb at the screen's rate (60 fps on
 60 Hz phones, 120 on 120 Hz, 120 on the M4 with headroom; `ROADMAP.md`,
@@ -274,10 +269,10 @@ npm run devices        # superseded by device-profile (2026-12-04): every shader
   pool, the device screen's wallpaper and glass) with the palette from
   recipe files, and a layered DOM renderer (`components/gradient/layers/`)
   as the fallback (the 2D scene).
-- **Lenis** smooths wheel scrolling on desktop (`components/SmoothScroll.jsx`,
-  loaded when the browser is idle, in its own chunk). Touch-first devices
-  (`(hover: none) and (pointer: coarse)`) and reduced motion never load it:
-  they scroll natively. No animation library otherwise.
+- **The glide** (`components/SmoothScroll.jsx`, `scroll/viewpoints.js`,
+  0.6.19): wheel, swipe and keys glide at one pace between four
+  viewpoints, on a frame loop that runs only while gliding; reduced motion
+  scrolls natively. No scroll or animation library (Lenis went in 0.6.20).
 - Plain CSS, structured rather than monolithic: **CSS Modules** beside each
   component (`Component.module.css`), with `app/globals.css` limited to
   tokens, reset and base type, and `styles/utilities.css` for global helpers
@@ -316,7 +311,7 @@ components/
   AtmosphereField.jsx  — the scene behind every page: backdrop sky, renderer pick, sun toggle
   SunToggle.jsx        — hit target on the painted sun or moon (follows sunSpot.js)
   LampToggle.jsx       — the desk lamp as a control: click to switch day/night, drag its top half (0.3.11)
-  SmoothScroll.jsx     — the scroll layer: Lenis (desktop), publishes the descent's progress
+  SmoothScroll.jsx     — the scroll layer: the glide between viewpoints, publishes the descent's progress
   HouseExplorer.jsx    — the /house route's free camera view (dev only)
   mac/                 — (0.6) the laptop's OS: MacDesktop (also /mac, dev only; MacStandaloneCanvas draws its wallpaper there), LaptopScreen (laid on the desk laptop), MenuBar, DynamicIsland, Dock, Window, Notifications, ControlCentre; apps.jsx (the apps' names, menus, icons); stores (window, island, glass, motion); wallpaperShader, glassShader; screen.js (the laptop's mm)
   scroll/descent.js    — the progress store (`about`, `desk`, `contact`), outside React; `?scroll=`, `?desk=`, `?contact=` pin it

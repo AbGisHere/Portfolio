@@ -39,6 +39,19 @@ function overAnother(winEl, x, y, w, h, z) {
   return false;
 }
 
+/** (0.6.20) The visible siblings' layout boxes, read once when a drag
+ * starts: the window being dragged is focused, so every one is below it,
+ * and none moves during the drag. */
+function siblingBoxes(winEl) {
+  const boxes = [];
+  for (const sib of winEl?.parentElement?.children || []) {
+    if (sib === winEl || sib.dataset.min !== undefined) continue;
+    boxes.push([sib.offsetLeft, sib.offsetTop, sib.offsetWidth, sib.offsetHeight]);
+  }
+  return boxes;
+}
+const overBoxes = (boxes, x, y, w, h) => boxes.some(([l, t, bw, bh]) => l < x + w && l + bw > x && t < y + h && t + bh > y);
+
 function AppPlaceholder({ app }) {
   return (
     <div className={styles.placeholder}>
@@ -116,12 +129,14 @@ export default memo(function Window({ win, focused, area, over }) {
     let lastX = ox;
     let lastY = oy;
     let lastOver = null;
+    // Read before any write: no layout read per pointer move.
+    const boxes = siblingBoxes(winEl);
     const move = ev => {
       lastX = Math.round(Math.min(area.x + area.w - 80, Math.max(area.x + 80 - win.w, ox + (ev.clientX - sx) * kx)));
       lastY = Math.round(Math.min(area.y + area.h - 40, Math.max(area.y, oy + (ev.clientY - sy) * ky)));
       if (!winEl) return;
       winEl.style.transform = `translate3d(${lastX - ox}px, ${lastY - oy}px, 0)`;
-      const o = overAnother(winEl, lastX, lastY, win.w, win.h, Number(winEl.style.zIndex));
+      const o = overBoxes(boxes, lastX, lastY, win.w, win.h);
       if (o !== lastOver) setLiveOver((lastOver = o));
       kickGlass();
     };

@@ -258,7 +258,7 @@ blanked every ridge fill.
 **Resolution while moving** (GL, the owner's exception to full quality:
 lower resolution only while the camera moves, never on the frame it stops
 on). During a scroll the 3D peaks march at `moveScale` (`0.5×`, capped at
-`650k px` above `5.2M px`); on fast GPUs (`emaGap < 12 ms`) Lenis's coasting
+`650k px` above `5.2M px`); on fast GPUs (`emaGap < 12 ms`) the scroll's coasting
 tail (wheel paused `> 140 ms`) sharpens through `+30% → +62%`, and a banded
 `1.0×` settle finishes at rest; slower phones refine in bands once motion
 stops (0.5.39, 0.5.45). Through the intro, desktops (`!touchDevice`) draw
@@ -370,10 +370,10 @@ identity.
   (trackHeight − 100lvh)` to `components/scroll/descent.js`, measured
   against a 100lvh probe so a collapsing URL bar doesn't move it; the track
   is `TRACK_LVH` (`about: 200`, one screen of scroll); a page without a
-  track publishes 0. Lenis (`autoRaf`) loads when idle on desktop; before
-  that, under reduced motion and on touch-first devices (its non-passive
-  listeners made a phone's toolbar judder) a passive native listener
-  publishes. Readers subscribe outside React.
+  track publishes 0. A passive scroll listener publishes; the glide
+  between viewpoints (0.6.19, `scroll/viewpoints.js`) moves the page on a
+  frame loop that runs only while gliding (Lenis went in 0.6.20). Readers
+  subscribe outside React.
 - **Camera.** `DESCENT = { back: .4, tilt: .28, rise: .59, ranges }`
   (`scroll.descent` overrides), scaled by `k`, the cosine ease of `about`
   (× `REDUCED_CAMERA` .3 under reduced motion; colour always in full).
@@ -481,10 +481,10 @@ below are the 2D path's.
   (`crestAt`; whole columns read exactly, so `0.2` frames are unchanged),
   and the hash table covers `deskWidest` (rebuilt once on the way in).
 - **Stops** (`scroll/stops.js`): desk .025 (the pull-back's end, the sun
-  half set) and .5 (the top-down shot), each inside a hold. When scrolling
-  rests within `STOP_REACH` (half a viewport) of one, `SmoothScroll` glides
-  onto it (Lenis `scrollTo`, or a smooth native scroll; never under reduced
-  motion, or while a finger is down).
+  half set) and .5 (the top-down shot), each inside a hold. Since 0.6.19
+  they place the viewpoints (`scroll/viewpoints.js`: the peaks, desk .5,
+  contact .02 and .96), which the scroll glides between; the old snap
+  within `STOP_REACH` went in 0.6.20. Reduced motion scrolls freely.
 - **The closing sky** (`skyLifeAt`, fading in over `LIFE_IN` .62–.86): the
   sky ramp spread from the frame's top to the horizon (`DESK_SKY`,
   `deskSkyAt`), two cloud banks (far and near, drifting at their own pace,

@@ -6,6 +6,42 @@ in `CLAUDE.md` and `docs/parts/`. Measurements are production builds on an Apple
 Chromium unless noted. "GPU ms" is `?bench` (median of interleaved runs,
 budget 8.33 ms at 120 Hz); "idle" is main-thread ms per second at rest.
 
+## 0.6.20 — 2026-12-05
+
+Scroll & OS polish, `0.6.15` follow-ups closed, and strict-parity GPU speedups.
+Pushed without `qa`, on the owner's call (CI runs the unit tests, build and hygiene).
+
+- **Dropped Lenis & tightened viewpoint glides** (`components/SmoothScroll.jsx`,
+  `package.json`): removed `lenis` (wheel smoothing was unused under viewpoint glides;
+  native `requestAnimationFrame` eases glides identically). Wheel/touch gestures inside
+  the OS (`[data-screen]`), lamp drags (`[data-lamp-toggle]`) and pinch-zoom pass
+  through cleanly; handled `touchcancel`, `Home`/`End`, and mid-glide resets.
+- **Letterbox & SpeedLines fixes + WebGL journey scissoring** (`components/scroll/letterbox.js`,
+  `Letterbox.jsx`, `Letterbox.module.css`, `SpeedLines.jsx`, `MistCanvas.jsx`):
+  paused `rush` and hid film bars & speed lines at rest (zero idle compositor ticks or
+  GPU layers), fixed `.bar` inline `visibility: visible` override, and scissored
+  `peaks-coarse`, `peaks-geo`, `peaks-hor`, `peaks-lit`, `peaks-behind`, `drawHouseDepth`,
+  and main journey passes strictly inside the visible band between the `#000` bars
+  (up to ~34% fewer shaded pixels on the Valley Flight and Pool Climb, `0.00` visual diff).
+- **OS & Glass hot-path upgrades** (`MistCanvas.jsx`, `components/mac/glassShader.js`,
+  `Window.jsx`, `Dock.jsx`, `ControlCentre.jsx`, `Notifications.jsx`):
+  reused cached `screenPaneList` at Laptop rest (eliminated 24/s full-OS layout reflows);
+  padded dock shadow scissor to `96·dpr` (`0.6.15` follow-up); skipped 4 SDF evaluations +
+  `normalize()` on flat window interiors and skipped `generateMipmap` when `n === 0`;
+  snapshotted sibling window rects on drag; fixed `Dock` reduced-motion hover wakeups and
+  timer cleanup; replaced manual `rAF` glass kick loops with `glassLiveFor`.
+- **House, Pool, Peaks & Tree strict-parity GPU upgrades** (`houseShader.js`,
+  `houseGlass.js`, `MistCanvas.jsx`, `peaksShader.js`, `treeShader.js`, `scripts/compare.mjs`):
+  corrected `slopeTex` half-texel UV (`0.6.15` follow-up); fixed `compare.mjs` Opening rest
+  wait past background house warm-up (`0.6.15` follow-up); stripped 16 dead indoor/below-pool
+  materials + AO + probes + caustics from `HOUSE_MIRROR_FRAGMENT`; skipped empty `curtains`
+  VAO/draw calls; blitted `DEPTH_BUFFER_BIT` only over `poolRectPx()` at Pool rest; added
+  `drawSun()` starburst early-out (`up > 0.001 && d < 30`), hardware `gl.LINEAR` `uG1` +
+  flat-depth fast-path in `readG()`, `ambientAt()` sub-pixel radius early-out, and
+  `treeShader.js` leaf-card early-outs.
+- Checked locally: `test:adaptive` (9/9), `test:unit` (96/96), stripped WebGL2 shader
+  compile/link (60/60), and production `next build` pass.
+
 ## 0.6.19 — 2026-12-05
 
 The scroll as film. Pushed without `qa`, on the owner's call (CI runs the

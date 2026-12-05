@@ -2,7 +2,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useTheme } from '../ThemeProvider';
-import { kickGlass, useGlass } from './glassStore';
+import { glassLiveFor, useGlass } from './glassStore';
 import { osReduceMotion } from './motionStore';
 import { useWindows } from './windowStore';
 import styles from './ControlCentre.module.css';
@@ -393,25 +393,17 @@ export default function ControlCentre({ saver, setSaver, brightness, setBrightne
   const [view, setView] = useState(null);
   const [morph, setMorph] = useState(null);
   const grid = useRef(null);
-  const kick = useRef(0);
   const closeTimer = useRef(0);
   useEffect(
     () => () => {
-      cancelAnimationFrame(kick.current);
       clearTimeout(closeTimer.current);
     },
     [],
   );
   // The glass reads the boxes when kicked: kick it every frame of a morph.
-  const kickFor = ms => {
-    cancelAnimationFrame(kick.current);
-    const end = performance.now() + ms;
-    const step = () => {
-      kickGlass();
-      if (performance.now() < end) kick.current = requestAnimationFrame(step);
-    };
-    step();
-  };
+  // (0.6.20) The glass reads the boxes every frame of a morph, on GL's own
+  // frame loop (glassLiveFor), not one of the panel's.
+  const kickFor = ms => glassLiveFor(ms);
   const openMenu = (id, e) => {
     clearTimeout(closeTimer.current);
     const card = e.currentTarget.closest(`.${styles.module}`);

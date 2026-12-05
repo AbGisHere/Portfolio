@@ -595,15 +595,16 @@ void main() {
     const vec2 FAN[5] = vec2[5](vec2(0.9458, 0.3248), vec2(0.5810, 0.8139), vec2(-0.0000, 1.0000), vec2(-0.5810, 0.8139), vec2(-0.9458, 0.3248));
     const float REACH[5] = float[5](1.25, 1.5, 1.75, 1.5, 1.25);
     vec2 r = q - vec2(0.0, -0.95);
-    // Max leaf reach is 1.75 (1.75² = 3.0625): skip the 5-leaf loop on card corners.
-    if (dot(r, r) > 3.07) discard;
+    // Max leaf reach is 1.75 (1.75² = 3.0625) and all 5 fan axes point +y: skip corners & below stem.
+    if (r.y <= 0.0 || dot(r, r) > 3.07) discard;
     for (int i = 0; i < 5; i++) {
       vec2 ax = FAN[i];
       float along = dot(r, ax) / REACH[i];
+      if (along <= 0.08 || along >= 1.0) continue;
       float side = dot(r, vec2(-ax.y, ax.x));
-      float u = clamp((along - 0.08) / 0.92, 0.0, 1.0);
+      float u = (along - 0.08) / 0.92;
       float wdt = 0.96 * u * (1.0 - u) * (1.0 + 0.3 * (0.5 - u));
-      if (along > 0.08 && along < 1.0 && abs(side) < wdt) {
+      if (abs(side) < wdt) {
         hit = float(i);
         across = side / max(wdt, 1e-3);
       }

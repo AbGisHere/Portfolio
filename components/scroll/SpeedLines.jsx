@@ -61,9 +61,20 @@ export default function SpeedLines({ styles }) {
     let last = total();
     let lastT = performance.now();
     let idle = 0;
+    let off = 0;
     let strength = 0;
+    let shown = 0;
+    // At 0 the lines are hidden and their animation paused (`data-on` goes
+    // once the fade out has run), so they cost nothing at rest.
+    const FADE_MS = 400;
     const set = o => {
-      root.current.style.opacity = o.toFixed(3);
+      if (o === shown) return;
+      shown = o;
+      const el = root.current;
+      el.style.opacity = o.toFixed(3);
+      clearTimeout(off);
+      if (o > 0) el.dataset.on = '';
+      else off = setTimeout(() => delete el.dataset.on, FADE_MS);
     };
     const onScroll = st => {
       const now = performance.now();
@@ -72,20 +83,27 @@ export default function SpeedLines({ styles }) {
       const speed = Math.abs(p - last) / dt;
       last = p;
       lastT = now;
+      // Outside the two journeys, nothing to do.
+      const box = letterboxAt(st);
+      if (box === 0 && shown === 0) {
+        strength = 0;
+        return;
+      }
       const k = Math.min(1, speed / FULL_SPEED);
       strength = strength * EASE + k * k * (1 - EASE);
-      set(strength * letterboxAt(st) * MAX_OPACITY);
+      set(strength * box * MAX_OPACITY);
       clearTimeout(idle);
       idle = setTimeout(() => {
         strength = 0;
         set(0);
       }, IDLE_MS);
     };
-    const off = subscribeDescent(onScroll);
+    const unsubscribe = subscribeDescent(onScroll);
     window.addEventListener('resize', draw);
     return () => {
-      off();
+      unsubscribe();
       clearTimeout(idle);
+      clearTimeout(off);
       window.removeEventListener('resize', draw);
     };
   }, []);

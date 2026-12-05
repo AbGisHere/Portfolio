@@ -1,8 +1,9 @@
 /**
  * Where the scroll comes to rest: progress along a stretch where the camera
  * holds still for a while (the camera's own keyframes hold there:
- * ../gradient/deskCamera.js DESK_PATH, CONTACT_PATH). When scrolling stops
- * near one, the scroll layer (../SmoothScroll.jsx) glides onto it.
+ * ../gradient/deskCamera.js DESK_PATH, CONTACT_PATH). (0.6.19) They place
+ * the viewpoints the scroll glides between (./viewpoints.js) and the
+ * house's loading holds (./houseReadiness.js).
  *
  * - desk .025: the end of the pull-back, the sun half set behind the ridges.
  * - desk .5: the top-down shot over the desk.
@@ -15,7 +16,3 @@ export const DESK_STOPS = [0.025, 0.5];
  * (../gradient/deskCamera.js DESK_PATH_3D). */
 export const DESK_STOPS_3D = [0.5];
 export const CONTACT_STOPS = [0.02, 0.96];
-
-/** How near a stop (share of the viewport's height) a resting scroll is
- * drawn onto it. */
-export const STOP_REACH = 0.5;
