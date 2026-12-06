@@ -6,6 +6,19 @@ in `CLAUDE.md` and `docs/parts/`. Measurements are production builds on an Apple
 Chromium unless noted. "GPU ms" is `?bench` (median of interleaved runs,
 budget 8.33 ms at 120 Hz); "idle" is main-thread ms per second at rest.
 
+## 0.6.22 — 2026-12-06
+
+Real-device mobile performance fixes (full settled-still parity), benchmark harness upgrades, and security package updates. Pushed without full `qa`, on the owner's call (CI runs the unit tests, build and hygiene).
+
+- **Opening main-thread freeze elimination (`1.4–2.7 s` long tasks on Pixel 7 / OnePlus 11R / Galaxy S21)** (`components/gradient/gl/MistCanvas.jsx`): split `warmDeskPipelines()` (previously 17 shader PSOs in 1 synchronous tick) into 5 micro-steps and `warmHousePipelines()` from 4 steps into 7 micro-steps (at most 1 heavy shader PSO per idle turn, yielding between steps on mobile before approaching the house, and relaxing `requestIdleCallback` timeout `16 → 50 ms` on touch devices).
+- **Faster mobile `intro.hold`** (`MistCanvas.jsx`): skips full-screen `peaks-lit` / `peaks-mix` rendering during `intro.hold` while the canvas stays hidden behind the matching CSS sky backdrop until `peaksShown && outerReady` (`?introhold=1` untouched); batches up to 3 heightmap bake bands within a 6 ms budget on touch devices during hold.
+- **Mobile idle GPU & battery trims** (`MistCanvas.jsx`): caps Pool at rest on touch devices to `POOL_REST_TOUCH_HZ = 30` (accumulating `waterRestDt` so wave speed stays identical, letting 90/120 Hz phones nap between pool draws; desktop stays 60 Hz); lowers portrait Duo idle screen redraws `SCREEN_REST_HZ = 10 → TABLET_SCREEN_REST_HZ = 4` (`-56%` idle 4× MSAA + mipmap work; desktop Laptop stays 10 Hz).
+- **Exact `houseShader.js` lamp shortcuts & reflection letterbox cull** (`components/gradient/gl/houseShader.js`, `MistCanvas.jsx`): passes precomputed `d` and `r2` into `lampAt()`, checks `LD(3, i).w < 0.5` before `L_P(i)` in the front-rooms loop, simplifies `fall`, and replaces `normalize(Ld + V)` + `ggx()` with exact `ra²·0.05/π` when `dot(N, Ld + V) <= 0` (`useFrame` runtime only; shipped lightmap stays byte-identical). Culls `drawPoolReflection()` when the pool rect lies completely behind active letterbox bars while scrolling.
+- **Budget mobile GPU tier** (`components/gradient/gl/deviceProfile.js`, `MistCanvas.jsx`): adds `initDeviceGpu(gl)` / `isBudgetGpu()` (Adreno 3xx–63x, Mali-G3x/G5x/G68/T-series, PowerVR GE8xxx) for `0.35×` moving `peaks` `moveScale` while keeping settled stills at full `1.0×` across all devices.
+- **Benchmark harness & deterministic trees** (`components/gradient/treeSeed.js`, `scripts/compare.mjs`, `scripts/device-profile.mjs`): adds `?seed=<int>` support; updates `compare.mjs` and `device-profile.mjs` to all real `0.6.19` viewpoints, moving journeys, both night & day Pool benchmarks, apples-to-apples thermal repeat, long-task/hit-rate/budget metrics, and waits for `[data-renderer="gl"] canvas` before installing GL counters.
+- **Security updates (`npm audit` → 0 vulnerabilities)** (`package-lock.json`): updated `next` (`16.3.6 → 16.5.0`), `sharp` (`0.35.6`), and `source-map-js` (`1.3.0`).
+- Checked locally: `test:adaptive` (`9/9`), `test:unit` (`96/96`), `hygiene` (`23/23`), `intro` (`4/4`), `startup` (`passed`), `screen` (`4/4`: Duo rest `4/s`, Laptop `8.7–9/s`), `compare.mjs` (`0.6.21` vs `0.6.22`, `--runs 3`: Phone climb `101.5 → 118.8 fps`, late `109 → 4`; Phone Pool GPU `10.10 → 7.20 ms`; Duo GPU `4.30 → 3.10 ms`; House ready `1.51 → 1.41 s`), and production `next build` pass.
+
 ## 0.6.21 — 2026-12-06
 
 Pool rest regression fix, lazy-loaded letterbox, and reflection/glass/tree GPU trims.

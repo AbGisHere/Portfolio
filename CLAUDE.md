@@ -24,7 +24,7 @@ dropped). `CHANGELOG.md` holds what each release changed and measured.
 
 ## Current release and follow-up
 
-**0.6.21** (2026-12-06) is current (fixed `0.6.20`'s Pool rest draw-call regression from `103–107` back to `11` by gating letterbox scissor on `!restFrame`; lazy-loaded `Letterbox`/`SpeedLines` via `LetterboxLoader.jsx` cutting first-load JS `152.8 → 151.9 KB` gz; skipped empty `drawPoolReflection()`, tightened `copyFrame()` to visible glass/water boxes, culled tree copses behind the opaque laptop screen quad, and gated `TREE_FRAGMENT`'s Bayer dither on `vFade < 1.0`; pushed without `qa`, on the owner's call): the `0.6.x` device screen, its shell
+**0.6.22** (2026-12-06) is current (real-device BrowserStack profiling fixes with full settled-still parity: split `warmDeskPipelines` into 5 and `warmHousePipelines` into 7 micro-steps + `50 ms` touch idle timeout to eliminate `1.4–2.7 s` opening long tasks on Android ANGLE; skipped hidden `peaks-lit`/`peaks-mix` renders during `intro.hold` and batched up to 3 touch bake bands; capped touch Pool rest to `30 Hz` with `waterRestDt` physics parity and rest napping; lowered portrait Duo rest screen redraws `10 → 4 Hz`; added exact bit-identical `houseShader.js` lamp shortcuts and letterbox-bar pool reflection culling; classified budget mobile GPUs in `deviceProfile.js` for `0.35×` moving `peaks` `moveScale`; upgraded `compare.mjs`/`device-profile.mjs` + `?seed=` deterministic trees; updated `next 16.5.0`, `sharp 0.35.6`, `source-map-js 1.3.0` to `0` npm audit vulnerabilities; pushed without full `qa`, on the owner's call): the `0.6.x` device screen, its shell
 built (menu bar, the laptop's Dynamic Island, a glass dock, windows with
 solid bodies in a glass rim, Notification and Control Centres, the battery,
 easter eggs in every control: `EasterEggs.md`), on the desk's laptop, with
@@ -51,7 +51,7 @@ Things the code relies on that are easy to break:
   without comments (`scripts/glsl-strip-loader.cjs`), and the baked
   lightmap is keyed by the stripped text (`glslKey`).
 - **Pushes without `qa`** have been the owner's call release by release
-  (`0.6.12`–`0.6.21`); the rule below still stands unless they say so.
+  (`0.6.12`–`0.6.22`); the rule below still stands unless they say so.
 
 **Next:** the `0.6.x` device screen goes on (`ROADMAP.md`, "The device
 screen"): the apps (Finder/Projects

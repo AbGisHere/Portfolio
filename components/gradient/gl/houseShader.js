@@ -413,18 +413,20 @@ vec3 roomFill(int room) {
 // (else it's seen through the front glass).
 float sq(float x) { return x * x; }
 float p5(float x) { float x2 = x * x; return x2 * x2 * x; }
-vec3 lampAt(int i, vec3 p, vec3 N, vec3 V, float a, int room, float w, bool own, vec4 lp, vec4 lk, vec4 lw) {
+vec3 lampAt(int i, vec3 p, vec3 N, vec3 V, float a, int room, float w, bool own, vec4 lp, vec4 lk, vec4 lw${useFrame ? ', vec3 d, float r2' : ''}) {
   vec3 l = lp.xyz;
-  vec3 d = l - p;
+${useFrame ? '' : `  vec3 d = l - p;
   float r2 = dot(d, d);
   float reach = lp.w;
-  if (r2 > reach * reach) return vec3(0.0);
+  if (r2 > reach * reach) return vec3(0.0);`}
   int kind = int(lk.y + 0.5);
   int at = int(lk.z + 0.5);
   if (!own && !lampSees(l, p, room, at)) return vec3(0.0);
   vec3 Ld = d * inversesqrt(max(r2, 1e-12));
   float k = lk.x * w;
-  float fall = sq(clamp(1.0 - (r2 * r2) / (reach * reach * reach * reach), 0.0, 1.0)) / (1.0 + r2 * 0.08);
+${useFrame ? `  float rr = r2 / (lp.w * lp.w);
+  float ft = 1.0 - rr * rr;
+  float fall = (ft * ft) / (1.0 + r2 * 0.08);` : `  float fall = sq(clamp(1.0 - (r2 * r2) / (reach * reach * reach * reach), 0.0, 1.0)) / (1.0 + r2 * 0.08);`}
   // (0.4.28) A lamp's light leaves its whole shade, not a point: close to,
   // it's softer (a lamp by a wall burned a spot into it).
   if (kind == 0) fall *= r2 / (r2 + 0.25);
@@ -449,7 +451,15 @@ vec3 lampAt(int i, vec3 p, vec3 N, vec3 V, float a, int room, float w, bool own,
 #ifdef HS_LSPEC
   float spec = 0.0;
 #else
-  float spec = a >= 1.0 ? ${f(0.05 / 3.14159)} : ggx(max(dot(N, normalize(Ld + V)), 0.0), max(a * a, 0.02)) * 0.05;
+${useFrame ? `  float spec;
+  if (a >= 1.0) {
+    spec = ${f(0.05 / 3.14159)};
+  } else {
+    float ra = max(a * a, 0.02);
+    vec3 Hraw = Ld + V;
+    float ndhRaw = dot(N, Hraw);
+    spec = ndhRaw <= 0.0 ? ra * ra * ${f(0.05 / 3.14159)} : ggx(ndhRaw * inversesqrt(max(dot(Hraw, Hraw), 1e-12)), ra) * 0.05;
+  }` : `  float spec = a >= 1.0 ? ${f(0.05 / 3.14159)} : ggx(max(dot(N, normalize(Ld + V)), 0.0), max(a * a, 0.02)) * 0.05;`}
 #endif
   // (With a share of its light bounced round the room, from every side.)
   return L_C(i) * k * fall * (max(dot(N, Ld), 0.0) + spec + (at == 0 ? (kind >= 5 ? 0.0 : 0.05) : 0.3));
@@ -525,12 +535,13 @@ ${useFrame ? `  vec4 cell = cellOf(p);
     if (i < lr.x) continue;
 ${useFrame ? `    vec4 lp = L_P(i);
     vec3 d = lp.xyz - p;
-    if (dot(d, d) > lp.w * lp.w) continue;
+    float r2 = dot(d, d);
+    if (r2 > lp.w * lp.w) continue;
     vec4 lk = L_K(i);
     if (lk.x <= 0.0) continue;
     vec4 lw = L_W(i);
     float w = lw.x * nightOn(lw.y) + lk.w * dayOn;
-    if (w > 0.0) sum += lampAt(i, p, N, V, a, room, w, true, lp, lk, lw);` : `    vec4 lk = L_K(i);
+    if (w > 0.0) sum += lampAt(i, p, N, V, a, room, w, true, lp, lk, lw, d, r2);` : `    vec4 lk = L_K(i);
     if (lk.x <= 0.0) continue;
     vec4 lw = L_W(i);
     float w = lw.x * nightOn(lw.y) + lk.w * dayOn;
@@ -540,15 +551,16 @@ ${useFrame ? `    vec4 lp = L_P(i);
     for (int j = lr.x == 0 ? jb : 0; j < cn; j++) {
       if (((c0 + j) >> 2) != lq) { lq = (c0 + j) >> 2; lt = ldAt(${LIST_ROW}, lq); }
       int i = listPick(lt, (c0 + j) & 3);
-${useFrame ? `      vec4 lp = L_P(i);
+${useFrame ? `      if (LD(3, i).w < 0.5) continue;
+      vec4 lp = L_P(i);
       vec3 d = lp.xyz - p;
-      if (dot(d, d) > lp.w * lp.w) continue;
-      if (LD(3, i).w < 0.5) continue;
+      float r2 = dot(d, d);
+      if (r2 > lp.w * lp.w) continue;
       vec4 lk = L_K(i);
       if (lk.x <= 0.0) continue;
       vec4 lw = L_W(i);
       float w = lw.x * nightOn(lw.y);
-      if (w > 0.0) sum += lampAt(i, p, N, V, a, room, w, false, lp, lk, lw);` : `      if (LD(3, i).w < 0.5) continue;
+      if (w > 0.0) sum += lampAt(i, p, N, V, a, room, w, false, lp, lk, lw, d, r2);` : `      if (LD(3, i).w < 0.5) continue;
       vec4 lk = L_K(i);
       if (lk.x <= 0.0) continue;
       vec4 lw = L_W(i);

@@ -33,7 +33,13 @@ let seed;
 export function treeSeed() {
   if (seed !== undefined) return seed;
   try {
-    if (new URLSearchParams(window.location.search).get('freeze') === '1') return (seed = null);
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('freeze') === '1') return (seed = null);
+    const sp = params.get('seed');
+    if (sp != null) {
+      const n = Number.parseInt(sp, 10);
+      return (seed = Number.isFinite(n) && n !== 0 ? n : null);
+    }
     const kept = Number.parseInt(window.localStorage.getItem(KEY), 10);
     if (Number.isFinite(kept) && !hardReload()) return (seed = kept);
     seed = Math.floor(Math.random() * 2 ** 31);
