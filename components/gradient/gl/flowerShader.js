@@ -77,6 +77,9 @@ uniform sampler2D uMeadow;
 // near stem+head flowers (vLive 2: 24 verts).
 uniform int uLive;
 uniform int uList;
+// (0.6.23) Static per-vertex flower geometry (divisor=0) for indexed
+// drawElementsInstanced: 8 stem verts (t, sd, 0) + 4 head verts (cn.x, cn.y, 1).
+layout(location = 0) in vec3 aVtx;
 layout(location = 1) in uint aId;
 flat out uint vLive;
 
@@ -212,9 +215,8 @@ ${PUSH_SUM}
   // The stem: one arc of constant curvature, length hgt.
   float phi = min(length(bend) * 1.3, 1.5);
   vec2 bd = length(bend) > 1e-5 ? normalize(bend) : face;
-  int v = gl_VertexID;
   if (sw > 0.0105) {
-    if (v < ${STEM_SEGS * 6}) {
+    if (aVtx.z < 0.5) {
       gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
       return;
     }
@@ -224,13 +226,9 @@ ${PUSH_SUM}
   float outFront = 1.0;
   float outLit = 0.0;
   float outKind = 0.0;
-  if (v < ${STEM_SEGS * 6}) {
-    int seg = v / 6;
-    int k = v - seg * 6;
-    // Two triangles per segment: (0,0) (1,0) (0,1) / (1,0) (1,1) (0,1).
-    int up = (k == 2 || k == 4 || k == 5) ? 1 : 0;
-    float sd = (k == 1 || k == 3 || k == 4) ? 0.5 : -0.5;
-    float t = float(seg + up) / ${f(STEM_SEGS)};
+  if (aVtx.z < 0.5) {
+    float t = aVtx.x;
+    float sd = aVtx.y;
     float ang = phi * t;
     float off = phi < 1e-3 ? hgt * phi * t * t * 0.5 : hgt * (1.0 - cos(ang)) / phi;
     float y = phi < 1e-3 ? hgt * t : hgt * sin(ang) / phi;
@@ -240,8 +238,7 @@ ${PUSH_SUM}
     vUV = vec2(sd * 2.0, t);
     outKind = 0.0;
   } else {
-    int k = v - ${STEM_SEGS * 6};
-    vec2 cn = vec2((k == 1 || k == 3 || k == 4) ? 1.0 : -1.0, (k == 2 || k == 4 || k == 5) ? 1.0 : -1.0);
+    vec2 cn = aVtx.xy;
     // The stem's tip and the way it points there.
     float off = phi < 1e-3 ? hgt * phi * 0.5 : hgt * (1.0 - cos(phi)) / phi;
     float y = phi < 1e-3 ? hgt : hgt * sin(phi) / phi;

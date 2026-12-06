@@ -589,18 +589,26 @@ export default function MistCanvas({ recipe, onFail }) {
     // Shared 24-uint zero buffer for grass/flower VAOs (location 1 = aId) so
     // non-list draws never thrash generic uint/float attribute state on Metal.
     let zeroIdBuf = null;
-    const makeZeroIdVao = () => {
+    const ensureZeroIdBuf = () => {
       if (!zeroIdBuf) {
         zeroIdBuf = gl.createBuffer();
         gl.bindBuffer(gl.ARRAY_BUFFER, zeroIdBuf);
         gl.bufferData(gl.ARRAY_BUFFER, new Uint32Array(24), gl.STATIC_DRAW);
       }
+      return zeroIdBuf;
+    };
+    const makeIndexedIdVao = (vbo, comps, ebo, idBuf, idDivisor) => {
       const vao = gl.createVertexArray();
       gl.bindVertexArray(vao);
-      gl.bindBuffer(gl.ARRAY_BUFFER, zeroIdBuf);
+      gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
+      gl.enableVertexAttribArray(0);
+      gl.vertexAttribPointer(0, comps, gl.FLOAT, false, 0, 0);
+      gl.vertexAttribDivisor(0, 0);
+      gl.bindBuffer(gl.ARRAY_BUFFER, idBuf);
       gl.enableVertexAttribArray(1);
       gl.vertexAttribIPointer(1, 1, gl.UNSIGNED_INT, 0, 0);
-      gl.vertexAttribDivisor(1, 0);
+      gl.vertexAttribDivisor(1, idDivisor);
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ebo);
       gl.bindVertexArray(null);
       gl.bindBuffer(gl.ARRAY_BUFFER, buf);
       return vao;
@@ -613,7 +621,33 @@ export default function MistCanvas({ recipe, onFail }) {
       const gp = readyProgram(h, wait);
       if (!gp) return h?.failed ? (grass = false) : null;
 
-      grass = { prog: gp, vao: makeZeroIdVao(), u: uniformLookup(gp) };
+      // (0.6.23) Static 9-vertex ribbon + 21-index TRIANGLES mesh (bit-exact
+      // match to the 9-vertex TRIANGLE_STRIP) so grass uses indexed
+      // drawElementsInstanced with a real divisor=0 VBO (avoids iOS 16 stall).
+      const segs = GRASS.segments;
+      const nVerts = segs * 2 + 1;
+      const verts = new Float32Array(nVerts * 2);
+      for (let v = 0; v < nVerts; v++) {
+        verts[v * 2] = v >= segs * 2 ? 1 : Math.floor(v / 2) / segs;
+        verts[v * 2 + 1] = v >= segs * 2 ? 0 : (v % 2 === 0 ? -0.5 : 0.5);
+      }
+      const nTris = nVerts - 2;
+      const idx = new Uint16Array(nTris * 3);
+      for (let i = 0; i < nTris; i++) {
+        if ((i & 1) === 0) {
+          idx[i * 3] = i; idx[i * 3 + 1] = i + 1; idx[i * 3 + 2] = i + 2;
+        } else {
+          idx[i * 3] = i + 1; idx[i * 3 + 1] = i; idx[i * 3 + 2] = i + 2;
+        }
+      }
+      const vbo = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
+      gl.bufferData(gl.ARRAY_BUFFER, verts, gl.STATIC_DRAW);
+      const ebo = gl.createBuffer();
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ebo);
+      gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, idx, gl.STATIC_DRAW);
+      const vao = makeIndexedIdVao(vbo, 2, ebo, ensureZeroIdBuf(), 0);
+      grass = { prog: gp, vao, vbo, ebo, idxCount: idx.length, u: uniformLookup(gp) };
       return grass;
     };
     // (0.3.5) The flowers in the grass (flowerShader.js), built like it.
@@ -625,7 +659,38 @@ export default function MistCanvas({ recipe, onFail }) {
       const fp = readyProgram(h, wait);
       if (!fp) return h?.failed ? (flowers = false) : null;
 
-      flowers = { prog: fp, vao: makeZeroIdVao(), u: uniformLookup(fp) };
+      // (0.6.23) Static 12-vertex (8 stem + 4 head) + 24-index mesh (-50%
+      // vertex shader invocations vs 24 unindexed verts) with divisor=0 VBO.
+      const stemSegs = (D.FLOWER_VERTS - 6) / 6;
+      const stemVerts = (stemSegs + 1) * 2;
+      const verts = new Float32Array((stemVerts + 4) * 3);
+      let vo = 0;
+      for (let r = 0; r <= stemSegs; r++) {
+        const t = r / stemSegs;
+        verts[vo++] = t; verts[vo++] = -0.5; verts[vo++] = 0;
+        verts[vo++] = t; verts[vo++] = 0.5; verts[vo++] = 0;
+      }
+      for (const [cx, cy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
+        verts[vo++] = cx; verts[vo++] = cy; verts[vo++] = 1;
+      }
+      const stemIdx = stemSegs * 6;
+      const idx = new Uint16Array(stemIdx + 6);
+      let io = 0;
+      for (let s = 0; s < stemSegs; s++) {
+        const a = s * 2, b = s * 2 + 1, c = (s + 1) * 2, d = (s + 1) * 2 + 1;
+        idx[io++] = a; idx[io++] = b; idx[io++] = c;
+        idx[io++] = b; idx[io++] = d; idx[io++] = c;
+      }
+      idx[io++] = stemVerts; idx[io++] = stemVerts + 1; idx[io++] = stemVerts + 2;
+      idx[io++] = stemVerts + 1; idx[io++] = stemVerts + 3; idx[io++] = stemVerts + 2;
+      const vbo = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
+      gl.bufferData(gl.ARRAY_BUFFER, verts, gl.STATIC_DRAW);
+      const ebo = gl.createBuffer();
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ebo);
+      gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, idx, gl.STATIC_DRAW);
+      const vao = makeIndexedIdVao(vbo, 3, ebo, ensureZeroIdBuf(), 0);
+      flowers = { prog: fp, vao, vbo, ebo, idxCount: idx.length, farOff: stemIdx * 2, u: uniformLookup(fp) };
       return flowers;
     };
     // (0.3.5) The trees (treeShader.js): their layout is fixed, so it goes
@@ -683,14 +748,47 @@ export default function MistCanvas({ recipe, onFail }) {
       const tb = gl.createBuffer();
       gl.bindBuffer(gl.ARRAY_BUFFER, tb);
       gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
+      // (0.6.23) Static per-vertex geometry (divisor=0, location 3) + index buffer
+      // for indexed drawElementsInstanced: 14 wood tube verts / 36 indices (-61%
+      // wood vertex invocations) + 4 leaf/shadow quad verts / 6 indices (-33%).
+      const tvData = new Float32Array((14 + 4) * 2);
+      let tvo = 0;
+      for (let s = 0; s <= 6; s++) {
+        tvData[tvo++] = s; tvData[tvo++] = 0;
+        tvData[tvo++] = s; tvData[tvo++] = 1;
+      }
+      for (const [cx, cy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
+        tvData[tvo++] = cx; tvData[tvo++] = cy;
+      }
+      const tiData = new Uint16Array(36 + 6);
+      let tio = 0;
+      for (let s = 0; s < 6; s++) {
+        const a = s * 2, b = (s + 1) * 2, c = s * 2 + 1, d = (s + 1) * 2 + 1;
+        tiData[tio++] = a; tiData[tio++] = b; tiData[tio++] = c;
+        tiData[tio++] = b; tiData[tio++] = d; tiData[tio++] = c;
+      }
+      tiData[tio++] = 14; tiData[tio++] = 15; tiData[tio++] = 16;
+      tiData[tio++] = 15; tiData[tio++] = 17; tiData[tio++] = 16;
+      const tvbo = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, tvbo);
+      gl.bufferData(gl.ARRAY_BUFFER, tvData, gl.STATIC_DRAW);
+      const tebo = gl.createBuffer();
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, tebo);
+      gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, tiData, gl.STATIC_DRAW);
       const arrayFrom = first => {
         const vao = gl.createVertexArray();
         gl.bindVertexArray(vao);
+        gl.bindBuffer(gl.ARRAY_BUFFER, tb);
         for (let i = 0; i < 3; i++) {
           gl.enableVertexAttribArray(i);
           gl.vertexAttribPointer(i, 4, gl.FLOAT, false, D.TREE_STRIDE * 4, first * D.TREE_STRIDE * 4 + i * 16);
           gl.vertexAttribDivisor(i, 1);
         }
+        gl.bindBuffer(gl.ARRAY_BUFFER, tvbo);
+        gl.enableVertexAttribArray(3);
+        gl.vertexAttribPointer(3, 2, gl.FLOAT, false, 0, 0);
+        gl.vertexAttribDivisor(3, 0);
+        gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, tebo);
         gl.bindVertexArray(null);
         return vao;
       };
@@ -701,7 +799,6 @@ export default function MistCanvas({ recipe, onFail }) {
       const vaoAt = first => {
         let v = vaos.get(first);
         if (!v) {
-          gl.bindBuffer(gl.ARRAY_BUFFER, tb);
           v = arrayFrom(first);
           gl.bindBuffer(gl.ARRAY_BUFFER, buf);
           vaos.set(first, v);
@@ -711,7 +808,7 @@ export default function MistCanvas({ recipe, onFail }) {
       gl.bindBuffer(gl.ARRAY_BUFFER, buf);
 
       trees = {
-        prog: tp, vao, leafVao, shadowVao, vaos, vaoAt, buf: tb, wood, parts, leaves: parts - wood, shadows: data.length / D.TREE_STRIDE - parts,
+        prog: tp, vao, leafVao, shadowVao, vaos, vaoAt, buf: tb, vbo: tvbo, ebo: tebo, wood, parts, leaves: parts - wood, shadows: data.length / D.TREE_STRIDE - parts,
         woodRuns, leafRuns, shadowRuns,
         u: uniformLookup(tp),
       };
@@ -2191,13 +2288,13 @@ export default function MistCanvas({ recipe, onFail }) {
         if (grass?.prog) {
           initCameraU(grass.prog, grass.u);
           gl.bindVertexArray(grass.vao);
-          gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 3, 1);
+          gl.drawElementsInstanced(gl.TRIANGLES, 3, gl.UNSIGNED_SHORT, 0, 1);
         }
         if (flowers?.prog) {
           meadowTexture();
           initCameraU(flowers.prog, flowers.u);
           gl.bindVertexArray(flowers.vao);
-          gl.drawArraysInstanced(gl.TRIANGLES, 0, 3, 1);
+          gl.drawElementsInstanced(gl.TRIANGLES, 3, gl.UNSIGNED_SHORT, 0, 1);
         }
       } else if (step === 2) {
         gl.enable(gl.DEPTH_TEST);
@@ -2206,10 +2303,10 @@ export default function MistCanvas({ recipe, onFail }) {
         if (trees?.prog) {
           initCameraU(trees.prog, trees.u);
           gl.bindVertexArray(trees.vao);
-          gl.drawArraysInstanced(gl.TRIANGLES, 0, 3, 1);
+          gl.drawElementsInstanced(gl.TRIANGLES, 3, gl.UNSIGNED_SHORT, 0, 1);
           if (trees.opaque?.prog) {
             initCameraU(trees.opaque.prog, trees.opaque.u);
-            gl.drawArraysInstanced(gl.TRIANGLES, 0, 3, 1);
+            gl.drawElementsInstanced(gl.TRIANGLES, 3, gl.UNSIGNED_SHORT, 0, 1);
           }
         }
         if (desk?.prog) {
@@ -4004,12 +4101,12 @@ export default function MistCanvas({ recipe, onFail }) {
       if (list) {
         gl.uniform1i(g.u('uList'), 1);
         gl.bindVertexArray(list.vao);
-        gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, D.GRASS_VERTS, list.n);
+        gl.drawElementsInstanced(gl.TRIANGLES, g.idxCount, gl.UNSIGNED_SHORT, 0, list.n);
       } else {
         gl.uniform1i(g.u('uList'), 0);
         for (const [first, count] of runs) {
           gl.uniform1i(g.u('uFirst'), first);
-          gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, D.GRASS_VERTS, count);
+          gl.drawElementsInstanced(gl.TRIANGLES, g.idxCount, gl.UNSIGNED_SHORT, 0, count);
         }
         if (key && restFrame && grassListPending?.key !== key) grassLivePass(g, key, runs);
       }
@@ -4090,15 +4187,9 @@ export default function MistCanvas({ recipe, onFail }) {
         at += count;
       }
       if (!grassList) {
-        const vao = gl.createVertexArray();
-        const buf = gl.createBuffer();
-        gl.bindVertexArray(vao);
-        gl.bindBuffer(gl.ARRAY_BUFFER, buf);
-        gl.enableVertexAttribArray(1);
-        gl.vertexAttribIPointer(1, 1, gl.UNSIGNED_INT, 0, 0);
-        gl.vertexAttribDivisor(1, 1);
-        gl.bindVertexArray(null);
-        grassList = { vao, buf, key: null, n: 0 };
+        const listBuf = gl.createBuffer();
+        const vao = makeIndexedIdVao(g.vbo, 2, g.ebo, listBuf, 1);
+        grassList = { vao, buf: listBuf, key: null, n: 0 };
       }
       gl.bindBuffer(gl.ARRAY_BUFFER, grassList.buf);
       gl.bufferData(gl.ARRAY_BUFFER, ids.subarray(0, Math.max(1, n)), gl.STATIC_DRAW);
@@ -4188,20 +4279,10 @@ export default function MistCanvas({ recipe, onFail }) {
         at += count;
       }
       if (!flowerList) {
-        const makeVao = bufId => {
-          const vao = gl.createVertexArray();
-          gl.bindVertexArray(vao);
-          gl.bindBuffer(gl.ARRAY_BUFFER, bufId);
-          gl.enableVertexAttribArray(1);
-          gl.vertexAttribIPointer(1, 1, gl.UNSIGNED_INT, 0, 0);
-          gl.vertexAttribDivisor(1, 1);
-          return vao;
-        };
         const nearBuf = gl.createBuffer();
         const farBuf = gl.createBuffer();
-        const nearVao = makeVao(nearBuf);
-        const farVao = makeVao(farBuf);
-        gl.bindVertexArray(null);
+        const nearVao = makeIndexedIdVao(g.vbo, 3, g.ebo, nearBuf, 1);
+        const farVao = makeIndexedIdVao(g.vbo, 3, g.ebo, farBuf, 1);
         flowerList = { nearVao, nearBuf, farVao, farBuf, key: null, nearN: 0, farN: 0 };
       }
       gl.bindBuffer(gl.ARRAY_BUFFER, flowerList.nearBuf);
@@ -4267,17 +4348,17 @@ export default function MistCanvas({ recipe, onFail }) {
         gl.uniform1i(g.u('uList'), 1);
         if (list.nearN) {
           gl.bindVertexArray(list.nearVao);
-          gl.drawArraysInstanced(gl.TRIANGLES, 0, D.FLOWER_VERTS, list.nearN);
+          gl.drawElementsInstanced(gl.TRIANGLES, g.idxCount, gl.UNSIGNED_SHORT, 0, list.nearN);
         }
         if (list.farN) {
           gl.bindVertexArray(list.farVao);
-          gl.drawArraysInstanced(gl.TRIANGLES, D.FLOWER_VERTS - 6, 6, list.farN);
+          gl.drawElementsInstanced(gl.TRIANGLES, 6, gl.UNSIGNED_SHORT, g.farOff, list.farN);
         }
       } else {
         gl.uniform1i(g.u('uList'), 0);
         for (const [first, count] of runs) {
           gl.uniform1i(g.u('uFirst'), first);
-          gl.drawArraysInstanced(gl.TRIANGLES, 0, D.FLOWER_VERTS, count);
+          gl.drawElementsInstanced(gl.TRIANGLES, g.idxCount, gl.UNSIGNED_SHORT, 0, count);
         }
         if (listKey && restFrame && flowerListPending?.key !== listKey) flowerLivePass(g, listKey, runs);
       }
@@ -4384,24 +4465,24 @@ export default function MistCanvas({ recipe, onFail }) {
         shadeInto(() => {
           for (const [first, count] of sRuns) {
             gl.bindVertexArray(g.vaoAt(g.parts + first));
-            gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, count);
+            gl.drawElementsInstanced(gl.TRIANGLES, 6, gl.UNSIGNED_SHORT, 36 * 2, count);
           }
         });
       } else {
-        // The wood (six-sided tubes, 36 vertices each) with Early-Z opaque shader
-        // when fully faded in, then the leaves.
+        // The wood (six-sided tubes, 14 shared vertices / 36 indices each) with
+        // Early-Z opaque shader when fully faded in, then the leaves (4 verts / 6 indices).
         if (wRuns?.length) {
           bindTreeUniforms(useOpaque ? g.opaque.prog : g.prog, useOpaque ? g.opaque.u : g.u);
           for (const [first, count] of wRuns) {
             gl.bindVertexArray(g.vaoAt(first));
-            gl.drawArraysInstanced(gl.TRIANGLES, 0, 36, count);
+            gl.drawElementsInstanced(gl.TRIANGLES, 36, gl.UNSIGNED_SHORT, 0, count);
           }
         }
         if (lRuns?.length) {
           if (useOpaque || !wRuns?.length) bindTreeUniforms(g.prog, g.u);
           for (const [first, count] of lRuns) {
             gl.bindVertexArray(g.vaoAt(g.wood + first));
-            gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, count);
+            gl.drawElementsInstanced(gl.TRIANGLES, 6, gl.UNSIGNED_SHORT, 36 * 2, count);
           }
         }
       }
@@ -7834,6 +7915,8 @@ export default function MistCanvas({ recipe, onFail }) {
           for (const v of [p.vao, p.leafVao, p.shadowVao]) if (v) gl.deleteVertexArray(v);
         }
         if (p.buf) gl.deleteBuffer(p.buf);
+        if (p.vbo) gl.deleteBuffer(p.vbo);
+        if (p.ebo) gl.deleteBuffer(p.ebo);
       }
       window.removeEventListener('pointermove', onPointer);
       window.removeEventListener('pointerdown', onPointer);

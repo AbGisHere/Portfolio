@@ -403,6 +403,10 @@ precision highp int;
 layout(location = 0) in vec4 aA;
 layout(location = 1) in vec4 aB;
 layout(location = 2) in vec4 aC;
+// (0.6.23) Static per-vertex geometry (divisor=0) for indexed drawElementsInstanced:
+// wood tubes (14 verts, 36 indices: aVtx = (sideI, cy)) and leaf/shadow quads
+// (4 verts, 6 indices: aVtx = corner (-1..1, -1..1)).
+layout(location = 3) in vec2 aVtx;
 
 ${CAMERA_GLSL}
 uniform float uT;
@@ -436,8 +440,7 @@ vec4 project(vec3 w) {
 
 ${TURNED_HAZE_GLSL}
 void main() {
-  int k = gl_VertexID;
-  vec2 cn = vec2((k == 1 || k == 3 || k == 4) ? 1.0 : -1.0, (k == 2 || k == 4 || k == 5) ? 1.0 : -1.0);
+  vec2 cn = aVtx;
   vec2 foot = aC.zw;
   float far = length(foot - uCam.xz);
   // (0.4.16) A tree away from the mountains (behind the house) is hazed as
@@ -497,18 +500,15 @@ void main() {
     vNorm = n;
     vView = normalize(c - uCam);
   } else if (aC.x < 0.5) {
-    // Wood: a six-sided tube from a to b (36 vertices: six sides of two
-    // triangles), a sliver longer at each end to close the joints.
+    // Wood: a six-sided tube from a to b (14 shared vertices, 36 indices),
+    // a sliver longer at each end to close the joints.
     vec3 a = aA.xyz;
     vec3 b = aB.xyz;
     vec3 ax = normalize(b - a);
     vec3 e1 = normalize(cross(ax, abs(ax.y) < 0.95 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0)));
     vec3 e2 = cross(ax, e1);
-    int sideI = k / 6;
-    int corner = k - sideI * 6;
-    float cx = (corner == 1 || corner == 3 || corner == 4) ? 1.0 : 0.0;
-    float cy = (corner == 2 || corner == 4 || corner == 5) ? 1.0 : 0.0;
-    float th = (float(sideI) + cx) * 1.0471976;
+    float th = aVtx.x * 1.0471976;
+    float cy = aVtx.y;
     float len = max(length(b - a), 1e-3);
     float t = cy > 0.5 ? 1.0 + aB.w * 0.3 / len : -aA.w * 0.3 / len;
     vec3 m = mix(a, b, t);

@@ -24,7 +24,7 @@ dropped). `CHANGELOG.md` holds what each release changed and measured.
 
 ## Current release and follow-up
 
-**0.6.22** (2026-12-06) is current (real-device BrowserStack profiling fixes with full settled-still parity: split `warmDeskPipelines` into 5 and `warmHousePipelines` into 7 micro-steps + `50 ms` touch idle timeout to eliminate `1.4–2.7 s` opening long tasks on Android ANGLE; skipped hidden `peaks-lit`/`peaks-mix` renders during `intro.hold` and batched up to 3 touch bake bands; capped touch Pool rest to `30 Hz` with `waterRestDt` physics parity and rest napping; lowered portrait Duo rest screen redraws `10 → 4 Hz`; added exact bit-identical `houseShader.js` lamp shortcuts and letterbox-bar pool reflection culling; classified budget mobile GPUs in `deviceProfile.js` for `0.35×` moving `peaks` `moveScale`; upgraded `compare.mjs`/`device-profile.mjs` + `?seed=` deterministic trees; updated `next 16.5.0`, `sharp 0.35.6`, `source-map-js 1.3.0` to `0` npm audit vulnerabilities; pushed without full `qa`, on the owner's call): the `0.6.x` device screen, its shell
+**0.6.23** (2026-12-06) is current (converted `trees`, `grass`, and `flowers` from unindexed `drawArraysInstanced` / attributeless `TRIANGLE_STRIP` to indexed `drawElementsInstanced` with real `divisor=0` per-vertex VBO/EBOs — `-61%` tree wood vertices `807k → 314k`, `-33%` tree leaf vertices `306k → 204k`, `-50%` flower vertices `24 → 12`, zero visual change — lifting real BrowserStack iPhone 13 iOS 16 `deskToScreen` `11.5 → 32.2 fps` [`2.8×`], `climb` night `8.5 → 21.9 fps` [`2.6×`, CPU `14.7 → 5.5 ms`], `climb` day `8.8 → 22.3 fps` [`2.5×`], `flight` `29.8 → 40.6 fps`, `intro` hold `3.51 → 1.12 s`, `house` ready `7.9 → 3.2 s`; pushed without `qa`, on the owner's call): the `0.6.x` device screen, its shell
 built (menu bar, the laptop's Dynamic Island, a glass dock, windows with
 solid bodies in a glass rim, Notification and Control Centres, the battery,
 easter eggs in every control: `EasterEggs.md`), on the desk's laptop, with
@@ -51,7 +51,7 @@ Things the code relies on that are easy to break:
   without comments (`scripts/glsl-strip-loader.cjs`), and the baked
   lightmap is keyed by the stripped text (`glslKey`).
 - **Pushes without `qa`** have been the owner's call release by release
-  (`0.6.12`–`0.6.22`); the rule below still stands unless they say so.
+  (`0.6.12`–`0.6.23`); the rule below still stands unless they say so.
 
 **Next:** the `0.6.x` device screen goes on (`ROADMAP.md`, "The device
 screen"): the apps (Finder/Projects

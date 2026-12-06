@@ -6,6 +6,15 @@ in `CLAUDE.md` and `docs/parts/`. Measurements are production builds on an Apple
 Chromium unless noted. "GPU ms" is `?bench` (median of interleaved runs,
 budget 8.33 ms at 120 Hz); "idle" is main-thread ms per second at rest.
 
+## 0.6.23 — 2026-12-06
+
+Indexed `drawElementsInstanced` conversion for `trees`, `grass`, and `flowers` (eliminating the iOS 16 Safari `drawArraysInstanced` stall with zero visual change). Pushed without `qa`, on the owner's call (CI runs the unit tests, build and hygiene).
+
+- **Indexed `trees` geometry (`-61%` wood vertices, `-33%` leaf vertices)** (`components/gradient/gl/treeShader.js`, `components/gradient/gl/MistCanvas.jsx`): replaced unindexed `drawArraysInstanced` (all `divisor=1` attributes, zero `divisor=0` VBO) with static `divisor=0` `aVtx` (`location 3`) + `Uint16` index buffer (`drawElementsInstanced`): wood tubes `36 unindexed → 14 indexed verts / 36 indices` (`807,732 → 314,118` verts), leaves and shadows `6 → 4 indexed verts / 6 indices` (`306,708 → 204,472` verts), bit-exact geometry and seam UVs.
+- **Indexed `grass` & `flowers` geometry (`-50%` flower vertices, real `location 0` VBO)** (`components/gradient/gl/grassShader.js`, `components/gradient/gl/flowerShader.js`, `components/gradient/gl/MistCanvas.jsx`): replaced `drawArraysInstanced(TRIANGLE_STRIP)` and unindexed flower `TRIANGLES` with static `divisor=0` `aVtx` (`location 0`) + `Uint16` index buffers across both moving runs and transform-feedback live-list VAOs (`grass`: 9 verts / 21 `TRIANGLES` indices matching exact strip winding; `flowers`: 24 unindexed → 12 indexed verts / 24 indices, 8 stem + 4 head).
+- **Verified on real BrowserStack iPhone 13 (iOS 16, `780×1490`, `adapt=0`) vs `v0.6.21`**: `deskToScreen` `11.5 → 32.2 fps` (`2.8×`, `p50 90 → 32 ms`), `climb` night `8.5 → 21.9 fps` (`2.6×`, `p50 124 → 46 ms`, CPU `14.7 → 5.5 ms`), `climb` day `8.8 → 22.3 fps` (`2.5×`, `p95 151 → 62 ms`), `climbHouse` `8.5 → 19.9 fps` (`2.3×`), `flight` `29.8 → 40.6 fps` (`p95 108 → 45 ms`), `whole` `26.9 → 36.4 fps`, `intro` hold `3,509 → 1,121 ms`, `house` ready `7.9 → 3.2 s`, Pool rest `46.8 fps → 21.4 draws/s` (30 Hz nap), Duo screen idle `8.3 → 4.0 redraws/s`.
+- Checked locally: `test:adaptive` (`9/9`), `test:unit` (`96/96`), production `next build` (`1.64 s`), and real BrowserStack iPhone 13 iOS 16 profile (`0` errors, `0` context losses).
+
 ## 0.6.22 — 2026-12-06
 
 Real-device mobile performance fixes (full settled-still parity), benchmark harness upgrades, and security package updates. Pushed without full `qa`, on the owner's call (CI runs the unit tests, build and hygiene).

@@ -242,6 +242,9 @@ uniform vec4 uTreeShadow; // the lone tree's shadow (treeShader.js)
 // that grow, by number (uList 1: aId), in the same order.
 uniform int uLive;
 uniform int uList;
+// (0.6.23) Static per-vertex ribbon coords (t, side) at location 0 (divisor=0)
+// for indexed drawElementsInstanced(TRIANGLES) instead of attributeless TRIANGLE_STRIP.
+layout(location = 0) in vec2 aVtx;
 layout(location = 1) in uint aId;
 flat out uint vLive;
 
@@ -393,9 +396,8 @@ ${PUSH_SUM}
   h *= 1.0 - 0.88 * squash;
 
   // Along the blade: one arc of constant curvature, length h.
-  int v = gl_VertexID;
-  float t = v >= ${GRASS.segments * 2} ? 1.0 : float(v / 2) / ${f(GRASS.segments)};
-  float side = v >= ${GRASS.segments * 2} ? 0.0 : (v % 2 == 0 ? -0.5 : 0.5);
+  float t = aVtx.x;
+  float side = aVtx.y;
   float phi = min(length(bend) * 1.4, 1.5);
   vec2 bd = length(bend) > 1e-5 ? normalize(bend) : face;
   float ang = phi * t;
