@@ -194,27 +194,6 @@
   height: calc(var(--mm) * 8);
 }
 
-.icon :global(.tile) {
-  fill: #110e0a;
-}
-
-.icon :global(.rim) {
-  fill: none;
-  stroke: rgb(232 200 140 / 28%);
-}
-
-.icon :global(.glyph) {
-  color: #d9ae62;
-}
-
-.icon[data-tone='gold'] :global(.tile) {
-  fill: #d4a95a;
-}
-
-.icon[data-tone='gold'] :global(.glyph) {
-  color: #18120a;
-}
-
 .text {
   display: flex;
   flex-direction: column;

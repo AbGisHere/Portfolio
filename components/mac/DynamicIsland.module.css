@@ -148,33 +148,6 @@
   animation: pulse 1.2s ease-in-out infinite;
 }
 
-/* The tiles inside the island: the same as the dock's. */
-.icon :global(.tile),
-.peekIcon :global(.tile) {
-  fill: #110e0a;
-}
-
-.icon :global(.rim),
-.peekIcon :global(.rim) {
-  fill: none;
-  stroke: rgb(232 200 140 / 28%);
-}
-
-.icon :global(.glyph),
-.peekIcon :global(.glyph) {
-  color: #d9ae62;
-}
-
-.icon[data-tone='gold'] :global(.tile),
-.peekIcon[data-tone='gold'] :global(.tile) {
-  fill: #d4a95a;
-}
-
-.icon[data-tone='gold'] :global(.glyph),
-.peekIcon[data-tone='gold'] :global(.glyph) {
-  color: #18120a;
-}
-
 @keyframes in {
   from {
     opacity: 0;

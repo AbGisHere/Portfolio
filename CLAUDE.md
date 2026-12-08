@@ -24,7 +24,7 @@ dropped). `CHANGELOG.md` holds what each release changed and measured.
 
 ## Current release and follow-up
 
-**0.6.24** (2026-12-08) is current (adaptive quality counts a slow GPU's 250 ms–1 s frames instead of discarding them as pauses, and steps down at once after ten busy frames in a row over 3 refreshes, the first-scroll warm-up capped at 2 s of busy frames; a web manifest, more AI crawlers allowed in robots, sitemap `lastModified`, the 404's description, llms.txt current; pushed without `qa`, on the owner's call; 0.6.23 before it indexed the trees, grass and flowers, iOS 16 climb `8.5 → 22 fps`): the `0.6.x` device screen, its shell
+**0.6.25** (2026-12-08) is current (redesigned the OS's app and dock icons in `components/mac/apps.jsx` as original dimensional colour SVGs on continuous squircles — luminous-glass tiles for Finder, About, Mail, Notes, Browser and Photos, machined aluminum/titanium for Terminal and Settings, and an obsidian/champagne-gold fluted bin for Trash — with `useId()`-scoped defs, zero SVG `<filter>` passes, and `-95` lines of duplicated icon CSS removed; pushed without `qa`, on the owner's call; 0.6.24 before it fixed slow-GPU adaptive quality and updated crawler/manifest files): the `0.6.x` device screen, its shell
 built (menu bar, the laptop's Dynamic Island, a glass dock, windows with
 solid bodies in a glass rim, Notification and Control Centres, the battery,
 easter eggs in every control: `EasterEggs.md`), on the desk's laptop, with
@@ -51,7 +51,7 @@ Things the code relies on that are easy to break:
   without comments (`scripts/glsl-strip-loader.cjs`), and the baked
   lightmap is keyed by the stripped text (`glslKey`).
 - **Pushes without `qa`** have been the owner's call release by release
-  (`0.6.12`–`0.6.24`); the rule below still stands unless they say so.
+  (`0.6.12`–`0.6.25`); the rule below still stands unless they say so.
 
 **Next:** the `0.6.x` device screen goes on (`ROADMAP.md`, "The device
 screen"): the apps (Finder/Projects

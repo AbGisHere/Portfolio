@@ -232,27 +232,6 @@
   filter: drop-shadow(0 calc(var(--mm) * 1.2) calc(var(--mm) * 2.4) var(--os-window-edge));
 }
 
-.placeholderIcon :global(.tile) {
-  fill: #110e0a;
-}
-
-.placeholderIcon :global(.rim) {
-  fill: none;
-  stroke: rgb(232 200 140 / 28%);
-}
-
-.placeholderIcon :global(.glyph) {
-  color: #d9ae62;
-}
-
-.placeholderIcon[data-tone='gold'] :global(.tile) {
-  fill: #d4a95a;
-}
-
-.placeholderIcon[data-tone='gold'] :global(.glyph) {
-  color: #18120a;
-}
-
 .placeholderTitle {
   margin: 0;
   color: var(--os-ink);

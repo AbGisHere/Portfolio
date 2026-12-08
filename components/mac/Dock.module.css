@@ -1,7 +1,7 @@
 /*
  * The dock, in the laptop's millimetres, its corners concentric with the
- * screen's (`--os-r-dock`: 1.6 mm in, so 5 mm); the tiles keep their own
- * (rx 18 of 64 in apps.jsx), since 6.6 mm on a 10 mm tile is a circle.
+ * screen's (`--os-r-dock`: 1.6 mm in, so 5 mm); the app tiles use their own
+ * continuous squircle silhouette in apps.jsx.
  * The glass itself is drawn in WebGL behind `.glass`, which follows the
  * dock's box as the icons magnify.
  */
@@ -85,32 +85,6 @@
   transition:
     width 0.18s ease-out,
     height 0.18s ease-out;
-}
-
-/* The tile's own colours: obsidian with a gold glyph, or gold with dark. */
-.icon :global(.tile) {
-  fill: #110e0a;
-}
-
-.icon :global(.rim) {
-  fill: none;
-  stroke: rgb(232 200 140 / 28%);
-}
-
-.icon :global(.glyph) {
-  color: #d9ae62;
-}
-
-.icon[data-tone='gold'] :global(.tile) {
-  fill: #d4a95a;
-}
-
-.icon[data-tone='gold'] :global(.rim) {
-  stroke: rgb(255 240 210 / 55%);
-}
-
-.icon[data-tone='gold'] :global(.glyph) {
-  color: #18120a;
 }
 
 .lift[data-bounce] {

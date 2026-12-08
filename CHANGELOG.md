@@ -6,6 +6,14 @@ in `CLAUDE.md` and `docs/parts/`. Measurements are production builds on an Apple
 Chromium unless noted. "GPU ms" is `?bench` (median of interleaved runs,
 budget 8.33 ms at 120 Hz); "idle" is main-thread ms per second at rest.
 
+## 0.6.25 — 2026-12-08
+
+Redesigned the OS's app and dock icons with dimensional colour SVGs. Pushed without `qa`, on the owner's call (CI runs the unit tests, build and hygiene).
+
+- **Dimensional app icons** (`components/mac/apps.jsx`): replaced the flat two-tone wireframe glyphs with original layered colour SVGs on continuous squircle silhouettes — translucent luminous-glass tiles for Finder, About, Mail, Notes, Browser and Photos (with a miniature of the site's dusk mountain peaks), brushed anodized aluminum/titanium for Terminal and Settings (10-tooth machined gear), and an open fluted smoked-obsidian & champagne-gold bin for Trash. All gradient/clip IDs are scoped via React `useId()` so simultaneous instances across the Dock, Window placeholders, Dynamic Island and Notifications never collide; shadows use layered geometry rather than SVG `<filter>` passes to keep 120 fps dock magnification free of offscreen filter rasterization.
+- **CSS cleanup** (`components/mac/Dock.module.css`, `Window.module.css`, `Notifications.module.css`, `DynamicIsland.module.css`): removed duplicated `.tile` / `.rim` / `.glyph` colour rules (`-95` lines).
+- Checked locally: `test:adaptive` (14/14), `test:unit` (96/96), isolated production `next build`, and visual verification on `/mac` in both Night and Day themes (`0` console errors).
+
 ## 0.6.24 — 2026-12-08
 
 Adaptive quality reads slow GPUs, and the site's crawler files catch up. Pushed without `qa`, on the owner's call (CI runs the unit tests, build and hygiene).
