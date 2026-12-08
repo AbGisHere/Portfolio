@@ -13,8 +13,13 @@
  * - After 5 s of windows with the p90 within 1.3 refreshes it tries a level
  *   up. A level that fails within 3 s of being tried isn't tried again until
  *   `reset()` (the frame was resized).
- * - The first 2 s and the first 60 busy frames of a load don't count: the
- *   first scroll pays one-off costs.
+ * - The first 2 s of a load and its first 60 busy frames (or 2 s of busy
+ *   frames, if that ends first) don't count: the first scroll pays one-off
+ *   costs.
+ * - (0.6.24) Only gaps over 1 s are pauses (a hidden tab, a stalled loop);
+ *   a slow GPU's 250–600 ms frames count. Ten busy frames in a row over
+ *   3 refreshes step down at once, without waiting for two full windows
+ *   (at 5 fps those took 24 s).
  */
 
 export const QUALITY = [1, 0.875, 0.75];
@@ -28,6 +33,11 @@ const SLOW = 1.5; // × refresh: a window's median over this is bad
 const SMOOTH = 1.3; // × refresh: a window's p90 within this is good
 const RAISE_AFTER = 5000;
 const FAIL_WITHIN = 3000;
+
+const PAUSE = 1000; // ms: a gap over this is a pause, not a frame
+const CALM_GAP = 250; // ms: rest gaps over this don't feed the refresh
+const DIRE = 3; // × refresh: a busy frame over this is far behind
+const DIRE_RUN = 10; // busy frames in a row over DIRE step down at once
 
 const CALM_STEP = 15; // recompute refresh median every N calm frames once known
 
@@ -51,12 +61,15 @@ export function adaptiveQuality(onChange) {
   let raisedAt = -Infinity;
   let startedAt = -1;
   let warm = 0;
+  let warmMs = 0;
+  let dire = 0;
 
   function setLevel(next, now) {
     if (next < level) raisedAt = now;
     level = next;
     gaps.length = 0;
     bad = 0;
+    dire = 0;
     goodSince = now;
     onChange(level);
   }
@@ -68,8 +81,10 @@ export function adaptiveQuality(onChange) {
     const pair = busy && wasBusy;
     wasBusy = busy;
     // Pauses (a hidden tab, a stalled loop) say nothing about the GPU.
-    if (gap <= 0 || gap > 250) return;
+    if (gap <= 0 || gap > PAUSE) return void (dire = 0);
     if (!busy) {
+      dire = 0;
+      if (gap > CALM_GAP) return;
       calm[calmIdx] = gap;
       calmIdx = (calmIdx + 1) % CALM;
       if (calmLen < CALM) calmLen++;
@@ -85,8 +100,21 @@ export function adaptiveQuality(onChange) {
     }
     // Only intervals between two busy frames, once the refresh is known and
     // the load has warmed up.
-    if (!pair || !refresh || now - startedAt < WARM_MS) return;
-    if (warm < WARM_FRAMES) return void warm++;
+    if (!pair || !refresh || now - startedAt < WARM_MS) return void (dire = 0);
+    // The first scroll's one-off costs: 60 busy frames or 2 s of them,
+    // whichever ends first (a GPU stuck at 3 fps isn't a hitch).
+    if (warm < WARM_FRAMES && warmMs < WARM_MS) {
+      warm++;
+      warmMs += gap;
+      return;
+    }
+    if (gap > DIRE * refresh) {
+      if (++dire >= DIRE_RUN && level < QUALITY.length - 1) {
+        if (now - raisedAt < FAIL_WITHIN) best = Math.min(QUALITY.length - 1, level + 1);
+        setLevel(level + 1, now);
+        return;
+      }
+    } else dire = 0;
     gaps.push(gap);
     if (gaps.length < WINDOW) return;
     gaps.sort((x, y) => x - y);

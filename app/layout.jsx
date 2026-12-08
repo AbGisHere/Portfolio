@@ -48,7 +48,7 @@ const THEME_SCRIPT = `try{var q=(new URLSearchParams(location.search)).get('them
   // (0.3.11) A reload starts at the top of the page, not where the browser
   // left the scroll (the owner, 2026-10-06); the theme above is kept.
   `;try{history.scrollRestoration='manual'}catch(e){}` +
-  // Errors on old browsers, kept (at most 20) for `npm run devices` to read:
+  // Errors on old browsers, kept (at most 20) for `npm run device-profile` to read:
   // thrown, failed loads, rejected promises, and React's own reports, which go
   // to console.error where `reportError` is missing (before Safari 15.4).
   `;(function(){window.__errors=[];var E=function(m){if(window.__errors.length<20)window.__errors.push(String(m).slice(0,240))};` +

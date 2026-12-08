@@ -113,3 +113,46 @@ test('does nothing before it knows the refresh', () => {
   r.busy(20000, () => true);
   assert.deepEqual(r.changes, []);
 });
+
+test('counts a slow GPU\'s 400 ms frames and steps down at once', () => {
+  const r = rig();
+  r.rest(3000);
+  r.busy(1000); // warm-up frames at the display's pace
+  r.busy(4000, () => false, 400); // ten frames at 2.5 fps
+  assert.deepEqual(r.changes, [1]);
+});
+
+test('still treats gaps over 1 s as pauses', () => {
+  const r = rig();
+  r.rest(3000);
+  r.busy(1000);
+  r.busy(30000, () => false, 1500);
+  assert.deepEqual(r.changes, []);
+});
+
+test('a few far-behind frames in a run of good ones do not step down', () => {
+  const r = rig();
+  r.rest(3000);
+  r.busy(1000);
+  // every 5th frame 4 refreshes late, the rest on time
+  for (let i = 0; i < 2000; i++) r.busy(1, () => false, i % 5 ? HZ120 : 4 * HZ120);
+  assert.deepEqual(r.changes, []);
+});
+
+test('far-behind frames split by a rest do not add up to a run', () => {
+  const r = rig();
+  r.rest(3000);
+  r.busy(1000);
+  for (let k = 0; k < 6; k++) {
+    r.busy(6 * 4 * HZ120 - 1, () => false, 4 * HZ120); // 6 far-behind frames
+    r.rest(200);
+  }
+  assert.deepEqual(r.changes, []);
+});
+
+test('a GPU stuck at 3 fps from a cold load steps down within ~6 s', () => {
+  const r = rig();
+  r.rest(3000);
+  r.busy(6000, () => false, 333);
+  assert.deepEqual(r.changes, [1]);
+});

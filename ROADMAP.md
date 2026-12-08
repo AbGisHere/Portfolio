@@ -59,7 +59,7 @@ every version-line bump (`0.x` → `0.y`) so they keep up with UI decisions.
       route, from `SITE_URL` or Vercel's primary production domain
       (abgupta.me since `0.2.10`).
 - [x] **Open Graph / Twitter cards.** `og:title`, `og:description`,
-      `og:image` (1200×630, `app/opengraph-image.jpg`, a render of the scene),
+      `og:image` (1200×630, `app/opengraph-image.jpg`, the ribbons brand mark since `0.6.5`),
       `twitter:card=summary_large_image`, with `twitter:image` filled by Next
       from the OG image (`0.2.8` dropped the duplicate `twitter-image.jpg`). Per-project images
       once projects have routes.

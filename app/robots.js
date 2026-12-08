@@ -11,8 +11,15 @@ const AI_CRAWLERS = [
   'Claude-User',
   'Claude-SearchBot',
   'PerplexityBot',
+  'Perplexity-User',
   'Google-Extended',
+  'Google-CloudVertexBot',
   'Applebot-Extended',
+  'Amazonbot',
+  'Meta-ExternalAgent',
+  'Meta-ExternalFetcher',
+  'DuckAssistBot',
+  'MistralAI-User',
   'CCBot',
 ];
 

@@ -6,6 +6,13 @@ in `CLAUDE.md` and `docs/parts/`. Measurements are production builds on an Apple
 Chromium unless noted. "GPU ms" is `?bench` (median of interleaved runs,
 budget 8.33 ms at 120 Hz); "idle" is main-thread ms per second at rest.
 
+## 0.6.24 — 2026-12-08
+
+Adaptive quality reads slow GPUs, and the site's crawler files catch up. Pushed without `qa`, on the owner's call (CI runs the unit tests, build and hygiene).
+
+- **Adaptive quality** (`adaptiveQuality.js`): only gaps over 1 s are pauses; a slow GPU's 250 ms–1 s frames now count (before, a phone at 2–4 fps never registered as slow). Ten busy frames in a row over 3 refreshes step down at once instead of waiting two 60-frame windows (~24 s at 5 fps); the run resets on any rest, pause or break. The first-scroll warm-up ends after 60 busy frames or 2 s of them. Starting DPR and the levels (1, 0.875, 0.75) unchanged. `test:adaptive` 14/14.
+- **Crawler and metadata files:** `app/manifest.js` (web manifest); robots allows Perplexity-User, Google-CloudVertexBot, Amazonbot, Meta's agents, DuckAssistBot and MistralAI-User; the sitemap carries `lastModified`; the 404 has its own description; llms.txt describes the glide, letterbox and the OS as built; hygiene checks extended.
+
 ## 0.6.23 — 2026-12-06
 
 Indexed `drawElementsInstanced` conversion for `trees`, `grass`, and `flowers` (eliminating the iOS 16 Safari `drawArraysInstanced` stall with zero visual change). Pushed without `qa`, on the owner's call (CI runs the unit tests, build and hygiene).
