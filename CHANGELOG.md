@@ -6,6 +6,59 @@ in `CLAUDE.md` and `docs/parts/`. Measurements are production builds on an Apple
 Chromium unless noted. "GPU ms" is `?bench` (median of interleaved runs,
 budget 8.33 ms at 120 Hz); "idle" is main-thread ms per second at rest.
 
+## 0.6.31 — 2026-12-10
+
+The Duo's OS draws whole on Android, its Control Centre grows out of the
+status ring, and the time sits evenly in the corner. Pushed without `qa`,
+on the owner's call.
+
+- **Control Centre out of the ring** (`ControlCentre.jsx`, `useDuoMorph`):
+  on the Duo it opens as a phone's status bar opens into its Control
+  Centre. The Wi-Fi glyph grows into the Wi-Fi card (the card from about
+  the glyph's height, its glass with it; the glyph held at the ring's size
+  by a counter-scale, so the handoff is seamless), the ring's four dots
+  turn into signal bars in a new status row ("5G"), and the ring opens out
+  into a battery (a circle in the ring's colour stretching into the pill,
+  its charge and percentage filling in). The rest fades in behind, the
+  cards' glass held back until their contents arrive. Closing folds it all
+  back into the ring: Control Centre stays mounted for the fold
+  (`DUO_MORPH_MS`, 420 ms, in `panelStore.js`), worked out in the same
+  render as the close so the ring never flashes first, and the dock and the
+  app's blur wait for it. Web Animations only, measured in the screen's own
+  pixels (`beginLayoutReads`); none with Reduce Motion. The ring's button
+  no longer lights up while Control Centre has its parts.
+- **The time in the corner** (`MenuBar.module.css`): its digits were 2 mm
+  below the top edge and 1.4 mm from the 6.6 mm corner's curve, but 4.4 mm
+  in from the side. The column moves down 2.4 mm: the digits' ink now sits
+  4.4 mm from the top and about as far from the side (4.0–4.4 mm as the
+  digits change; it's centred on the ring), 3.2 mm clear of the curve.
+
+- **The bug:** on Chrome for Android (the owner's phone, and a Galaxy S21
+  and Pixel 7 on BrowserStack) half the Duo's OS, or all of it, went blank:
+  the time, the status ring and the dock's top icons gone above a sharp line
+  near the fold, while the WebGL wallpaper and glass drew. The line sat on
+  a raster tile row (about 570 device pixels), and moved or spread over
+  time. Desktop Chromium and the laptop's OS were never affected.
+- **The cause:** CSS backdrop filters inside the Duo's perspective
+  (`matrix3d`) layer, even at opacity 0: the dock's nine hover labels at
+  rest, and Control Centre's and Notification Centre's tiles over an app.
+  Taking them out brought the layer back whole on both phones; a forced
+  repaint, removing the clip, an affine transform or a `perspective`
+  parent didn't.
+- **The fix** (`MacDesktop.module.css`): no backdrop filters anywhere in
+  the Duo's OS (`.screen[data-duo]`). The dock's labels go solid (a phone
+  has no hover). Over an app, Control Centre and Notification Centre now
+  blur the app itself behind them, as a phone does (`data-behind`, a plain
+  `filter`, driven by `panelStore`), under their clear tiles. The laptop
+  keeps its backdrop filters.
+- Checked on a Galaxy S21 and a Pixel 7 against a production build (the
+  home screen at 5 s and 35 s, Mail open, Control Centre over it at once and
+  after 25 s, Notification Centre): whole on both. The morph checked frame
+  by frame on `/duo` (Chromium, opening and closing), then on both phones
+  on the desk's Duo (Control Centre opened and closed: the bars and the
+  battery in, the ring back after). Unit (96/96), adaptive (14/14) and
+  hygiene pass.
+
 ## 0.6.30 — 2026-12-10
 
 The iPhone Duo runs the OS. Pushed without `qa`, on the owner's call.

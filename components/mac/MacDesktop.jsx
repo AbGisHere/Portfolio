@@ -8,6 +8,7 @@ import { kickGlass } from './glassStore';
 import { setEmbedScreenEl, setScreenPointer } from '../gradient/screenSpot';
 import { APPS } from './apps';
 import { blurAll, openApp, useWindows } from './windowStore';
+import { usePanel } from './panelStore';
 import { MM } from './screen';
 import MenuBar from './MenuBar';
 import Dock from './Dock';
@@ -73,6 +74,10 @@ export default function MacDesktop({ embed = null, paused = false, duo = false }
   const { theme } = useTheme();
   const { windows, focus } = useWindows();
   const box = useScreenBox(embed, duo ? DUO_MM : MM);
+  const panel = usePanel();
+  // (0.6.31) On the Duo, Control Centre and Notification Centre blur the
+  // whole app behind them, as a phone's do (MacDesktop.module.css).
+  const behind = duo && (panel === '@cc' || panel === '@notes');
   const night = theme === 'night';
   const screenRef = useRef(null);
 
@@ -148,6 +153,7 @@ export default function MacDesktop({ embed = null, paused = false, duo = false }
       <div
         ref={screenRef}
         data-screen
+        data-duo={duo ? '' : undefined}
         className={styles.screen}
         style={{ width: box.w, height: box.h, '--mm': `${box.mm}px`, '--bar': `${bar}px` }}
         onPointerMove={onEmbedMove}
@@ -156,6 +162,7 @@ export default function MacDesktop({ embed = null, paused = false, duo = false }
         {!embed && <MacStandaloneCanvas theme={theme} paused={paused} screenRef={screenRef} />}
         <div
           className={styles.surface}
+          data-behind={behind ? '' : undefined}
           onPointerDown={e => {
             if (e.target === e.currentTarget) blurAll();
           }}

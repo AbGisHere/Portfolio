@@ -2,7 +2,8 @@
 
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useTheme } from '../ThemeProvider';
-import { glassLiveFor, useGlass } from './glassStore';
+import { beginLayoutReads, endLayoutReads, glassLiveFor, layoutBoxIn, useGlass } from './glassStore';
+import { DUO_MORPH_MS } from './panelStore';
 import { osReduceMotion } from './motionStore';
 import { useWindows } from './windowStore';
 import styles from './ControlCentre.module.css';
@@ -379,7 +380,105 @@ const ICONS = {
   ),
 };
 
-export default function ControlCentre({ saver, setSaver, brightness, setBrightness, previewBrightness }) {
+/**
+ * (0.6.31) The Duo's Control Centre grows out of its status ring, as a
+ * phone's status bar opens into its Control Centre, and folds back into it:
+ * the Wi-Fi glyph grows into the Wi-Fi card (the card around it, its glass
+ * with it), the four dots fly into the network row, and the ring opens out
+ * into the battery (a circle in the ring's colour stretching into the pill,
+ * its charge filling in). The rest fades in behind. Each `[data-m-to]` piece
+ * flies from the ring's `[data-m]` part of the same name (MenuBar.jsx),
+ * measured in the screen's own pixels (`beginLayoutReads`, the matrix3d
+ * lifted); `[data-m-pin]` names the part of a piece that lands on its source
+ * (the card's glyph). Web Animations, no frame loop; none with Reduce Motion.
+ */
+const MORPH_EASE = 'cubic-bezier(0.22, 0.9, 0.24, 1)';
+const centre = b => [b.left + b.width / 2, b.top + b.height / 2];
+
+function useDuoMorph(ref, on, leaving) {
+  const running = useRef([]);
+  useLayoutEffect(() => {
+    const panel = ref.current;
+    if (!on || !panel) return undefined;
+    if (osReduceMotion() || matchMedia('(prefers-reduced-motion: reduce)').matches) return undefined;
+    const screen = panel.closest('[data-screen]');
+    const header = panel.closest('header');
+    if (!screen || !header) return undefined;
+    for (const a of running.current) a.cancel();
+    running.current = [];
+    const reads = beginLayoutReads(screen);
+    const box = el => (el ? layoutBoxIn(el, reads) : null);
+    const pieces = [...panel.querySelectorAll('[data-m-to]')].map(el => {
+      const pinEl = el.dataset.mPin ? el.querySelector(el.dataset.mPin) : null;
+      return { el, pinEl, to: box(el), pin: box(pinEl), src: box(header.querySelector(`[data-m="${el.dataset.mTo}"]`)) };
+    });
+    const ringFill = header.querySelector('[data-m="ringFill"]');
+    const ringColour = ringFill ? getComputedStyle(ringFill).stroke : 'currentcolor';
+    endLayoutReads(reads);
+
+    const dur = leaving ? DUO_MORPH_MS - 40 : DUO_MORPH_MS;
+    const play = (el, frames, opts = {}) => {
+      const a = el.animate(leaving ? [...frames].reverse() : frames, {
+        duration: dur,
+        easing: leaving ? 'cubic-bezier(0.5, 0, 0.75, 0.2)' : MORPH_EASE,
+        fill: leaving ? 'forwards' : 'backwards',
+        ...opts,
+      });
+      running.current.push(a);
+    };
+    for (const { el, to, pin, pinEl, src } of pieces) {
+      if (!to || !src || !to.width || !src.width) continue;
+      const kind = el.dataset.mTo;
+      const delay = kind.startsWith('dot') && !leaving ? Number(kind.slice(3)) * 18 : 0;
+      if (kind === 'ring' || kind.startsWith('dot')) {
+        // One shape becoming another, in its own absolutely placed slot:
+        // box and corners at once (a dot into a signal bar; the ring, its
+        // stroke outside the geometry's box, into the battery's outline).
+        const cs = getComputedStyle(el);
+        const x0 = parseFloat(cs.left) || 0;
+        const y0 = parseFloat(cs.top) || 0;
+        const ring = kind === 'ring';
+        const sw = ring ? (src.width / (2 * 9.4)) * 1.4 : 0;
+        const d = src.width + sw;
+        const from = { left: `${x0 + src.left - sw / 2 - to.left}px`, top: `${y0 + src.top - sw / 2 - to.top}px`, width: `${d}px`, height: `${d}px`, borderRadius: `${d / 2}px` };
+        const end = { left: `${x0}px`, top: `${y0}px`, width: `${to.width}px`, height: `${to.height}px`, borderRadius: cs.borderRadius };
+        if (ring) {
+          Object.assign(from, { borderWidth: `${sw}px`, borderColor: ringColour });
+          Object.assign(end, { borderWidth: cs.borderTopWidth, borderColor: cs.borderTopColor });
+        }
+        play(el, [from, end], { delay });
+        continue;
+      }
+      // The Wi-Fi card grows out of the glyph, from about the glyph's
+      // height; its own glyph is held at the ring's size by a counter-scale
+      // (the two compound), so the handoff from the ring is seamless.
+      const p = pin ?? to;
+      const [sx, sy] = centre(src);
+      const [px, py] = centre(p);
+      const s = Math.min(1, (src.height * 1.25) / to.height);
+      const origin = `${px - to.left}px ${py - to.top}px`;
+      play(el, [
+        { transformOrigin: origin, transform: `translate(${sx - px}px, ${sy - py}px) scale(${s})` },
+        { transformOrigin: origin, transform: 'none' },
+      ]);
+      if (pinEl && pin) {
+        play(pinEl, [
+          { transformOrigin: 'center', transform: `scale(${src.width / pin.width / s})` },
+          { transformOrigin: 'center', transform: 'none' },
+        ]);
+      }
+    }
+    // The rest: in behind the flight, out ahead of it.
+    for (const el of panel.querySelectorAll('[data-m-fade], [data-cc-grid] > :not([data-m-to])')) {
+      play(el, [{ opacity: 0 }, { opacity: 1 }], leaving ? { duration: dur * 0.55, easing: 'ease-in' } : { duration: dur * 0.7, delay: dur * 0.3, easing: 'ease-out', fill: 'backwards' });
+    }
+    glassLiveFor(DUO_MORPH_MS + 120);
+    return undefined;
+  }, [ref, on, leaving]);
+  useEffect(() => () => running.current.forEach(a => a.cancel()), []);
+}
+
+export default function ControlCentre({ saver, setSaver, brightness, setBrightness, previewBrightness, duo = false, leaving = false, bat, over: overclock }) {
   const { windows } = useWindows();
   const { theme, toggle: toggleTheme } = useTheme();
   const night = theme === 'night';
@@ -434,6 +533,17 @@ export default function ControlCentre({ saver, setSaver, brightness, setBrightne
   const atMax = useRef(0);
   const [over, setOver] = useState(false);
   const ref = useRef(null);
+  useDuoMorph(ref, duo, leaving);
+  // (0.6.31) The cards' glass waits on the Duo until their contents start
+  // to fade in (useDuoMorph), so no empty plates come first.
+  const [entering, setEntering] = useState(() => duo && !osReduceMotion() && !matchMedia('(prefers-reduced-motion: reduce)').matches);
+  useEffect(() => {
+    if (!entering) return undefined;
+    const t = setTimeout(() => setEntering(false), DUO_MORPH_MS * 0.3);
+    return () => clearTimeout(t);
+  }, [entering]);
+  const pct = overclock ? 101 : Math.round((bat?.level ?? 1) * 100);
+  const low = pct <= 20 && !bat?.charging && !saver;
 
   // A window under the modules? Layout offsets, as Notification Centre.
   useLayoutEffect(() => {
@@ -458,7 +568,39 @@ export default function ControlCentre({ saver, setSaver, brightness, setBrightne
   }, [windows]);
 
   return (
-    <section ref={ref} className={styles.panel} aria-label="Control Centre">
+    <section ref={ref} className={styles.panel} data-leaving={leaving || undefined} aria-label="Control Centre">
+      {duo && (
+        // (0.6.31) As a phone's: the network and the battery, which the
+        // status ring opens into (useDuoMorph).
+        <div className={styles.duoBar} role="img" aria-label={`5G, battery ${pct}%`}>
+          <span className={styles.net}>
+            <span className={styles.signal}>
+              {/* The ring's four dots, as signal bars. */}
+              {[0, 1, 2, 3].map(i => (
+                <i key={i} data-m-to={`dot${i}`} style={{ left: `calc(var(--mm) * ${i * 1.4})`, height: `${40 + i * 20}%` }} />
+              ))}
+            </span>
+            <span data-m-fade>5G</span>
+          </span>
+          <span className={styles.charge}>
+            <span data-m-fade>{pct}%</span>
+            <span className={styles.slot}>
+              <span className={styles.pill} data-m-to="ring">
+                <span
+                  className={styles.pillFill}
+                  style={{ width: `${Math.max(4, Math.min(pct, 100))}%` }}
+                  data-low={low || undefined}
+                  data-saver={saver || undefined}
+                  data-charging={bat?.charging || undefined}
+                  data-over={overclock || undefined}
+                  data-m-fade
+                />
+              </span>
+              <span className={styles.cap} data-m-fade />
+            </span>
+          </span>
+        </div>
+      )}
       {view === 'wifi' && morph && (
         <Detail
           from={morph.from}
@@ -522,9 +664,9 @@ export default function ControlCentre({ saver, setSaver, brightness, setBrightne
         />
       )}
       {
-        <Away.Provider value={!!view && !morph?.closing}>
-          <div ref={grid} className={styles.grid} data-away={(view && !morph?.closing) || undefined}>
-            <Module over={over} className={styles.half}>
+        <Away.Provider value={(!!view && !morph?.closing) || leaving || entering}>
+          <div ref={grid} className={styles.grid} data-cc-grid data-away={(view && !morph?.closing) || undefined}>
+            <Module over={over} className={styles.half} data-m-to={duo ? 'wifi' : undefined} data-m-pin={duo ? 'svg' : undefined}>
               <Toggle over={over} on={wifi} onClick={() => setWifi(v => !v)} onOpen={e => openMenu('wifi', e)} label="Wi-Fi" sub={wifi ? network : 'Off'}>
                 {ICONS.wifi}
               </Toggle>

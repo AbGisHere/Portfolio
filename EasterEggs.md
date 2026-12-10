@@ -37,7 +37,7 @@ Spoilers, obviously.
   stills the OS (`components/mac/motionStore.js`): the wallpaper eases to a
   stop, the dock stops magnifying, slides and bounces become fades. The
   battery turns yellow while it's on, as in Low Power Mode.
-- **On the Duo** (built, unreleased) the battery is its status ring, and the
+- **On the Duo** (`0.6.30`) the battery is its status ring, and the
   same seven quick taps overclock it: the ring turns gold. It's green while
   the visitor's device charges, yellow with Reduce Motion, red when low.
 

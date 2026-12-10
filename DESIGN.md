@@ -253,7 +253,14 @@ screen beside it. The bar holds only the open app's menus (three, the rest
 behind ⋯), and its panels come on swipes down from the top. No camera
 cutout. Its wallpaper is its own tall composition of the same ribbons, not
 the laptop's squeezed. Where the WebGL glass can't see (over an app), the
-Duo's panels are clear CSS glass with a lit rim, never the laptop's frost.
+app itself blurs behind the open panel, as on a phone, and the panels are
+clear tinted tiles with a lit rim, never the laptop's frost. The Duo's OS
+has no CSS backdrop filters at all: Chrome on Android drops whole tiles of
+its perspective layer when one is inside (`0.6.31`). Control Centre grows
+out of the ring as a phone's does out of its status bar: the Wi-Fi glyph
+into the Wi-Fi card, the dots into signal bars, the ring into a battery,
+and folds back into it. The time's digits sit as far from the top edge as
+from the side, clear of the corner's curve.
 Shut, its outer screen shows the wallpaper alone.
 
 ### Action links (error screens)

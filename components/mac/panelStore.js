@@ -5,6 +5,10 @@ import { useSyncExternalStore } from 'react';
  * null), outside React: on the Duo the upright dock steps aside for
  * Control Centre and Notification Centre, which would otherwise overlap it.
  */
+// (0.6.31) How long the Duo's Control Centre takes to grow out of its
+// status ring, and to fold back into it (ControlCentre.jsx, MenuBar.jsx).
+export const DUO_MORPH_MS = 420;
+
 let panel = null;
 const listeners = new Set();
 export function setPanel(next) {

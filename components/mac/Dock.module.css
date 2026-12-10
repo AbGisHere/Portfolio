@@ -242,11 +242,14 @@
   height: var(--base);
 }
 
+/* (0.6.31) Solid on the Duo, which has no backdrop filters
+   (MacDesktop.module.css); a phone has no hover anyway. */
 .wrap[data-side='right'] .label {
   top: 50%;
   right: calc(100% + var(--mm) * 3);
   bottom: auto;
   left: auto;
+  background: color-mix(in srgb, rgb(18 14 10 / 90%) var(--os-k), rgb(255 251 243 / 92%));
   transform: translate(4px, -50%);
 }
 

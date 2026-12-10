@@ -127,6 +127,27 @@
 .surface {
   position: absolute;
   inset: 0;
+  transition: filter 0.2s ease;
+}
+
+/* (0.6.31) The Duo, with Control Centre or Notification Centre open: the
+   app behind blurs and brightens a touch, as on a phone, and the panels'
+   clear tiles sit on it. A filter, not a backdrop filter (below). */
+.surface[data-behind] {
+  filter: blur(calc(var(--mm) * 1.4)) saturate(1.6) brightness(1.04);
+}
+
+/* (0.6.31) No backdrop filters anywhere in the Duo's OS. Inside its
+   perspective layer even one at opacity 0 (the dock's hover labels) makes
+   Chrome on Android drop whole raster tiles of the layer: half the OS, or
+   all of it, went blank on real phones (Galaxy S21, Pixel 7, the owner's).
+   The WebGL glass covers the wallpaper; over an app, the app blurs. The
+   laptop keeps them (its layer draws whole). */
+.screen[data-duo] *,
+.screen[data-duo] *::before,
+.screen[data-duo] *::after {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
 }
 
 /*

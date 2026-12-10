@@ -693,13 +693,13 @@
 
 /* (0.6.30) On the Duo every app is full screen, so Control Centre nearly
    always sits over one, where the WebGL glass can't see. There the CSS
-   stand-in is clear glass, not frost: a light tint, the app bent and
-   saturated through it, a specular rim lit from the top left. */
+   stand-in is clear glass, not frost: a light tint over the app, which
+   blurs behind the panel (0.6.31, MacDesktop's `data-behind`), and a
+   specular rim lit from the top left. No backdrop filter on the Duo
+   (MacDesktop.module.css). */
 :global(header[data-duo]) .module[data-over],
 :global(header[data-duo]) .round[data-over] {
   background: color-mix(in srgb, rgb(28 22 16 / 34%) var(--os-k), rgb(255 255 255 / 24%));
-  backdrop-filter: blur(14px) saturate(1.9) brightness(1.05);
-  -webkit-backdrop-filter: blur(14px) saturate(1.9) brightness(1.05);
   box-shadow:
     inset 1px 1px 0 rgb(255 255 255 / 50%),
     inset -1px -1px 0 rgb(255 255 255 / 14%),
@@ -731,4 +731,104 @@
 :global(header[data-duo]) .module[data-over] .song {
   color: var(--os-ink);
   text-shadow: none;
+}
+
+/* (0.6.31) The Duo's Control Centre grows out of its status ring
+   (ControlCentre.jsx, useDuoMorph), so the panel's own fade steps aside;
+   folding back, it takes no clicks. */
+:global(header[data-duo]) .panel {
+  animation: none;
+}
+
+.panel[data-leaving] {
+  pointer-events: none;
+}
+
+/* (0.6.31) The Duo's status row, as a phone's Control Centre has: the
+   network's signal bars on the left, the battery on the right, which the
+   ring's dots and circle turn into. */
+.duoBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: calc(var(--mm) * 5);
+  margin: 0 calc(var(--mm) * 0.8) calc(var(--mm) * 1.2);
+  font-size: calc(var(--mm) * 2.6);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  text-shadow: var(--os-text-shadow);
+}
+
+.net,
+.charge {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--mm) * 1.2);
+}
+
+.signal {
+  position: relative;
+  width: calc(var(--mm) * 5.1);
+  height: calc(var(--mm) * 2.8);
+}
+
+.signal i {
+  position: absolute;
+  bottom: 0;
+  width: calc(var(--mm) * 0.9);
+  background: currentcolor;
+  border-radius: calc(var(--mm) * 0.3);
+}
+
+.slot {
+  position: relative;
+  width: calc(var(--mm) * 7.4);
+  height: calc(var(--mm) * 3.6);
+  margin-right: calc(var(--mm) * 0.8);
+}
+
+.pill {
+  position: absolute;
+  top: 0;
+  left: 0;
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  padding: calc(var(--mm) * 0.35);
+  border: calc(var(--mm) * 0.3) solid color-mix(in srgb, currentcolor 45%, transparent);
+  border-radius: calc(var(--mm) * 1.1);
+}
+
+.pillFill {
+  display: block;
+  height: 100%;
+  background: currentcolor;
+  border-radius: calc(var(--mm) * 0.6);
+}
+
+.pillFill[data-low] {
+  background: #ff5a4a;
+}
+
+.pillFill[data-charging] {
+  background: #5fd068;
+}
+
+.pillFill[data-saver] {
+  background: #f4c542;
+}
+
+.pillFill[data-over] {
+  background: var(--os-gold);
+}
+
+.cap {
+  position: absolute;
+  top: 50%;
+  right: calc(var(--mm) * -0.75);
+  width: calc(var(--mm) * 0.5);
+  height: calc(var(--mm) * 1.3);
+  background: color-mix(in srgb, currentcolor 45%, transparent);
+  border-radius: 0 calc(var(--mm) * 0.4) calc(var(--mm) * 0.4) 0;
+  transform: translateY(-50%);
 }

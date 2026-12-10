@@ -8,7 +8,7 @@ import { useGlass } from './glassStore';
 import { getControls } from './appControls';
 import { OWN_MENUS } from './appMenus';
 import { setOsReduceMotion } from './motionStore';
-import { setPanel } from './panelStore';
+import { DUO_MORPH_MS, setPanel } from './panelStore';
 import DynamicIsland from './DynamicIsland';
 import styles from './MenuBar.module.css';
 
@@ -130,7 +130,10 @@ const DUO_DOTS = (() => {
   return [0, 1, 2, 3].map(i => 45 + toDeg(cap + gap + DOT_R + i * (2 * DOT_R + gap)));
 })();
 
-function DuoStatus({ bat, saver, over }) {
+/** The Duo's status ring. Its parts carry `data-m` (the Wi-Fi glyph, the
+ * ring, the four dots): Control Centre grows out of them and folds back
+ * into them, and while it's open (`away`) they're its, so the ring hides. */
+function DuoStatus({ bat, saver, over, away }) {
   const pct = over ? 101 : Math.round((bat?.level ?? 1) * 100);
   const low = pct <= 20 && !bat?.charging && !saver;
   const r = 9.4;
@@ -138,12 +141,13 @@ function DuoStatus({ bat, saver, over }) {
   const fill = (arc * Math.max(4, Math.min(pct, 100))) / 100;
   const dot = deg => [12 + r * Math.cos((deg * Math.PI) / 180), 12 + r * Math.sin((deg * Math.PI) / 180)];
   return (
-    <svg viewBox="0 0 24 24" className={styles.duoStatus} aria-hidden="true">
-      <circle cx="12" cy="12" r={r} className={styles.ringTrack} strokeDasharray={`${arc} 999`} transform="rotate(135 12 12)" />
+    <svg viewBox="0 0 24 24" className={styles.duoStatus} data-away={away || undefined} aria-hidden="true">
+      <circle cx="12" cy="12" r={r} data-m="ring" className={styles.ringTrack} strokeDasharray={`${arc} 999`} transform="rotate(135 12 12)" />
       <circle
         cx="12"
         cy="12"
         r={r}
+        data-m="ringFill"
         className={styles.ring}
         data-low={low || undefined}
         data-saver={saver || undefined}
@@ -152,11 +156,13 @@ function DuoStatus({ bat, saver, over }) {
         strokeDasharray={`${fill} 999`}
         transform="rotate(135 12 12)"
       />
-      <path className={styles.wifi} d="M7.1 10.6a6.9 6.9 0 0 1 9.8 0M9.1 12.7a4.1 4.1 0 0 1 5.8 0" />
-      <circle cx="12" cy="14.9" r="1.15" className={styles.wifiDot} />
-      {DUO_DOTS.map(deg => {
+      <g data-m="wifi">
+        <path className={styles.wifi} d="M7.1 10.6a6.9 6.9 0 0 1 9.8 0M9.1 12.7a4.1 4.1 0 0 1 5.8 0" />
+        <circle cx="12" cy="14.9" r="1.15" className={styles.wifiDot} />
+      </g>
+      {DUO_DOTS.map((deg, i) => {
         const [x, y] = dot(deg);
-        return <circle key={deg} cx={x} cy={y} r={DOT_R} className={styles.wifiDot} />;
+        return <circle key={deg} cx={x} cy={y} r={DOT_R} data-m={`dot${i}`} className={styles.wifiDot} />;
       })}
     </svg>
   );
@@ -346,11 +352,28 @@ export default function MenuBar({ embedded = false, onLaunch, duo = false }) {
   }, [saver]);
   const [open, setOpen] = useState(null);
   const barRef = useRef(null);
+  // (0.6.31) On the Duo, Control Centre stays a moment after it's closed, to
+  // fold back into the ring (none with Reduce Motion, the OS's or the
+  // visitor's). Worked out as `open` changes, in the same render, so it
+  // never unmounts for a frame first.
+  const [ccLeaving, setCcLeaving] = useState(false);
+  const [lastOpen, setLastOpen] = useState(open);
+  if (lastOpen !== open) {
+    setLastOpen(open);
+    const fold = duo && lastOpen === '@cc' && !saver && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+    setCcLeaving(fold && open !== '@cc');
+  }
+  useEffect(() => {
+    if (!ccLeaving) return undefined;
+    const t = setTimeout(() => setCcLeaving(false), DUO_MORPH_MS);
+    return () => clearTimeout(t);
+  }, [ccLeaving]);
+  // The dock and the app's blur wait for the fold to finish.
   useEffect(() => {
     if (!duo) return undefined;
-    setPanel(open);
+    setPanel(open ?? (ccLeaving ? '@cc' : null));
     return () => setPanel(null);
-  }, [duo, open]);
+  }, [duo, open, ccLeaving]);
   // (0.6.4) Control Centre's Display: dims the whole screen (a veil drawn by
   // MacDesktop.module.css from --os-dim on the screen). Live drags write the
   // CSS variable directly so dragging doesn't re-render MenuBar every frame.
@@ -547,7 +570,7 @@ export default function MenuBar({ embedded = false, onLaunch, duo = false }) {
             <MenuClock short />
           </GlassButton>
           <GlassButton
-            active={open === '@cc'}
+            active={false}
             className={`${styles.title} ${styles.statusIcon}`}
             aria-label={`Control Centre. Battery ${pct}%`}
             aria-haspopup="dialog"
@@ -557,7 +580,7 @@ export default function MenuBar({ embedded = false, onLaunch, duo = false }) {
               setOpen(open === '@cc' ? null : '@cc');
             }}
           >
-            <DuoStatus bat={bat} saver={saver} over={over} />
+            <DuoStatus bat={bat} saver={saver} over={over} away={open === '@cc' || ccLeaving} />
           </GlassButton>
         </div>
       ) : (
@@ -639,8 +662,12 @@ export default function MenuBar({ embedded = false, onLaunch, duo = false }) {
         </GlassButton>
       </div>
       )}
-      {open === '@cc' && (
+      {(open === '@cc' || ccLeaving) && (
         <ControlCentre
+          duo={duo}
+          leaving={open !== '@cc'}
+          bat={bat}
+          over={over}
           saver={saver}
           setSaver={setSaver}
           brightness={brightness}

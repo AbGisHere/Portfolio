@@ -372,9 +372,13 @@
 
 /* The Duo's right column, over the dock: the time, then the ring, both on
    the dock's axis (14.4 mm wide, 1.6 mm in from the edge). */
+/* (0.6.31) The time's digits (their ink) sit as far below the screen's top
+   edge as in from its right, 4.4 mm, and 3.4 mm clear of the 6.6 mm
+   corner's curve: at 1.2 mm they were 2 mm from the top and 1.4 mm from the
+   curve, against 4.4 mm at the side. */
 .bar[data-duo] .status {
   position: absolute;
-  top: calc(var(--mm) * 1.2);
+  top: calc(var(--mm) * 3.6);
   right: calc(var(--mm) * 1.6);
   width: calc(var(--mm) * 14.4);
   flex-direction: column;
@@ -442,4 +446,10 @@
 
 .wifiDot {
   fill: currentcolor;
+}
+
+/* (0.6.31) Control Centre has the ring's parts while it's open (and while
+   it folds back into them): ControlCentre.jsx, useDuoMorph. */
+.duoStatus[data-away] {
+  visibility: hidden;
 }
