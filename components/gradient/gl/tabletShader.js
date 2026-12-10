@@ -213,6 +213,7 @@ uniform vec3 uWood;
 uniform vec3 uScreenTop;
 uniform vec3 uScreenFoot;
 uniform float uWake;
+uniform float uOuter;   // (0.6.30) the outer screen's light
 uniform float uNight;
 uniform float uShut;
 uniform sampler2D uBack;
@@ -290,9 +291,9 @@ void main() {
       // Its Dynamic Island, at the phone's top: here, the side away from
       // the camera bar.
       float isl = 1.0 - smoothstep(-0.0002, 0.0002, laptopBox(o - vec2(${f(-(OUTER.w / 2 - 0.0062))}, 0.0), vec2(0.0018, 0.0058), 0.0018));
-      // Lit as the inner screen is (uWake): the screen's picture isn't
-      // drawn while the laptop's lid would be shut (drawDeviceScreen).
-      float on = uWake * oIn * (1.0 - isl);
+      // (0.6.30) Lit while shut (uOuter): the wallpaper, nothing on it, as
+      // the owner asked; drawDeviceScreen keeps the picture drawn on the Duo.
+      float on = uOuter * oIn * (1.0 - isl);
       float rim = smoothstep(-0.0006, -0.0002, laptopBox(vLocal.xz, vec2(${f(W / 2)}, ${f(D / 4)}), 0.004));
       col = mix(vec3(0.008) + panel * on + shine(N, V, L, 0.045, 0.038) * mix(1.0, 0.72, on), uMetal * lit * 0.6, rim);
     } else if (vLocalN.y < -0.9) {

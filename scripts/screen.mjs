@@ -6,8 +6,9 @@
  *    on the right device;
  *  - the screen isn't blank: the frame's middle (where the screen sits at
  *    desk=1) has the wallpaper's spread of tones;
- *  - on the laptop, the OS laid over it: the menu bar and the dock, and
- *    Control Centre opening from its icon with its switches;
+ *  - the OS laid over it, on the laptop and (0.6.30) the Duo: the menu bar
+ *    and the dock, and Control Centre opening from its icon with its
+ *    switches;
  *  - at rest, its texture redrawn only on a change (info: redraws a second
  *    over 3 s; 0.6.6);
  *  - no console errors or warnings.
@@ -26,7 +27,7 @@ const QUIET = !!args.quiet;
 const THEMES = String(args.themes ?? 'day,night').split(',');
 const DEVICES = [
   { name: 'laptop', device: 'laptop', width: 1440, height: 900, dpr: 2, shell: true },
-  { name: 'duo', device: 'tablet', width: 393, height: 852, dpr: 3, shell: false },
+  { name: 'duo', device: 'tablet', width: 393, height: 852, dpr: 3, shell: true },
 ];
 
 /** The luminance spread (std, 0–255) of the frame's middle third. */
@@ -84,7 +85,8 @@ try {
           for (const sel of ['nav[aria-label="Menu bar"]', 'nav[aria-label="Dock"]']) {
             if (!(await page.locator(sel).count())) fails.push(`no ${sel}`);
           }
-          const cc = page.locator('button[aria-label="Control Centre"]');
+          // The Duo's names its battery too ("Control Centre. Battery 80%").
+          const cc = page.locator('button[aria-label^="Control Centre"]');
           if (!(await cc.count())) fails.push('no Control Centre icon');
           else {
             await cc.first().evaluate(el => el.click());

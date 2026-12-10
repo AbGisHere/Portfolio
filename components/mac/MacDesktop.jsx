@@ -39,18 +39,23 @@ function overAnother(windows, w, area) {
   });
 }
 
-function useScreenBox(fixed) {
-  const [box, setBox] = useState(fixed ?? { w: 1440, h: 943, mm: 1440 / MM.w });
+/** (0.6.30) The Duo's inner screen in mm (tabletShape.js's TABLET.screen). */
+const DUO_MM = { w: 111, h: 157.9 };
+/** The Duo's right column: the dock's 14.4 mm, 1.6 mm in from the edge, a 1.6 mm gap. */
+const DUO_COLUMN_MM = 17.6;
+
+function useScreenBox(fixed, size = MM) {
+  const [box, setBox] = useState(fixed ?? { w: 1440, h: (1440 * size.h) / size.w, mm: 1440 / size.w });
   useEffect(() => {
     if (fixed) return undefined;
     const read = () => {
-      const s = Math.min(window.innerWidth / MM.w, window.innerHeight / MM.h);
-      setBox({ w: MM.w * s, h: MM.h * s, mm: s });
+      const s = Math.min(window.innerWidth / size.w, window.innerHeight / size.h);
+      setBox({ w: size.w * s, h: size.h * s, mm: s });
     };
     read();
     window.addEventListener('resize', read);
     return () => window.removeEventListener('resize', read);
-  }, [fixed]);
+  }, [fixed, size]);
   return fixed ?? box;
 }
 
@@ -64,10 +69,10 @@ function useScreenBox(fixed) {
  * LaptopScreen.jsx pins it onto the desk laptop's screen; `paused` stops
  * its frames while that screen is out of view.
  */
-export default function MacDesktop({ embed = null, paused = false }) {
+export default function MacDesktop({ embed = null, paused = false, duo = false }) {
   const { theme } = useTheme();
   const { windows, focus } = useWindows();
-  const box = useScreenBox(embed);
+  const box = useScreenBox(embed, duo ? DUO_MM : MM);
   const night = theme === 'night';
   const screenRef = useRef(null);
 
@@ -75,11 +80,18 @@ export default function MacDesktop({ embed = null, paused = false }) {
   const area = useMemo(
     // (0.6.28) fh: a zoomed window's height, down to the screen's bottom gap,
     // since the dock hides while an app is full screen.
-    () => ({ x: 0, y: bar, w: box.w, h: Math.max(200, box.h - bar - DOCK_MM * box.mm), fh: Math.max(200, box.h - bar - 1.6 * box.mm), gap: 1.6 * box.mm }),
-    [bar, box.w, box.h, box.mm],
+    // (0.6.30) On the Duo the right edge is a column of its own (the clock,
+    // the status ring, the dock), so windows fill the screen left of it.
+    () =>
+      duo
+        ? { x: 0, y: bar, w: box.w - DUO_COLUMN_MM * box.mm, h: Math.max(200, box.h - bar - 1.6 * box.mm), fh: Math.max(200, box.h - bar - 1.6 * box.mm), gap: 1.6 * box.mm }
+        : { x: 0, y: bar, w: box.w, h: Math.max(200, box.h - bar - DOCK_MM * box.mm), fh: Math.max(200, box.h - bar - 1.6 * box.mm), gap: 1.6 * box.mm },
+    [bar, box.w, box.h, box.mm, duo],
   );
 
-  const launch = useCallback(app => openApp(app, APPS[app].size, area), [area]);
+  // (0.6.30) On the Duo (DuoScreen.jsx) every app opens full screen, as a
+  // phone's do, beside the right column where the dock stands.
+  const launch = useCallback(app => openApp(app, duo ? { ...APPS[app].size, max: true } : APPS[app].size, area), [area, duo]);
 
   // Embedded on the 3D laptop: MistCanvas renders the wallpaper & glass
   // directly into laptopShader.js (single WebGL2 context); this tree only
@@ -152,8 +164,8 @@ export default function MacDesktop({ embed = null, paused = false }) {
             <Window key={w.app} win={w} focused={focus === w.app} area={area} over={overAnother(windows, w, area)} />
           ))}
         </div>
-        <MenuBar embedded={Boolean(embed)} onLaunch={launch} />
-        <Dock onLaunch={launch} windows={windows} autoHide={windows.some(w => w.max && !w.min)} />
+        <MenuBar embedded={Boolean(embed)} onLaunch={launch} duo={duo} />
+        <Dock onLaunch={launch} windows={windows} autoHide={!duo && windows.some(w => w.max && !w.min)} side={duo ? 'right' : 'bottom'} />
       </div>
     </div>
   );

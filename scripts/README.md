@@ -48,9 +48,10 @@ house each within 15 s.
 
 **`screen` (0.6.11):** the device screen on the open laptop (1440×900@2)
 and the Duo (393×852@3), by day and night: drawn
-(`__debugScreen().ready`), on the right device, not blank, and on the
-laptop the OS over it (the menu bar, the dock, Control Centre opening with
-its switches); its redraws a second at rest are info.
+(`__debugScreen().ready`), on the right device, not blank, and the OS over
+it on both (the menu bar, the dock, Control Centre opening with its
+switches; the Duo's from its unreleased layout on); its redraws a second at
+rest are info.
 
 `test:adaptive`, `test:unit` and `hygiene` belong to both tiers but are
 left to CI, which runs them on every push (`.github/workflows/ci.yml`; the
@@ -452,8 +453,8 @@ it beside `test:adaptive`.
 
 ## `npm run hygiene`
 
-(0.6.11) It also checks the dev-only routes (`/mac`, `/house`) are 404 in
-production.
+(0.6.11) It also checks the dev-only routes (`/mac`, `/duo`, `/house`) are
+404 in production.
 
 `hygiene.mjs` runs the machine-checkable half of CLAUDE.md's pre-push checks
 against a production server, with no browser. It reads the served HTML and

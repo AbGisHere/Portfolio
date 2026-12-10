@@ -6,10 +6,13 @@ import { APPS, DESKTOP_MENUS } from './apps';
 import { closeApp, focusApp, minimiseApp, toggleZoom, useWindows } from './windowStore';
 import { useGlass } from './glassStore';
 import { getControls } from './appControls';
-import { SITES } from './browserSites.mjs';
+import { OWN_MENUS } from './appMenus';
 import { setOsReduceMotion } from './motionStore';
+import { setPanel } from './panelStore';
 import DynamicIsland from './DynamicIsland';
 import styles from './MenuBar.module.css';
+
+const DUO_INLINE = 3;
 
 const Notifications = dynamic(() => import('./Notifications'), { ssr: false });
 const ControlCentre = dynamic(() => import('./ControlCentre'), { ssr: false });
@@ -24,7 +27,24 @@ const ControlCentre = dynamic(() => import('./ControlCentre'), { ssr: false });
  */
 
 const fmt = new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
-const fmtTime = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit' });
+// (0.6.30) The time as the visitor's own device writes it: 12- or 24-hour
+// from their locale's settings (no locale given, so the browser's, which
+// follows the system's). Made on first use, in the browser, never on the
+// server, whose locale isn't theirs.
+let timeFmt = null;
+const fmtTime = {
+  format(d, short = false) {
+    timeFmt ??= new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' });
+    // The Duo's status bar drops AM/PM, as a phone's does; the laptop keeps it.
+    if (!short) return timeFmt.format(d);
+    return timeFmt
+      .formatToParts(d)
+      .filter(p => p.type !== 'dayPeriod')
+      .map(p => p.value)
+      .join('')
+      .trim();
+  },
+};
 
 function useClock() {
   const [now, setNow] = useState(null);
@@ -41,11 +61,11 @@ function useClock() {
   return now;
 }
 
-const MenuClock = memo(function MenuClock() {
+const MenuClock = memo(function MenuClock({ short = false }) {
   const now = useClock();
   return (
     <time dateTime={now?.toISOString()} suppressHydrationWarning>
-      {now ? `${fmt.format(now)}  ${fmtTime.format(now)}` : ''}
+      {now ? (short ? fmtTime.format(now, true) : `${fmt.format(now)}  ${fmtTime.format(now)}`) : ''}
     </time>
   );
 });
@@ -89,6 +109,57 @@ function batteryNote(pct, charging, over) {
   if (pct === 100) return 'Full. For now.';
   if (charging) return 'Charging.';
   return null;
+}
+
+/**
+ * (0.6.30) The Duo's one status icon, as its status bar draws it: a ring
+ * that is the battery, open at the bottom, filling clockwise from its lower
+ * left over the top; Wi-Fi centred inside; four cellular dots closing the
+ * circle along the bottom. Sized to the clock's text.
+ */
+// The four dots close the ring's 90° opening with every gap equal: from
+// the arc's rounded end to a dot, between dots, and to the other end
+// (stroke 1.4, so its cap reaches 0.7 past the arc's end).
+const DOT_R = 1.2;
+const DUO_DOTS = (() => {
+  const r = 9.4;
+  const span = (Math.PI / 2) * r; // the opening's length along the circle
+  const cap = 0.7;
+  const gap = (span - 2 * cap - 8 * DOT_R) / 5;
+  const toDeg = len => (len / r) * (180 / Math.PI);
+  return [0, 1, 2, 3].map(i => 45 + toDeg(cap + gap + DOT_R + i * (2 * DOT_R + gap)));
+})();
+
+function DuoStatus({ bat, saver, over }) {
+  const pct = over ? 101 : Math.round((bat?.level ?? 1) * 100);
+  const low = pct <= 20 && !bat?.charging && !saver;
+  const r = 9.4;
+  const arc = 2 * Math.PI * r * 0.75; // 270°, from 135° round to 45°
+  const fill = (arc * Math.max(4, Math.min(pct, 100))) / 100;
+  const dot = deg => [12 + r * Math.cos((deg * Math.PI) / 180), 12 + r * Math.sin((deg * Math.PI) / 180)];
+  return (
+    <svg viewBox="0 0 24 24" className={styles.duoStatus} aria-hidden="true">
+      <circle cx="12" cy="12" r={r} className={styles.ringTrack} strokeDasharray={`${arc} 999`} transform="rotate(135 12 12)" />
+      <circle
+        cx="12"
+        cy="12"
+        r={r}
+        className={styles.ring}
+        data-low={low || undefined}
+        data-saver={saver || undefined}
+        data-charging={bat?.charging || undefined}
+        data-over={over || undefined}
+        strokeDasharray={`${fill} 999`}
+        transform="rotate(135 12 12)"
+      />
+      <path className={styles.wifi} d="M7.1 10.6a6.9 6.9 0 0 1 9.8 0M9.1 12.7a4.1 4.1 0 0 1 5.8 0" />
+      <circle cx="12" cy="14.9" r="1.15" className={styles.wifiDot} />
+      {DUO_DOTS.map(deg => {
+        const [x, y] = dot(deg);
+        return <circle key={deg} cx={x} cy={y} r={DOT_R} className={styles.wifiDot} />;
+      })}
+    </svg>
+  );
 }
 
 function Battery({ bat, saver, over }) {
@@ -174,133 +245,6 @@ function GlassPanel({ windows, className, children, ...rest }) {
   );
 }
 
-const ago = t => {
-  const m = Math.round((Date.now() - t) / 60000);
-  return m < 1 ? 'just now' : m < 60 ? `${m} min ago` : `${Math.round(m / 60)} h ago`;
-};
-
-/** (0.6.28) The Browser's own menus, from what it publishes (browserStore). */
-function browserItems(menu, b, windows) {
-  const live = Boolean(b.page.url);
-  switch (menu) {
-    case 'File':
-      return [
-        { label: 'New Tab', disabled: b.full, run: b.newTab },
-        { label: 'Open Location…', run: b.focusAddress },
-        '-',
-        { label: 'Open Page in Your Browser', disabled: !live, run: () => window.open(b.page.url, '_blank', 'noopener,noreferrer') },
-        '-',
-        { label: 'Close Tab', disabled: b.tabs.length < 2, run: b.closeTab },
-        { label: 'Close Window', run: () => closeApp('browser') },
-      ];
-    case 'Edit':
-      return [
-        { label: 'Copy Address', disabled: !live, run: () => navigator.clipboard?.writeText(b.page.url) },
-        { label: 'Copy Page Title', run: () => navigator.clipboard?.writeText(b.page.title) },
-        '-',
-        { label: 'Find a Project…', run: b.focusAddress },
-      ];
-    case 'View':
-      return [
-        { label: 'Reload Page', disabled: !b.site?.url, run: b.reload },
-        '-',
-        { label: b.showBar ? 'Hide Favourites Bar' : 'Show Favourites Bar', run: b.toggleBar },
-        '-',
-        {
-          label: windows.find(w => w.app === 'browser')?.max ? 'Exit Full Screen' : 'Enter Full Screen',
-          run: () => toggleZoom('browser'),
-        },
-      ];
-    case 'History':
-      return [
-        { label: 'Back', disabled: !b.canBack, run: b.back },
-        { label: 'Forward', disabled: !b.canForward, run: b.forward },
-        { label: 'Start Page', run: b.home },
-        '-',
-        ...(b.history.length
-          ? b.history.map(v => ({ key: `h${v.id}`, label: `${v.title}  ·  ${ago(v.time)}`, run: () => b.open(v.id) }))
-          : [{ label: 'No pages visited yet', disabled: true }]),
-        '-',
-        { label: 'Clear History', disabled: !b.history.length, run: b.clearHistory },
-      ];
-    case 'Bookmarks':
-      return [
-        { label: 'Show Favourites', run: b.home },
-        { label: 'Open All in Tabs', disabled: b.full, run: () => SITES.filter(s => s.url).forEach(s => b.openInNewTab(s.id)) },
-        '-',
-        ...SITES.map(s => ({ key: `b${s.id}`, label: s.title, checked: b.site?.id === s.id, run: () => b.open(s.id) })),
-      ];
-    case 'Window':
-      return [
-        { label: 'Minimise', run: () => minimiseApp('browser') },
-        { label: 'Zoom', run: () => toggleZoom('browser') },
-        '-',
-        { label: 'Show Next Tab', disabled: b.tabs.length < 2, run: b.nextTab },
-        { label: 'Show Previous Tab', disabled: b.tabs.length < 2, run: b.prevTab },
-        '-',
-        ...b.tabs.map(t => ({ key: `t${t.id}`, label: t.title, checked: t.on, run: () => b.selectTab(t.id) })),
-      ];
-    case 'Help':
-      return [
-        { label: 'This browser opens only Abhinav’s projects', disabled: true },
-        '-',
-        { label: 'Projects on GitHub', run: () => b.open('github') },
-      ];
-    default:
-      return null;
-  }
-}
-
-/** (0.6.28) Mail's own menus (appControls). */
-function mailItems(menu, m) {
-  const writing = m.state === 'idle';
-  switch (menu) {
-    case 'File':
-      return [
-        { label: 'New Message', run: m.newMessage },
-        { label: 'Send', disabled: !writing, run: m.send },
-        '-',
-        { label: 'Close Window', run: () => closeApp('mail') },
-      ];
-    case 'Edit':
-      return [
-        { label: 'Copy Abhinav’s Address', run: () => navigator.clipboard?.writeText(MAIL_TO) },
-        '-',
-        { label: 'Clear Message', disabled: !writing, run: m.clear },
-      ];
-    case 'Message':
-      return [
-        { label: 'Send Message', disabled: !writing, run: m.send },
-        '-',
-        { label: 'Go to Your Address', disabled: !writing, run: m.focusFrom },
-        { label: 'Go to Subject', disabled: !writing, run: m.focusSubject },
-        { label: 'Go to Message', disabled: !writing, run: m.focusMessage },
-        '-',
-        { label: 'Discard and Start Again', run: m.newMessage },
-      ];
-    case 'Help':
-      return [
-        { label: 'Your email is used only to reply to you', disabled: true },
-        { label: 'Nothing you send is stored here', disabled: true },
-        '-',
-        {
-          // Both, in case no mail app is set up: the address is copied first,
-          // then mailto: opens whichever app the visitor has.
-          label: 'Write from Your Own Mail App',
-          run: async () => {
-            await navigator.clipboard?.writeText(MAIL_TO).catch(() => {});
-            window.location.href = `mailto:${MAIL_TO}`;
-          },
-        },
-      ];
-    default:
-      return null;
-  }
-}
-
-const MAIL_TO = 'hello@abgupta.me';
-const OWN_MENUS = { browser: browserItems, mail: mailItems };
-
 /** The items of one menu, for the app in front (null: the desktop). */
 function itemsFor(menu, app, windows) {
   const c = OWN_MENUS[app] && getControls(app);
@@ -369,7 +313,7 @@ function GlassButton({ active, className, children, ...rest }) {
   );
 }
 
-export default function MenuBar({ embedded = false, onLaunch }) {
+export default function MenuBar({ embedded = false, onLaunch, duo = false }) {
   const { windows, focus } = useWindows();
   const bat = useBattery();
   // (0.6.3) The OS's energy mode: Reduce Motion, in place of Low Power.
@@ -402,6 +346,11 @@ export default function MenuBar({ embedded = false, onLaunch }) {
   }, [saver]);
   const [open, setOpen] = useState(null);
   const barRef = useRef(null);
+  useEffect(() => {
+    if (!duo) return undefined;
+    setPanel(open);
+    return () => setPanel(null);
+  }, [duo, open]);
   // (0.6.4) Control Centre's Display: dims the whole screen (a veil drawn by
   // MacDesktop.module.css from --os-dim on the screen). Live drags write the
   // CSS variable directly so dragging doesn't re-render MenuBar every frame.
@@ -418,7 +367,37 @@ export default function MenuBar({ embedded = false, onLaunch }) {
   }, [brightness]);
 
   const app = focus;
-  const menus = ['@app', ...(app ? APPS[app].menus : DESKTOP_MENUS)];
+  // (0.6.30) The Duo's bar carries only the open app's menus (none at
+  // home), the first few inline and the rest behind ⋯.
+  const all = duo ? (app ? ['@app', ...APPS[app].menus] : []) : ['@app', ...(app ? APPS[app].menus : DESKTOP_MENUS)];
+  const fold = duo && all.length > DUO_INLINE + 1;
+  const menus = fold ? all.slice(0, DUO_INLINE) : all;
+  const more = fold ? all.slice(DUO_INLINE) : [];
+
+  // (0.6.30) On the Duo, a swipe down from the top: the left half for
+  // Notification Centre, the right for Control Centre.
+  const swipe = e => {
+    if (!duo || e.button > 0) return;
+    const bar = barRef.current;
+    if (!bar) return;
+    const r = bar.getBoundingClientRect();
+    const left = e.clientX < r.left + r.width / 2;
+    const y0 = e.clientY;
+    const id = e.pointerId;
+    const move = ev => {
+      if (ev.pointerId !== id || ev.clientY - y0 < r.height * 0.9) return;
+      end();
+      setOpen(left ? '@notes' : '@cc');
+    };
+    const end = () => {
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', end);
+      window.removeEventListener('pointercancel', end);
+    };
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', end);
+    window.addEventListener('pointercancel', end);
+  };
 
   useEffect(() => {
     if (!open) return undefined;
@@ -449,7 +428,8 @@ export default function MenuBar({ embedded = false, onLaunch }) {
   }, [open]);
 
   return (
-    <header className={styles.bar} ref={barRef}>
+    <header className={styles.bar} ref={barRef} data-duo={duo || undefined} onPointerDown={duo ? swipe : undefined}>
+      {duo && <div className={styles.swipe} aria-hidden="true" />}
       <nav className={styles.menus} aria-label="Menu bar">
         {menus.map(menu => {
           const label = menu === '@app' ? (app ? APPS[app].name : 'Finder') : menu;
@@ -496,10 +476,91 @@ export default function MenuBar({ embedded = false, onLaunch }) {
             </div>
           );
         })}
+        {more.length > 0 && (
+          <div className={styles.menu}>
+            <GlassButton
+              active={open === '@more' || more.includes(open)}
+              className={styles.title}
+              aria-label="More menus"
+              aria-haspopup="menu"
+              aria-expanded={open === '@more' || more.includes(open)}
+              onClick={() => setOpen(open === '@more' || more.includes(open) ? null : '@more')}
+            >
+              ⋯
+            </GlassButton>
+            {(open === '@more' || more.includes(open)) && (
+              <ul className={styles.dropdown} role="menu">
+                {open === '@more'
+                  ? more.map(m => (
+                      <li key={m} role="none">
+                        <button type="button" role="menuitem" className={styles.item} onClick={() => setOpen(m)}>
+                          <span className={styles.check} aria-hidden="true" />
+                          {m}
+                          <span className={styles.more} aria-hidden="true">
+                            ›
+                          </span>
+                        </button>
+                      </li>
+                    ))
+                  : itemsFor(open, app, windows).map((item, i) =>
+                      item === '-' ? (
+                        <li key={`d${i}`} role="separator" className={styles.divider} />
+                      ) : (
+                        <li key={item.key || item.label} role="none">
+                          <button
+                            type="button"
+                            role="menuitem"
+                            className={styles.item}
+                            disabled={item.disabled}
+                            onClick={() => {
+                              setOpen(null);
+                              item.run?.();
+                            }}
+                          >
+                            <span className={styles.check} aria-hidden="true">
+                              {item.checked ? '✓' : ''}
+                            </span>
+                            {item.label}
+                          </button>
+                        </li>
+                      ),
+                    )}
+              </ul>
+            )}
+          </div>
+        )}
       </nav>
 
-      <DynamicIsland embedded={embedded} />
+      <DynamicIsland embedded={embedded} duo={duo} />
 
+      {duo ? (
+        <div className={styles.status}>
+          {/* As on the Duo: the time above the ring, both on the dock's axis. */}
+          <GlassButton
+            active={open === '@notes'}
+            className={`${styles.title} ${styles.clock}`}
+            aria-haspopup="dialog"
+            aria-expanded={open === '@notes'}
+            aria-label="Notification Centre"
+            onClick={() => setOpen(open === '@notes' ? null : '@notes')}
+          >
+            <MenuClock short />
+          </GlassButton>
+          <GlassButton
+            active={open === '@cc'}
+            className={`${styles.title} ${styles.statusIcon}`}
+            aria-label={`Control Centre. Battery ${pct}%`}
+            aria-haspopup="dialog"
+            aria-expanded={open === '@cc'}
+            onClick={() => {
+              tapBattery();
+              setOpen(open === '@cc' ? null : '@cc');
+            }}
+          >
+            <DuoStatus bat={bat} saver={saver} over={over} />
+          </GlassButton>
+        </div>
+      ) : (
       <div className={styles.status}>
         {/* (0.6.3) The battery and Control Centre, left of the clock. */}
         <div className={styles.menu}>
@@ -577,6 +638,7 @@ export default function MenuBar({ embedded = false, onLaunch }) {
           <MenuClock />
         </GlassButton>
       </div>
+      )}
       {open === '@cc' && (
         <ControlCentre
           saver={saver}

@@ -15,7 +15,7 @@ as the site takes shape.
 | `0.3.x` | The desk: `0.3.0` the camera, `0.3.1` the meadow and grass, `0.3.2` boot prints, `0.3.3` the mountains' foot, `0.3.4` the grass on Adreno phones, `0.3.5` flowers and trees, `0.3.6` the desk, `0.3.7` frame headroom, `0.3.8` the laptop, `0.3.9` the laptop made real, `0.3.10` the tablet, `0.3.11` the lamp, `0.3.12` the stationery and accessories, `0.3.13` a brighter lamp, `0.3.14` a closer final shot. The descent proper (both arcs of the S), from where `0.2` leaves the camera onto a desk in a meadow, ending at a laptop (a tablet on portrait viewports; an iPhone Duo from `0.6.5`). Done; its screen is `0.6.x`. |
 | `0.4.x` | Contact / reach out (done to `0.4.69`; the contact form, the walker and new curtains and clothes are still to come): the camera turns from the desk to a house on the hill and comes down over its balcony pool, where the contact form is planned (see "0.4 — contact: the house and the pool"). Started 2026-10-24, ahead of the device screen (the owner): `0.4.0` the camera over grey boxes, `0.4.1` the house in 3D, `0.4.2` the house rebuilt room by room, its glass, the pool's water, `0.4.3` caustics, the mirrored house, grass on the hill, contact shadows, `0.4.4` real birds, sliding glass, curtains tied by day and closed by night; `0.4.5` clean frames, wishbone chairs, a marble table, hotel beds, `0.4.6` lighting by night, `0.4.7` the stair, the bookcases, birds by the desk, `0.4.8` books, pillows, marble counters, a glass balustrade, the planters, tied curtains, `0.4.9` limestone paving and steps, daylight indoors, the stair's handrail, `0.4.10` the camera on foot from the desk through the house to the pool (replaced), `0.4.11` the turn made looking straight down over the desk, `0.4.12` the meadow running on behind the house, the hill's lawn its grass, `0.4.13` no stall on the first turn to the house, `0.4.14` no flicker on the kitchen and pictures, the upstairs glass open, curtains untied by night, `0.4.15` CI's hygiene fixed, the house in perf (info), `0.4.16` flowers and grass to the house, twigs, the entrance planting, the land behind, `0.4.17` the roof built up, the olive's pot, the pool inside the glass, brass rails, the stair's rail and lights, `0.4.18` doors' grain, real handles and pulls, mirrors that reflect, `0.4.19` pillows and cushions at rest, the throw clear of the arm, braided ties, `0.4.20` the shelves styled, real frames and prints, the table laid, `0.4.21` garments on hangers, the coat rail, the wardrobe built, `0.4.22` the terrace's bar, sockets and switches, the Home display, `0.4.23` marble washrooms with toilets, wide mirrors and a walk-in shower, `0.4.24` butterflies, the walker designed, `0.4.25` the pool fitted to every frame, `0.4.26` no flicker from afar on frames, rails and the bar's lights, the roof paved, Calacatta veining, mirrors that see out, fireflies, roses on the table, a robe and towels by the pool, `0.4.27` light by room, a table for two, the art varied, the marble cut on purpose, `0.4.28` the house lit to the lighting brief: floating ceilings, a cascade through the stair's void, statement pieces, every corner lit; `0.4.30` the lights fixed on Adreno phones; `0.4.31` the lived-in styling; `0.4.32` full-quality loading and non-blocking parallel compile; `0.4.33` compilation pacing and pop-in removal; `0.4.34` compile concurrency limiter and queue deadlock resolution; `0.4.35` zero-delta spatial light reach pruning and glass-penetration culling; `0.4.36` phones and the turn to the pool; `0.4.37` a local indexed-house/loading checkpoint with unresolved visual parity; `0.4.38` sharing/preparation/readiness batch; `0.4.39`–`0.4.67` image parity and the pool climb's speed (light cells, the path's visible set, the house cached, prebuilt and instanced, baked lamp light; `CHANGELOG.md`), `0.4.68`–`0.4.69` docs. |
 | `0.5.x` | The opening hills in 3D: the first scene's mountains rebuilt as real 3D terrain (raymarched from maths in code, `peaks.js`), to the desk's and the house's quality (the owner, 2026-11-19; moved the device screen, the header and the content one line on). Done through `0.5.45`. |
-| `0.6.x` | Current line — the device screen: an OS of the site's own inside the laptop and the Duo, its apps carrying the projects (see "The device screen"; moved here from `0.3.15`+, the owner, 2026-10-24). Started 2026-12-01: `0.6.0` the live wallpaper and `/mac`, `0.6.1` the shell on the laptop (menu bar, island, glass dock, windows), `0.6.2` Notification Centre, `0.6.3` the battery and Reduce Motion, `0.6.4` Control Centre, `0.6.5` the iPhone Duo, `0.6.6`–`0.6.15` a lighter, quicker page, `0.6.16` the windows' look (`CHANGELOG.md`). |
+| `0.6.x` | Current line — the device screen: an OS of the site's own inside the laptop and the Duo, its apps carrying the projects (see "The device screen"; moved here from `0.3.15`+, the owner, 2026-10-24). Started 2026-12-01: `0.6.0` the live wallpaper and `/mac`, `0.6.1` the shell on the laptop (menu bar, island, glass dock, windows), `0.6.2` Notification Centre, `0.6.3` the battery and Reduce Motion, `0.6.4` Control Centre, `0.6.5` the iPhone Duo, `0.6.6`–`0.6.15` a lighter, quicker page, `0.6.16` the windows' look, `0.6.17`–`0.6.18` docs, `0.6.19` the glide between four viewpoints, `0.6.20`–`0.6.24` speed (Lenis out, real-phone fixes, instanced plants, slow-GPU adaptive quality), `0.6.25` the icons, `0.6.26` Mail and the Browser, `0.6.27` the Browser's compact bar and eight projects, `0.6.28` real menus and windows opening from their icons, `0.6.29` the dock with the wallpaper at every lid angle, `0.6.30` the OS on the Duo; next, the Duo's split view across the fold and its home bar. |
 | `0.7.x` | A header on top of the site to navigate between the sections. |
 | `0.8.x` | Populating the site with the real content. |
 | `1.0.0` | Ship, once "Before 1.0.0" below is clear. |
@@ -730,34 +730,48 @@ The rule: it must never feel slow, laggy or buggy.
   laptop (`0.6.1`), Notification Centre (`0.6.2`), the battery menu and
   Reduce Motion (`0.6.3`), Control Centre (`0.6.4`), the iPhone Duo in the
   tablet's place (`0.6.5`), eggs in every control (`EasterEggs.md`), and
-  the windows' look (`0.6.16`), Mail and the Browser (`0.6.26`). Next:
-  Finder/Projects and About, Terminal, Spotlight, Settings, and the Duo's
-  layout.
+  the windows' look (`0.6.16`), Mail and the Browser (`0.6.26`; the
+  Browser's compact bar and eight projects `0.6.27`), real menus for every
+  built app and windows opening out of their icons (`0.6.28`), and the OS
+  on the Duo in its own layout (`0.6.30`). Next: split view
+  across the Duo's fold and its home bar, then Finder/Projects and About,
+  Terminal, Spotlight and Settings.
 - **The screen is real DOM** from the moment it's visible, placed on the
-  screen with the camera's projection, so it stays live and interactive.
-  Today that's the laptop's; the Duo shows the wallpaper until its own
-  layout is built.
+  screen with the camera's projection, so it stays live and interactive:
+  the laptop's (`LaptopScreen.jsx`) and the Duo's (`DuoScreen.jsx`, the
+  same OS in the Duo's layout: the time, the status ring and the dock in a
+  column on the right, apps beside it, the bar's panels on swipes down).
+  Shut, the Duo's outer screen shows the wallpaper alone.
+- **The Duo's split view** (the owner, 2026-12-10; next): two apps, one
+  each side of the fold, a divider on the fold; tap it to pair the two
+  (opening one opens both), drag it to an edge to close that side. A swipe
+  up on the home bar goes home.
 - **Day/night carries through:** at night the screen glows and the lamp is
   warm; by day the light is flatter. The OS turns with the scene (`--os-n`,
   eased by the wallpaper) and has its own Dark Mode in Control Centre.
 
 ### Opening a project
 
-Every project is already deployed. Each tile opens its live deployment in an
-**iframe inside the device**, so the visitor never leaves the site.
+Built in `0.6.26`–`0.6.27`: the Browser opens each project's live
+deployment in an **iframe inside the device**, so the visitor never leaves
+the site. The projects are `components/mac/browserSites.mjs`:
 
 ```js
-{ slug: 'foo', name: 'Foo', icon: '/icons/foo.png', url: 'https://foo.vercel.app',
-  embed: true,   // false → opens in a new tab instead
-  mobile: true } // false → scale a desktop view down inside the Duo, or flag "best on desktop"
+{ id: 'gridcalc', icon: '/browser/gridcalc.svg', title: 'GridCalc',
+  url: 'https://gridcalc.abgupta.me', blurb: '…', tint: '#…',
+  frame: true } // false → a card that opens it in a new tab instead
 ```
 
-Known catches:
+What adding one takes (the entry on its own `abgupta.me` subdomain, a
+favicon in `public/browser/`, framing fixed in the project's repo,
+`llms.txt`, the repo's homepage) is the checklist in `CLAUDE.md`. The
+catches, as they stand:
 
-1. **Framing headers.** A project sending `X-Frame-Options: DENY` or a CSP
-   `frame-ancestors` rule can't be embedded. Allow the portfolio's domain in
-   each project's headers. Framing failures aren't reliably detectable, so the
-   app chrome always carries an "open in new tab" link.
+1. **Framing headers.** Solved per project: each framed project allows
+   `frame-ancestors 'self'` and abgupta.me in its own repo, and
+   `FRAME_ORIGINS` puts it in the site's `frame-src`. Framing failures
+   aren't reliably detectable, so the menus keep "Open Page in Your
+   Browser".
 2. **Logins/cookies.** Third-party cookies are blocked in iframes (Safari,
    increasingly Chrome). Projects needing sign-in get a demo mode or
    `embed: false`.
@@ -800,8 +814,9 @@ Known catches:
 
 ### Next steps
 
-1. List every project with its deployed URL and check its response headers
-   for embeddability. This sizes how many projects need changes.
+1. Done (`0.6.26`–`0.6.27`): the projects listed, their headers checked and
+   fixed, eight framed in the Browser; Brew & Bites waits on its backend
+   and its `develop` merge.
 2. Build the apps that carry the content (Finder/Projects first) as
    accessible DOM in the OS's windows, on the laptop and the Duo.
 

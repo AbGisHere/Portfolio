@@ -5,7 +5,7 @@ page of stacked sections.
 
 **Live:** [abgupta.me](https://abgupta.me)
 
-![Version 0.6.29](https://img.shields.io/badge/version-0.6.29-informational)
+![Version 0.6.30](https://img.shields.io/badge/version-0.6.30-informational)
 ![Next.js 16](https://img.shields.io/badge/Next.js-16-black?logo=next.js)
 ![License: all rights reserved](https://img.shields.io/badge/license-all%20rights%20reserved-lightgrey)
 
@@ -17,12 +17,13 @@ beat of that scene instead of paging through sections: down a valley onto a
 desk in a meadow, to a laptop running an OS of the site's own, then round to
 a house on a hill and its pool.
 
-**Where it stands (0.6.29):** the atmosphere, the camera pull-back, the desk,
+**Where it stands (0.6.30):** the atmosphere, the camera pull-back, the desk,
 the house with its pool, and the 3D opening peaks (`0.5.x`) are built. `0.6.x`
 (the device screen) is underway: the laptop on the desk runs an OS of the
 site's own (live wallpaper, real glass, menu bar, dock, windows, Notification
-and Control Centres) with its first apps, Mail and the Browser, and on portrait screens an iPhone Duo takes the
-laptop's place. Since `0.6.19` the scroll glides at one pace between four
+and Control Centres) with its first apps, Mail and the Browser. On portrait
+screens an iPhone Duo takes the laptop's place and, from `0.6.30`,
+runs the same OS in the Duo's own layout. Since `0.6.19` the scroll glides at one pace between four
 viewpoints (the peaks, the desk top, the laptop, the pool), the journeys
 between them letterboxed with speed lines. Its apps, header navigation and real content follow
 (see [Versioning](#versioning)). What each release changed and measured is in
@@ -87,6 +88,14 @@ between them letterboxed with speed lines. Its apps, header navigation and real 
   glass dock, windows, Notification Centre, Control Centre and a battery
   menu laid over it as real, interactive DOM. The glass is real: a WebGL
   pass refracts the wallpaper under each pane. Easter eggs throughout.
+- Its first apps (`0.6.26`): **Mail**, which really sends (through
+  [Resend](https://resend.com), from `app/api/mail`; nothing is stored),
+  and the **Browser**, with the owner's deployed projects framed live,
+  their GitHub as a page of its own, real menus, tabs and history.
+- On the iPhone Duo (`0.6.30`): the same OS in its layout, the time, the
+  Duo's status ring and an upright dock in a column on the right, its own
+  tall wallpaper, and the bar's panels on swipes down. Shut, its outer
+  screen shows the wallpaper.
 
 **The house** (`0.4`)
 
@@ -111,6 +120,8 @@ between them letterboxed with speed lines. Its apps, header navigation and real 
   no three.js), with a layered DOM fallback
 - No scroll or animation library: the glide between viewpoints is the
   site's own (Lenis went in `0.6.20`)
+- Two small server routes for the OS's apps: `app/api/mail` (Resend) and
+  `app/api/github` (public repos, cached)
 - Plain CSS: CSS Modules per component, global tokens and reset in
   `app/globals.css`. No Tailwind.
 - Fonts self-hosted through `next/font/local`: Unbounded (display) and
@@ -157,13 +168,13 @@ Chromium isn't installed yet, run `npx playwright install chromium` first.
 | `npm run switch` | Steps each day/night switch frame by frame on a fake clock, per renderer and scroll position, and fails on a cut: a frame step over 3× the steps around it |
 | `npm run intro` | The opening's intro: the hold, the tilt's frames, and a landing identical to the page at rest |
 | `npm run startup` | What loads when: the first-load JS budget, the desk's chunk after the intro, the house after a first scroll |
-| `npm run screen` | The device screen: drawn on the laptop and the Duo, and the OS laid over the laptop's |
+| `npm run screen` | The device screen: drawn on the laptop and the Duo, with the OS laid over each |
 | `npm run compare` | Builds side by side: downloads, loading on desktop and phone, frames at rest and GPU time per view (`-- --bases label=url,…`) |
 | `npm run sharp` | Renders 5K and 6K frames at 2× with the 4K pixel cap and without, and compares the crests and grain for softness (not part of `qa`) |
 | `npm run device-profile` | Real phones and tablets through BrowserStack (keys in `.env.local`): load, rests, flight, desk, climb, switch, the device screen and a still per GPU (not part of `qa`; replaces `npm run devices`) |
 | `npm run test:adaptive` | Unit tests for the WebGL renderer's adaptive quality, fed synthetic frame timings (no GPU needed) |
 | `npm run test:unit` | Unit tests for the pure maths and data: colour, the switch palette, `sceneAt`, the cameras, the house's packing, visible set and lightmap (no GPU needed) |
-| `npm run hygiene` | Checks a running production server for the basics: `lang`, titles, descriptions, one `<h1>`, alt text, canonical, OG image, JSON-LD, the 404, the dev routes, robots, sitemap, llms.txt and no shipped source maps |
+| `npm run hygiene` | Checks a running production server for the basics: `lang`, titles, descriptions, one `<h1>`, alt text, canonical, OG image, JSON-LD, the 404, the dev routes (`/mac`, `/duo`, `/house`), robots, sitemap, llms.txt and no shipped source maps |
 | `npm run lightmap-bake` | Rebakes the house's shipped lightmap (`public/lightmap/`); `npm run build` also builds the prebuilt house (`public/house/`) |
 
 CI (GitHub Actions, `.github/workflows/ci.yml`) runs `test:adaptive`,
@@ -186,7 +197,9 @@ resolves it in this order:
 | `VERCEL_PROJECT_PRODUCTION_URL` | Set by Vercel on every build: the project's primary production domain, used as `https://<domain>` |
 | *(neither set)* | Falls back to `http://localhost:3000` |
 
-No other environment variables are needed to run the site, and none are
+Mail (`app/api/mail`) sends with `RESEND_API_KEY` to `MAIL_TO` from
+`MAIL_FROM` (a domain verified in Resend); without a key, Send says Mail
+isn't set up. Nothing else is needed to run the site, and none are
 required locally. `npm run device-profile` reads `BROWSERSTACK_USERNAME`
 and `BROWSERSTACK_ACCESS_KEY` from `.env.local`. To set one, copy [`.env.example`](./.env.example) to
 `.env.local`.
@@ -207,7 +220,8 @@ running). The full list is the hook table in
 app/                 routes, metadata, JSON-LD, robots/sitemap/llms.txt, icons, share image
   layout.jsx         root layout: mounts the atmosphere and the scroll layer once
   page.jsx           home
-  mac/, house/       dev only: the laptop's OS full screen; a free camera through the house
+  api/mail, api/github  the OS's Mail (Resend) and the Browser's GitHub page
+  mac/, duo/, house/ dev only: the laptop's OS full screen, the Duo's, a free camera through the house
   fonts/             the self-hosted font files
   site.js            shared site facts (URL, name, role, links)
 components/
@@ -216,7 +230,7 @@ components/
   SunToggle.jsx        the click target on the painted sun
   LampToggle.jsx       the desk lamp as a switch and a drag
   scroll/              scroll progress store, the intro and the scroll track
-  mac/                 the device screen's OS: shell, dock, windows, menus, wallpaper and glass shaders
+  mac/                 the device screen's OS: shell, dock, windows, menus, apps, wallpaper and glass shaders; laid on the laptop and the Duo
   gradient/
     gl/              WebGL2 renderer, shaders and meshes (peaks, desk, house, pool)
     layers/          layered DOM fallback
@@ -271,8 +285,9 @@ the scroll stops on is always full quality.
 **The device screen is real DOM.** The laptop's (and the Duo's) wallpaper and
 glass are drawn by the same context into a texture on the screen's mesh. The
 OS (`components/mac/`: menu bar, island, dock, windows, Notification and
-Control Centres) is HTML laid over it with a `matrix3d` onto the screen's
-corners, so it stays live and clickable. It redraws its texture only on a change.
+Control Centres, the apps) is HTML laid over it with a `matrix3d` onto the
+screen's corners, so it stays live and clickable; the Duo runs the same
+components in its own layout. It redraws its texture only on a change.
 
 **Few clocks.** At rest a smoothing step holds the scene. During a switch,
 one eased clock carries the sun and moon along their arc, moves the palette
@@ -291,7 +306,7 @@ behind these choices in [`CHANGELOG.md`](./CHANGELOG.md).
 
 ## Performance and accessibility
 
-- **Loaded in the order it's met.** About 151 KB of first-load JS
+- **Loaded in the order it's met.** About 154 KB of first-load JS
   (gzipped); the renderer, the desk's shaders and meshes, and the
   house each load when they're next needed, so the house waits for a first
   scroll or a pause at the top.
@@ -310,7 +325,7 @@ behind these choices in [`CHANGELOG.md`](./CHANGELOG.md).
 - **Semantics.** The home page and the 404 each have one `<h1>` and an intro
   in the server-rendered HTML. The scene is decorative and hidden from assistive tech, except its
   controls: the sun (or moon) and the desk lamp are real buttons, and the
-  laptop's OS is real, focusable DOM.
+  device's OS is real, focusable DOM.
 
 ## Browser support
 
@@ -383,5 +398,6 @@ copied, modified or redistributed without permission. See [`LICENSE`](./LICENSE)
 
 ## Contact
 
-Abhinav Gupta, software engineer. GitHub:
+Abhinav Gupta, software engineer. Email:
+[hello@abgupta.me](mailto:hello@abgupta.me) (or the laptop's Mail). GitHub:
 [@AbGisHere](https://github.com/AbGisHere).

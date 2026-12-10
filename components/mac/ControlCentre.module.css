@@ -684,3 +684,51 @@
     animation: none;
   }
 }
+
+/* (0.6.30) On the Duo: in from its rounded corner, as the dock is. */
+:global(header[data-duo]) .panel {
+  top: calc(var(--bar) + var(--mm) * 0.6);
+  right: calc(var(--mm) * 1.6);
+}
+
+/* (0.6.30) On the Duo every app is full screen, so Control Centre nearly
+   always sits over one, where the WebGL glass can't see. There the CSS
+   stand-in is clear glass, not frost: a light tint, the app bent and
+   saturated through it, a specular rim lit from the top left. */
+:global(header[data-duo]) .module[data-over],
+:global(header[data-duo]) .round[data-over] {
+  background: color-mix(in srgb, rgb(28 22 16 / 34%) var(--os-k), rgb(255 255 255 / 24%));
+  backdrop-filter: blur(14px) saturate(1.9) brightness(1.05);
+  -webkit-backdrop-filter: blur(14px) saturate(1.9) brightness(1.05);
+  box-shadow:
+    inset 1px 1px 0 rgb(255 255 255 / 50%),
+    inset -1px -1px 0 rgb(255 255 255 / 14%),
+    inset 0 0 0 0.5px rgb(255 255 255 / 22%),
+    inset 0 calc(var(--mm) * 2.5) calc(var(--mm) * 3) calc(var(--mm) * -2.5) rgb(255 255 255 / 22%),
+    0 calc(var(--mm) * 1.2) calc(var(--mm) * 4) rgb(0 0 0 / 16%);
+}
+
+:global(header[data-duo]) .disc[data-over] {
+  background: rgb(255 255 255 / 16%);
+  box-shadow: inset 1px 1px 0 rgb(255 255 255 / 40%), inset 0 0 0 0.5px rgb(255 255 255 / 18%);
+}
+
+/* Its sliders over an app: the OS's ink, not white, and a gold wash, so
+   they read on a light page as on a dark one. */
+:global(header[data-duo]) .level[data-over] {
+  color: var(--os-ink);
+  text-shadow: none;
+}
+
+:global(header[data-duo]) .level[data-over] .levelValue {
+  color: var(--os-ink-dim);
+}
+
+:global(header[data-duo]) .level[data-over] .wash {
+  background: linear-gradient(90deg, var(--os-gold-soft), color-mix(in srgb, var(--os-gold) 45%, transparent));
+}
+
+:global(header[data-duo]) .module[data-over] .song {
+  color: var(--os-ink);
+  text-shadow: none;
+}

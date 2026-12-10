@@ -6,6 +6,56 @@ in `CLAUDE.md` and `docs/parts/`. Measurements are production builds on an Apple
 Chromium unless noted. "GPU ms" is `?bench` (median of interleaved runs,
 budget 8.33 ms at 120 Hz); "idle" is main-thread ms per second at rest.
 
+## 0.6.30 — 2026-12-10
+
+The iPhone Duo runs the OS. Pushed without `qa`, on the owner's call.
+
+- **The laptop's OS on the Duo, in its own layout** (`MacDesktop duo`, laid
+  on by `components/mac/DuoScreen.jsx` as `LaptopScreen.jsx` lays the
+  laptop's; `/duo` in development). The same menu bar, Control and
+  Notification Centres, glass dock, windows and apps, in the Duo's own
+  millimetres (its inner screen 111 × 157.9 mm, 626 points wide):
+  - The right edge is one column, as on the Duo: the time, the status ring
+    as wide as the dock, then the dock standing upright (no magnifying; the
+    names to its left). Apps open full screen left of it, so the dock stays.
+  - The status ring is the Duo's one icon: the battery an arc over the top
+    and sides, Wi-Fi inside, four cellular dots closing it at the bottom;
+    red when low, yellow with Reduce Motion, green while charging. Seven
+    quick taps still overclock it.
+  - The menu bar carries only the open app's menus, three inline and the
+    rest behind ⋯; nothing at home, which is the wallpaper and the dock.
+    A swipe down from its left half opens Notification Centre (on the
+    left), from its right half Control Centre; the dock steps aside while
+    either is open.
+  - No camera cutout: the island shows only for a peek or an activity.
+- **The Duo's own wallpaper:** the same five ribbons, recomposed for its tall
+  frame (`RIBBONS_TALL` in `wallpaperShader.js`; frames under 0.9:1 keep
+  their true aspect) instead of the laptop's squeezed.
+- **Real glass on the Duo:** the WebGL glass pass now runs for the Duo's
+  screen too (it was the laptop's only). Over a full-screen app, where it
+  can't see, Control and Notification Centres use clear CSS glass on the Duo
+  (a light tint, the app saturated through it, a lit rim) instead of the
+  laptop's frost; the laptop's panels are unchanged.
+- **The OS shows once the Duo is open:** its corners come from
+  `duoScreenQuad` (`screenSpot.js`), following its turn and its standing up;
+  the OS fades in with the screen's wake over the last of the unfolding (the
+  fold under 11°), between desk 0.66 and 0.70, and its code is fetched on
+  the way down to the desk.
+- **The outer screen shows the wallpaper while the Duo is shut** (the owner's
+  call; it was dark): the screen's picture is drawn on portrait frames from
+  the top view on, and the outer face is lit by its own `uOuter`.
+- **The clock follows the visitor's device**, on the laptop and the Duo: 12- or
+  24-hour from their locale (it was always 24-hour); the laptop shows AM/PM
+  as macOS does, the Duo leaves it out as a phone's status bar does.
+- The apps' menus moved to `components/mac/appMenus.js` (one source for the
+  laptop and the Duo); `quadMatrix.js` is shared by both screens;
+  `panelStore.js` says which bar panel is open. `npm run hygiene` checks
+  `/duo` is 404 in production.
+- Checked in the dev server (Chromium, portrait 393×852 and `/duo`, both
+  themes, no console errors). Before the push: the production build, unit
+  (96/96) and adaptive (14/14) tests and hygiene (with `/duo` a 404) pass;
+  `qa` not run, on the owner's call.
+
 ## 0.6.29 — 2026-12-10
 
 The dock and menu bar show with the wallpaper at every angle of the lid. Pushed without `qa`, on the owner's call (CI runs the unit tests, build and hygiene).

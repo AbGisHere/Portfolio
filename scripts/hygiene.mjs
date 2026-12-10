@@ -87,7 +87,7 @@ check(!!missingTitle && !titles.has(missingTitle), `404 has its own <title> ("${
 check(!!missingDesc && !descs.has(missingDesc), '404 has its own meta description');
 // (0.6.11) The dev-only routes (the OS full screen, 0.6.0; the house's free
 // camera) are 404 in production.
-for (const dev of ['/mac', '/house']) check((await get(dev)).status === 404, `${dev} is 404 in production`);
+for (const dev of ['/mac', '/duo', '/house']) check((await get(dev)).status === 404, `${dev} is 404 in production`);
 
 const robots = await get('/robots.txt');
 check(robots.status === 200, 'robots.txt resolves');

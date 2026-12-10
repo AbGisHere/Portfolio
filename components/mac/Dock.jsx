@@ -4,6 +4,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { APPS, AppIcon, DOCK } from "./apps";
 import { glassLiveFor, useGlass } from "./glassStore";
 import { osReduceMotion } from "./motionStore";
+import { usePanel } from "./panelStore";
 import styles from "./Dock.module.css";
 
 /**
@@ -59,7 +60,11 @@ function restCentres(list) {
   return { slots: out, base };
 }
 
-export default function Dock({ onLaunch, windows, autoHide = false }) {
+export default function Dock({ onLaunch, windows, autoHide = false, side = 'bottom' }) {
+  const upright = side === 'right';
+  // (0.6.30) On the Duo it steps aside for Control and Notification Centre.
+  const panel = usePanel();
+  const covered = upright && (panel === '@cc' || panel === '@notes');
   const listRef = useRef(null);
   // (0.6.28) While an app is full screen the dock hides below the screen and
   // comes back over the app when the pointer reaches the bottom edge.
@@ -77,7 +82,7 @@ export default function Dock({ onLaunch, windows, autoHide = false }) {
     clearTimeout(hideTimer.current);
     hideTimer.current = setTimeout(() => setPeek(false), 350);
   };
-  const hidden = autoHide && !peek;
+  const hidden = (autoHide && !peek) || covered;
   const [bounce, setBounce] = useState({});
   const [over, setOver] = useState(false);
   // Hidden, the dock's GL glass goes too (it would stay as an empty pill).
@@ -198,6 +203,7 @@ export default function Dock({ onLaunch, windows, autoHide = false }) {
     <nav
       className={styles.wrap}
       aria-label="Dock"
+      data-side={side}
       data-hide={hidden || undefined}
       onPointerLeave={autoHide ? hideSoon : undefined}
       onFocus={autoHide ? show : undefined}
@@ -214,9 +220,9 @@ export default function Dock({ onLaunch, windows, autoHide = false }) {
         <ul
           ref={listRef}
           className={styles.dock}
-          onPointerEnter={enter}
-          onPointerMove={magnify}
-          onPointerLeave={settle}
+          onPointerEnter={upright ? undefined : enter}
+          onPointerMove={upright ? undefined : magnify}
+          onPointerLeave={upright ? undefined : settle}
         >
           {DOCK.map((app) =>
             slot(

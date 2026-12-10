@@ -52,7 +52,9 @@ void main() {
   float u = aUV.x;
   float v = aUV.y;
 
-  float ax = max(uAspect, 0.85);
+  // (0.6.30) Tall frames (the Duo) keep their true aspect: their own
+  // composition (RIBBONS_TALL) is laid out for it.
+  float ax = uAspect < 0.9 ? max(uAspect, 0.5) : max(uAspect, 0.85);
   vec3 c = bez(base, u);
   vec3 d = dbez(base, u);
   c.x *= ax;
@@ -436,6 +438,25 @@ const RIBBONS = [
   },
 ];
 
+/**
+ * (0.6.30) The Duo's own wallpaper: the same five ribbons and materials,
+ * recomposed for its tall 0.70 screen rather than the laptop's squeezed.
+ * The ribbons sweep down from the top right and gather just above the
+ * fold; the arch and the dome swell across the foot; the upper left stays
+ * open, the calm the laptop's has, for the clock and the menus.
+ */
+const RIBBONS_TALL = RIBBONS.map((r, i) => ({
+  ...r,
+  p: [
+    [[0.70, 1.44, -0.36], [0.52, 0.62, -0.16], [0.12, 0.22, -0.10], [-1.44, -0.20, -0.30]],
+    [[1.44, 0.96, -0.18], [0.86, 0.52, -0.02], [0.16, 0.20, 0.02], [-1.44, -0.42, -0.18]],
+    [[0.22, 1.44, 0.08], [0.40, 0.70, 0.26], [0.0, 0.24, 0.20], [-1.44, 0.02, -0.04]],
+    [[-0.60, -1.44, 0.22], [-0.70, -0.36, 0.38], [-0.08, 0.12, 0.34], [1.44, -0.60, 0.10]],
+    [[-1.44, -0.84, 0.34], [-0.20, -0.30, 0.48], [0.60, -0.28, 0.54], [1.44, -0.82, 0.26]],
+  ][i],
+  width: r.width.map(w => w * 0.62),
+}));
+
 /** (0.6.6) Its programs as [name, vertex, fragment], for `npm run devices`. */
 export const WALLPAPER_PROGRAMS = [
   ['wallpaper-ribbon', VERT, RIBBON_FRAG],
@@ -594,10 +615,12 @@ export function createWallpaper(gl) {
 
   const pts = new Float32Array(12);
   // Each ribbon's key light, normalised once.
-  const keys = RIBBONS.map(r => {
+  const keyOf = r => {
     const kl = Math.hypot(r.key[0], r.key[1], r.key[2]);
     return new Float32Array([r.key[0] / kl, r.key[1] / kl, r.key[2] / kl]);
-  });
+  };
+  const keysWide = RIBBONS.map(keyOf);
+  const keysTall = RIBBONS_TALL.map(keyOf);
   const discard = [gl.COLOR_ATTACHMENT0];
 
   return {
@@ -639,7 +662,10 @@ export function createWallpaper(gl) {
       const c13 = 0.045 * Math.cos(time * 0.13);
       const s11 = 0.03 * Math.sin(time * 0.11);
 
-      const nR = RIBBONS.length;
+      const tall = aspect < 0.9;
+      const set = tall ? RIBBONS_TALL : RIBBONS;
+      const keys = tall ? keysTall : keysWide;
+      const nR = set.length;
       const allPts = res._pts || (res._pts = new Float32Array(nR * 12));
       const allW = res._w || (res._w = new Float32Array(nR * 3));
       const allPinch = res._pi || (res._pi = new Float32Array(nR * 2));
@@ -671,7 +697,7 @@ export function createWallpaper(gl) {
       };
 
       for (let i = 0; i < nR; i++) {
-        const r = RIBBONS[i];
+        const r = set[i];
         const po = i * 12;
         for (let k = 0; k < 4; k++) {
           const ph = i * 1.7 + k * 2.1;

@@ -171,3 +171,13 @@
     animation: none;
   }
 }
+
+/* (0.6.30) The Duo's: no cutout at rest (nothing drawn until a peek or an
+   activity). */
+.island[data-duo][data-mode='rest'] {
+  opacity: 0;
+}
+
+.island[data-duo] .camera {
+  display: none;
+}

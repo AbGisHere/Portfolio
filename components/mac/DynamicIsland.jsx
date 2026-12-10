@@ -15,7 +15,7 @@ import styles from './DynamicIsland.module.css';
  * does yet: app launches and theme switches stay quiet, the owner's call). The camera never
  * moves, as it can't on the real thing.
  */
-export default function DynamicIsland({ embedded = false }) {
+export default function DynamicIsland({ embedded = false, duo = false }) {
   const activity = useIsland();
   const { focus } = useWindows();
   const [hover, setHover] = useState(false);
@@ -29,7 +29,8 @@ export default function DynamicIsland({ embedded = false }) {
     <div
       className={styles.island}
       data-mode={mode}
-      data-embed={embedded || undefined}
+      data-embed={(embedded && !duo) || undefined}
+      data-duo={duo || undefined}
       onPointerEnter={() => setHover(true)}
       onPointerLeave={() => setHover(false)}
       role="status"

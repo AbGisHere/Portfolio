@@ -292,3 +292,23 @@
     transition: none;
   }
 }
+
+/* (0.6.30) On the Duo: on the left, where its swipe down starts. */
+:global(header[data-duo]) .panel {
+  top: calc(var(--bar) + var(--mm) * 0.6);
+  right: auto;
+  left: calc(var(--mm) * 1.6);
+}
+
+/* (0.6.30) On the Duo, over a full-screen app: clear glass (ControlCentre's). */
+:global(header[data-duo]) .card[data-over] {
+  background: color-mix(in srgb, rgb(28 22 16 / 34%) var(--os-k), rgb(255 255 255 / 24%));
+  backdrop-filter: blur(14px) saturate(1.9) brightness(1.05);
+  -webkit-backdrop-filter: blur(14px) saturate(1.9) brightness(1.05);
+  box-shadow:
+    inset 1px 1px 0 rgb(255 255 255 / 50%),
+    inset -1px -1px 0 rgb(255 255 255 / 14%),
+    inset 0 0 0 0.5px rgb(255 255 255 / 22%),
+    inset 0 calc(var(--mm) * 2.5) calc(var(--mm) * 3) calc(var(--mm) * -2.5) rgb(255 255 255 / 22%),
+    0 calc(var(--mm) * 1.2) calc(var(--mm) * 4) rgb(0 0 0 / 16%);
+}

@@ -217,3 +217,66 @@
     transition: none;
   }
 }
+
+/* (0.6.30) On the Duo: upright along the right edge, as the Duo's dock
+   stands. The same glass and icons; no magnifying (it's touch), the names
+   to the left, the run dots on the screen's side. */
+.wrap[data-side='right'] {
+  top: 0;
+  right: calc(var(--mm) * 1.6);
+  bottom: 0;
+  left: auto;
+  align-items: center;
+}
+
+.wrap[data-side='right'] .dock {
+  flex-direction: column;
+  align-items: center;
+  height: auto;
+  padding: calc(var(--mm) * 2.2);
+}
+
+.wrap[data-side='right'] .slot,
+.wrap[data-side='right'] .icon {
+  width: var(--base);
+  height: var(--base);
+}
+
+.wrap[data-side='right'] .label {
+  top: 50%;
+  right: calc(100% + var(--mm) * 3);
+  bottom: auto;
+  left: auto;
+  transform: translate(4px, -50%);
+}
+
+.wrap[data-side='right'] .button:hover .label,
+.wrap[data-side='right'] .button:focus-visible .label {
+  transform: translate(0, -50%);
+}
+
+.wrap[data-side='right'] .dot {
+  top: 50%;
+  bottom: auto;
+  left: calc(var(--mm) * -1.3);
+  transform: translateY(-50%);
+}
+
+.wrap[data-side='right'] .divider {
+  width: calc(var(--base) * 0.8);
+  height: 1px;
+  margin: calc(var(--mm) * 1) 0;
+}
+
+.wrap[data-side='right'][data-hide] .shell {
+  transform: translateX(calc(100% + var(--mm) * 3));
+}
+
+.wrap[data-side='right'] .edge {
+  top: 0;
+  right: calc(var(--mm) * -1.6);
+  bottom: 0;
+  left: auto;
+  width: calc(var(--mm) * 3);
+  height: auto;
+}

@@ -96,7 +96,13 @@ whole site) draws far more than the 2D scene below:
   (`restNap`).
 - **The device screen** (0.6): the wallpaper and glass drawn into a texture
   on unit 9 for the laptop's or the Duo's screen (`drawDeviceScreen`), only
-  on a change; the OS (`components/mac/`) is DOM laid over it.
+  on a change; the OS (`components/mac/`) is DOM laid over it, onto the
+  corners the renderer publishes (`screenSpot.js`: `laptopScreenQuad` for
+  `LaptopScreen.jsx`, `duoScreenQuad` and its own store for
+  `DuoScreen.jsx`, `0.6.30`). The glass panes are measured from
+  whichever OS is mounted (`getEmbedScreenEl`), at 1512 points wide on the
+  laptop and 626 on the Duo; the Duo's wallpaper is its own tall
+  composition (`RIBBONS_TALL`).
 - **Loading** follows the order things are met: shaders compile in parallel
   and warm in idle time (`passPreparation.js`), paused during the intro.
 
@@ -738,8 +744,12 @@ it while there's grass, so `0.2` frames are untouched).
   stands at 72° (the laptop screen's tilt) against three cloth hardbacks
   (`BOOKS`, 76 mm, so it rests just under the fold). The finish and its
   light are the laptop's (`METAL_GLSL`, shared from `laptopShader.js`).
-  Both screens stay dark while shut; open, the inner one shows the OS's
-  wallpaper (`drawDeviceScreen`). On the desk (`tabletShade`, with
+  Shut, the outer screen shows the OS's wallpaper alone (`0.6.30`; its
+  own `uOuter`, and `drawDeviceScreen` draws the picture on portrait frames
+  from the top view on; both were dark before). Open, the inner one shows
+  the OS: its wallpaper and glass from the renderer, the OS's DOM laid on
+  once the fold is under 11° (`duoScreenQuad`, which follows the turn and
+  the standing up; the OS fades in with the screen's wake). On the desk (`tabletShade`, with
   `uTablet`): the books' footprints, the Duo's shadow through every step
   of its pose, a halo round the stack; its screen's light (`tabletGlow`)
   moves with it. At 393×852 its screen is ~85% of the frame's width

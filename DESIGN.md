@@ -71,8 +71,8 @@ and down a valley as the visitor scrolls (`0.2`, rebuilt in `0.5`), comes
 down onto a desk in a meadow with a laptop, or an iPhone Duo on portrait
 screens (`0.3`, the Duo from `0.6.5`), whose screen runs an OS of the
 site's own (`0.6`, underway), then turns toward a house and ends over its
-terrace pool (`0.4`). The OS's apps and the contact form over the pool are
-still to come.
+terrace pool (`0.4`). The OS's first apps (Mail, the Browser) are built;
+the rest, and the contact form over the pool, are still to come.
 Every visual decision is staged along that move: a new layer earns its place
 by being somewhere the camera passes, not by being a section on a page.
 
@@ -85,8 +85,8 @@ switch between them a timelapse.
 Anti-references: a stack of sections below a hero (the category's default),
 a bare markdown CV (its opposite), and the retired fake desktop OS that
 filled the page (its name and branding stay dropped). The OS now lives only
-inside the laptop's screen, as an object in the scene (the owner,
-2026-12-04).
+inside the device's screen (the laptop's, or the Duo's), as an object in the
+scene (the owner, 2026-12-04).
 
 **Key Characteristics:**
 - One full-bleed scene behind every route, mounted once and never cut.
@@ -184,7 +184,7 @@ over a long run, so it has no visible top edge.
 
 ### Named Rules
 **The No Panels Rule.** No cards, boxes or raised surfaces over the scene.
-The laptop's screen is the one surface that holds them: its OS has glass,
+The device's screen is the one surface that holds them: its OS has glass,
 windows and shadows, all inside the screen and lit by its wallpaper.
 
 ## Shapes
@@ -238,9 +238,23 @@ under each registered pane (the dock, menus, Control Centre's cards), and
 anything switched on is gold glass, never gold paint. Windows (`0.6.16`)
 are the one solid surface: a near-opaque body, white by day and black by
 night like Finder's, inside a thin (3.5 px) glass rim, with matte traffic
-lights concentric with the corner. The wallpaper is a
+lights concentric with the corner. Windows open out of their dock icon and
+close back into it (`0.6.28`), and every built app has real menus, with no
+dud items. The wallpaper is a
 live 3D sculpture of glass ribbons, obsidian, platinum and champagne gold.
 Every control hides easter eggs, logged in `EasterEggs.md`.
+
+**On the Duo** (`0.6.30`; `/duo` in development) it's the same OS,
+not a second one, laid out as the Duo lays itself out, in its own
+millimetres. The right edge is one column on the dock's axis: the time, the
+status ring as wide as the dock (the battery an arc round Wi-Fi, four
+cellular dots closing it), then the dock standing upright; apps fill the
+screen beside it. The bar holds only the open app's menus (three, the rest
+behind ⋯), and its panels come on swipes down from the top. No camera
+cutout. Its wallpaper is its own tall composition of the same ribbons, not
+the laptop's squeezed. Where the WebGL glass can't see (over an app), the
+Duo's panels are clear CSS glass with a lit rim, never the laptop's frost.
+Shut, its outer screen shows the wallpaper alone.
 
 ### Action links (error screens)
 Underlined text in Warm Ink with no background, border or padding, at least
@@ -272,7 +286,7 @@ scroll stops on is full quality, and checked as such by parity.
 ### Don't:
 - **Don't** stack sections below a hero, or fall back to a plain CV page.
 - **Don't** bring back the fake desktop OS as the page, or its "AbG OS" name;
-  the OS belongs inside the laptop's screen.
+  the OS belongs inside the device's screen.
 - **Don't** add another animation loop; the scene has three clocks (the spring, the switch, the footprints), and everything else that moves (the intro's tilt included) ticks on GL's frame loop.
 - **Don't** use Signal Ember as a fill, or gradient text anywhere.
 - **Don't** put panels, cards or glass over the scene; they belong inside the

@@ -69,7 +69,7 @@ import { setIntroLock } from '../../scroll/intro';
 import { getFreeCam, setFreeCam, subscribeFreeCam } from '../freeCam';
 import { publishSunSpot } from '../sunSpot';
 import { publishLampSpot } from '../lampSpot';
-import { getEmbedScreenEl, getScreenPointer, laptopScreenQuad, publishScreenSpot } from '../screenSpot';
+import { duoScreenQuad, getEmbedScreenEl, getScreenPointer, laptopScreenQuad, publishDuoSpot, publishScreenSpot } from '../screenSpot';
 import { glassPanes, subscribeGlassKick, easeTint, paneRadius, glassLive, beginLayoutReads, layoutBoxIn, endLayoutReads } from '../../mac/glassStore';
 import { getLampPose, subscribeLampPose } from '../lampPose';
 import { treeSeed } from '../treeSeed';
@@ -3985,6 +3985,15 @@ export default function MistCanvas({ recipe, onFail }) {
         screenUi = ui;
         screenQuad = hit && ui > 0.9 ? hit.q : null;
         publishScreenSpot(hit ? { q: hit.q, wake, ui } : null);
+        // (0.6.30) The Duo's, on portrait frames: its OS fades with the same
+        // wake, in over the last of the unfolding (shut 0.06 → 0, the fold
+        // under 11°), and follows it as it turns and stands up.
+        const onDuo = meadowAt && deskSeen && !noLaptop && meadowAt.device === 'tablet';
+        const dWake = onDuo ? laptopLight().wake : 0;
+        const dHit = onDuo && dWake > 0 ? duoScreenQuad(meadowAt.pitch, meadowAt.cm, meadowAt.lid || 0, w, h) : null;
+        const dUi = dHit ? dWake * (1 - sm(0, 0.06, dHit.shut)) * sm(0.12, 0.2, dHit.facing) : 0;
+        if (onDuo) screenUi = dUi;
+        publishDuoSpot(dHit && dUi > 0 ? { q: dHit.q, wake: dWake, ui: dUi, n: Math.round(houseNight() * 1000) / 1000 } : null);
       }
       // The grass, once the camera is low enough to see blades.
       const cmY = pitch ? cam.eye * 40 : Infinity;
@@ -5484,6 +5493,7 @@ export default function MistCanvas({ recipe, onFail }) {
     // scene's single WebGL2 context onto TEXTURE9, so laptopShader.js and
     // tabletShader.js sample it behind real 3D cover glass, depth & grain.
     const SCREEN_EMBED_W = 1512;
+    const DUO_EMBED_W = 626; // DuoScreen.jsx
     let screenWp = null;
     let screenGlass = null;
     let screenOut = null;
@@ -5564,7 +5574,9 @@ export default function MistCanvas({ recipe, onFail }) {
     }
     function drawDeviceScreen(nowMs) {
       if (screenFailed || !meadowAt) return false;
-      const wake = laptopLight().wake;
+      // (0.6.30) The Duo's outer screen shows the wallpaper while it's shut,
+      // so on portrait frames the picture is drawn from the top view on.
+      const wake = meadowAt.device === 'tablet' ? 1 : laptopLight().wake;
       if (wake <= 0) {
         screenReady = false;
         screenFading = false;
@@ -5629,8 +5641,9 @@ export default function MistCanvas({ recipe, onFail }) {
       const ptrStill = screenPtr[0] === tx && screenPtr[1] === ty;
 
       let moving = glassLive(performance.now());
-      const embedEl = !isTablet && screenUi > 0.001 ? getEmbedScreenEl() : null;
-      const screenDpr = sw / SCREEN_EMBED_W;
+      // (0.6.30) The Duo's OS has the laptop's glass too (DuoScreen.jsx).
+      const embedEl = screenUi > 0.001 ? getEmbedScreenEl() : null;
+      const screenDpr = sw / (isTablet ? DUO_EMBED_W : SCREEN_EMBED_W);
       // (0.6.20) Nothing changed since the last draw (no kick, no pane or
       // tint easing, the same screen at the same size): reuse the panes
       // as they were. Reading them forces a layout of the whole OS, which
@@ -5730,7 +5743,7 @@ export default function MistCanvas({ recipe, onFail }) {
         screenWp.draw(screenElapsed, sNight, screenGlass.target(sw, sh), sw, sh, screenPtr);
         screenGlass.draw(screenPaneList, sNight, screenDpr, screenOut.fb);
       } else {
-        // (0.6.6) No panes (the Duo, always): the wallpaper composes straight
+        // (0.6.6) No panes: the wallpaper composes straight
         // into the screen's texture; the glass pass would only copy it.
         screenWp.draw(screenElapsed, sNight, screenOut.fb, sw, sh, screenPtr);
       }
@@ -5834,6 +5847,7 @@ export default function MistCanvas({ recipe, onFail }) {
       // Its screen wakes when the laptop's would, as the camera comes round.
       const shine = laptopLight();
       gl.uniform1f(g.u('uWake'), shine.wake);
+      gl.uniform1f(g.u('uOuter'), 1);
       gl.uniform1f(g.u('uNight'), shine.night);
       lampUniforms(g);
       gl.uniform1i(g.u('uBack'), 7);

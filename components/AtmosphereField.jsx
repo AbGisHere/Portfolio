@@ -16,6 +16,8 @@ const LayeredScene = dynamic(() => import('./gradient/layers/LayeredScene'), { s
 // (0.6.1) The OS on the laptop's screen: its own chunk, the OS itself loaded
 // only once the laptop wakes (LaptopScreen.jsx).
 const LaptopScreen = dynamic(() => import('./mac/LaptopScreen'), { ssr: false });
+// (0.6.30) The phone's OS on the Duo (portrait frames), the same way.
+const DuoScreen = dynamic(() => import('./mac/DuoScreen'), { ssr: false });
 // (0.6.7) The lamp's hit target, with the lamp's, laptop's and Duo's shapes
 // it reads, loads once the desk first shows the lamp (it's hidden until
 // then): out of the first download.
@@ -123,6 +125,7 @@ export default function AtmosphereField() {
       <SunToggle recipe={recipe} />
       {lampSeen && <LampToggle recipe={recipe} />}
       {renderer === 'gl' && <LaptopScreen />}
+      {renderer === 'gl' && <DuoScreen />}
     </aside>
   );
 }
