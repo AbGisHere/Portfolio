@@ -5,7 +5,7 @@ page of stacked sections.
 
 **Live:** [abgupta.me](https://abgupta.me)
 
-![Version 0.6.27](https://img.shields.io/badge/version-0.6.27-informational)
+![Version 0.6.28](https://img.shields.io/badge/version-0.6.28-informational)
 ![Next.js 16](https://img.shields.io/badge/Next.js-16-black?logo=next.js)
 ![License: all rights reserved](https://img.shields.io/badge/license-all%20rights%20reserved-lightgrey)
 
@@ -17,7 +17,7 @@ beat of that scene instead of paging through sections: down a valley onto a
 desk in a meadow, to a laptop running an OS of the site's own, then round to
 a house on a hill and its pool.
 
-**Where it stands (0.6.27):** the atmosphere, the camera pull-back, the desk,
+**Where it stands (0.6.28):** the atmosphere, the camera pull-back, the desk,
 the house with its pool, and the 3D opening peaks (`0.5.x`) are built. `0.6.x`
 (the device screen) is underway: the laptop on the desk runs an OS of the
 site's own (live wallpaper, real glass, menu bar, dock, windows, Notification

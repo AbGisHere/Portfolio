@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useId, useRef } from 'react';
+import { useCallback, useEffect, useId, useLayoutEffect, useRef } from 'react';
 
 /**
  * (0.6.1) Glass, registered by the DOM, drawn by WebGL: each entry is an
@@ -166,7 +166,10 @@ export function useGlass(opts, on = true) {
     },
     [id],
   );
-  useEffect(() => {
+  // (0.6.28) Before paint: a panel that finds a window behind it on mount
+  // turns its glass off in the same frame, not one frame late (a flash of
+  // wallpaper over a full-screen app).
+  useLayoutEffect(() => {
     glassOn(id, on);
   }, [id, on]);
   const tint = opts.tint || 0;

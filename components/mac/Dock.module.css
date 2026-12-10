@@ -188,3 +188,32 @@
     animation: none;
   }
 }
+
+/* (0.6.28) Auto-hide while an app is full screen: the dock slides below the
+   screen; a strip along the bottom edge brings it back over the app. */
+.shell {
+  transition:
+    transform 0.32s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.32s ease;
+}
+
+.wrap[data-hide] .shell {
+  opacity: 0;
+  transform: translateY(calc(100% + var(--mm) * 3));
+  pointer-events: none;
+}
+
+.edge {
+  position: absolute;
+  right: 0;
+  bottom: calc(var(--mm) * -1.6);
+  left: 0;
+  height: calc(var(--mm) * 3);
+  pointer-events: auto;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .shell {
+    transition: none;
+  }
+}

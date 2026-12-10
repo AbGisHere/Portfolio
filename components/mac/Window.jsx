@@ -72,7 +72,9 @@ export default memo(function Window({ win, focused, area, over }) {
   const [dragging, setDragging] = useState(false);
   // While dragged, whether it's over another window (null: use `over`).
   const [liveOver, setLiveOver] = useState(null);
-  const onGlass = !win.min && !(liveOver ?? over);
+  // (0.6.28) Off the moment a close starts too, so the GL rim leaves with
+  // the window instead of lingering where it was.
+  const onGlass = !win.min && !win.closing && !(liveOver ?? over);
   const glassRef = useGlass(GLASS, onGlass);
   const setRef = useCallback(
     el => {
@@ -87,9 +89,9 @@ export default memo(function Window({ win, focused, area, over }) {
     glassLiveFor(SETTLE_MS);
   }, [win.x, win.y, win.w, win.h, win.max, win.min, onGlass]);
 
-  // Where the dock's icon is, so minimising shrinks the window into it.
+  // Where the dock's icon is, so opening grows the window out of it and
+  // minimising or closing (0.6.28) shrinks it back in.
   useLayoutEffect(() => {
-    if (!win.min) return;
     // Layout offsets, not projected boxes (the OS may sit under a matrix3d).
     const screen = ref.current?.closest('[data-screen]');
     const icon = screen?.querySelector(`[data-dock="${app}"]`);
@@ -101,11 +103,12 @@ export default memo(function Window({ win, focused, area, over }) {
       y += n.offsetTop;
     }
     setToDock({ x, y });
-  }, [win.min, app]);
+  }, [win.min, win.closing, app]);
 
-  // Zoomed: the desktop, inset by the dock's gap so the corners stay concentric.
+  // Zoomed: the desktop down to the screen's bottom (the dock hides, 0.6.28),
+  // inset by the dock's gap so the corners stay concentric.
   const rect = win.max
-    ? { x: area.x + area.gap, y: area.y, w: area.w - 2 * area.gap, h: area.h }
+    ? { x: area.x + area.gap, y: area.y, w: area.w - 2 * area.gap, h: area.fh }
     : win;
 
   const screenScale = () => {
@@ -225,12 +228,42 @@ export default memo(function Window({ win, focused, area, over }) {
     el.addEventListener('pointercancel', up);
   };
 
-  const minStyle =
-    win.min && toDock
-      ? {
-          transform: `translate(${toDock.x - (rect.x + rect.w / 2)}px, ${toDock.y - (rect.y + rect.h / 2)}px) scale(0.06)`,
-        }
-      : null;
+  const toIcon = toDock && `translate(${toDock.x - (rect.x + rect.w / 2)}px, ${toDock.y - (rect.y + rect.h / 2)}px) scale(0.06)`;
+  const minStyle = win.min && toIcon ? { transform: toIcon } : null;
+
+  // (0.6.28) Open out of the dock's icon and close back into it, with the
+  // Web Animations API: a CSS animation holding transform blocked the
+  // minimise transition, and a closing window has no later state to
+  // transition to.
+  const opened = useRef(false);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el || !toIcon || opened.current) return;
+    opened.current = true;
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    el.animate(
+      [
+        { transform: toIcon, opacity: 0 },
+        { transform: 'none', opacity: 1 },
+      ],
+      { duration: 380, easing: 'cubic-bezier(0.2, 0.9, 0.3, 1)' },
+    );
+  }, [toIcon]);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el || !win.closing || !toIcon) return;
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      el.style.opacity = '0';
+      return;
+    }
+    el.animate(
+      [
+        { transform: 'none', opacity: 1 },
+        { transform: toIcon, opacity: 0 },
+      ],
+      { duration: 280, easing: 'cubic-bezier(0.4, 0, 0.7, 0.2)', fill: 'forwards' },
+    );
+  }, [win.closing]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <section
@@ -239,6 +272,7 @@ export default memo(function Window({ win, focused, area, over }) {
       data-glass={onGlass ? 'gl' : 'css'}
       data-focused={focused || undefined}
       data-min={win.min || undefined}
+      data-closing={win.closing || undefined}
       data-max={win.max || undefined}
       data-dragging={dragging || undefined}
       aria-label={APPS[app].title}

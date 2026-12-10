@@ -59,11 +59,29 @@ function restCentres(list) {
   return { slots: out, base };
 }
 
-export default function Dock({ onLaunch, windows }) {
+export default function Dock({ onLaunch, windows, autoHide = false }) {
   const listRef = useRef(null);
+  // (0.6.28) While an app is full screen the dock hides below the screen and
+  // comes back over the app when the pointer reaches the bottom edge.
+  const [peek, setPeek] = useState(false);
+  const hideTimer = useRef(0);
+  useEffect(() => () => clearTimeout(hideTimer.current), []);
+  useEffect(() => {
+    if (!autoHide) setPeek(false);
+  }, [autoHide]);
+  const show = () => {
+    clearTimeout(hideTimer.current);
+    setPeek(true);
+  };
+  const hideSoon = () => {
+    clearTimeout(hideTimer.current);
+    hideTimer.current = setTimeout(() => setPeek(false), 350);
+  };
+  const hidden = autoHide && !peek;
   const [bounce, setBounce] = useState({});
   const [over, setOver] = useState(false);
-  const glassRef = useGlass({ shadow: 1, refract: 1 }, !over);
+  // Hidden, the dock's GL glass goes too (it would stay as an empty pill).
+  const glassRef = useGlass({ shadow: 1, refract: 1 }, !over && !hidden);
 
   useLayoutEffect(() => {
     const el = listRef.current;
@@ -81,10 +99,11 @@ export default function Dock({ onLaunch, windows }) {
       windows.some(
         (w) =>
           !w.min &&
-          !w.max &&
-          w.y + w.h > top &&
+          // (0.6.28) A full-screen window now reaches under the dock.
+          (w.max ||
+            (w.y + w.h > top &&
           w.x < left + d.width &&
-          w.x + w.w > left,
+          w.x + w.w > left)),
       ),
     );
   }, [windows]);
@@ -176,8 +195,16 @@ export default function Dock({ onLaunch, windows }) {
   );
 
   return (
-    <nav className={styles.wrap} aria-label="Dock">
-      <div className={styles.shell}>
+    <nav
+      className={styles.wrap}
+      aria-label="Dock"
+      data-hide={hidden || undefined}
+      onPointerLeave={autoHide ? hideSoon : undefined}
+      onFocus={autoHide ? show : undefined}
+      onBlur={autoHide ? hideSoon : undefined}
+    >
+      {autoHide && <div className={styles.edge} aria-hidden="true" onPointerEnter={show} />}
+      <div className={styles.shell} onPointerEnter={autoHide ? show : undefined}>
         <div
           ref={glassRef}
           className={styles.glass}

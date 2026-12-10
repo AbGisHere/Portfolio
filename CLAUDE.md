@@ -24,7 +24,7 @@ dropped). `CHANGELOG.md` holds what each release changed and measured.
 
 ## Current release and follow-up
 
-**0.6.27** (2026-12-10) is current (the Browser in Safari's compact layout, opening zoomed, with eight framed projects; framed sites keep their scroll; panels close on any outside click; 0.6.26 before it brought the OS's first apps: Mail, which really sends through Resend (`app/api/mail`, honeypot, time and per-IP limits, nothing stored), and the Browser (tabs, the owner's six deployed projects framed live under a `frame-src` allowlist built from `components/mac/browserSites.mjs`, GitHub as its own page from `app/api/github`); pushed without `qa`, on the owner's call; 0.6.25 before it redesigned the OS's app and dock icons in `components/mac/apps.jsx` as original dimensional colour SVGs on continuous squircles — luminous-glass tiles for Finder, About, Mail, Notes, Browser and Photos, machined aluminum/titanium for Terminal and Settings, and an obsidian/champagne-gold fluted bin for Trash — with `useId()`-scoped defs, zero SVG `<filter>` passes, and `-95` lines of duplicated icon CSS removed; pushed without `qa`, on the owner's call; 0.6.24 before it fixed slow-GPU adaptive quality and updated crawler/manifest files): the `0.6.x` device screen, its shell
+**0.6.28** (2026-12-10) is current (real menus for the Browser and Mail through `appControls.js`, windows opening out of and closing into their dock icons, the dock hiding over full-screen apps; 0.6.27 before it put the Browser in Safari's compact layout, opening zoomed, with eight framed projects; framed sites keep their scroll; panels close on any outside click; 0.6.26 before it brought the OS's first apps: Mail, which really sends through Resend (`app/api/mail`, honeypot, time and per-IP limits, nothing stored), and the Browser (tabs, the owner's six deployed projects framed live under a `frame-src` allowlist built from `components/mac/browserSites.mjs`, GitHub as its own page from `app/api/github`); pushed without `qa`, on the owner's call; 0.6.25 before it redesigned the OS's app and dock icons in `components/mac/apps.jsx` as original dimensional colour SVGs on continuous squircles — luminous-glass tiles for Finder, About, Mail, Notes, Browser and Photos, machined aluminum/titanium for Terminal and Settings, and an obsidian/champagne-gold fluted bin for Trash — with `useId()`-scoped defs, zero SVG `<filter>` passes, and `-95` lines of duplicated icon CSS removed; pushed without `qa`, on the owner's call; 0.6.24 before it fixed slow-GPU adaptive quality and updated crawler/manifest files): the `0.6.x` device screen, its shell
 built (menu bar, the laptop's Dynamic Island, a glass dock, windows with
 solid bodies in a glass rim, Notification and Control Centres, the battery,
 easter eggs in every control: `EasterEggs.md`), on the desk's laptop, with
@@ -51,7 +51,7 @@ Things the code relies on that are easy to break:
   without comments (`scripts/glsl-strip-loader.cjs`), and the baked
   lightmap is keyed by the stripped text (`glslKey`).
 - **Pushes without `qa`** have been the owner's call release by release
-  (`0.6.12`–`0.6.27`); the rule below still stands unless they say so.
+  (`0.6.12`–`0.6.28`); the rule below still stands unless they say so.
 
 **Next:** the `0.6.x` device screen goes on (`ROADMAP.md`, "The device
 screen"): the apps (Finder/Projects
@@ -198,6 +198,35 @@ accepts it. The scripts launch only Chromium; WebKit is checked by hand.
       `ROADMAP.md`): no visible softening on large high-DPI frames (5K@2,
       6K@2), and nothing tied to 120 Hz. Any new resolution cap or quality
       step is measured there before it ships.
+
+## The OS's apps and the Browser's projects
+
+The owner's rules (2026-12-10).
+
+**Adding a project to the Browser** (`components/mac/browserSites.mjs`)
+takes all of these in the same change, not just the entry:
+
+1. **The entry:** `id`, `title`, the live `url` on its own `abgupta.me`
+   subdomain (not a `vercel.app` address), a one-line `blurb` with no
+   claim the site doesn't back up, a `tint`, and `frame`.
+2. **A favicon** in `public/browser/` (the CSP serves images from
+   `'self'` only). If the site has none, design one in its own palette
+   and add it to the project's repo as well, so the site and the tile
+   match.
+3. **Framing:** check the site's `X-Frame-Options` and `frame-ancestors`.
+   If it refuses, fix that in the project's repo (allow `'self'` and
+   abgupta.me, nothing wider) rather than leaving a card; `FRAME_ORIGINS`
+   then puts it in the CSP's `frame-src` by itself.
+4. **`llms.txt`** (`app/llms.txt/route.js`), the "Projects" list.
+5. **The repo's GitHub homepage** set to the same URL (the GitHub page's
+   Live link reads it).
+6. The menus need nothing: Bookmarks and History read `SITES`.
+
+**Every app gets real menus.** An app publishes its state and commands
+with `setControls(app, …)` (`components/mac/appControls.js`), and
+`MenuBar.jsx` gives it its own items (`OWN_MENUS`); a menu an app doesn't
+fill falls back to the shared ones. No menu says "Nothing here yet" once
+an app is built, and no item is a dud: if it can't work, leave it out.
 
 ## Reading the repo (keep context lean)
 

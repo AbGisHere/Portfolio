@@ -44,6 +44,12 @@ const topVisible = windows =>
 
 /** Opens an app's window, or brings it back and forward if it's open. */
 export function openApp(app, size, area) {
+  // Reopened while its close plays: drop the closing one at once.
+  if (state.windows.some(w => w.app === app && w.closing)) {
+    clearTimeout(closing.get(app));
+    closing.delete(app);
+    state = { ...state, windows: state.windows.filter(w => w.app !== app) };
+  }
   const open = state.windows.find(w => w.app === app);
   topZ += 1;
   if (open) {
@@ -70,9 +76,24 @@ export function focusApp(app) {
   emit({ windows: patch(app, { z: topZ, min: false }), focus: app });
 }
 
+// (0.6.28) Closing shrinks the window into its dock icon first: it stays
+// in the list, marked closing, for the length of that animation.
+const CLOSE_MS = 290;
+const closing = new Map();
+
 export function closeApp(app) {
-  const windows = state.windows.filter(w => w.app !== app);
-  emit({ windows, focus: topVisible(windows) });
+  const w = state.windows.find(v => v.app === app);
+  if (!w || w.closing) return;
+  const windows = patch(app, { closing: true });
+  emit({ windows, focus: topVisible(windows.filter(v => !v.closing)) });
+  closing.set(
+    app,
+    setTimeout(() => {
+      closing.delete(app);
+      const rest = state.windows.filter(v => v.app !== app);
+      emit({ windows: rest, focus: state.focus === app ? topVisible(rest) : state.focus });
+    }, CLOSE_MS),
+  );
 }
 
 export function minimiseApp(app) {

@@ -6,6 +6,16 @@ in `CLAUDE.md` and `docs/parts/`. Measurements are production builds on an Apple
 Chromium unless noted. "GPU ms" is `?bench` (median of interleaved runs,
 budget 8.33 ms at 120 Hz); "idle" is main-thread ms per second at rest.
 
+## 0.6.28 — 2026-12-10
+
+Real menus for the apps, windows that open from their icons, and a dock that hides over full-screen apps. Pushed without `qa`, on the owner's call (CI runs the unit tests, build and hygiene).
+
+- **App menus** (`appControls.js`, `MenuBar.jsx`): an app publishes its state and commands (`setControls`), and the menu bar gives it its own items (`OWN_MENUS`), falling back to the shared ones. The Browser: File (New Tab, Open Location, Open Page in Your Browser, Close Tab), Edit (Copy Address, Copy Page Title, Find a Project), View (Reload, Favourites Bar, Full Screen), History (Back, Forward, Start Page, visited sites, Clear History), Bookmarks (Show Favourites, Open All in Tabs, every project), Window (next/previous tab, the tabs), Help. Mail: File (New Message, Send), Edit (Copy Abhinav's Address, Clear Message), Message (Send, go to a field, Discard), Help (Write from Your Own Mail App: copies the address, then opens `mailto:`). Checked by driving every item in Chromium.
+- **Open and close from the icon** (`Window.jsx`, `windowStore.js`): a window grows out of its dock icon and shrinks back into it on close (the Web Animations API; the old CSS open animation held `transform`, which kept transitions from running). A closing window stays in the store, marked `closing`, for the animation (290 ms); its GL glass turns off at once, so the rim leaves with it.
+- **Dock auto-hide** (`Dock.jsx`, `MacDesktop.jsx`): while an app is full screen the dock slides below the screen and comes back over the app at the bottom edge; its glass is off while hidden. Full-screen windows reach the screen's bottom gap (`area.fh`).
+- **No flash on the menu-bar panels** (`glassStore.js`): glass switches on or off before paint (`useLayoutEffect`), so a panel opened over a full-screen app no longer shows the wallpaper for a frame.
+- **Rule** (`CLAUDE.md`): adding a project to the Browser takes the entry, a favicon, its framing, `llms.txt` and the repo's homepage together; every app gets real menus.
+
 ## 0.6.27 — 2026-12-10
 
 The Browser in Safari's compact layout, and fixes from using it. Pushed without `qa`, on the owner's call (CI runs the unit tests, build and hygiene).

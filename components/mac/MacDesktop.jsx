@@ -25,7 +25,7 @@ const DOCK_MM = 19;
  * as large as fits, centred; `mm` is CSS px per millimetre.
  */
 /** (0.6.16) A window's box: zoomed, the desktop inset by the dock's gap (as Window.jsx). */
-const boxOf = (w, area) => (w.max ? { x: area.x + area.gap, y: area.y, w: area.w - 2 * area.gap, h: area.h } : w);
+const boxOf = (w, area) => (w.max ? { x: area.x + area.gap, y: area.y, w: area.w - 2 * area.gap, h: area.fh } : w);
 
 /** (0.6.16) Is `w` over another visible window? Its WebGL glass would sit
  * under that window's content, so it draws its glass as CSS instead. */
@@ -73,7 +73,9 @@ export default function MacDesktop({ embed = null, paused = false }) {
 
   const bar = MM.bar * box.mm;
   const area = useMemo(
-    () => ({ x: 0, y: bar, w: box.w, h: Math.max(200, box.h - bar - DOCK_MM * box.mm), gap: 1.6 * box.mm }),
+    // (0.6.28) fh: a zoomed window's height, down to the screen's bottom gap,
+    // since the dock hides while an app is full screen.
+    () => ({ x: 0, y: bar, w: box.w, h: Math.max(200, box.h - bar - DOCK_MM * box.mm), fh: Math.max(200, box.h - bar - 1.6 * box.mm), gap: 1.6 * box.mm }),
     [bar, box.w, box.h, box.mm],
   );
 
@@ -151,7 +153,7 @@ export default function MacDesktop({ embed = null, paused = false }) {
           ))}
         </div>
         <MenuBar embedded={Boolean(embed)} onLaunch={launch} />
-        <Dock onLaunch={launch} windows={windows} />
+        <Dock onLaunch={launch} windows={windows} autoHide={windows.some(w => w.max && !w.min)} />
       </div>
     </div>
   );

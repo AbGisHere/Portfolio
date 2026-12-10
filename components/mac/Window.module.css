@@ -28,7 +28,6 @@
     height 0.3s cubic-bezier(0.4, 0, 0.2, 1),
     box-shadow 0.24s ease,
     background-color 0.16s ease;
-  animation: open 0.26s cubic-bezier(0.2, 0.9, 0.3, 1.1);
 }
 
 .window[data-glass='css'] {
@@ -276,16 +275,14 @@
 .edge[data-edge='nw'] { top: -5px; left: -5px; width: 14px; height: 14px; cursor: nwse-resize; }
 .edge[data-edge='se'] { right: -5px; bottom: -5px; width: 14px; height: 14px; cursor: nwse-resize; }
 
-@keyframes open {
-  from {
-    opacity: 0;
-    transform: scale(0.94);
-  }
-}
 
 @media (prefers-reduced-motion: reduce) {
   .window {
     transition: none;
     animation: none;
   }
+}
+
+.window[data-closing] {
+  pointer-events: none;
 }

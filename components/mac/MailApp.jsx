@@ -1,6 +1,7 @@
 'use client';
 
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { setControls } from './appControls';
 import styles from './MailApp.module.css';
 
 /**
@@ -26,6 +27,31 @@ export default function MailApp() {
   const opened = useRef(Date.now());
   const [state, setState] = useState('idle'); // idle | sending | sent
   const [error, setError] = useState('');
+  const form = useRef(null);
+  const field = name => () => form.current?.elements[name]?.focus();
+  const fresh = () => {
+    form.current?.reset();
+    opened.current = Date.now();
+    setError('');
+    setState('idle');
+  };
+
+  // (0.6.28) What the menu bar's File, Edit, Message and Help menus run.
+  useEffect(() => {
+    setControls('mail', {
+      state,
+      newMessage: fresh,
+      send: () => form.current?.requestSubmit(),
+      clear: () => {
+        if (form.current) form.current.elements.message.value = '';
+        field('message')();
+      },
+      focusFrom: field('email'),
+      focusSubject: field('subject'),
+      focusMessage: field('message'),
+    });
+  });
+  useEffect(() => () => setControls('mail', null), []);
 
   const send = async e => {
     e.preventDefault();
@@ -62,10 +88,7 @@ export default function MailApp() {
         <button
           type="button"
           className={styles.again}
-          onClick={() => {
-            opened.current = Date.now();
-            setState('idle');
-          }}
+          onClick={fresh}
         >
           New message
         </button>
@@ -75,7 +98,7 @@ export default function MailApp() {
 
   const busy = state === 'sending';
   return (
-    <form className={styles.form} onSubmit={send} aria-label="New message to Abhinav">
+    <form ref={form} className={styles.form} onSubmit={send} aria-label="New message to Abhinav">
       <div className={styles.row}>
         <span className={styles.label}>To:</span>
         <a className={styles.to} href={`mailto:${ADDRESS}`} title={`Email ${ADDRESS} directly`}>

@@ -1,7 +1,8 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { SITES } from './browserSites.mjs';
+import { setControls } from './appControls';
 import styles from './BrowserApp.module.css';
 
 /**
@@ -203,6 +204,11 @@ export default function BrowserApp() {
   const [tabs, setTabs] = useState(() => [newTab()]);
   const [active, setActive] = useState(() => tabs[0].id);
   const [typed, setTyped] = useState(null); // null: show the page's address
+  // (0.6.28) For the menus: the sites visited (newest first, across tabs)
+  // and whether the favourites bar shows.
+  const [history, setHistory] = useState([]);
+  const [showBar, setShowBar] = useState(true);
+  const address = useRef(null);
   const tab = tabs.find(t => t.id === active) || tabs[0];
   const page = tab.stack[tab.at];
   const site = siteOf(page);
@@ -210,6 +216,7 @@ export default function BrowserApp() {
   const update = fn => setTabs(ts => ts.map(t => (t.id === tab.id ? fn(t) : t)));
   const go = next => {
     setTyped(null);
+    if (next.kind === 'site') setHistory(h => [{ id: next.id, time: Date.now() }, ...h.filter(v => v.id !== next.id)].slice(0, 12));
     update(t => ({ ...t, stack: [...t.stack.slice(0, t.at + 1), next], at: t.at + 1 }));
   };
   const step = d => {
@@ -237,6 +244,56 @@ export default function BrowserApp() {
     setTabs(rest);
     if (id === tab.id) setActive(rest[Math.min(i, rest.length - 1)].id);
   };
+
+  const switchBy = d => {
+    const i = tabs.findIndex(t => t.id === tab.id);
+    setActive(tabs[(i + d + tabs.length) % tabs.length].id);
+    setTyped(null);
+  };
+  const openInNewTab = page => {
+    if (tabs.length >= MAX_TABS) return go(page);
+    const t = newTab(page);
+    if (page.kind === 'site') setHistory(h => [{ id: page.id, time: Date.now() }, ...h.filter(v => v.id !== page.id)].slice(0, 12));
+    setTabs(ts => [...ts, t]);
+    setActive(t.id);
+    setTyped(null);
+  };
+
+  // (0.6.28) What the menu bar's File, Edit, View, History, Bookmarks and
+  // Window menus read and run (appControls).
+  useEffect(() => {
+    setControls('browser', {
+      site,
+      page: { title: titleOf(page), url: site?.url || (page.kind === 'outside' ? page.url : '') },
+      canBack: tab.at > 0,
+      canForward: tab.at < tab.stack.length - 1,
+      tabs: tabs.map(t => ({ id: t.id, title: titleOf(t.stack[t.at]), on: t.id === tab.id })),
+      full: tabs.length >= MAX_TABS,
+      history: history.map(v => ({ ...v, title: SITES.find(s => s.id === v.id)?.title || v.id })),
+      showBar,
+      newTab: addTab,
+      openInNewTab: id => openInNewTab({ kind: 'site', id }),
+      closeTab: () => closeTab(tab.id),
+      focusAddress: () => {
+        address.current?.focus();
+        address.current?.select();
+      },
+      back: () => step(-1),
+      forward: () => step(1),
+      home: () => page.kind !== 'start' && go(START),
+      reload: () => update(t => ({ ...t, reloads: t.reloads + 1 })),
+      open,
+      toggleBar: () => setShowBar(v => !v),
+      clearHistory: () => setHistory([]),
+      selectTab: id => {
+        setActive(id);
+        setTyped(null);
+      },
+      nextTab: () => switchBy(1),
+      prevTab: () => switchBy(-1),
+    });
+  });
+  useEffect(() => () => setControls('browser', null), []);
 
   return (
     <div className={styles.browser}>
@@ -268,6 +325,7 @@ export default function BrowserApp() {
                   >
                     {s && typed == null && <Badge site={s} className={styles.addressIcon} />}
                     <input
+                      ref={address}
                       aria-label="Address"
                       value={typed ?? addressOf(page)}
                       placeholder="Search projects or type an address"
@@ -321,11 +379,13 @@ export default function BrowserApp() {
           <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10" /></svg>
         </button>
       </div>
-      <nav className={styles.bookmarks} aria-label="Bookmarks">
-        {SITES.map(s => (
-          <Tile key={s.id} site={s} onOpen={open} small />
-        ))}
-      </nav>
+      {showBar && (
+        <nav className={styles.bookmarks} aria-label="Bookmarks">
+          {SITES.map(s => (
+            <Tile key={s.id} site={s} onOpen={open} small />
+          ))}
+        </nav>
+      )}
       {tabs.map(t => (
         <div key={t.id} className={styles.view} hidden={t.id !== tab.id} data-owns-scroll>
           <View page={t.stack[t.at]} reloads={t.reloads} onOpen={open} />
