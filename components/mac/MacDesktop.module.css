@@ -124,6 +124,12 @@
   height: 100%;
 }
 
+/* (0.6.32) A scroll inside the OS stays in it: an app's box at its end
+   doesn't hand the rest of a swipe on to the page (SmoothScroll.jsx). */
+.screen * {
+  overscroll-behavior: contain;
+}
+
 .surface {
   position: absolute;
   inset: 0;

@@ -1,7 +1,7 @@
 import Stage from '@/components/Stage';
 import DescentTrack from '@/components/scroll/DescentTrack';
 import LetterboxLoader from '@/components/scroll/LetterboxLoader';
-import { SITE } from './site';
+import { PROJECTS, SITE } from './site';
 
 // Server component: the heading and intro ship as real HTML, so the page has
 // content before any script runs. They're visually hidden until the hero
@@ -13,9 +13,41 @@ import { SITE } from './site';
 export default function Home() {
   return (
     <Stage>
+      {/* (0.6.32) What the scene holds, as real HTML: the projects the OS's
+          Browser opens, the code, the contact address. For search engines,
+          screen readers and anyone without WebGL; the same list as the OS
+          (site.js), nothing it doesn't show. Out of the Tab order: they can't
+          be seen, so focus would vanish into them. */}
       <div className="visually-hidden">
         <h1>{SITE.name}</h1>
         <p>{SITE.description}</p>
+        <section aria-labelledby="projects">
+          <h2 id="projects">Projects</h2>
+          <ul>
+            {PROJECTS.map(p => (
+              <li key={p.url}>
+                <a href={p.url} tabIndex={-1}>
+                  {p.name}
+                </a>: {p.description}
+              </li>
+            ))}
+          </ul>
+        </section>
+        <section aria-labelledby="elsewhere">
+          <h2 id="elsewhere">Code and contact</h2>
+          <ul>
+            <li>
+              <a href={SITE.github} rel="me" tabIndex={-1}>
+                GitHub
+              </a>: the code behind the projects.
+            </li>
+            <li>
+              Email: <a href={`mailto:${SITE.email}`} tabIndex={-1}>
+                {SITE.email}
+              </a>
+            </li>
+          </ul>
+        </section>
       </div>
       <DescentTrack name="about" />
       <DescentTrack name="desk" />

@@ -3,31 +3,44 @@ import SmoothScroll from '@/components/SmoothScroll';
 import ThemeProvider from '@/components/ThemeProvider';
 import { Analytics } from '@vercel/analytics/next';
 import { fontVariables } from './fonts';
-import { SITE } from './site';
+import { PROJECTS, SITE } from './site';
 import './globals.css';
 import '@/styles/utilities.css';
 
 // Routes set their own `title` and get "<title> · Abhinav Gupta"; `canonical`
 // resolves against metadataBase. The share image is the opengraph-image
 // file beside this layout; Next fills twitter:image (and its alt) from it.
+// (0.6.32) The name with the role in results and shares; the profile
+// Open Graph type (a person's site); search engines may show the full
+// snippet and the share image large.
+const TITLE = `${SITE.name} — ${SITE.role}`;
 export const metadata = {
   metadataBase: new URL(SITE.url),
-  title: { default: SITE.name, template: `%s · ${SITE.name}` },
+  title: { default: TITLE, template: `%s · ${SITE.name}` },
   description: SITE.description,
+  applicationName: SITE.name,
   authors: [{ name: SITE.name, url: SITE.url }],
   creator: SITE.name,
   alternates: { canonical: '/' },
+  robots: {
+    index: true,
+    follow: true,
+    googleBot: { index: true, follow: true, 'max-image-preview': 'large', 'max-snippet': -1, 'max-video-preview': -1 },
+  },
   openGraph: {
-    type: 'website',
+    type: 'profile',
     url: '/',
     siteName: SITE.name,
-    title: SITE.name,
+    title: TITLE,
     description: SITE.description,
     locale: 'en_US',
+    firstName: SITE.givenName,
+    lastName: SITE.familyName,
+    username: SITE.githubUser,
   },
   twitter: {
     card: 'summary_large_image',
-    title: SITE.name,
+    title: TITLE,
     description: SITE.description,
   },
 };
@@ -56,6 +69,10 @@ const THEME_SCRIPT = `try{var q=(new URLSearchParams(location.search)).get('them
   `addEventListener('unhandledrejection',function(e){E(e.reason&&e.reason.message||e.reason)});` +
   `var ce=console.error;console.error=function(){E([].map.call(arguments,function(a){return String(a)}).join(' '));return ce.apply(console,arguments)}})();`;
 
+// (0.6.32) A profile page (schema.org ProfilePage, which search engines read
+// for a person's own site) about the person, and the projects as a list of
+// their works, from the same list as the page and the OS (site.js).
+const person = { '@id': `${SITE.url}/#person` };
 const jsonLd = {
   '@context': 'https://schema.org',
   '@graph': [
@@ -63,8 +80,11 @@ const jsonLd = {
       '@type': 'Person',
       '@id': `${SITE.url}/#person`,
       name: SITE.name,
-      alternateName: 'AbG',
+      givenName: SITE.givenName,
+      familyName: SITE.familyName,
+      alternateName: SITE.alternateName,
       url: SITE.url,
+      email: `mailto:${SITE.email}`,
       description: SITE.description,
       jobTitle: SITE.role,
       sameAs: [SITE.github],
@@ -76,7 +96,28 @@ const jsonLd = {
       name: SITE.name,
       description: SITE.description,
       inLanguage: 'en',
-      publisher: { '@id': `${SITE.url}/#person` },
+      publisher: person,
+    },
+    {
+      '@type': 'ProfilePage',
+      '@id': `${SITE.url}/#profile`,
+      url: SITE.url,
+      name: TITLE,
+      description: SITE.description,
+      inLanguage: 'en',
+      isPartOf: { '@id': `${SITE.url}/#website` },
+      mainEntity: person,
+      hasPart: { '@id': `${SITE.url}/#projects` },
+    },
+    {
+      '@type': 'ItemList',
+      '@id': `${SITE.url}/#projects`,
+      name: `Projects by ${SITE.name}`,
+      itemListElement: PROJECTS.map((p, i) => ({
+        '@type': 'ListItem',
+        position: i + 1,
+        item: { '@type': 'CreativeWork', name: p.name, url: p.url, description: p.description, author: person, creator: person },
+      })),
     },
   ],
 };
@@ -91,6 +132,8 @@ export default function RootLayout({ children }) {
     >
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
+        {/* (0.6.32) The owner's GitHub is the owner's (rel=me). */}
+        <link rel="me" href={SITE.github} />
       </head>
       <body>
         <script

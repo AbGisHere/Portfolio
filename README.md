@@ -5,7 +5,7 @@ page of stacked sections.
 
 **Live:** [abgupta.me](https://abgupta.me)
 
-![Version 0.6.31](https://img.shields.io/badge/version-0.6.31-informational)
+![Version 0.6.32](https://img.shields.io/badge/version-0.6.32-informational)
 ![Next.js 16](https://img.shields.io/badge/Next.js-16-black?logo=next.js)
 ![License: all rights reserved](https://img.shields.io/badge/license-all%20rights%20reserved-lightgrey)
 
@@ -17,7 +17,7 @@ beat of that scene instead of paging through sections: down a valley onto a
 desk in a meadow, to a laptop running an OS of the site's own, then round to
 a house on a hill and its pool.
 
-**Where it stands (0.6.31):** the atmosphere, the camera pull-back, the desk,
+**Where it stands (0.6.32):** the atmosphere, the camera pull-back, the desk,
 the house with its pool, and the 3D opening peaks (`0.5.x`) are built. `0.6.x`
 (the device screen) is underway: the laptop on the desk runs an OS of the
 site's own (live wallpaper, real glass, menu bar, dock, windows, Notification
@@ -323,7 +323,17 @@ behind these choices in [`CHANGELOG.md`](./CHANGELOG.md).
   desk's path don't yet). The OS's own Reduce Motion
   stills it too.
 - **Semantics.** The home page and the 404 each have one `<h1>` and an intro
-  in the server-rendered HTML. The scene is decorative and hidden from assistive tech, except its
+  in the server-rendered HTML; the home page also lists the projects (each
+  linked, with its line), GitHub and the contact address, from the same list
+  the OS's Browser shows (`app/site.js`, `PROJECTS`), visually hidden and out
+  of the Tab order.
+- **Search.** The title carries the role; the description is under 160
+  characters; search engines may show the full snippet and a large image;
+  Open Graph's type is `profile`; the JSON-LD is a `ProfilePage` about the
+  `Person` (with the public email and GitHub), the `WebSite`, and the
+  projects as an `ItemList` of their works; `rel="me"` names the GitHub
+  profile. Nothing claimed that the site doesn't show (PRODUCT.md).
+  The scene is decorative and hidden from assistive tech, except its
   controls: the sun (or moon) and the desk lamp are real buttons, and the
   device's OS is real, focusable DOM.
 

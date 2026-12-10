@@ -6,6 +6,40 @@ in `CLAUDE.md` and `docs/parts/`. Measurements are production builds on an Apple
 Chromium unless noted. "GPU ms" is `?bench` (median of interleaved runs,
 budget 8.33 ms at 120 Hz); "idle" is main-thread ms per second at rest.
 
+## 0.6.32 — 2026-12-10
+
+Swipes on the device's OS stay in it, and the site is set up for search.
+Pushed without `qa`, on the owner's call.
+
+- **Touches on the OS are the OS's** (`SmoothScroll.jsx`): on a phone, a
+  swipe down from the Duo's top right for Control Centre (or the left, for
+  Notification Centre), or a swipe through an app, glided the page on to
+  the house. A touch that starts on the device's screen (`[data-screen]`)
+  now belongs to the OS, as a framed site's does (`0.6.26`): it scrolls an
+  app's own box if that can still scroll that way, and otherwise the page
+  holds still; a scroll inside the OS doesn't chain out at a box's end
+  (`overscroll-behavior: contain`). Off the device (the grass, the desk),
+  swipes glide as before. Checked at the desk in phone emulation with real
+  touch events: the swipe down opened Control Centre and the page held
+  (4345 before and after), swipes up and down the wallpaper held, a swipe
+  up on the grass glided on (4345 → 8419).
+- **Search** (`app/site.js`, `layout.jsx`, `page.jsx`, `llms.txt`):
+  - The title carries the role ("Abhinav Gupta — Software engineer"); the
+    description says what the site is, in 154 characters.
+  - Search engines may show the full snippet and a large image
+    (`max-snippet:-1`, `max-image-preview:large`).
+  - Open Graph's type is `profile` (first and last name, the GitHub
+    username); `rel="me"` names the GitHub profile.
+  - The JSON-LD adds a `ProfilePage` about the `Person` (now with the
+    public email and given and family names) and the projects as an
+    `ItemList` of `CreativeWork`s by them.
+  - The page's own HTML lists what was only inside the OS: each project,
+    linked, with its line; GitHub; the contact address. Visually hidden,
+    out of the Tab order (they can't be seen), and the same list the
+    Browser shows: `PROJECTS` in `site.js` comes from `browserSites.mjs`,
+    and llms.txt and the JSON-LD read it too, so none of them drift.
+  - Hygiene passes on the production build.
+
 ## 0.6.31 — 2026-12-10
 
 The Duo's OS draws whole on Android, its Control Centre grows out of the

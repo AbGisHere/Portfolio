@@ -171,13 +171,28 @@ export default function SmoothScroll() {
 
     // Touch: one finger's swipe of 24 px glides; a second finger (a pinch)
     // or a touch something else owns is left alone.
+    // (0.6.32) A touch that starts on the device's OS (`[data-screen]`: the
+    // Duo's, the laptop's) is the OS's, as a framed site's is: a swipe down
+    // for Control Centre or Notification Centre, or through an app, never
+    // glides the page (to the house). It scrolls the app's own box if that
+    // can still scroll that way; otherwise the page holds still. Off the
+    // device (the grass, the desk), swipes glide as ever.
+    const onOs = el => el instanceof Element && !!el.closest('[data-screen]');
     let touchY = null;
+    let osY = null;
     let touching = false;
     const onTouchStart = e => {
       touching = true;
-      touchY = e.touches.length === 1 && !ownsTouch(e.target) ? e.touches[0].clientY : null;
+      const one = e.touches.length === 1;
+      osY = one && onOs(e.target) ? e.touches[0].clientY : null;
+      touchY = one && osY == null && !ownsTouch(e.target) ? e.touches[0].clientY : null;
     };
     const onTouchMove = e => {
+      if (osY != null) {
+        if (e.touches.length > 1) return void (osY = null);
+        if (e.cancelable && !scrollsItself(e.target, osY - e.touches[0].clientY)) e.preventDefault();
+        return;
+      }
       if (e.touches.length > 1) touchY = null;
       if (!glides() || isIntroLocked() || touchY == null) return;
       e.preventDefault();
@@ -191,6 +206,7 @@ export default function SmoothScroll() {
       if (e.touches.length > 0) return;
       touching = false;
       touchY = null;
+      osY = null;
       schedule();
     };
 
