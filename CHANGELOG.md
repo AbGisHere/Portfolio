@@ -6,6 +6,14 @@ in `CLAUDE.md` and `docs/parts/`. Measurements are production builds on an Apple
 Chromium unless noted. "GPU ms" is `?bench` (median of interleaved runs,
 budget 8.33 ms at 120 Hz); "idle" is main-thread ms per second at rest.
 
+## 0.6.29 — 2026-12-10
+
+The dock and menu bar show with the wallpaper at every angle of the lid. Pushed without `qa`, on the owner's call (CI runs the unit tests, build and hygiene).
+
+- **One curve** (`MistCanvas.jsx`): the OS's DOM faded as `sm(0.25, 0.85, wake) * sm(0.22, 0.55, facing)` while the wallpaper used `wake`, so at partial angles the wallpaper showed without the dock. It now fades as `wake`, with only a short ramp at the edge (`facing` 0.12 → 0.2, where the quad is culled).
+- **Fetched on the way down** (`LaptopScreen.jsx`): the OS's code loads once `desk` passes 0, not when the screen first wakes, so the first opening has no wait for the dock.
+- Checked against a production build: `screen` 4/4, `startup` passed (first load unchanged, 154.1 KB gz); at `?desk=0.675`, lid part-open, the wallpaper and dock show together.
+
 ## 0.6.28 — 2026-12-10
 
 Real menus for the apps, windows that open from their icons, and a dock that hides over full-screen apps. Pushed without `qa`, on the owner's call (CI runs the unit tests, build and hygiene).

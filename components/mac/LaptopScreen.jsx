@@ -3,10 +3,12 @@
 import dynamic from 'next/dynamic';
 import { useEffect, useRef, useState } from 'react';
 import { getScreenSpot, SCREEN_MM, subscribeScreenSpot } from '../gradient/screenSpot';
+import { getDescent, subscribeDescent } from '../scroll/descent';
 import styles from './LaptopScreen.module.css';
 
 // The OS loads only once the laptop first wakes, in its own chunk.
-const MacDesktop = dynamic(() => import('./MacDesktop'), { ssr: false });
+const loadDesktop = () => import('./MacDesktop');
+const MacDesktop = dynamic(loadDesktop, { ssr: false });
 
 /**
  * The OS at the 14-inch MacBook Pro's own size in points (1512 wide), so
@@ -83,6 +85,21 @@ export default function LaptopScreen() {
     };
     place(getScreenSpot());
     return subscribeScreenSpot(place);
+  }, []);
+
+  // (0.6.29) Fetch the OS's code on the way down to the desk, so the first
+  // time the screen wakes the dock and menu bar are ready with the wallpaper
+  // instead of arriving a moment after it.
+  useEffect(() => {
+    let fetched = false;
+    const check = s => {
+      if (fetched || !(s.desk > 0)) return;
+      fetched = true;
+      loadDesktop();
+    };
+    check(getDescent());
+    const off = subscribeDescent(check);
+    return off;
   }, []);
 
   return (

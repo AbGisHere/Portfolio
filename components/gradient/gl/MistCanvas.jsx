@@ -3977,7 +3977,11 @@ export default function MistCanvas({ recipe, onFail }) {
           const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
           return t * t * (3 - 2 * t);
         };
-        const ui = hit ? sm(0.25, 0.85, wake) * sm(0.22, 0.55, hit.facing) : 0;
+        // (0.6.29) The OS's DOM follows the wallpaper's own curve (wake), so
+        // at every partial angle the dock and menu bar show with it; only a
+        // short ramp at the edge, where the quad is about to be culled
+        // (facing ≤ 0.12, screenSpot.js), keeps it from popping.
+        const ui = hit ? wake * sm(0.12, 0.2, hit.facing) : 0;
         screenUi = ui;
         screenQuad = hit && ui > 0.9 ? hit.q : null;
         publishScreenSpot(hit ? { q: hit.q, wake, ui } : null);
