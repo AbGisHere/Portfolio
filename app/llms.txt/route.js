@@ -19,6 +19,8 @@ The site is a single continuous, scroll-driven experience rather than a page of 
 - [Product Explorer](https://pm.abgupta.me): browse, search and save products from a live catalogue
 - [FocusFlow](https://focusflow.abgupta.me): a productivity dashboard for tasks, a kanban board, calendar and study timer
 - [Rangaayan](https://rangaayan.abgupta.me): a marketplace for rural women entrepreneurs, with NGO training and AI pricing (built with Sunrit Jana and Bhakti Wagh)
+- [Sasti Dawai](https://sastidawai.abgupta.me): a prescription photo becomes the exact Jan Aushadhi generics and a clear medicine schedule, built on AWS for Techfest IIT Bombay
+- [Brew & Bites](https://brewandbites.abgupta.me): a website for a café
 
 ## Links
 

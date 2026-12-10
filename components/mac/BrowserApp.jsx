@@ -149,7 +149,7 @@ function GitHubPage({ site }) {
       </div>
       <ul className={styles.repos}>
         {data?.repos.map(r => (
-          <li key={r.name}>
+          <li key={r.name} className={styles.repoItem}>
             <a className={styles.repo} href={r.url} target="_blank" rel="noopener noreferrer">
               <span className={styles.repoName}>{r.name}</span>
               {r.description && <span className={styles.repoDesc}>{r.description}</span>}
@@ -164,6 +164,11 @@ function GitHubPage({ site }) {
                 <span>Updated {new Date(r.pushed).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })}</span>
               </span>
             </a>
+            {r.homepage && (
+              <a className={styles.live} href={r.homepage} target="_blank" rel="noopener noreferrer" aria-label={`${r.name}: live site`}>
+                Live ↗
+              </a>
+            )}
           </li>
         ))}
       </ul>
@@ -235,6 +240,8 @@ export default function BrowserApp() {
 
   return (
     <div className={styles.browser}>
+      {/* Safari's compact layout: one row, the tabs in the toolbar, and the
+          active tab is the address field (its site's icon and reload inside). */}
       <div className={styles.toolbar}>
         <button type="button" className={styles.nav} aria-label="Back" disabled={tab.at === 0} onClick={() => step(-1)}>
           <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3 5 8l5 5" /></svg>
@@ -242,34 +249,76 @@ export default function BrowserApp() {
         <button type="button" className={styles.nav} aria-label="Forward" disabled={tab.at === tab.stack.length - 1} onClick={() => step(1)}>
           <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m6 3 5 5-5 5" /></svg>
         </button>
-        <button type="button" className={styles.nav} aria-label="Reload" disabled={!site?.url} onClick={() => update(t => ({ ...t, reloads: t.reloads + 1 }))}>
-          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M13 8a5 5 0 1 1-1.5-3.6M13 2.5v2.8h-2.8" /></svg>
-        </button>
-        <form
-          className={styles.address}
-          role="search"
-          onSubmit={e => {
-            e.preventDefault();
-            go(pageFor(typed ?? ''));
-            e.currentTarget.querySelector('input')?.blur();
-          }}
-        >
-          <input
-            aria-label="Address"
-            value={typed ?? addressOf(page)}
-            placeholder="Search projects or type an address"
-            spellCheck={false}
-            autoComplete="off"
-            onFocus={e => {
-              setTyped(addressOf(page));
-              e.currentTarget.select();
-            }}
-            onBlur={() => setTyped(null)}
-            onChange={e => setTyped(e.target.value)}
-          />
-        </form>
+        <div className={styles.tabs} role="tablist" aria-label="Tabs">
+          {tabs.map(t => {
+            const p = t.stack[t.at];
+            const s = siteOf(p);
+            const on = t.id === tab.id;
+            if (on) {
+              return (
+                <div key={t.id} className={styles.tab} data-on role="tab" aria-selected="true" aria-label={titleOf(p)}>
+                  <form
+                    className={styles.address}
+                    role="search"
+                    onSubmit={e => {
+                      e.preventDefault();
+                      go(pageFor(typed ?? ''));
+                      e.currentTarget.querySelector('input')?.blur();
+                    }}
+                  >
+                    {s && typed == null && <Badge site={s} className={styles.addressIcon} />}
+                    <input
+                      aria-label="Address"
+                      value={typed ?? addressOf(page)}
+                      placeholder="Search projects or type an address"
+                      spellCheck={false}
+                      autoComplete="off"
+                      onFocus={e => {
+                        setTyped(addressOf(page));
+                        e.currentTarget.select();
+                      }}
+                      onBlur={() => setTyped(null)}
+                      onChange={e => setTyped(e.target.value)}
+                    />
+                    <button type="button" className={styles.reload} aria-label="Reload" disabled={!site?.url} onClick={() => update(t => ({ ...t, reloads: t.reloads + 1 }))}>
+                      <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M13 8a5 5 0 1 1-1.5-3.6M13 2.5v2.8h-2.8" /></svg>
+                    </button>
+                  </form>
+                  {tabs.length > 1 && (
+                    <button type="button" className={`${styles.tabClose} ${styles.activeClose}`} aria-label={`Close ${titleOf(p)}`} onClick={() => closeTab(t.id)}>
+                      <svg viewBox="0 0 10 10" aria-hidden="true"><path d="m2.5 2.5 5 5m0-5-5 5" /></svg>
+                    </button>
+                  )}
+                </div>
+              );
+            }
+            return (
+              <div key={t.id} className={styles.tab}>
+                <button type="button" className={styles.tabClose} aria-label={`Close ${titleOf(p)}`} onClick={() => closeTab(t.id)}>
+                  <svg viewBox="0 0 10 10" aria-hidden="true"><path d="m2.5 2.5 5 5m0-5-5 5" /></svg>
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={false}
+                  className={styles.tabMain}
+                  onClick={() => {
+                    setActive(t.id);
+                    setTyped(null);
+                  }}
+                >
+                  {s && <Badge site={s} className={styles.tabIcon} />}
+                  <span className={styles.tabTitle}>{titleOf(p)}</span>
+                </button>
+              </div>
+            );
+          })}
+        </div>
         <button type="button" className={styles.nav} aria-label="Start page" onClick={() => page.kind !== 'start' && go(START)}>
           <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 7.5 8 3l5.5 4.5M4 6.5V13h8V6.5" /></svg>
+        </button>
+        <button type="button" className={styles.nav} aria-label="New tab" disabled={tabs.length >= MAX_TABS} onClick={addTab}>
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10" /></svg>
         </button>
       </div>
       <nav className={styles.bookmarks} aria-label="Bookmarks">
@@ -277,38 +326,8 @@ export default function BrowserApp() {
           <Tile key={s.id} site={s} onOpen={open} small />
         ))}
       </nav>
-      <div className={styles.tabs} role="tablist" aria-label="Tabs">
-        {tabs.map(t => {
-          const p = t.stack[t.at];
-          const s = siteOf(p);
-          const on = t.id === tab.id;
-          return (
-            <div key={t.id} className={styles.tab} data-on={on || undefined}>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={on}
-                className={styles.tabMain}
-                onClick={() => {
-                  setActive(t.id);
-                  setTyped(null);
-                }}
-              >
-                {s && <Badge site={s} className={styles.tabIcon} />}
-                <span className={styles.tabTitle}>{titleOf(p)}</span>
-              </button>
-              <button type="button" className={styles.tabClose} aria-label={`Close ${titleOf(p)}`} onClick={() => closeTab(t.id)}>
-                <svg viewBox="0 0 10 10" aria-hidden="true"><path d="m2.5 2.5 5 5m0-5-5 5" /></svg>
-              </button>
-            </div>
-          );
-        })}
-        <button type="button" className={styles.newTab} aria-label="New tab" disabled={tabs.length >= MAX_TABS} onClick={addTab}>
-          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10" /></svg>
-        </button>
-      </div>
       {tabs.map(t => (
-        <div key={t.id} className={styles.view} hidden={t.id !== tab.id}>
+        <div key={t.id} className={styles.view} hidden={t.id !== tab.id} data-owns-scroll>
           <View page={t.stack[t.at]} reloads={t.reloads} onOpen={open} />
         </div>
       ))}

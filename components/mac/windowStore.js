@@ -56,7 +56,9 @@ export function openApp(app, size, area) {
   const x = Math.round(area.x + (area.w - w) / 2 + ((n % 6) - 2.5) * 28);
   const y = Math.round(area.y + Math.max(8, (area.h - h) / 2 - 40) + (n % 6) * 22);
   emit({
-    windows: [...state.windows, { app, x, y, w, h, z: topZ, min: false, max: false }],
+    // (0.6.27) An app can open zoomed (the Browser); its w/h stay the size
+    // it un-zooms to.
+    windows: [...state.windows, { app, x, y, w, h, z: topZ, min: false, max: !!size.max }],
     focus: app,
   });
   return true;

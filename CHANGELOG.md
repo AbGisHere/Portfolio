@@ -6,6 +6,17 @@ in `CLAUDE.md` and `docs/parts/`. Measurements are production builds on an Apple
 Chromium unless noted. "GPU ms" is `?bench` (median of interleaved runs,
 budget 8.33 ms at 120 Hz); "idle" is main-thread ms per second at rest.
 
+## 0.6.27 — 2026-12-10
+
+The Browser in Safari's compact layout, and fixes from using it. Pushed without `qa`, on the owner's call (CI runs the unit tests, build and hygiene).
+
+- **Compact layout** (`BrowserApp.jsx`): one row: back and forward, the tabs, Start page and new tab. The active tab is the address field, with the site's icon at its left and reload at its right; other tabs shrink to an icon and title. Switching animates the tabs' widths (only flex-grow changes, so it interpolates) and fades their contents; off with reduced motion. Close sits at every tab's left, over its icon, on hover. The favourites bar stays below.
+- **Opens zoomed:** an app can open filling the desktop (`size.max`, `windowStore.openApp`); the Browser does.
+- **Framed sites own their scroll** (`SmoothScroll.jsx`): a wheel or swipe over a frame, or the Browser's page (`data-owns-scroll`), never carries on into a glide to the house. Checked on the home page: 40 hard wheel ticks over a framed site, the page didn't move.
+- **Panels close on any outside click** (`MenuBar.jsx`): inside is now the open panel or a control in the bar, not the bar's empty stretch; captured, so a window can't swallow it; and a click into a framed site (the page losing focus to it) closes it too.
+- **More projects:** GridCalc now frames (its own release allows abgupta.me); Sasti Dawai and Brew & Bites added, with favicons designed for both and pushed to their repos. The GitHub page shows a Live link on repos with a homepage and refreshes every ten minutes. `llms.txt` lists them.
+- Fixed: a PNG favicon (Rangaayan's) drawn at full size in the address field; the reload arrow drawn as a dot.
+
 ## 0.6.26 — 2026-12-10
 
 The OS's first apps: Mail and the Browser. Pushed without `qa`, on the owner's call (CI runs the unit tests, build and hygiene).

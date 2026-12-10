@@ -290,17 +290,29 @@ export default function MenuBar({ embedded = false, onLaunch }) {
 
   useEffect(() => {
     if (!open) return undefined;
+    // (0.6.27) Inside means the open panel or a control in the bar, not the
+    // bar's empty stretch, so a click anywhere else closes it. Captured,
+    // so a window that stops the event can't keep the panel open.
     const onDown = e => {
-      if (!barRef.current?.contains(e.target)) setOpen(null);
+      const t = e.target instanceof Element ? e.target : null;
+      const inside = barRef.current?.contains(t) && t.closest('button, a, input, [role=menu], section[aria-label]');
+      if (!inside) setOpen(null);
+    };
+    // A click on a framed site never reaches this page; the page losing
+    // focus to the frame is the sign of it.
+    const onBlur = () => {
+      if (document.activeElement?.tagName === 'IFRAME') setOpen(null);
     };
     const onKey = e => {
       if (e.key === 'Escape') setOpen(null);
     };
-    window.addEventListener('pointerdown', onDown);
+    window.addEventListener('pointerdown', onDown, true);
     window.addEventListener('keydown', onKey);
+    window.addEventListener('blur', onBlur);
     return () => {
-      window.removeEventListener('pointerdown', onDown);
+      window.removeEventListener('pointerdown', onDown, true);
       window.removeEventListener('keydown', onKey);
+      window.removeEventListener('blur', onBlur);
     };
   }, [open]);
 

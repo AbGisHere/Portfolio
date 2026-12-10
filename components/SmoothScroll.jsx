@@ -132,6 +132,12 @@ export default function SmoothScroll() {
       if (target != null && Math.abs(target - y) > 2) glideTo(target);
     };
 
+    // (0.6.26) What always owns its scroll: a framed site, and anything marked
+    // data-owns-scroll (the OS Browser's page). A wheel or swipe there scrolls
+    // it or does nothing; it never carries on into a glide (to the house).
+    const OWNS_SCROLL = 'iframe, [data-owns-scroll]';
+    const ownsScroll = el => el instanceof Element && !!el.closest(OWNS_SCROLL);
+
     // Whether a wheel over `el` belongs to a box that can still scroll that
     // way (an app's content), not to the page.
     const scrollsItself = (el, dy) => {
@@ -146,6 +152,7 @@ export default function SmoothScroll() {
     // Whether a touch on `el` is handled by something itself: anything
     // with `touch-action: none` (the lamp, the OS's windows and panels).
     const ownsTouch = el => {
+      if (ownsScroll(el)) return true;
       for (let n = el instanceof Element ? el : null; n && n !== document.body; n = n.parentElement) {
         if (getComputedStyle(n).touchAction === 'none') return true;
       }
@@ -156,6 +163,7 @@ export default function SmoothScroll() {
       // A pinch on a trackpad arrives as a wheel with ctrlKey: the browser's.
       if (!glides() || isIntroLocked() || e.ctrlKey) return;
       if (scrollsItself(e.target, e.deltaY)) return;
+      if (ownsScroll(e.target)) return void e.preventDefault();
       e.preventDefault();
       if (Math.abs(e.deltaY) < 2) return;
       intent(Math.sign(e.deltaY));

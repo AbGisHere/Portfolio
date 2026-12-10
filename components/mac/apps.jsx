@@ -424,7 +424,7 @@ export const APPS = {
   mail: { name: 'Mail', title: 'New message', size: { w: 600, h: 460 }, menus: ['File', 'Edit', 'View', 'Message', 'Window', 'Help'], note: 'A message that really sends.' },
   notes: { name: 'Notes', title: 'Dev log', size: { w: 640, h: 460 }, menus: COMMON, note: "The dev log: the site's own changelog." },
   terminal: { name: 'Terminal', title: 'abg — zsh', size: { w: 620, h: 380 }, menus: ['Shell', 'Edit', 'View', 'Window', 'Help'], note: 'Real commands, and most of the easter eggs.' },
-  browser: { name: 'Browser', title: 'Browser', size: { w: 820, h: 540 }, menus: ['File', 'Edit', 'View', 'History', 'Bookmarks', 'Window', 'Help'], note: 'Live previews of the deployed projects.' },
+  browser: { name: 'Browser', title: 'Browser', size: { w: 820, h: 540, max: true }, menus: ['File', 'Edit', 'View', 'History', 'Bookmarks', 'Window', 'Help'], note: 'Live previews of the deployed projects.' },
   photos: { name: 'Photos', title: 'Photos', size: { w: 760, h: 500 }, menus: COMMON, note: 'The scene you flew through, as renders.' },
   settings: { name: 'Settings', title: 'Settings', size: { w: 660, h: 480 }, menus: ['Edit', 'View', 'Window', 'Help'], note: 'Wallpaper, theme, motion, and this machine.' },
 };

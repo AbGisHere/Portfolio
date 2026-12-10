@@ -54,15 +54,68 @@
 }
 
 .address {
+  position: relative;
   flex: 1;
   min-width: 0;
-  margin: 0 calc(var(--mm) * 0.8);
+}
+
+/* The site's icon at the field's left, and reload at its right. */
+.addressIcon {
+  position: absolute;
+  top: 50%;
+  left: calc(var(--mm) * 1.8);
+  width: calc(var(--mm) * 2.8);
+  height: calc(var(--mm) * 2.8);
+  font-size: calc(var(--mm) * 1.6);
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
+.addressIcon img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.reload {
+  position: absolute;
+  top: 50%;
+  right: calc(var(--mm) * 0.8);
+  display: grid;
+  place-items: center;
+  width: calc(var(--mm) * 4.2);
+  height: calc(var(--mm) * 4.2);
+  color: var(--os-ink-dim);
+  background: none;
+  border: 0;
+  border-radius: 999px;
+  transform: translateY(-50%);
+  cursor: pointer;
+}
+
+.reload svg {
+  width: calc(var(--mm) * 2.6);
+  height: calc(var(--mm) * 2.6);
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.reload:hover:not(:disabled) {
+  color: var(--os-ink);
+}
+
+.reload:disabled {
+  opacity: 0.35;
+  cursor: default;
 }
 
 .address input {
   width: 100%;
   height: calc(var(--mm) * 5.6);
-  padding: 0 calc(var(--mm) * 2.4);
+  padding: 0 calc(var(--mm) * 5.6);
   color: var(--os-ink);
   font: inherit;
   text-align: center;
@@ -96,6 +149,7 @@
   display: flex;
   gap: calc(var(--mm) * 0.6);
   padding: 0 calc(var(--mm) * 2.4) calc(var(--mm) * 1.2);
+  border-bottom: 0.5px solid var(--os-line);
   overflow-x: auto;
   scrollbar-width: none;
 }
@@ -282,21 +336,19 @@
 /* Tabs */
 .tabs {
   display: flex;
+  flex: 1;
   align-items: center;
   gap: calc(var(--mm) * 0.6);
-  padding: calc(var(--mm) * 0.8) calc(var(--mm) * 2.4);
-  border-top: 0.5px solid var(--os-line);
-  border-bottom: 0.5px solid var(--os-line);
-  background: color-mix(in srgb, var(--os-ink) 3%, transparent);
+  min-width: 0;
+  margin: 0 calc(var(--mm) * 0.8);
 }
 
 .tab {
   display: flex;
-  flex: 1 1 0;
+  flex: 0 1 calc(var(--mm) * 30);
   align-items: center;
-  min-width: 0;
-  max-width: calc(var(--mm) * 44);
-  height: calc(var(--mm) * 5);
+  min-width: calc(var(--mm) * 9);
+  height: calc(var(--mm) * 5.6);
   color: var(--os-ink-dim);
   border-radius: calc(var(--mm) * 1.4);
 }
@@ -305,14 +357,30 @@
   background: color-mix(in srgb, var(--os-ink) 6%, transparent);
 }
 
+.tab {
+  transition:
+    flex-grow 0.38s cubic-bezier(0.22, 1, 0.36, 1),
+    flex-basis 0.38s cubic-bezier(0.22, 1, 0.36, 1),
+    min-width 0.38s cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 0.2s ease;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--os-ink) 4%, transparent);
+}
+
 .tab[data-on] {
+  background: none;
+}
+
+/* The active tab is the address field: it takes the room the others leave. */
+.tab[data-on] {
+  /* Same basis as the others, so only the grow animates (auto can't). */
+  flex: 1 1 calc(var(--mm) * 30);
+  min-width: 45%;
   color: var(--os-ink);
-  background:
-    linear-gradient(to bottom, rgb(255 255 255 / 0.1), transparent 60%),
-    color-mix(in srgb, var(--os-ink) 9%, transparent);
-  box-shadow:
-    inset 0 0.5px 0 rgb(255 255 255 / 0.2),
-    inset 0 0 0 0.5px color-mix(in srgb, var(--os-ink) 12%, transparent);
+}
+
+.tab[data-on]:hover {
+  background: none;
 }
 
 .tabMain {
@@ -504,6 +572,33 @@
   list-style: none;
 }
 
+.repoItem {
+  position: relative;
+}
+
+/* The repo's live site, over the card's top-right corner. */
+.live {
+  position: absolute;
+  top: calc(var(--mm) * 2.2);
+  right: calc(var(--mm) * 2.4);
+  padding: calc(var(--mm) * 0.4) calc(var(--mm) * 1.6);
+  color: var(--os-gold);
+  font-size: calc(var(--mm) * 2.1);
+  font-weight: 600;
+  text-decoration: none;
+  background: var(--os-gold-soft);
+  border-radius: 999px;
+}
+
+.live:hover {
+  filter: brightness(1.1);
+}
+
+.live:focus-visible {
+  outline: 2px solid var(--os-gold);
+  outline-offset: 1px;
+}
+
 .repo {
   display: flex;
   flex-direction: column;
@@ -525,6 +620,7 @@
   color: var(--os-gold);
   font-weight: 600;
   overflow-wrap: anywhere;
+  padding-right: calc(var(--mm) * 12);
 }
 
 .repoDesc {
@@ -549,4 +645,81 @@
   height: 0.7em;
   margin-right: 0.4em;
   border-radius: 50%;
+}
+
+/* Switching tabs: the new address field and the shrunk tab fade in as they
+   resize, like Safari's compact bar. */
+.address,
+.tabMain {
+  animation: tabIn 0.32s ease both;
+}
+
+@keyframes tabIn {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tab {
+    transition: none;
+  }
+
+  .address,
+  .tabMain {
+    animation: none;
+  }
+}
+
+/* The active tab's close button: over the site's icon at the field's left,
+   shown on hover (or focus), as in Safari. */
+.tab[data-on] {
+  position: relative;
+}
+
+.activeClose {
+  position: absolute;
+  top: 50%;
+  left: calc(var(--mm) * 1.4);
+  transform: translateY(-50%);
+}
+
+.tab[data-on]:hover .addressIcon,
+.tab[data-on]:focus-within .addressIcon {
+  opacity: 0;
+}
+
+.tab[data-on]:not(:hover) .activeClose:not(:focus-visible) {
+  opacity: 0;
+}
+
+.tab[data-on]:has(input:focus) .activeClose {
+  display: none;
+}
+
+/* (0.6.27) Close sits at every tab's left, over its icon, shown on hover. */
+.tab:not([data-on]) {
+  position: relative;
+}
+
+.tab:not([data-on]) .tabClose {
+  position: absolute;
+  top: 50%;
+  left: calc(var(--mm) * 1);
+  z-index: 1;
+  transform: translateY(-50%);
+}
+
+.tab:not([data-on]):hover .tabIcon,
+.tab:not([data-on]):focus-within .tabIcon {
+  opacity: 0;
+}
+
+.tab:not([data-on]) .tabClose {
+  opacity: 0;
+}
+
+.tab:not([data-on]):hover .tabClose,
+.tab:not([data-on]) .tabClose:focus-visible {
+  opacity: 1;
 }
