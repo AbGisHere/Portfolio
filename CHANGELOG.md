@@ -6,6 +6,21 @@ in `CLAUDE.md` and `docs/parts/`. Measurements are production builds on an Apple
 Chromium unless noted. "GPU ms" is `?bench` (median of interleaved runs,
 budget 8.33 ms at 120 Hz); "idle" is main-thread ms per second at rest.
 
+## 0.6.33 — 2026-12-10
+
+The Browser opens with its icons. Pushed without `qa`, on the owner's call.
+
+- **Icons fetched ahead** (`MacDesktop.jsx`): the start page's and the
+  bookmarks bar's nine favicons only started loading when the Browser
+  opened, so it showed blank tiles for a beat. Once the OS is up they're
+  fetched in idle time (`requestIdleCallback`, a timeout where there's
+  none); on a production build all nine load before the Browser is opened,
+  with no console errors.
+- **Kept a day** (`next.config.mjs`): `/browser/*` was served with
+  `max-age=0, must-revalidate`, so every open asked again. It's now cached
+  like the moon and the intro's skies (a day, a week stale while it
+  revalidates).
+
 ## 0.6.32 — 2026-12-10
 
 Swipes on the device's OS stay in it, and the site is set up for search.

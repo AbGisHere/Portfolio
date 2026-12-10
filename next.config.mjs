@@ -93,6 +93,9 @@ const nextConfig = {
       // (0.6.7) The intro's skies (`npm run intro-backdrop`), as the moon:
       // their names don't change when they're rendered again.
       { source: '/intro/:path*', headers: [{ key: 'Cache-Control', value: 'public, max-age=86400, stale-while-revalidate=604800' }] },
+      // (0.6.33) The Browser's favicons, as the moon: kept a day rather
+      // than revalidated on every open.
+      { source: '/browser/:path*', headers: [{ key: 'Cache-Control', value: 'public, max-age=86400, stale-while-revalidate=604800' }] },
     ];
   },
 };

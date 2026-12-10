@@ -7,6 +7,7 @@ import { osReduceMotion } from './motionStore';
 import { kickGlass } from './glassStore';
 import { setEmbedScreenEl, setScreenPointer } from '../gradient/screenSpot';
 import { APPS } from './apps';
+import { SITES } from './browserSites.mjs';
 import { blurAll, openApp, useWindows } from './windowStore';
 import { usePanel } from './panelStore';
 import { MM } from './screen';
@@ -112,6 +113,21 @@ export default function MacDesktop({ embed = null, paused = false, duo = false }
       kickGlass();
     };
   }, [embed]);
+
+  // The Browser's favicons, fetched in idle time once the OS is up, so its
+  // start page and bookmarks bar show them as it opens rather than a beat
+  // later (blank tiles while nine images load).
+  useEffect(() => {
+    const warm = () => {
+      for (const { icon } of SITES) if (icon) new Image().src = icon;
+    };
+    if (typeof requestIdleCallback === 'function') {
+      const id = requestIdleCallback(warm, { timeout: 4000 });
+      return () => cancelIdleCallback(id);
+    }
+    const id = setTimeout(warm, 1500);
+    return () => clearTimeout(id);
+  }, []);
 
   const screenRectRef = useRef(null);
   useEffect(() => {
