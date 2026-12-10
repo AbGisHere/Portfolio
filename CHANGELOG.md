@@ -6,6 +6,17 @@ in `CLAUDE.md` and `docs/parts/`. Measurements are production builds on an Apple
 Chromium unless noted. "GPU ms" is `?bench` (median of interleaved runs,
 budget 8.33 ms at 120 Hz); "idle" is main-thread ms per second at rest.
 
+## 0.6.26 — 2026-12-10
+
+The OS's first apps: Mail and the Browser. Pushed without `qa`, on the owner's call (CI runs the unit tests, build and hygiene).
+
+- **Mail** (`components/mac/MailApp.jsx`, `app/api/mail/route.js`): a new message to Abhinav that really sends, through Resend's HTTP API (no SDK), to hello@abgupta.me with the visitor as reply-to. Asks only for an email and a message (name and subject optional), says next to Send what the address is for; nothing is stored. Spam guards with no third party: a honeypot field, a 3 s minimum on the form, a same-origin check and 5 messages per IP an hour (in memory, per instance). Hovering the To chip shows hello@abgupta.me as a mailto link (always shown without hover). Needs `RESEND_API_KEY` (`.env.example`); without it Send says Mail isn't set up. Verified with a real send.
+- **Browser** (`components/mac/BrowserApp.jsx`, `browserSites.mjs`): tabs (up to 8, each with its own history; pages stay loaded in the background), back/forward/reload, an address bar, a bookmarks bar and a Favourites start page. Opens the owner's deployed projects live in a sandboxed frame: Gullak, PRO, Product Explorer, FocusFlow and Rangaayan; GridCalc refuses framing (`X-Frame-Options: DENY`) and opens as a card with Open in new tab. GitHub, which refuses framing, is a page of its own: the public repos from GitHub's API (`app/api/github`, cached an hour). Each site's favicon is copied into `public/browser/` (the CSP serves images from `'self'` only). A frame shows a loading veil until it loads; while the pointer is over one, the page's own scroll is locked, so a framed site running out of scroll no longer glides the camera on to the house.
+- **CSP:** `frame-src` lists exactly the framed projects' origins, built from `browserSites.mjs` (`'none'` when there are none).
+- **Glass in windows:** the address bar and Send are glass drawn in CSS (gold glass for Send). The WebGL glass sees only the wallpaper, so inside a window it read as a hole through the body.
+- `llms.txt` lists the projects; the README, PRODUCT.md and ROADMAP note the apps.
+- Checked locally: production `next build`; the mail route's guards (422, 403, 429, the honeypot and fill-time paths); a real send; the Browser's tabs, cards, GitHub page and framed sites in Chromium.
+
 ## 0.6.25 — 2026-12-08
 
 Redesigned the OS's app and dock icons with dimensional colour SVGs. Pushed without `qa`, on the owner's call (CI runs the unit tests, build and hygiene).

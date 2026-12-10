@@ -1,0 +1,317 @@
+'use client';
+
+import { useEffect, useState } from 'react';
+import { SITES } from './browserSites.mjs';
+import styles from './BrowserApp.module.css';
+
+/**
+ * (0.6.26) Browser: the projects, live. Tabs, each with its own history; a
+ * start page of favourites, a bookmarks bar, back/forward/reload and an
+ * address bar. A site that allows framing loads in a sandboxed iframe (kept
+ * loaded while its tab is in the background); GitHub, which refuses framing,
+ * is a page of its own built from its public API (app/api/github); any
+ * other refusal shows a card. It only opens the sites in browserSites.mjs:
+ * typing anything else offers a new tab in the visitor's own browser.
+ * The address bar is glass drawn in CSS (the WebGL glass sees only the
+ * wallpaper, so inside a window it read as a hole through the body).
+ */
+
+const START = { kind: 'start' };
+const MAX_TABS = 8;
+const host = url => new URL(url).host.replace(/^www\./, '');
+const siteOf = page => (page.kind === 'site' ? SITES.find(s => s.id === page.id) : null);
+
+function pageFor(input) {
+  const q = input.trim().toLowerCase();
+  if (!q) return START;
+  const site = SITES.find(s => s.id === q || s.title.toLowerCase() === q || (s.url && (host(s.url).startsWith(q) || s.url.toLowerCase().startsWith(q))));
+  if (site) return { kind: 'site', id: site.id };
+  const url = /^https?:\/\//.test(q) ? q : `https://${q}`;
+  try {
+    new URL(url);
+    return { kind: 'outside', url };
+  } catch {
+    return { kind: 'outside', url: null };
+  }
+}
+
+const addressOf = page => {
+  const s = siteOf(page);
+  if (s) return s.url ? host(s.url) + new URL(s.url).pathname.replace(/\/$/, '') : `${s.id}.soon`;
+  return page.kind === 'outside' ? page.url || '' : '';
+};
+const titleOf = page => siteOf(page)?.title || (page.kind === 'outside' ? (page.url ? host(page.url) : 'Not a site') : 'Start Page');
+
+let nextId = 1;
+const newTab = (page = START) => ({ id: nextId++, stack: [page], at: 0, reloads: 0 });
+
+/** A site's favicon on a light tile (any favicon reads on it); its
+ * initial on its tint where there's none. */
+function Badge({ site, className }) {
+  return (
+    <span className={className} data-icon={site.icon ? '' : undefined} style={{ '--tint': site.tint }} aria-hidden="true">
+      {site.icon ? <img src={site.icon} alt="" draggable={false} /> : site.title[0]}
+    </span>
+  );
+}
+
+function Tile({ site, onOpen, small }) {
+  return (
+    <button type="button" className={small ? styles.mark : styles.tile} onClick={() => onOpen(site.id)}>
+      <Badge site={site} className={styles.badge} />
+      <span className={styles.tileTitle}>{site.title}</span>
+    </button>
+  );
+}
+
+function Card({ site, note, href }) {
+  return (
+    <div className={styles.card}>
+      <Badge site={site} className={styles.badgeLarge} />
+      <p className={styles.cardTitle}>{site.title}</p>
+      <p className={styles.cardNote}>{note}</p>
+      {href && (
+        <a className={styles.open} href={href} target="_blank" rel="noopener noreferrer">
+          Open in new tab
+        </a>
+      )}
+    </div>
+  );
+}
+
+/**
+ * (0.6.26) While the pointer is over a frame, the page itself can't scroll:
+ * a framed site that runs out of scroll hands the rest to the page around
+ * it (scroll chaining), and its wheel events never reach this document, so
+ * the scroll layer would glide the camera on to the house. The gutter stays
+ * reserved so nothing shifts.
+ */
+function lockPage(on) {
+  const s = document.documentElement.style;
+  s.overflow = on ? 'hidden' : '';
+  s.scrollbarGutter = on ? 'stable' : '';
+}
+
+/** A live site in a frame, with a loading veil until it has loaded. */
+function Frame({ site, reloads }) {
+  const [loaded, setLoaded] = useState(false);
+  useEffect(() => setLoaded(false), [site.id, reloads]);
+  useEffect(() => () => lockPage(false), []);
+  return (
+    <div className={styles.frameBox} onPointerEnter={() => lockPage(true)} onPointerLeave={() => lockPage(false)}>
+      <iframe
+        key={`${site.id}-${reloads}`}
+        className={styles.frame}
+        src={site.url}
+        title={site.title}
+        sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox"
+        referrerPolicy="strict-origin-when-cross-origin"
+        onLoad={() => setLoaded(true)}
+      />
+      {!loaded && (
+        <div className={styles.loading} role="status">
+          <Badge site={site} className={styles.badgeLarge} />
+          <span className={styles.loadingText}>Loading {host(site.url)}…</span>
+        </div>
+      )}
+    </div>
+  );
+}
+
+const LANG = { TypeScript: '#3178c6', JavaScript: '#e8c33a', Python: '#3d7ab0', Kotlin: '#a97bff', Shell: '#89e051', Swift: '#f05138', HTML: '#e34c26', CSS: '#663399', Java: '#b07219', Go: '#00add8', Rust: '#dea584' };
+
+/** GitHub, as a page of its own: the public repos, newest push first. */
+function GitHubPage({ site }) {
+  const [data, setData] = useState(null);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    let live = true;
+    fetch('/api/github')
+      .then(r => (r.ok ? r.json() : Promise.reject()))
+      .then(d => live && setData(d))
+      .catch(() => live && setFailed(true));
+    return () => {
+      live = false;
+    };
+  }, []);
+  if (failed) return <Card site={site} note="GitHub didn’t answer. Try again in a moment." href={site.url} />;
+  return (
+    <div className={styles.gh}>
+      <div className={styles.ghHead}>
+        <Badge site={site} className={styles.badgeLarge} />
+        <div>
+          <p className={styles.ghName}>{data?.login || 'GitHub'}</p>
+          <p className={styles.ghMeta}>{data ? `${data.repos.length} public repositories` : 'Loading repositories…'}</p>
+        </div>
+        <a className={styles.open} href={site.url} target="_blank" rel="noopener noreferrer">
+          Open on GitHub
+        </a>
+      </div>
+      <ul className={styles.repos}>
+        {data?.repos.map(r => (
+          <li key={r.name}>
+            <a className={styles.repo} href={r.url} target="_blank" rel="noopener noreferrer">
+              <span className={styles.repoName}>{r.name}</span>
+              {r.description && <span className={styles.repoDesc}>{r.description}</span>}
+              <span className={styles.repoMeta}>
+                {r.language && (
+                  <span>
+                    <i style={{ background: LANG[r.language] || '#9a8f80' }} aria-hidden="true" />
+                    {r.language}
+                  </span>
+                )}
+                {r.stars > 0 && <span>★ {r.stars}</span>}
+                <span>Updated {new Date(r.pushed).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })}</span>
+              </span>
+            </a>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+function View({ page, reloads, onOpen }) {
+  if (page.kind === 'start') {
+    return (
+      <div className={styles.start}>
+        <p className={styles.startTitle}>Favourites</p>
+        <div className={styles.grid}>
+          {SITES.map(s => (
+            <Tile key={s.id} site={s} onOpen={onOpen} />
+          ))}
+        </div>
+      </div>
+    );
+  }
+  if (page.kind === 'outside') {
+    return <Card site={{ title: page.url ? host(page.url) : 'Not a site', tint: '#5a5248' }} note="This browser only opens Abhinav’s projects." href={page.url} />;
+  }
+  const site = siteOf(page);
+  if (site.native === 'github') return <GitHubPage key={reloads} site={site} />;
+  if (!site.url) return <Card site={site} note={`${site.blurb} Coming soon.`} />;
+  if (!site.frame) return <Card site={site} note={`${site.blurb} It can’t be shown in a frame here.`} href={site.url} />;
+  return <Frame site={site} reloads={reloads} />;
+}
+
+export default function BrowserApp() {
+  const [tabs, setTabs] = useState(() => [newTab()]);
+  const [active, setActive] = useState(() => tabs[0].id);
+  const [typed, setTyped] = useState(null); // null: show the page's address
+  const tab = tabs.find(t => t.id === active) || tabs[0];
+  const page = tab.stack[tab.at];
+  const site = siteOf(page);
+
+  const update = fn => setTabs(ts => ts.map(t => (t.id === tab.id ? fn(t) : t)));
+  const go = next => {
+    setTyped(null);
+    update(t => ({ ...t, stack: [...t.stack.slice(0, t.at + 1), next], at: t.at + 1 }));
+  };
+  const step = d => {
+    setTyped(null);
+    update(t => ({ ...t, at: Math.min(t.stack.length - 1, Math.max(0, t.at + d)) }));
+  };
+  const open = id => go({ kind: 'site', id });
+  const addTab = () => {
+    if (tabs.length >= MAX_TABS) return;
+    const t = newTab();
+    setTabs(ts => [...ts, t]);
+    setActive(t.id);
+    setTyped(null);
+  };
+  const closeTab = id => {
+    setTyped(null);
+    if (tabs.length === 1) {
+      const t = newTab();
+      setTabs([t]);
+      setActive(t.id);
+      return;
+    }
+    const i = tabs.findIndex(t => t.id === id);
+    const rest = tabs.filter(t => t.id !== id);
+    setTabs(rest);
+    if (id === tab.id) setActive(rest[Math.min(i, rest.length - 1)].id);
+  };
+
+  return (
+    <div className={styles.browser}>
+      <div className={styles.toolbar}>
+        <button type="button" className={styles.nav} aria-label="Back" disabled={tab.at === 0} onClick={() => step(-1)}>
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3 5 8l5 5" /></svg>
+        </button>
+        <button type="button" className={styles.nav} aria-label="Forward" disabled={tab.at === tab.stack.length - 1} onClick={() => step(1)}>
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m6 3 5 5-5 5" /></svg>
+        </button>
+        <button type="button" className={styles.nav} aria-label="Reload" disabled={!site?.url} onClick={() => update(t => ({ ...t, reloads: t.reloads + 1 }))}>
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M13 8a5 5 0 1 1-1.5-3.6M13 2.5v2.8h-2.8" /></svg>
+        </button>
+        <form
+          className={styles.address}
+          role="search"
+          onSubmit={e => {
+            e.preventDefault();
+            go(pageFor(typed ?? ''));
+            e.currentTarget.querySelector('input')?.blur();
+          }}
+        >
+          <input
+            aria-label="Address"
+            value={typed ?? addressOf(page)}
+            placeholder="Search projects or type an address"
+            spellCheck={false}
+            autoComplete="off"
+            onFocus={e => {
+              setTyped(addressOf(page));
+              e.currentTarget.select();
+            }}
+            onBlur={() => setTyped(null)}
+            onChange={e => setTyped(e.target.value)}
+          />
+        </form>
+        <button type="button" className={styles.nav} aria-label="Start page" onClick={() => page.kind !== 'start' && go(START)}>
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 7.5 8 3l5.5 4.5M4 6.5V13h8V6.5" /></svg>
+        </button>
+      </div>
+      <nav className={styles.bookmarks} aria-label="Bookmarks">
+        {SITES.map(s => (
+          <Tile key={s.id} site={s} onOpen={open} small />
+        ))}
+      </nav>
+      <div className={styles.tabs} role="tablist" aria-label="Tabs">
+        {tabs.map(t => {
+          const p = t.stack[t.at];
+          const s = siteOf(p);
+          const on = t.id === tab.id;
+          return (
+            <div key={t.id} className={styles.tab} data-on={on || undefined}>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={on}
+                className={styles.tabMain}
+                onClick={() => {
+                  setActive(t.id);
+                  setTyped(null);
+                }}
+              >
+                {s && <Badge site={s} className={styles.tabIcon} />}
+                <span className={styles.tabTitle}>{titleOf(p)}</span>
+              </button>
+              <button type="button" className={styles.tabClose} aria-label={`Close ${titleOf(p)}`} onClick={() => closeTab(t.id)}>
+                <svg viewBox="0 0 10 10" aria-hidden="true"><path d="m2.5 2.5 5 5m0-5-5 5" /></svg>
+              </button>
+            </div>
+          );
+        })}
+        <button type="button" className={styles.newTab} aria-label="New tab" disabled={tabs.length >= MAX_TABS} onClick={addTab}>
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10" /></svg>
+        </button>
+      </div>
+      {tabs.map(t => (
+        <div key={t.id} className={styles.view} hidden={t.id !== tab.id}>
+          <View page={t.stack[t.at]} reloads={t.reloads} onOpen={open} />
+        </div>
+      ))}
+    </div>
+  );
+}

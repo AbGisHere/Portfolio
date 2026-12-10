@@ -24,7 +24,7 @@ dropped). `CHANGELOG.md` holds what each release changed and measured.
 
 ## Current release and follow-up
 
-**0.6.25** (2026-12-08) is current (redesigned the OS's app and dock icons in `components/mac/apps.jsx` as original dimensional colour SVGs on continuous squircles — luminous-glass tiles for Finder, About, Mail, Notes, Browser and Photos, machined aluminum/titanium for Terminal and Settings, and an obsidian/champagne-gold fluted bin for Trash — with `useId()`-scoped defs, zero SVG `<filter>` passes, and `-95` lines of duplicated icon CSS removed; pushed without `qa`, on the owner's call; 0.6.24 before it fixed slow-GPU adaptive quality and updated crawler/manifest files): the `0.6.x` device screen, its shell
+**0.6.26** (2026-12-10) is current (the OS's first apps: Mail, which really sends through Resend (`app/api/mail`, honeypot, time and per-IP limits, nothing stored), and the Browser (tabs, the owner's six deployed projects framed live under a `frame-src` allowlist built from `components/mac/browserSites.mjs`, GitHub as its own page from `app/api/github`); pushed without `qa`, on the owner's call; 0.6.25 before it redesigned the OS's app and dock icons in `components/mac/apps.jsx` as original dimensional colour SVGs on continuous squircles — luminous-glass tiles for Finder, About, Mail, Notes, Browser and Photos, machined aluminum/titanium for Terminal and Settings, and an obsidian/champagne-gold fluted bin for Trash — with `useId()`-scoped defs, zero SVG `<filter>` passes, and `-95` lines of duplicated icon CSS removed; pushed without `qa`, on the owner's call; 0.6.24 before it fixed slow-GPU adaptive quality and updated crawler/manifest files): the `0.6.x` device screen, its shell
 built (menu bar, the laptop's Dynamic Island, a glass dock, windows with
 solid bodies in a glass rim, Notification and Control Centres, the battery,
 easter eggs in every control: `EasterEggs.md`), on the desk's laptop, with
@@ -51,11 +51,11 @@ Things the code relies on that are easy to break:
   without comments (`scripts/glsl-strip-loader.cjs`), and the baked
   lightmap is keyed by the stripped text (`glslKey`).
 - **Pushes without `qa`** have been the owner's call release by release
-  (`0.6.12`–`0.6.25`); the rule below still stands unless they say so.
+  (`0.6.12`–`0.6.26`); the rule below still stands unless they say so.
 
 **Next:** the `0.6.x` device screen goes on (`ROADMAP.md`, "The device
 screen"): the apps (Finder/Projects
-and About, Terminal and the first eggs, Spotlight, Settings and Mail) and
+and About, Terminal and the first eggs, Spotlight and Settings) and
 the Duo's layout. Still open from
 before: the owner's next steps on the valley flight, the cliffs' own detail
 and the fallback's stills; the pool climb at the screen's rate (60 fps on
@@ -303,6 +303,7 @@ app/
   fonts.js, fonts/ — next/font/local instances (layout and global-error) and their self-hosted files
   site.js          — site facts; url from SITE_URL, else Vercel's production domain, else localhost
   robots.js, sitemap.js, manifest.js, llms.txt/route.js — generated crawler & manifest files
+  api/mail, api/github — (0.6.26) Mail's send (Resend; RESEND_API_KEY) and the Browser's GitHub page (public repos, cached 1 h)
   icon.svg, apple-icon.png, opengraph-image.jpg (+ .alt.txt; also twitter:image)
   globals.css      — tokens, reset, base type only
 styles/utilities.css — global helpers (.visually-hidden)
@@ -313,7 +314,7 @@ components/
   LampToggle.jsx       — the desk lamp as a control: click to switch day/night, drag its top half (0.3.11)
   SmoothScroll.jsx     — the scroll layer: the glide between viewpoints, publishes the descent's progress
   HouseExplorer.jsx    — the /house route's free camera view (dev only)
-  mac/                 — (0.6) the laptop's OS: MacDesktop (also /mac, dev only; MacStandaloneCanvas draws its wallpaper there), LaptopScreen (laid on the desk laptop), MenuBar, DynamicIsland, Dock, Window, Notifications, ControlCentre; apps.jsx (the apps' names, menus, icons); stores (window, island, glass, motion); wallpaperShader, glassShader; screen.js (the laptop's mm)
+  mac/                 — (0.6) the laptop's OS: MacDesktop (also /mac, dev only; MacStandaloneCanvas draws its wallpaper there), LaptopScreen (laid on the desk laptop), MenuBar, DynamicIsland, Dock, Window, Notifications, ControlCentre; apps.jsx (the apps' names, menus, icons); MailApp, BrowserApp and browserSites.mjs (0.6.26: the Browser's sites, also read by next.config.mjs for the CSP); stores (window, island, glass, motion); wallpaperShader, glassShader; screen.js (the laptop's mm)
   scroll/descent.js    — the progress store (`about`, `desk`, `contact`), outside React; `?scroll=`, `?desk=`, `?contact=` pin it
   scroll/intro.js      — the opening's intro: hold in the sky, tilt down, the scroll lock (0.5.38)
   scroll/houseReadiness.js — the house's preparation status and the scroll's holds for it (0.4.37)

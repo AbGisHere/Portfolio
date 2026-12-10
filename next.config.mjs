@@ -1,5 +1,6 @@
 /** @type {import('next').NextConfig} */
 import { execFileSync } from 'node:child_process';
+import { FRAME_ORIGINS } from './components/mac/browserSites.mjs';
 
 // (0.6.3) The OS's "Power Source" (the battery menu): what the site is
 // running on, worked out where it's built or served. A host first, from
@@ -32,7 +33,8 @@ function powerSource() {
 // (0.5.44) Security headers on every route. Inline scripts are the theme
 // script, Next's bootstrap and the JSON-LD; Vercel Analytics loads from the
 // site's own origin (/_vercel/insights), so 'self' covers it. The renderer
-// builds the house in a worker (blob: allowed).
+// builds the house in a worker (blob: allowed). (0.6.26) The OS's Browser
+// may frame exactly the project sites in components/mac/browserSites.mjs.
 const isDev = process.env.NODE_ENV !== 'production';
 const CSP = [
   "default-src 'self'",
@@ -42,6 +44,7 @@ const CSP = [
   "font-src 'self'",
   "connect-src 'self'",
   "worker-src 'self' blob:",
+  `frame-src ${FRAME_ORIGINS.length ? FRAME_ORIGINS.join(' ') : "'none'"}`,
   "frame-ancestors 'none'",
   "base-uri 'self'",
   "form-action 'self'",

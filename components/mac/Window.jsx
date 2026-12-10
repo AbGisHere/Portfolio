@@ -2,6 +2,8 @@
 
 import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { APPS, AppIcon } from './apps';
+import MailApp from './MailApp';
+import BrowserApp from './BrowserApp';
 import { glassLiveFor, kickGlass, useGlass } from './glassStore';
 import { closeApp, focusApp, minimiseApp, moveApp, resizeApp, toggleZoom } from './windowStore';
 import styles from './Window.module.css';
@@ -279,7 +281,7 @@ export default memo(function Window({ win, focused, area, over }) {
         <h2 className={styles.title}>{APPS[app].title}</h2>
       </div>
       <div className={styles.body}>
-        <AppPlaceholder app={app} />
+        {app === 'mail' ? <MailApp /> : app === 'browser' ? <BrowserApp /> : <AppPlaceholder app={app} />}
       </div>
       {!win.max &&
         EDGES.map(edge => (

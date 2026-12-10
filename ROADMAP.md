@@ -730,8 +730,9 @@ The rule: it must never feel slow, laggy or buggy.
   laptop (`0.6.1`), Notification Centre (`0.6.2`), the battery menu and
   Reduce Motion (`0.6.3`), Control Centre (`0.6.4`), the iPhone Duo in the
   tablet's place (`0.6.5`), eggs in every control (`EasterEggs.md`), and
-  the windows' look (`0.6.16`). Next: Finder/Projects and About, Terminal,
-  Spotlight, Settings and Mail, and the Duo's layout.
+  the windows' look (`0.6.16`), Mail and the Browser (`0.6.26`). Next:
+  Finder/Projects and About, Terminal, Spotlight, Settings, and the Duo's
+  layout.
 - **The screen is real DOM** from the moment it's visible, placed on the
   screen with the camera's projection, so it stays live and interactive.
   Today that's the laptop's; the Duo shows the wallpaper until its own
