@@ -713,22 +713,23 @@
   box-shadow: inset 1px 1px 0 rgb(255 255 255 / 40%), inset 0 0 0 0.5px rgb(255 255 255 / 18%);
 }
 
-/* Its sliders over an app: the OS's ink, not white, and a gold wash, so
-   they read on a light page as on a dark one. */
-:global(header[data-duo]) .level[data-over] {
+/* The sliders and the song over an app (laptop and Duo): the OS's ink,
+   not white, and a gold wash, so they read on a light page as on a dark
+   one. */
+.level[data-over] {
   color: var(--os-ink);
   text-shadow: none;
 }
 
-:global(header[data-duo]) .level[data-over] .levelValue {
+.level[data-over] .levelValue {
   color: var(--os-ink-dim);
 }
 
-:global(header[data-duo]) .level[data-over] .wash {
+.level[data-over] .wash {
   background: linear-gradient(90deg, var(--os-gold-soft), color-mix(in srgb, var(--os-gold) 45%, transparent));
 }
 
-:global(header[data-duo]) .module[data-over] .song {
+.module[data-over] .song {
   color: var(--os-ink);
   text-shadow: none;
 }

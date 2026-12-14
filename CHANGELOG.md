@@ -6,6 +6,23 @@ in `CLAUDE.md` and `docs/parts/`. Measurements are production builds on an Apple
 Chromium unless noted. "GPU ms" is `?bench` (median of interleaved runs,
 budget 8.33 ms at 120 Hz); "idle" is main-thread ms per second at rest.
 
+## 0.6.34 — 2026-12-14
+
+An app opens with its content. Pushed without `qa`, on the owner's call.
+
+- The windows' code (every app's body ships with it) is fetched in idle
+  time once the OS is up, so an app's content no longer appears a beat
+  after its glass on the first open.
+- The Browser's favicons are decoded as well as fetched, and a connection
+  (DNS, TLS) is opened to each framed project, so a site starts loading
+  sooner. How long a site then takes is its own host's (a sleeping free
+  tier wakes on the first visit).
+- Control Centre's Display and Sound sliders and the song's title use the
+  OS's ink over an app on the laptop as on the Duo; white was unreadable
+  on a light page.
+- Checked: production build, no console errors, all eight preconnects
+  made after the OS came up.
+
 ## 0.6.33 — 2026-12-10
 
 The Browser opens with its icons. Pushed without `qa`, on the owner's call.

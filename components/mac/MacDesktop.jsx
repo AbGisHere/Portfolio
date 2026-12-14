@@ -17,7 +17,8 @@ import styles from './MacDesktop.module.css';
 
 // Dev-only standalone WebGL canvas & interactive windows loaded only when needed.
 const MacStandaloneCanvas = dynamic(() => import('./MacStandaloneCanvas'), { ssr: false });
-const Window = dynamic(() => import('./Window'), { ssr: false });
+const loadWindow = () => import('./Window');
+const Window = dynamic(loadWindow, { ssr: false });
 
 /** The dock's band at the foot, in mm, that windows open clear of. */
 const DOCK_MM = 19;
@@ -114,12 +115,27 @@ export default function MacDesktop({ embed = null, paused = false, duo = false }
     };
   }, [embed]);
 
-  // The Browser's favicons, fetched in idle time once the OS is up, so its
-  // start page and bookmarks bar show them as it opens rather than a beat
-  // later (blank tiles while nine images load).
+  // In idle time once the OS is up: the windows' code (every app's body
+  // ships with it), so an app's content opens with its window rather than a
+  // beat after the glass, and the Browser's favicons, fetched and decoded,
+  // so its start page doesn't open on blank tiles; and a connection opened
+  // to each framed project (DNS, TLS), so a site starts loading sooner.
   useEffect(() => {
     const warm = () => {
-      for (const { icon } of SITES) if (icon) new Image().src = icon;
+      loadWindow().catch(() => {});
+      for (const { url, frame } of SITES) {
+        if (!url || !frame) continue;
+        const link = document.createElement('link');
+        link.rel = 'preconnect';
+        link.href = new URL(url).origin;
+        document.head.appendChild(link);
+      }
+      for (const { icon } of SITES) {
+        if (!icon) continue;
+        const img = new Image();
+        img.src = icon;
+        img.decode?.().catch(() => {});
+      }
     };
     if (typeof requestIdleCallback === 'function') {
       const id = requestIdleCallback(warm, { timeout: 4000 });
