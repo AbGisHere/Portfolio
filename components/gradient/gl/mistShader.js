@@ -35,7 +35,7 @@ const f = v => v.toFixed(6);
 const GLOW_N = SUN_GLOW.length;
 
 export const VERTEX = `#version 300 es
-in vec2 aPos;
+layout(location = 0) in vec2 aPos;
 // On the far plane: the scene's depth, which the desk, the grass and the
 // trees draw against (0.3.1).
 void main() { gl_Position = vec4(aPos, 1.0, 1.0); }

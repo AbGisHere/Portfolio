@@ -52,6 +52,7 @@ const CSP = [
 ].join('; ');
 
 const nextConfig = {
+  poweredByHeader: false,
   env: { NEXT_PUBLIC_POWER_SOURCE: powerSource() },
   // Strip comments & indentation from GLSL template literals in production
   // builds only (source files and `next dev` stay untouched).
@@ -86,16 +87,16 @@ const nextConfig = {
           { key: 'Content-Security-Policy', value: CSP },
         ],
       },
-      { source: '/house/:path*', headers: [{ key: 'Cache-Control', value: 'public, max-age=31536000, immutable' }] },
+      { source: '/house/:path+', headers: [{ key: 'Cache-Control', value: 'public, max-age=31536000, immutable' }] },
       // (0.5.16) The shipped lightmap, named by its hash in the query.
-      { source: '/lightmap/:path*', headers: [{ key: 'Cache-Control', value: 'public, max-age=31536000, immutable' }] },
+      { source: '/lightmap/:path+', headers: [{ key: 'Cache-Control', value: 'public, max-age=31536000, immutable' }] },
       { source: '/moon.jpg', headers: [{ key: 'Cache-Control', value: 'public, max-age=86400, stale-while-revalidate=604800' }] },
       // (0.6.7) The intro's skies (`npm run intro-backdrop`), as the moon:
       // their names don't change when they're rendered again.
-      { source: '/intro/:path*', headers: [{ key: 'Cache-Control', value: 'public, max-age=86400, stale-while-revalidate=604800' }] },
+      { source: '/intro/:path+', headers: [{ key: 'Cache-Control', value: 'public, max-age=86400, stale-while-revalidate=604800' }] },
       // (0.6.33) The Browser's favicons, as the moon: kept a day rather
       // than revalidated on every open.
-      { source: '/browser/:path*', headers: [{ key: 'Cache-Control', value: 'public, max-age=86400, stale-while-revalidate=604800' }] },
+      { source: '/browser/:path+', headers: [{ key: 'Cache-Control', value: 'public, max-age=86400, stale-while-revalidate=604800' }] },
     ];
   },
 };

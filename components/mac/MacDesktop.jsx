@@ -10,6 +10,7 @@ import { APPS } from './apps';
 import { SITES } from './browserSites.mjs';
 import { blurAll, boxIn, openApp, useWindows } from './windowStore';
 import { usePanel } from './panelStore';
+import { getHouseReadiness, subscribeHouseReadiness } from '../scroll/houseReadiness';
 import { MM } from './screen';
 import MenuBar from './MenuBar';
 import Dock from './Dock';
@@ -19,6 +20,9 @@ import styles from './MacDesktop.module.css';
 const MacStandaloneCanvas = dynamic(() => import('./MacStandaloneCanvas'), { ssr: false });
 const loadWindow = () => import('./Window');
 const Window = dynamic(loadWindow, { ssr: false });
+
+const warmedOrigins = new Set();
+let iconsWarmed = false;
 
 /** The dock's band at the foot, in mm, that windows open clear of. */
 const DOCK_MM = 19;
@@ -118,31 +122,61 @@ export default function MacDesktop({ embed = null, paused = false, duo = false }
   // In idle time once the OS is up: the windows' code (every app's body
   // ships with it), so an app's content opens with its window rather than a
   // beat after the glass, and the Browser's favicons, fetched and decoded,
-  // so its start page doesn't open on blank tiles; and a connection opened
-  // to each framed project (DNS, TLS), so a site starts loading sooner.
+  // so its start page doesn't open on blank tiles; and deduplicated
+  // preconnects to each framed project once the house isn't actively downloading.
   useEffect(() => {
-    const warm = () => {
-      loadWindow().catch(() => {});
+    let done = false;
+    let offHouse = null;
+    const preconnectSites = () => {
       for (const { url, frame } of SITES) {
         if (!url || !frame) continue;
+        const origin = new URL(url).origin;
+        if (warmedOrigins.has(origin)) continue;
+        warmedOrigins.add(origin);
         const link = document.createElement('link');
         link.rel = 'preconnect';
-        link.href = new URL(url).origin;
+        link.href = origin;
         document.head.appendChild(link);
       }
-      for (const { icon } of SITES) {
-        if (!icon) continue;
-        const img = new Image();
-        img.src = icon;
-        img.decode?.().catch(() => {});
+    };
+    const warm = () => {
+      if (done) return;
+      done = true;
+      loadWindow().catch(() => {});
+      if (!iconsWarmed) {
+        iconsWarmed = true;
+        for (const { icon } of SITES) {
+          if (!icon) continue;
+          const img = new Image();
+          img.src = icon;
+          img.decode?.().catch(() => {});
+        }
+      }
+      const st = getHouseReadiness();
+      if (st === 'loading' || st === 'mesh-ready') {
+        offHouse = subscribeHouseReadiness(next => {
+          if (next === 'ready' || next === 'failed') {
+            offHouse?.();
+            offHouse = null;
+            preconnectSites();
+          }
+        });
+      } else {
+        preconnectSites();
       }
     };
     if (typeof requestIdleCallback === 'function') {
       const id = requestIdleCallback(warm, { timeout: 4000 });
-      return () => cancelIdleCallback(id);
+      return () => {
+        cancelIdleCallback(id);
+        offHouse?.();
+      };
     }
     const id = setTimeout(warm, 1500);
-    return () => clearTimeout(id);
+    return () => {
+      clearTimeout(id);
+      offHouse?.();
+    };
   }, []);
 
   const screenRectRef = useRef(null);

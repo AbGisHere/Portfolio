@@ -89,7 +89,7 @@ test('the lights\' data from the worker stands in for the page\'s', () => {
 test('encodeLightmap/decodeLightmap round-trips bit for bit and shipped lightmap decodes', async () => {
   const { readFileSync } = await import('node:fs');
   const { gunzipSync } = await import('node:zlib');
-  const { encodeLightmap, decodeLightmap, decodeLightmapR11 } = await import('../components/gradient/gl/houseBlob.js');
+  const { encodeLightmap, encodeLightmapR11, decodeLightmap, decodeLightmapR11 } = await import('../components/gradient/gl/houseBlob.js');
   const { LIGHTMAP_BOUNDS } = await import('../components/gradient/gl/houseShader.js');
   const sample = new Uint16Array([0, 0x3c00, 0x3800, 0x3c00, 0x1234, 0x5678, 0x9abc, 0x3c00, 0xffff, 0x0001, 0x4000, 0x3c00]);
   const enc = encodeLightmap(sample);
@@ -128,8 +128,16 @@ test('encodeLightmap/decodeLightmap round-trips bit for bit and shipped lightmap
       | ((hb & 0x8000 ? 0 : Math.min(0x3df, (hb + 16) >>> 5)) << 22)) >>> 0;
     assert.equal(r11[i], want);
   }
+  // LMB3 round-trip: bit-identical R11F_G11F_B10F upload bits vs LMB2, and valid Uint16 expansion.
+  const enc3 = encodeLightmapR11(lmb2Sample, 16, 32);
+  assert.equal(new DataView(enc3.buffer, enc3.byteOffset, enc3.byteLength).getUint32(0, true), 0x33424d4c);
+  const r11From3 = decodeLightmapR11(enc3.buffer.slice(enc3.byteOffset, enc3.byteOffset + enc3.byteLength));
+  assert.deepEqual(r11From3, r11);
+  assert.equal(validLightmap(decodeLightmap(enc3.buffer.slice(enc3.byteOffset, enc3.byteOffset + enc3.byteLength)), 16, 32), true);
   const raw = gunzipSync(readFileSync('public/lightmap/lightmap.bin.gz'));
   const shipped = decodeLightmap(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.byteLength));
   const [W, H] = LIGHTMAP_BOUNDS.size;
   assert.equal(validLightmap(shipped, W, H), true);
+  const shippedR11 = decodeLightmapR11(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.byteLength));
+  assert.equal(shippedR11.length, W * H);
 });

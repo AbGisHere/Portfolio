@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTheme } from './ThemeProvider';
 import SunToggle from './SunToggle';
 import { getLampSpot, subscribeLampSpot } from './gradient/lampSpot';
+import { getDescent, subscribeDescent } from './scroll/descent';
 import themes from './gradient/themes';
 import { SKY_VARS } from './gradient/sky';
 import styles from './AtmosphereField.module.css';
@@ -73,6 +74,8 @@ export default function AtmosphereField() {
   // context is handled on its own below.
   const [renderer, setRenderer] = useState(null);
   const [lampSeen, setLampSeen] = useState(false);
+  const [wantLaptop, setWantLaptop] = useState(false);
+  const [wantDuo, setWantDuo] = useState(false);
   useEffect(() => {
     if (lampSeen) return undefined;
     if (getLampSpot()) {
@@ -83,6 +86,26 @@ export default function AtmosphereField() {
       if (spot) setLampSeen(true);
     });
   }, [lampSeen]);
+  // Gate LaptopScreen and DuoScreen on the active device and on descent
+  // starting, so scroll=0 downloads neither and only the matching device's
+  // OS chunk loads on the way down to the desk (0.6.29).
+  useEffect(() => {
+    if (renderer !== 'gl') return undefined;
+    if (wantLaptop && wantDuo) return undefined;
+    const sync = () => {
+      const d = getDescent();
+      if (!((d.about ?? 0) > 0.001 || (d.desk ?? 0) > 0 || (d.contact ?? 0) > 0)) return;
+      if (window.innerHeight > window.innerWidth) setWantDuo(true);
+      else setWantLaptop(true);
+    };
+    sync();
+    const offDescent = subscribeDescent(sync);
+    window.addEventListener('resize', sync);
+    return () => {
+      offDescent();
+      window.removeEventListener('resize', sync);
+    };
+  }, [renderer, wantLaptop, wantDuo]);
   useEffect(() => setRenderer(pickRenderer()), []);
   // (0.5.40) The intro runs only in the GL renderer; the fallback ends its
   // wait (and the loading line) at once.
@@ -124,8 +147,8 @@ export default function AtmosphereField() {
 
       <SunToggle recipe={recipe} />
       {lampSeen && <LampToggle recipe={recipe} />}
-      {renderer === 'gl' && <LaptopScreen />}
-      {renderer === 'gl' && <DuoScreen />}
+      {renderer === 'gl' && wantLaptop && <LaptopScreen />}
+      {renderer === 'gl' && wantDuo && <DuoScreen />}
     </aside>
   );
 }

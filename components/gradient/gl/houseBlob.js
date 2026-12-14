@@ -14,6 +14,7 @@ const KINDS = { Float32Array, Uint32Array, Uint16Array, Uint8Array, Int8Array, I
 const MAGIC = 0x48424c42; // 'HBLB'
 const LM_MAGIC = 0x31424d4c; // 'LMB1'
 const LM2_MAGIC = 0x32424d4c; // 'LMB2'
+const LM3_MAGIC = 0x33424d4c; // 'LMB3'
 
 // Filter rules by path in the built house object: [columns, zigzagDelta].
 function filterFor(path, v) {
@@ -443,13 +444,235 @@ export function encodeLightmap(u16, width = 1024, height = 1024) {
   return out;
 }
 
-/** Decodes `encodeLightmap` (`LMB2`, `LMB1`, or legacy raw Uint16Array) directly
+/**
+ * Packs RGBA16F lightmap directly into lossless `R11F_G11F_B10F` wire format
+ * (`LMB3`): quantizes to the exact 11/11/10-bit GPU upload values
+ * (`decodeLightmapR11`), discovers non-zero atlas bands, decorrelates
+ * `(G11, R11 - G11, B10 - (G11 >> 1))`, applies a 2D clamped planar predictor
+ * + zigzag, and stores 1-byte residuals with a `0xff` escape for values >= 255.
+ * Bit-for-bit identical to `decodeLightmapR11(encodeLightmap(u16))` (~48.5%
+ * smaller gzipped and half the uncompressed size).
+ */
+export function encodeLightmapR11(u16, width = 1024, height = 1024) {
+  const src = u16 instanceof Uint16Array ? u16 : new Uint16Array(u16.buffer, u16.byteOffset, u16.byteLength / 2);
+  if (!(width > 0 && height > 0 && src.length === width * height * 4)) return encodeLightmap(u16, width, height);
+  for (let i = 3; i < src.length; i += 4) {
+    if (src[i] !== 0x3c00) return encodeLightmap(u16, width, height);
+  }
+  const r11Of = h => (h & 0x8000 ? 0 : Math.min(0x7bf, (h + 8) >>> 4));
+  const b10Of = h => (h & 0x8000 ? 0 : Math.min(0x3df, (h + 16) >>> 5));
+
+  const rowLo = new Int16Array(height).fill(-1);
+  const rowHi = new Int16Array(height);
+  for (let y = 0; y < height; y++) {
+    let lo = -1;
+    let hi = -1;
+    const base = y * width * 4;
+    for (let x = 0; x < width; x++) {
+      const o = base + x * 4;
+      if (r11Of(src[o]) | r11Of(src[o + 1]) | b10Of(src[o + 2])) {
+        if (lo < 0) lo = x;
+        hi = x;
+      }
+    }
+    if (lo >= 0) {
+      rowLo[y] = lo;
+      rowHi[y] = hi;
+    }
+  }
+  const boxes = [];
+  let y = 0;
+  while (y < height) {
+    while (y < height && rowLo[y] < 0) y++;
+    if (y >= height) break;
+    const y0 = y;
+    let y1 = y;
+    let x0 = rowLo[y];
+    let x1 = rowHi[y];
+    let emptyRun = 0;
+    y++;
+    while (y < height) {
+      if (rowLo[y] >= 0) {
+        if (rowLo[y] < x0) x0 = rowLo[y];
+        if (rowHi[y] > x1) x1 = rowHi[y];
+        y1 = y;
+        emptyRun = 0;
+      } else if (++emptyRun >= 8) {
+        break;
+      }
+      y++;
+    }
+    boxes.push([x0, y0, x1 - x0 + 1, y1 - y0 + 1]);
+  }
+
+  const headLen = 12 + boxes.length * 8;
+  let totalPixels = 0;
+  for (const [, , bw, bh] of boxes) totalPixels += bw * bh;
+  // Worst case is 3 bytes/sample (escape + uint16); usually ~1.0001 bytes/sample.
+  let out = new Uint8Array(headLen + totalPixels * 3 + 65536);
+  let bo = headLen;
+  const ensure = need => {
+    if (bo + need <= out.length) return;
+    const next = new Uint8Array(Math.max(out.length * 2, bo + need));
+    next.set(out.subarray(0, bo));
+    out = next;
+  };
+  const dv = new DataView(out.buffer);
+  dv.setUint32(0, LM3_MAGIC, true);
+  dv.setUint16(4, width, true);
+  dv.setUint16(6, height, true);
+  dv.setUint16(8, boxes.length, true);
+  dv.setUint16(10, 0, true);
+  let ho = 12;
+  for (const [x0, y0, bw, bh] of boxes) {
+    dv.setUint16(ho, x0, true);
+    dv.setUint16(ho + 2, y0, true);
+    dv.setUint16(ho + 4, bw, true);
+    dv.setUint16(ho + 6, bh, true);
+    ho += 8;
+    const prev = new Int16Array(bw);
+    const encodePlane = (lo, hi, read) => {
+      prev.fill(0);
+      for (let row = 0; row < bh; row++) {
+        const rowOff = ((y0 + row) * width + x0) * 4;
+        let L = 0;
+        let UL = 0;
+        ensure(bw * 3);
+        for (let col = 0; col < bw; col++) {
+          const v = read(rowOff + col * 4);
+          const U = prev[col];
+          let P = L + U - UL;
+          if (P < lo) P = lo;
+          else if (P > hi) P = hi;
+          const d = v - P;
+          const z = ((d << 1) ^ (d >> 31)) >>> 0;
+          if (z < 255) {
+            out[bo++] = z;
+          } else {
+            out[bo++] = 255;
+            out[bo++] = z & 0xff;
+            out[bo++] = (z >>> 8) & 0xff;
+          }
+          UL = U;
+          L = v;
+          prev[col] = v;
+        }
+      }
+    };
+    encodePlane(0, 2047, o => r11Of(src[o + 1]));
+    encodePlane(-2047, 2047, o => r11Of(src[o]) - r11Of(src[o + 1]));
+    encodePlane(-1024, 1023, o => b10Of(src[o + 2]) - (r11Of(src[o + 1]) >>> 1));
+  }
+  return out.subarray(0, bo);
+}
+
+/** Decodes `encodeLightmap` (`LMB3`, `LMB2`, `LMB1`, or legacy raw Uint16Array) directly
  * into packed core-WebGL2 `R11F_G11F_B10F` `Uint32Array` (4 MB vs 8 MB, halving
  * worker & main-thread ArrayBuffer peak memory with identical GPU upload bits). */
 export function decodeLightmapR11(buffer) {
   if (buffer.byteLength >= 12) {
     const dv = new DataView(buffer);
-    if (dv.getUint32(0, true) === LM2_MAGIC) {
+    const magic = dv.getUint32(0, true);
+    if (magic === LM3_MAGIC) {
+      const width = dv.getUint16(4, true);
+      const height = dv.getUint16(6, true);
+      const boxCount = dv.getUint16(8, true);
+      const headLen = 12 + boxCount * 8;
+      if (buffer.byteLength < headLen) throw new Error('lightmap: cut short');
+      const raw = new Uint8Array(buffer);
+      const len = raw.length;
+      const out = new Uint32Array(width * height);
+      let ho = 12;
+      let bo = headLen;
+      for (let bi = 0; bi < boxCount; bi++) {
+        const x0 = dv.getUint16(ho, true);
+        const y0 = dv.getUint16(ho + 2, true);
+        const bw = dv.getUint16(ho + 4, true);
+        const bh = dv.getUint16(ho + 6, true);
+        ho += 8;
+        const prev = new Int16Array(bw);
+        // Pass 1: G11
+        for (let row = 0; row < bh; row++) {
+          const rowOff = (y0 + row) * width + x0;
+          let L = 0;
+          let UL = 0;
+          for (let col = 0; col < bw; col++) {
+            if (bo >= len) throw new Error('lightmap: cut short');
+            let z = raw[bo++];
+            if (z === 255) {
+              if (bo + 2 > len) throw new Error('lightmap: cut short');
+              z = raw[bo] | (raw[bo + 1] << 8);
+              bo += 2;
+            }
+            const U = prev[col];
+            let P = L + U - UL;
+            if (P < 0) P = 0;
+            else if (P > 2047) P = 2047;
+            const g = P + ((z >>> 1) ^ -(z & 1));
+            UL = U;
+            L = g;
+            prev[col] = g;
+            out[rowOff + col] = (g << 11) >>> 0;
+          }
+        }
+        // Pass 2: dR = R11 - G11
+        prev.fill(0);
+        for (let row = 0; row < bh; row++) {
+          const rowOff = (y0 + row) * width + x0;
+          let L = 0;
+          let UL = 0;
+          for (let col = 0; col < bw; col++) {
+            if (bo >= len) throw new Error('lightmap: cut short');
+            let z = raw[bo++];
+            if (z === 255) {
+              if (bo + 2 > len) throw new Error('lightmap: cut short');
+              z = raw[bo] | (raw[bo + 1] << 8);
+              bo += 2;
+            }
+            const U = prev[col];
+            let P = L + U - UL;
+            if (P < -2047) P = -2047;
+            else if (P > 2047) P = 2047;
+            const dR = P + ((z >>> 1) ^ -(z & 1));
+            UL = U;
+            L = dR;
+            prev[col] = dR;
+            const cur = out[rowOff + col];
+            const g = (cur >>> 11) & 0x7ff;
+            out[rowOff + col] = (cur | ((g + dR) & 0x7ff)) >>> 0;
+          }
+        }
+        // Pass 3: dB = B10 - (G11 >> 1)
+        prev.fill(0);
+        for (let row = 0; row < bh; row++) {
+          const rowOff = (y0 + row) * width + x0;
+          let L = 0;
+          let UL = 0;
+          for (let col = 0; col < bw; col++) {
+            if (bo >= len) throw new Error('lightmap: cut short');
+            let z = raw[bo++];
+            if (z === 255) {
+              if (bo + 2 > len) throw new Error('lightmap: cut short');
+              z = raw[bo] | (raw[bo + 1] << 8);
+              bo += 2;
+            }
+            const U = prev[col];
+            let P = L + U - UL;
+            if (P < -1024) P = -1024;
+            else if (P > 1023) P = 1023;
+            const dB = P + ((z >>> 1) ^ -(z & 1));
+            UL = U;
+            L = dB;
+            prev[col] = dB;
+            const cur = out[rowOff + col];
+            const g = (cur >>> 11) & 0x7ff;
+            out[rowOff + col] = (cur | ((((g >>> 1) + dB) & 0x3ff) << 22)) >>> 0;
+          }
+        }
+      }
+      return out;
+    }
+    if (magic === LM2_MAGIC) {
       const width = dv.getUint16(4, true);
       const height = dv.getUint16(6, true);
       const boxCount = dv.getUint16(8, true);
@@ -535,6 +758,19 @@ export function decodeLightmap(buffer) {
   if (buffer.byteLength >= 8) {
     const dv = new DataView(buffer);
     const magic = dv.getUint32(0, true);
+    if (magic === LM3_MAGIC) {
+      const r11 = decodeLightmapR11(buffer);
+      const out = new Uint16Array(r11.length * 4);
+      for (let i = 0; i < r11.length; i++) {
+        const w = r11[i];
+        const o = i << 2;
+        out[o] = (w & 0x7ff) << 4;
+        out[o + 1] = ((w >>> 11) & 0x7ff) << 4;
+        out[o + 2] = ((w >>> 22) & 0x3ff) << 5;
+        out[o + 3] = 0x3c00;
+      }
+      return out;
+    }
     if (magic === LM2_MAGIC) {
       if (buffer.byteLength < 12) throw new Error('lightmap: cut short');
       const width = dv.getUint16(4, true);

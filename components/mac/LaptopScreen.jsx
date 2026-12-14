@@ -3,7 +3,6 @@
 import dynamic from 'next/dynamic';
 import { useEffect, useRef, useState } from 'react';
 import { getScreenSpot, SCREEN_MM, subscribeScreenSpot } from '../gradient/screenSpot';
-import { getDescent, subscribeDescent } from '../scroll/descent';
 import { quadMatrix } from './quadMatrix';
 import styles from './LaptopScreen.module.css';
 
@@ -63,19 +62,12 @@ export default function LaptopScreen() {
     return subscribeScreenSpot(place);
   }, []);
 
-  // (0.6.29) Fetch the OS's code on the way down to the desk, so the first
-  // time the screen wakes the dock and menu bar are ready with the wallpaper
-  // instead of arriving a moment after it.
+  // (0.6.29) Fetch the OS's code on the way down to the desk (LaptopScreen
+  // itself mounts once the descent starts on a landscape viewport), so the
+  // first time the screen wakes the dock and menu bar are ready with the
+  // wallpaper instead of arriving a moment after it.
   useEffect(() => {
-    let fetched = false;
-    const check = s => {
-      if (fetched || !(s.desk > 0)) return;
-      fetched = true;
-      loadDesktop();
-    };
-    check(getDescent());
-    const off = subscribeDescent(check);
-    return off;
+    loadDesktop();
   }, []);
 
   return (

@@ -292,7 +292,8 @@ export default function BrowserApp() {
       nextTab: () => switchBy(1),
       prevTab: () => switchBy(-1),
     });
-  });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tabs, active, history, showBar]);
   useEffect(() => () => setControls('browser', null), []);
 
   return (

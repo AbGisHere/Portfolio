@@ -6,6 +6,17 @@ in `CLAUDE.md` and `docs/parts/`. Measurements are production builds on an Apple
 Chromium unless noted. "GPU ms" is `?bench` (median of interleaved runs,
 budget 8.33 ms at 120 Hz); "idle" is main-thread ms per second at rest.
 
+## 0.6.36 — 2026-12-14
+
+Zero-pixel-diff optimization pass across the lightmap wire format, opening shader startup, OS screen loading and caching.
+
+- **Lightmap `LMB3` (`R11F_G11F_B10F`) encoding** (`houseBlob.js`, `lightmap-bake.mjs`, `lightmap-cache-test.mjs`, `public/lightmap/lightmap.bin.gz`): encodes the shipped lightmap directly in its 11/11/10-bit GPU upload domain with 2D planar prediction and 1-byte escaped residuals, cutting `lightmap.bin.gz` from 541.9 KB to 278.9 KB (-48.5%, -263 KB) and uncompressed memory from 3.94 MB to 1.97 MB with 0 / 1,048,576 mismatched `Uint32` texels.
+- **Opening shader startup & per-frame work** (`MistCanvas.jsx`, `mistShader.js`): the 2D mist fallback shader (`ensureMistProg`, with `layout(location = 0) in vec2 aPos;`) compiles lazily only when 2D actually draws instead of blocking mount on 3D loads; `peaksPrograms()` polls non-blocking via `KHR_parallel_shader_compile` during `intro.hold` and overlaps `peaksBakeStep` once `bake` links, guarded to at most one bake step per frame (`peaksBakeFrame`); removed per-frame `.join()` string allocation in `peaksConstsStep()` and duplicate `walker.live()` calls in `frame()`.
+- **Device- and descent-gated OS screen loading** (`AtmosphereField.jsx`, `LaptopScreen.jsx`, `DuoScreen.jsx`): neither screen chunk mounts at scroll 0; once the descent starts, only the active viewport's screen (`LaptopScreen` on landscape, `DuoScreen` on portrait) mounts and immediately prefetches `MacDesktop` ahead of desk arrival.
+- **Caching, worker and React wins** (`next.config.mjs`, `app/api/github/route.js`, `houseWorker.js`, `MacDesktop.jsx`, `BrowserApp.jsx`): fixed `:path*` → `:path+` static cache rules so `/house` 404 is no longer cached `immutable` for a year; disabled `X-Powered-By`; added `Cache-Control: public, max-age=300, s-maxage=600, stale-while-revalidate=3600` to `/api/github`; aborted redundant shipped lightmap fetch/decode in `houseWorker.js` on IndexedDB hit; deduplicated `<link rel="preconnect">` in `MacDesktop.jsx` and deferred them until house readiness settles; scoped `BrowserApp.jsx`'s `setControls` effect to `[tabs, active, history, showBar]`.
+- **Measured and kept unchanged**: `glassStore.js` transform-lift layout reads measured 0.031–0.033 ms/call with exact sub-pixel boxes vs 0.259–0.275 ms/call (8× slower) and 0.5–46.5 px error for `offsetParent` + `DOMMatrix`; intro/moon JPEGs stayed JPEG (lossless WebP was 2.8–9× larger, lossy changed pixels); `rangaayan.png` stayed PNG for the iOS 13 floor; Brotli static `.br` deferred pending preview-deploy verification against Vercel edge compression.
+- **Checked**: `test:adaptive` 14/14, `test:unit` 96/96, production build + `hygiene` 31/31, `startup` passed (154.4 KB gz first-load, desk 0.0 s after intro, house 0.3 s after first scroll), `screen` 4/4, `intro` 4/4 (hold 486–584 ms), `parity` 47/47 (`worst mean 0.00, p99 0`), `switch` 6/6 GL (11/12 overall, 1 untouched `layers` jitter frame).
+
 ## 0.6.35 — 2026-12-14
 
 Windows fit the screen, and the dock stops flickering. Pushed without `qa`, on the owner's call.

@@ -3,7 +3,6 @@
 import dynamic from 'next/dynamic';
 import { useEffect, useRef, useState } from 'react';
 import { DUO_MM, getDuoSpot, subscribeDuoSpot } from '../gradient/screenSpot';
-import { getDescent, subscribeDescent } from '../scroll/descent';
 import { quadMatrix } from './quadMatrix';
 import styles from './LaptopScreen.module.css';
 
@@ -60,14 +59,7 @@ export default function DuoScreen() {
   }, []);
 
   useEffect(() => {
-    let fetched = false;
-    const check = s => {
-      if (fetched || !(s.desk > 0)) return;
-      fetched = true;
-      loadPhone();
-    };
-    check(getDescent());
-    return subscribeDescent(check);
+    loadPhone();
   }, []);
 
   return (

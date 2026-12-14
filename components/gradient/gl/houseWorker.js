@@ -92,12 +92,13 @@ const send = ({ house, curtains }, cached, key, lightmapData, lights) => self.po
   [...(lightmapData ? [lightmapData.buffer] : []), ...(lights?.data ? [lights.data.data.buffer] : []), house.vertices.buffer, house.tables.normals.buffer, house.tables.scalars.buffer, house.indices.buffer, house.runs.first.buffer, house.runs.count.buffer, house.runs.box.buffer, house.runs.variant.buffer, ...house.leaves.flatMap(l => [l.data.buffer, l.runs.first.buffer, l.runs.count.buffer, l.runs.box.buffer]), curtains.vertices.buffer, curtains.indices.buffer],
 );
 
-const shippedLightmap = async url => {
+const shippedLightmap = async (url, signal) => {
   if (!url || typeof DecompressionStream === 'undefined') return null;
   try {
-    const res = await fetch(url);
+    const res = await fetch(url, signal ? { signal } : undefined);
     if (!res.ok || !res.body) return null;
     const buf = await new Response(res.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+    if (signal?.aborted) return null;
     return decodeLightmapR11(buf);
   } catch {
     return null;
@@ -135,11 +136,18 @@ if (typeof self !== 'undefined') {
         lights = null;
       }
     }
-    // Start shipped lightmap fetch in parallel with IDB lookup rather than
-    // waiting on a cold IDB database open before fetching.
+    // Start shipped lightmap fetch in parallel with IDB lookup, aborting the
+    // shipped fetch/decode immediately if IDB already holds a stored bake.
+    const ac = typeof AbortController !== 'undefined' ? new AbortController() : null;
     const keptPromise = lmKey ? loadStoredLightmap(`${key}#${lmKey}`).catch(() => null) : Promise.resolve(null);
-    const shippedPromise = baked ? shippedLightmap(baked) : Promise.resolve(null);
-    const lightmap = keptPromise.then(d => d ?? shippedPromise);
+    const shippedPromise = baked ? shippedLightmap(baked, ac?.signal) : Promise.resolve(null);
+    const lightmap = keptPromise.then(d => {
+      if (d) {
+        ac?.abort();
+        return d;
+      }
+      return shippedPromise;
+    });
 
     // Fast path: prebuilt immutable HTTP-cached binary decodes in ~25 ms
     // without cold IDB open or 14.6 MB structured-clone write stalls.

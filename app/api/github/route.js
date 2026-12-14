@@ -26,5 +26,8 @@ export async function GET() {
       homepage: r.homepage ? (/^https?:\/\//i.test(r.homepage) ? r.homepage : `https://${r.homepage}`) : '',
       pushed: r.pushed_at,
     }));
-  return Response.json({ login, url: SITE.github, repos });
+  return Response.json(
+    { login, url: SITE.github, repos },
+    { headers: { 'Cache-Control': 'public, max-age=300, s-maxage=600, stale-while-revalidate=3600' } },
+  );
 }
