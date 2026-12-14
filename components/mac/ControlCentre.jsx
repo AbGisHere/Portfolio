@@ -2,7 +2,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useTheme } from '../ThemeProvider';
-import { beginLayoutReads, endLayoutReads, glassLiveFor, layoutBoxIn, useGlass } from './glassStore';
+import { beginLayoutReads, endLayoutReads, glassLiveFor, layoutBoxIn, setOsDragging, useGlass } from './glassStore';
 import { DUO_MORPH_MS } from './panelStore';
 import { osReduceMotion } from './motionStore';
 import { useWindows } from './windowStore';
@@ -199,9 +199,13 @@ function Slider({ over, label, name, value, onChange, onPreview, onEnd, icon }) 
   const box = useRef(null);
   const num = useRef(null);
   const live = useRef(value);
+  const widthRef = useRef(0);
   const raf = useRef(0);
   const dragging = useRef(false);
-  useEffect(() => () => cancelAnimationFrame(raf.current), []);
+  useEffect(() => () => {
+    cancelAnimationFrame(raf.current);
+    if (dragging.current) setOsDragging(false);
+  }, []);
   // At rest, follow the value (keys, or another change).
   useLayoutEffect(() => {
     if (dragging.current) return;
@@ -222,8 +226,9 @@ function Slider({ over, label, name, value, onChange, onPreview, onEnd, icon }) 
   };
   const set = e => {
     const el = box.current;
+    const w = widthRef.current || el?.offsetWidth || 0;
     // Layout offsets of the pointer in the card, wherever it's captured.
-    const t = e.target === el ? e.nativeEvent.offsetX / el.offsetWidth : null;
+    const t = e.target === el && w > 0 ? e.nativeEvent.offsetX / w : null;
     if (t == null || !Number.isFinite(t)) return;
     show(Math.min(1, Math.max(0, t)));
   };
@@ -248,12 +253,15 @@ function Slider({ over, label, name, value, onChange, onPreview, onEnd, icon }) 
       style={{ '--v': value }}
       onPointerDown={e => {
         e.currentTarget.setPointerCapture(e.pointerId);
+        widthRef.current = box.current?.offsetWidth || 0;
         dragging.current = true;
+        setOsDragging(true);
         set(e);
       }}
       onPointerMove={e => dragging.current && set(e)}
       onPointerUp={() => {
         dragging.current = false;
+        setOsDragging(false);
         cancelAnimationFrame(raf.current);
         raf.current = 0;
         onChange(live.current);
@@ -261,6 +269,7 @@ function Slider({ over, label, name, value, onChange, onPreview, onEnd, icon }) 
       }}
       onPointerCancel={() => {
         dragging.current = false;
+        setOsDragging(false);
         cancelAnimationFrame(raf.current);
         raf.current = 0;
       }}
@@ -274,6 +283,7 @@ function Slider({ over, label, name, value, onChange, onPreview, onEnd, icon }) 
       }}
     >
       <span className={styles.wash} aria-hidden="true" />
+      <span className={styles.washEdge} aria-hidden="true" />
       <span className={styles.levelIcon} aria-hidden="true">
         {icon}
       </span>

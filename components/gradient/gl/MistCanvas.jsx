@@ -70,7 +70,7 @@ import { getFreeCam, setFreeCam, subscribeFreeCam } from '../freeCam';
 import { publishSunSpot } from '../sunSpot';
 import { publishLampSpot } from '../lampSpot';
 import { duoScreenQuad, getEmbedScreenEl, getScreenPointer, laptopScreenQuad, publishDuoSpot, publishScreenSpot } from '../screenSpot';
-import { glassPanes, subscribeGlassKick, easeTint, paneRadius, glassLive, beginLayoutReads, layoutBoxIn, endLayoutReads } from '../../mac/glassStore';
+import { glassPanes, subscribeGlassKick, easeTint, paneRadius, glassLive, beginLayoutReads, layoutBoxIn, endLayoutReads, isOsDragging } from '../../mac/glassStore';
 import { getLampPose, subscribeLampPose } from '../lampPose';
 import { treeSeed } from '../treeSeed';
 import { grainTile, layGrain } from '../grainLayer';
@@ -260,7 +260,8 @@ export default function MistCanvas({ recipe, onFail }) {
     const noFlowerList = params.get('flowerlist') === '0';
     const noCausticsSync = params.get('causticssync') === '0';
     const noMeadowMesh = params.get('meadowmesh') === '0';
-    const noInvalidate = params.get('invalidate') === '0';
+    const invalidateParam = params.get('invalidate');
+    let noInvalidate = invalidateParam === '0';
     // (0.5.13) The climb's peaks shape before the frame (`?peaksprep=0` off)
     // and only where the house leaves the far plane (`?peakscull=0` off).
     const noPeaksPrep = params.get('peaksprep') === '0';
@@ -335,6 +336,14 @@ export default function MistCanvas({ recipe, onFail }) {
       extAniso = gl.getExtension('EXT_texture_filter_anisotropic');
       if (extAniso) maxAniso = gl.getParameter(extAniso.MAX_TEXTURE_MAX_ANISOTROPY_EXT);
       initDeviceGpu(gl);
+      // Apple Metal / ANGLE tracks TBDR load/store actions natively; explicit
+      // gl.invalidateFramebuffer() splits Metal render passes and causes big
+      // stalls on iOS (`?invalidate=1` forces it back on for profiling).
+      if (invalidateParam !== '0' && invalidateParam !== '1') {
+        const dbgGpu = gl.getExtension('WEBGL_debug_renderer_info');
+        const gpuName = String(dbgGpu ? gl.getParameter(dbgGpu.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER));
+        if (/Apple/i.test(gpuName)) noInvalidate = true;
+      }
       // Only compile the 2D mist shader up front when 3D peaks are turned off;
       // otherwise it stays lazy so mount never blocks on a shader 3D covers.
       if (noPeaks) ensureMistProg();
@@ -383,8 +392,21 @@ export default function MistCanvas({ recipe, onFail }) {
     };
     const touchDevice = !!window.matchMedia?.('(hover: none) and (pointer: coarse)').matches;
     const budgetGpu = isBudgetGpu();
-    const readyProgram = (handle, wait = requiredPass) => pollPassProgram(gl, extParallel, handle, wait);
-    const compilesInFlight = () => countInFlight(gl, extParallel, asyncPrograms);
+    // Without KHR_parallel_shader_compile (verified absent on Android Chrome
+    // Pixel 7 via live probe), querying LINK_STATUS immediately after
+    // gl.linkProgram blocks the main thread and serializes every queued shader
+    // into a multi-second long task. Give each program a 200 ms grace window
+    // (pollPassProgram minAgeMs) to finish on Chrome's GPU process, and retire
+    // at most one non-parallel idle link every 32 ms.
+    let lastSyncLinkAt = -1e9;
+    const readyProgram = (handle, wait = requiredPass) => {
+      const throttle = !extParallel && !wait && handle && !handle.ready && !handle.failed && !handle.disposed;
+      if (throttle && performance.now() - lastSyncLinkAt < 32) return null;
+      const p = pollPassProgram(gl, extParallel, handle, wait, 200);
+      if (throttle && (p || handle.failed)) lastSyncLinkAt = performance.now();
+      return p;
+    };
+    const compilesInFlight = () => countInFlight(gl, extParallel, asyncPrograms, (_gl, _ext, h, w) => readyProgram(h, w));
     const canStartCompile = () => compilesInFlight() < (touchDevice ? 2 : 3);
 
     // (0.4.33) Staggered non-blocking parallel compiles: secondary pass shaders
@@ -1368,7 +1390,7 @@ export default function MistCanvas({ recipe, onFail }) {
     const waterSim = () => {
       if (water !== undefined) return water;
       if (!H) { loadHouseSub(); return null; }
-      return (water = H.makeWater(gl, 8, fxProgram));
+      return (water = H.makeWater(gl, 8, fxProgram, !noInvalidate));
     };
     // Whether the pool can be seen: the camera turned to the house.
     let poolSeen = false;
@@ -3012,7 +3034,7 @@ export default function MistCanvas({ recipe, onFail }) {
         () => {
           warmStage = 'bloom';
           if (!noBloom) {
-            bloom ??= H.makeBloom(gl, 14, fxProgram) || false;
+            bloom ??= H.makeBloom(gl, 14, fxProgram, !noInvalidate) || false;
             if (bloom) {
               const tiny = beforeHouse();
               bloom.prepare(tiny ? 4 : canvas.width, tiny ? 4 : canvas.height);
@@ -5656,6 +5678,9 @@ export default function MistCanvas({ recipe, onFail }) {
     };
     let screenFading = false;
     let screenGlassDirty = false;
+    let screenGlassLiveDirty = false;
+    let screenLayoutReads = 0;
+    let screenWpDraws = 0;
     let screenFailed = false;
     // (0.6.6) What the screen's texture was last drawn from: an unchanged
     // frame (Reduce Motion, ?freeze=1, the clock stopped, the panes still)
@@ -5718,8 +5743,8 @@ export default function MistCanvas({ recipe, onFail }) {
       if (!screenWp) {
         if (!loadDeskSub()) return false;
         try {
-          screenWp = D.createWallpaper(gl);
-          screenGlass = D.createGlass(gl);
+          screenWp = D.createWallpaper(gl, !noInvalidate);
+          screenGlass = D.createGlass(gl, !noInvalidate);
         } catch (e) {
           screenFailed = true;
           if (Array.isArray(window.__errors)) window.__errors.push(`[screen] ${e.message}`);
@@ -5764,9 +5789,10 @@ export default function MistCanvas({ recipe, onFail }) {
       screenRate = instant ? wantRate : screenRate + (wantRate - screenRate) * (1 - Math.exp(-dt * 2.4));
       if (Math.abs(wantRate - screenRate) < 0.001) screenRate = wantRate;
       const pt = calm ? [0, 0] : getScreenPointer();
+      const draggingOs = isOsDragging();
       const ptrAlpha = instant ? 1 : 1 - Math.exp(-dt * 3.2);
-      const tx = isTablet ? 0 : pt[0];
-      const ty = isTablet ? 0 : pt[1];
+      const tx = isTablet ? 0 : draggingOs ? screenPtr[0] : pt[0];
+      const ty = isTablet ? 0 : draggingOs ? screenPtr[1] : pt[1];
       screenPtr[0] += (tx - screenPtr[0]) * ptrAlpha;
       screenPtr[1] += (ty - screenPtr[1]) * ptrAlpha;
       if (Math.abs(tx - screenPtr[0]) < 1e-4) screenPtr[0] = tx;
@@ -5781,47 +5807,91 @@ export default function MistCanvas({ recipe, onFail }) {
       // tint easing, the same screen at the same size): reuse the panes
       // as they were. Reading them forces a layout of the whole OS, which
       // at rest on the laptop ran every draw.
-      const sameScreen = !screenGlassDirty && !screenFading && !moving
-        && embedEl === screenPaneKey.el && screenUi === screenPaneKey.ui && screenDpr === screenPaneKey.dpr;
+      const sameKey = embedEl === screenPaneKey.el && screenUi === screenPaneKey.ui && screenDpr === screenPaneKey.dpr;
+      const sameScreen = !screenGlassDirty && !screenGlassLiveDirty && !screenFading && !moving && sameKey;
       screenPaneKey.el = embedEl;
       screenPaneKey.ui = screenUi;
       screenPaneKey.dpr = screenDpr;
       if (!sameScreen) screenPaneList.length = 0;
       if (embedEl && !sameScreen) {
-        const reads = beginLayoutReads(embedEl);
-        for (const pane of glassPanes().values()) {
-          if (!pane.el?.isConnected) continue;
-          const target = pane.on === false ? 0 : 1;
-          const a = instant ? 1 : 1 - Math.exp(-dt * 18);
-          pane.amt += (target - pane.amt) * a;
-          if (Math.abs(target - pane.amt) < 0.002) pane.amt = target;
-          else moving = true;
-          if (easeTint(pane, dt, instant)) moving = true;
-          const amt = pane.amt * screenUi;
-          if (amt <= 0.001) continue;
-          const r = layoutBoxIn(pane.el, reads);
-          if (!r || r.width <= 0) continue;
-          const radius = paneRadius(pane, r.width, r.height, nowMs);
-          if (screenPaneList.length < 24) {
-            const slot = screenPanePool[screenPaneList.length];
-            slot.x = r.left * screenDpr;
-            slot.y = r.top * screenDpr;
-            slot.w = r.width * screenDpr;
-            slot.h = r.height * screenDpr;
-            slot.radius = radius * screenDpr;
-            slot.amt = amt;
-            slot.shadow = pane.shadow || 0;
-            slot.refract = pane.refract ?? 1;
-            slot.frost = pane.frost || 0;
-            slot.tint = pane.tintNow || 0;
-            slot.body = pane.body || 0;
-            screenPaneList.push(slot);
+        // Fast path during window drag/resize: update pane coordinates purely
+        // in JS from cached layout boxes + live offsets so we never lift
+        // .screen's matrix3d or trigger GPU layer re-rasterization per frame.
+        let usedFast = false;
+        if (!screenGlassDirty && !screenFading && !moving && sameKey && screenGlassLiveDirty) {
+          usedFast = true;
+          for (const pane of glassPanes().values()) {
+            if (!pane.el?.isConnected) continue;
+            const amt = pane.amt * screenUi;
+            if (amt <= 0.001) continue;
+            const base = pane.liveBox || pane.box;
+            if (!base || base.width <= 0) {
+              usedFast = false;
+              screenPaneList.length = 0;
+              break;
+            }
+            const lx = pane.liveBox ? base.left : base.left + (pane.dragDx || 0);
+            const ly = pane.liveBox ? base.top : base.top + (pane.dragDy || 0);
+            const radius = paneRadius(pane, base.width, base.height, nowMs);
+            if (screenPaneList.length < 24) {
+              const slot = screenPanePool[screenPaneList.length];
+              slot.x = lx * screenDpr;
+              slot.y = ly * screenDpr;
+              slot.w = base.width * screenDpr;
+              slot.h = base.height * screenDpr;
+              slot.radius = radius * screenDpr;
+              slot.amt = amt;
+              slot.shadow = pane.shadow || 0;
+              slot.refract = pane.refract ?? 1;
+              slot.frost = pane.frost || 0;
+              slot.tint = pane.tintNow || 0;
+              slot.body = pane.body || 0;
+              screenPaneList.push(slot);
+            }
           }
         }
-        endLayoutReads(reads);
+        if (!usedFast) {
+          screenLayoutReads++;
+          const reads = beginLayoutReads(embedEl);
+          for (const pane of glassPanes().values()) {
+            if (!pane.el?.isConnected) continue;
+            const target = pane.on === false ? 0 : 1;
+            const a = instant ? 1 : 1 - Math.exp(-dt * 18);
+            pane.amt += (target - pane.amt) * a;
+            if (Math.abs(target - pane.amt) < 0.002) pane.amt = target;
+            else moving = true;
+            if (easeTint(pane, dt, instant)) moving = true;
+            const amt = pane.amt * screenUi;
+            if (amt <= 0.001) continue;
+            const r = layoutBoxIn(pane.el, reads);
+            if (!r || r.width <= 0) continue;
+            // Cache resting box (subtracting any live drag offset) for fast-path drag updates.
+            pane.box = pane.liveBox
+              ? pane.box || r
+              : { left: r.left - (pane.dragDx || 0), top: r.top - (pane.dragDy || 0), width: r.width, height: r.height };
+            const radius = paneRadius(pane, r.width, r.height, nowMs);
+            if (screenPaneList.length < 24) {
+              const slot = screenPanePool[screenPaneList.length];
+              slot.x = r.left * screenDpr;
+              slot.y = r.top * screenDpr;
+              slot.w = r.width * screenDpr;
+              slot.h = r.height * screenDpr;
+              slot.radius = radius * screenDpr;
+              slot.amt = amt;
+              slot.shadow = pane.shadow || 0;
+              slot.refract = pane.refract ?? 1;
+              slot.frost = pane.frost || 0;
+              slot.tint = pane.tintNow || 0;
+              slot.body = pane.body || 0;
+              screenPaneList.push(slot);
+            }
+          }
+          endLayoutReads(reads);
+        }
       }
       screenFading = moving;
       screenGlassDirty = false;
+      screenGlassLiveDirty = false;
       const sNight = houseNight();
       // (0.6.5) The OS's colours at the wallpaper's pace (--os-n).
       const osRoot = getEmbedScreenEl()?.parentElement; // [data-embed-screen], no DOM query
@@ -5880,6 +5950,7 @@ export default function MistCanvas({ recipe, onFail }) {
       L.glass = useGlass;
       L.n = nPanes;
       if (wpNeedsDraw) {
+        screenWpDraws++;
         screenWpDrawnAt = nowMs;
         Wp.t = screenElapsed;
         Wp.night = sNight;
@@ -7500,7 +7571,7 @@ export default function MistCanvas({ recipe, onFail }) {
         // (0.4.6) By night round the house, the bright spills a glow.
         const night = houseNight();
         const glow = deskOn && !noHouse && houseSeen && night > 0.01 && glass && !noBloom;
-        if (glow && H) bloom ??= H.makeBloom(gl, 14, fxProgram) || false;
+        if (glow && H) bloom ??= H.makeBloom(gl, 14, fxProgram, !noInvalidate) || false;
         // (0.5.0) The 3D opening fading out over the 2D scene below the clouds.
         if (peaksNow && peaksNow.a < 1 && !peaksNow.behind) drawPeaks(frameTarget());
         gl.disable(gl.SCISSOR_TEST);
@@ -7730,7 +7801,7 @@ export default function MistCanvas({ recipe, onFail }) {
       // desk syncs to 30 Hz grass/steam wind ticks (60 Hz when birds are active).
       const bakePending = !!(peaksBake?.outer && !peaksBake.outerReady);
       const peaksWork = !!(peaksCompiling || (peaksGeo && !peaksNow?.skipGeo && (bakePending || !peaksGeo.ready || peaksGeo.scale < 1 || peaksGeo.reprojDirty || peaksGeo.use || peaksGeo.refining)));
-      const screenBusy = deskSeen && !noLaptop && (screenFading || screenGlassDirty);
+      const screenBusy = deskSeen && !noLaptop && (screenFading || screenGlassDirty || screenGlassLiveDirty);
       const canThrottleRest = !noRestThrottle && !busy && !crestMoved && !probing && !orbit && settled() && !walkerLive && !screenBusy && (!peaksNow || peaksNow.skipGeo || peaksReveal >= 1) && !peaksWork && !grassListPending && !flowerListPending;
       // (0.4.2) The pool's water steps while it's in view (at 30 Hz on touch
       // devices both at rest and during climb scrolls, accumulating dt so wave
@@ -7923,7 +7994,7 @@ export default function MistCanvas({ recipe, onFail }) {
     window.__debugHouse = () => ({ houseBuilt: !!houseBuilt, house: !!house, lightmap: !!house?.lightmap, lightmapCache: lmTimes, meadowAt: !!meadowAt, ready: houseComplete, probesStale: !!probesStale(), times: getHouseTimes(), verticesReleased: !!houseBuilt && !houseBuilt.house.vertices && !houseBuilt.house.indices });
     window.__debugRest = () => restDebug;
     // (0.6.11) For scripts/screen.mjs, startup.mjs and device-profile.mjs.
-    window.__debugScreen = () => ({ ready: screenReady, failed: screenFailed, live: !!screenOut, device: meadowAt?.device ?? null, redraws: screenRedraws });
+    window.__debugScreen = () => ({ ready: screenReady, failed: screenFailed, live: !!screenOut, device: meadowAt?.device ?? null, redraws: screenRedraws, wpDraws: screenWpDraws, layoutReads: screenLayoutReads });
     window.__debugDesk = () => ({ loaded: !!D, loading: !!deskSubPromise && !D });
     window.__debugIntro = () => ({ phase: document.documentElement.dataset.intro ?? null, full: introFull, holdEma: introHoldEma, emaGap: Math.round(emaGap * 10) / 10, touchDevice, scale: peaksGeo?.scale ?? null, refining: !!peaksGeo?.refining, ready: !!peaksGeo?.ready, shown: peaksShown, bakeStep: peaksBake?.step ?? 0, outerReady: !!peaksBake?.outerReady });
     window.__warmAllProbes = () => {
@@ -7943,8 +8014,9 @@ export default function MistCanvas({ recipe, onFail }) {
       kick();
     });
     // (0.6.1) OS glass panes (dock, hover pills) asking for a fresh screen pass.
-    const unsubscribeGlass = subscribeGlassKick(() => {
-      screenGlassDirty = true;
+    const unsubscribeGlass = subscribeGlassKick(liveOnly => {
+      if (liveOnly) screenGlassLiveDirty = true;
+      else screenGlassDirty = true;
       kick();
     });
     const onLost = e => {

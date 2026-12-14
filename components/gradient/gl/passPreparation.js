@@ -39,7 +39,8 @@ export function deleteWhenLinked(gl, prog, linked = false) {
 }
 
 export function startPassProgram(gl, name, vs, fs, varyings = null) {
-  const handle = { name, prog: null, vs: null, fs: null, ready: false, failed: false };
+  const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
+  const handle = { name, prog: null, vs: null, fs: null, ready: false, failed: false, startedAt: now };
   try {
     handle.prog = gl.createProgram();
     if (!handle.prog) throw new Error('program allocation failed');
@@ -64,10 +65,17 @@ export function startPassProgram(gl, name, vs, fs, varyings = null) {
 
 // Idle preparation polls; a pass required for the current picture waits for
 // linking instead of temporarily omitting objects or effects from that picture.
-export function pollPassProgram(gl, ext, handle, wait = false) {
+export function pollPassProgram(gl, ext, handle, wait = false, minAgeMs = 0) {
   if (!handle || handle.failed || handle.disposed || !handle.prog) return null;
   if (handle.ready) return handle.prog;
-  if (ext && !wait && !gl.getProgramParameter(handle.prog, ext.COMPLETION_STATUS_KHR)) return null;
+  if (!wait) {
+    if (ext) {
+      if (!gl.getProgramParameter(handle.prog, ext.COMPLETION_STATUS_KHR)) return null;
+    } else if (minAgeMs > 0) {
+      const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
+      if (now - (handle.startedAt ?? 0) < minAgeMs) return null;
+    }
+  }
   if (!gl.getProgramParameter(handle.prog, gl.LINK_STATUS)) {
     const logs = [gl.getProgramInfoLog(handle.prog),
       handle.vs && gl.getShaderInfoLog(handle.vs), handle.fs && gl.getShaderInfoLog(handle.fs)];
@@ -81,12 +89,13 @@ export function pollPassProgram(gl, ext, handle, wait = false) {
   return handle.prog;
 }
 
-// Polls unready handles non-blocking via COMPLETION_STATUS_KHR and returns
-// the count of programs still compiling on background threads.
-export function countInFlight(gl, ext, handles) {
+// Polls unready handles non-blocking via COMPLETION_STATUS_KHR (or custom
+// poll wrapper when parallel shader compile isn't exposed) and returns the
+// count of programs still compiling on background threads.
+export function countInFlight(gl, ext, handles, poll = pollPassProgram) {
   let count = 0;
   for (const h of handles) {
-    if (!h.ready && !h.failed && !h.disposed) pollPassProgram(gl, ext, h, false);
+    if (!h.ready && !h.failed && !h.disposed) poll(gl, ext, h, false);
     if (!h.ready && !h.failed && !h.disposed) count++;
   }
   return count;

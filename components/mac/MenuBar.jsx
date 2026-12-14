@@ -374,20 +374,30 @@ export default function MenuBar({ embedded = false, onLaunch, duo = false }) {
     setPanel(open ?? (ccLeaving ? '@cc' : null));
     return () => setPanel(null);
   }, [duo, open, ccLeaving]);
-  // (0.6.4) Control Centre's Display: dims the whole screen (a veil drawn by
-  // MacDesktop.module.css from --os-dim on the screen). Live drags write the
-  // CSS variable directly so dragging doesn't re-render MenuBar every frame.
+  // (0.6.4) Control Centre's Display: dims the whole screen via a dedicated
+  // leaf veil element mutated through style.opacity (0 CSS-var recalc).
   const [brightness, setBrightness] = useState(1);
-  const previewBrightness = useCallback(v => {
-    const screen = barRef.current?.closest('[data-screen]');
-    if (screen) screen.style.setProperty('--os-dim', String((1 - v) * 0.85));
+  const dimVeilRef = useRef(null);
+  const getDimVeil = useCallback(() => {
+    if (dimVeilRef.current?.isConnected) return dimVeilRef.current;
+    dimVeilRef.current = barRef.current?.closest('[data-screen]')?.querySelector('[data-dim-veil]') ?? null;
+    return dimVeilRef.current;
   }, []);
+  const previewBrightness = useCallback(
+    v => {
+      const veil = getDimVeil();
+      if (veil) veil.style.opacity = String((1 - v) * 0.85);
+    },
+    [getDimVeil],
+  );
   useEffect(() => {
-    const screen = barRef.current?.closest('[data-screen]');
-    if (!screen) return undefined;
-    screen.style.setProperty('--os-dim', String((1 - brightness) * 0.85));
-    return () => screen.style.removeProperty('--os-dim');
-  }, [brightness]);
+    const veil = getDimVeil();
+    if (!veil) return undefined;
+    veil.style.opacity = String((1 - brightness) * 0.85);
+    return () => {
+      veil.style.opacity = '0';
+    };
+  }, [brightness, getDimVeil]);
 
   const app = focus;
   // (0.6.30) The Duo's bar carries only the open app's menus (none at

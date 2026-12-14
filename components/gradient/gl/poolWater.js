@@ -200,7 +200,7 @@ function makeCaustics(gl, pre) {
  * framebuffer bound, depth testing and blending off and the active texture
  * unit 0: the caller sets its viewport and program back.
  */
-export function makeWater(gl, unit, pre = null) {
+export function makeWater(gl, unit, pre = null, invalidate = true) {
   if (!gl.getExtension('EXT_color_buffer_float')) return null;
   let progs;
   try {
@@ -253,7 +253,7 @@ export function makeWater(gl, unit, pre = null) {
   // One pass from the current target into the other.
   const pass = (prog, set) => {
     gl.bindFramebuffer(gl.FRAMEBUFFER, targets[1 - cur].fbo);
-    gl.invalidateFramebuffer(gl.FRAMEBUFFER, [gl.COLOR_ATTACHMENT0]);
+    if (invalidate) gl.invalidateFramebuffer(gl.FRAMEBUFFER, [gl.COLOR_ATTACHMENT0]);
     gl.useProgram(prog);
     gl.bindTexture(gl.TEXTURE_2D, targets[cur].tex);
     gl.uniform1i(u(prog, 'uField'), unit);
@@ -380,7 +380,7 @@ export function makeWater(gl, unit, pre = null) {
       gl.disable(gl.BLEND);
       // Pass 1: bake (h, gx, gy) once for every grid vertex.
       gl.bindFramebuffer(gl.FRAMEBUFFER, caus.slopeFbo);
-      gl.invalidateFramebuffer(gl.FRAMEBUFFER, [gl.COLOR_ATTACHMENT0]);
+      if (invalidate) gl.invalidateFramebuffer(gl.FRAMEBUFFER, [gl.COLOR_ATTACHMENT0]);
       gl.viewport(0, 0, caus.sw, caus.sh);
       gl.useProgram(caus.slopeProg);
       gl.activeTexture(gl.TEXTURE0 + unit);
@@ -393,7 +393,7 @@ export function makeWater(gl, unit, pre = null) {
       gl.drawArrays(gl.TRIANGLES, 0, 3);
       // Pass 2: refract R/G/B reading the baked slope via 1 texelFetch/vertex.
       gl.bindFramebuffer(gl.FRAMEBUFFER, caus.fbo);
-      gl.invalidateFramebuffer(gl.FRAMEBUFFER, [gl.COLOR_ATTACHMENT0]);
+      if (invalidate) gl.invalidateFramebuffer(gl.FRAMEBUFFER, [gl.COLOR_ATTACHMENT0]);
       gl.viewport(0, 0, CAUSTICS.nx, CAUSTICS.nz);
       gl.clearColor(0, 0, 0, 1);
       gl.clear(gl.COLOR_BUFFER_BIT);

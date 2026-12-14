@@ -115,7 +115,7 @@ function program(gl, fs) {
 /** (0.4.63) The night's frame for the add pass: no other pass uses unit 20. */
 const BASE_UNIT = 20;
 
-export function makeBloom(gl, unit, pre = null) {
+export function makeBloom(gl, unit, pre = null, invalidate = true) {
   let progs;
   try {
     // (0.4.65) `pre(name)`: a program already linked in parallel, if any.
@@ -155,8 +155,10 @@ export function makeBloom(gl, unit, pre = null) {
   };
   const run = (prog, to, from, set, dropDefault = false) => {
     gl.bindFramebuffer(gl.FRAMEBUFFER, to ? to.fbo : null);
-    if (to) gl.invalidateFramebuffer(gl.FRAMEBUFFER, [gl.COLOR_ATTACHMENT0]);
-    else if (dropDefault) gl.invalidateFramebuffer(gl.FRAMEBUFFER, [gl.COLOR, gl.DEPTH]);
+    if (invalidate) {
+      if (to) gl.invalidateFramebuffer(gl.FRAMEBUFFER, [gl.COLOR_ATTACHMENT0]);
+      else if (dropDefault) gl.invalidateFramebuffer(gl.FRAMEBUFFER, [gl.COLOR, gl.DEPTH]);
+    }
     gl.useProgram(prog);
     gl.activeTexture(gl.TEXTURE0 + unit);
     gl.bindTexture(gl.TEXTURE_2D, from);
@@ -195,9 +197,11 @@ export function makeBloom(gl, unit, pre = null) {
       gl.uniform2f(u(p, 'uScale'), 1, 1);
       gl.uniform1i(u(p, 'uBase'), unit);
     });
-    for (const t of targets) {
-      gl.bindFramebuffer(gl.FRAMEBUFFER, t.fbo);
-      gl.invalidateFramebuffer(gl.FRAMEBUFFER, [gl.COLOR_ATTACHMENT0]);
+    if (invalidate) {
+      for (const t of targets) {
+        gl.bindFramebuffer(gl.FRAMEBUFFER, t.fbo);
+        gl.invalidateFramebuffer(gl.FRAMEBUFFER, [gl.COLOR_ATTACHMENT0]);
+      }
     }
     gl.disable(gl.BLEND);
     gl.disable(gl.SCISSOR_TEST);

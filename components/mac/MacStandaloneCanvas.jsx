@@ -4,7 +4,7 @@ import { useEffect, useRef } from 'react';
 import { osReduceMotion } from './motionStore';
 import { createWallpaper } from './wallpaperShader';
 import { createGlass } from './glassShader';
-import { glassPanes, setGlassKick, easeTint, paneRadius, glassLive, beginLayoutReads, layoutBoxIn, endLayoutReads } from './glassStore';
+import { glassPanes, setGlassKick, easeTint, paneRadius, glassLive, beginLayoutReads, layoutBoxIn, endLayoutReads, isOsDragging } from './glassStore';
 import styles from './MacDesktop.module.css';
 
 /**
@@ -68,7 +68,7 @@ export default function MacStandaloneCanvas({ theme, paused, screenRef }) {
     const ptrTarget = [0, 0];
     const ptr = [0, 0];
     const onPointerMove = e => {
-      if (motion.matches || frozen || osReduceMotion()) return;
+      if (motion.matches || frozen || osReduceMotion() || isOsDragging()) return;
       ptrTarget[0] = Math.max(-1, Math.min(1, ((e.clientX - canvasRect.left) / canvasRect.width) * 2 - 1));
       ptrTarget[1] = Math.max(-1, Math.min(1, 1 - ((e.clientY - canvasRect.top) / canvasRect.height) * 2));
       kick();

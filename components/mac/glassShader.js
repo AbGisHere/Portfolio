@@ -185,7 +185,7 @@ void main() {
 /** (0.6.6) Its program as [name, vertex, fragment], for `npm run devices`. */
 export const GLASS_PROGRAMS = [['os-glass', VERT, FRAG]];
 
-export function createGlass(gl) {
+export function createGlass(gl, invalidate = true) {
   const sh = (type, src) => {
     const s = gl.createShader(type);
     gl.shaderSource(s, src);
@@ -305,13 +305,13 @@ export function createGlass(gl) {
       if (useScissor) {
         gl.bindFramebuffer(gl.READ_FRAMEBUFFER, fb);
         gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, target);
-        if (target) gl.invalidateFramebuffer(gl.DRAW_FRAMEBUFFER, discard);
+        if (target && invalidate) gl.invalidateFramebuffer(gl.DRAW_FRAMEBUFFER, discard);
         gl.blitFramebuffer(0, 0, W, H, 0, 0, W, H, gl.COLOR_BUFFER_BIT, gl.NEAREST);
         gl.enable(gl.SCISSOR_TEST);
         gl.scissor(bx0, by0, bw, bh);
       } else {
         gl.bindFramebuffer(gl.FRAMEBUFFER, target);
-        if (target) gl.invalidateFramebuffer(gl.FRAMEBUFFER, discard);
+        if (target && invalidate) gl.invalidateFramebuffer(gl.FRAMEBUFFER, discard);
       }
       gl.viewport(0, 0, W, H);
       gl.useProgram(prog);

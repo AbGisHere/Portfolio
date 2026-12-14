@@ -11,10 +11,61 @@ import { useCallback, useEffect, useId, useLayoutEffect, useRef } from 'react';
 const panes = new Map();
 let primaryKick = null;
 const extraKicks = new Set();
+let osDragging = false;
 
-export function kickGlass() {
-  primaryKick?.();
-  for (const fn of extraKicks) fn();
+export function setOsDragging(on) {
+  osDragging = Boolean(on);
+}
+export function isOsDragging() {
+  return osDragging;
+}
+
+export function kickGlass(liveOnly = false) {
+  primaryKick?.(liveOnly);
+  for (const fn of extraKicks) fn(liveOnly);
+}
+
+/**
+ * Updates a dragged or resized pane's live box in JS without triggering
+ * beginLayoutReads() (which lifts the embedded screen's matrix3d and forces
+ * GPU layer re-rasterization on every drag frame).
+ */
+export function setGlassDragOffset(el, dx, dy) {
+  if (!el) return;
+  let changed = false;
+  for (const p of panes.values()) {
+    if (p.el === el) {
+      p.dragDx = dx;
+      p.dragDy = dy;
+      p.liveBox = null;
+      changed = true;
+    }
+  }
+  if (changed) kickGlass(true);
+}
+export function setGlassLiveBox(el, box) {
+  if (!el) return;
+  let changed = false;
+  for (const p of panes.values()) {
+    if (p.el === el) {
+      p.liveBox = box;
+      p.dragDx = 0;
+      p.dragDy = 0;
+      changed = true;
+    }
+  }
+  if (changed) kickGlass(true);
+}
+export function clearGlassLive(el) {
+  if (!el) return;
+  for (const p of panes.values()) {
+    if (p.el === el) {
+      p.dragDx = 0;
+      p.dragDy = 0;
+      p.liveBox = null;
+    }
+  }
+  kickGlass(false);
 }
 
 /**

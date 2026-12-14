@@ -4,7 +4,7 @@ import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState } from 
 import { APPS, AppIcon } from './apps';
 import MailApp from './MailApp';
 import BrowserApp from './BrowserApp';
-import { glassLiveFor, kickGlass, useGlass } from './glassStore';
+import { clearGlassLive, glassLiveFor, setGlassDragOffset, setGlassLiveBox, setOsDragging, useGlass } from './glassStore';
 import { closeApp, focusApp, minimiseApp, moveApp, resizeApp, toggleZoom, boxIn } from './windowStore';
 import styles from './Window.module.css';
 
@@ -28,18 +28,6 @@ const GLASS = { refract: 0.6, body: 1, layer: -1 };
 // The glass follows the box through the CSS transitions (open 0.26 s,
 // place and size 0.3 s, minimise 0.38 s) and a margin.
 const SETTLE_MS = 450;
-
-/** Is the box (layout px) over any visible window below `z`? Reads the
- * siblings' layout boxes, so it works mid-drag, before the store moves. */
-function overAnother(winEl, x, y, w, h, z) {
-  for (const sib of winEl.parentElement?.children || []) {
-    if (sib === winEl || sib.dataset.min !== undefined || !(Number(sib.style.zIndex) < z)) continue;
-    const l = sib.offsetLeft;
-    const t = sib.offsetTop;
-    if (l < x + w && l + sib.offsetWidth > x && t < y + h && t + sib.offsetHeight > y) return true;
-  }
-  return false;
-}
 
 /** (0.6.20) The visible siblings' layout boxes, read once when a drag
  * starts: the window being dragged is focused, so every one is below it,
@@ -68,8 +56,16 @@ function AppPlaceholder({ app }) {
 export default memo(function Window({ win, focused, area, over }) {
   const { app } = win;
   const ref = useRef(null);
+  const draggingRef = useRef(false);
   const [toDock, setToDock] = useState(null);
   const [dragging, setDragging] = useState(false);
+  useEffect(() => () => {
+    if (draggingRef.current) {
+      draggingRef.current = false;
+      setOsDragging(false);
+      if (ref.current) clearGlassLive(ref.current);
+    }
+  }, []);
   // While dragged, whether it's over another window (null: use `over`).
   const [liveOver, setLiveOver] = useState(null);
   // (0.6.28) Off the moment a close starts too, so the GL rim leaves with
@@ -129,22 +125,37 @@ export default memo(function Window({ win, focused, area, over }) {
     const el = e.currentTarget;
     const winEl = ref.current;
     el.setPointerCapture(e.pointerId);
+    draggingRef.current = true;
+    setOsDragging(true);
     setDragging(true);
     let lastX = ox;
     let lastY = oy;
     let lastOver = null;
+    let rafId = 0;
     // Read before any write: no layout read per pointer move.
     const boxes = siblingBoxes(winEl);
+    const apply = () => {
+      rafId = 0;
+      if (!winEl) return;
+      const dx = lastX - ox;
+      const dy = lastY - oy;
+      winEl.style.transform = `translate3d(${dx}px, ${dy}px, 0)`;
+      const o = overBoxes(boxes, lastX, lastY, rect.w, rect.h);
+      if (o !== lastOver) setLiveOver((lastOver = o));
+      setGlassDragOffset(winEl, dx, dy);
+    };
     const move = ev => {
       lastX = Math.round(Math.min(area.x + area.w - 80, Math.max(area.x + 80 - rect.w, ox + (ev.clientX - sx) * kx)));
       lastY = Math.round(Math.min(area.y + area.h - 40, Math.max(area.y, oy + (ev.clientY - sy) * ky)));
-      if (!winEl) return;
-      winEl.style.transform = `translate3d(${lastX - ox}px, ${lastY - oy}px, 0)`;
-      const o = overBoxes(boxes, lastX, lastY, rect.w, rect.h);
-      if (o !== lastOver) setLiveOver((lastOver = o));
-      kickGlass();
+      if (!rafId) rafId = requestAnimationFrame(apply);
     };
     const up = () => {
+      if (rafId) {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+      draggingRef.current = false;
+      setOsDragging(false);
       // The new place goes in with the transform's removal, resolved while
       // transitions are still off: committed after them, the transform eased
       // back as left/top eased forward, on other curves (the drop shook).
@@ -153,6 +164,7 @@ export default memo(function Window({ win, focused, area, over }) {
         winEl.style.top = `${lastY}px`;
         winEl.style.transform = '';
         void winEl.offsetLeft;
+        clearGlassLive(winEl);
       }
       if (lastX !== ox || lastY !== oy) moveApp(app, lastX, lastY);
       setLiveOver(null);
@@ -178,9 +190,24 @@ export default memo(function Window({ win, focused, area, over }) {
     const el = e.currentTarget;
     const winEl = ref.current;
     el.setPointerCapture(e.pointerId);
+    draggingRef.current = true;
+    setOsDragging(true);
     setDragging(true);
     let last = { x: o.x, y: o.y, w: o.w, h: o.h };
     let lastOver = null;
+    let rafId = 0;
+    const boxes = siblingBoxes(winEl);
+    const apply = () => {
+      rafId = 0;
+      if (!winEl) return;
+      winEl.style.left = `${last.x}px`;
+      winEl.style.top = `${last.y}px`;
+      winEl.style.width = `${last.w}px`;
+      winEl.style.height = `${last.h}px`;
+      const ov = overBoxes(boxes, last.x, last.y, last.w, last.h);
+      if (ov !== lastOver) setLiveOver((lastOver = ov));
+      setGlassLiveBox(winEl, { left: last.x, top: last.y, width: last.w, height: last.h });
+    };
     const move = ev => {
       const dx = (ev.clientX - sx) * kx;
       const dy = (ev.clientY - sy) * ky;
@@ -202,17 +229,16 @@ export default memo(function Window({ win, focused, area, over }) {
         w: Math.round(r.w),
         h: Math.round(r.h),
       };
-      if (winEl) {
-        winEl.style.left = `${last.x}px`;
-        winEl.style.top = `${last.y}px`;
-        winEl.style.width = `${last.w}px`;
-        winEl.style.height = `${last.h}px`;
-        const ov = overAnother(winEl, last.x, last.y, last.w, last.h, Number(winEl.style.zIndex));
-        if (ov !== lastOver) setLiveOver((lastOver = ov));
-        kickGlass();
-      }
+      if (!rafId) rafId = requestAnimationFrame(apply);
     };
     const up = () => {
+      if (rafId) {
+        cancelAnimationFrame(rafId);
+        apply();
+      }
+      draggingRef.current = false;
+      setOsDragging(false);
+      if (winEl) clearGlassLive(winEl);
       if (last.x !== o.x || last.y !== o.y || last.w !== o.w || last.h !== o.h) {
         resizeApp(app, last);
       }

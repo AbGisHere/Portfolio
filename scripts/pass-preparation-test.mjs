@@ -211,3 +211,24 @@ test('addFirst prepends priority tasks to the head of the queue', () => {
   h.tick();
   assert.deepEqual(order, ['house', 'desk']);
 });
+
+test('non-parallel idle poll defers LINK_STATUS during minAgeMs grace window unless wait is true', () => {
+  const d = driver();
+  const h = startPassProgram(d.gl, 'no-ext', 'vs', 'fs');
+  assert.equal(pollPassProgram(d.gl, null, h, false, 10_000), null);
+  assert.equal(d.calls.includes(d.gl.LINK_STATUS), false);
+  // Required draw (wait=true) bypasses grace window immediately.
+  assert.equal(pollPassProgram(d.gl, null, h, true, 10_000), h.prog);
+  assert.equal(h.ready, true);
+  assert.equal(d.calls.includes(d.gl.LINK_STATUS), true);
+});
+
+test('countInFlight respects a custom non-blocking poll wrapper when ext is absent', () => {
+  const d = driver();
+  const handles = new Set([
+    startPassProgram(d.gl, 'a', 'vs', 'fs'),
+    startPassProgram(d.gl, 'b', 'vs', 'fs'),
+  ]);
+  assert.equal(countInFlight(d.gl, null, handles, (gl, ext, h, w) => pollPassProgram(gl, ext, h, w, 10_000)), 2);
+  assert.equal(d.calls.includes(d.gl.LINK_STATUS), false);
+});

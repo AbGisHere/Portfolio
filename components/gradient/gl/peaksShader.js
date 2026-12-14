@@ -74,7 +74,15 @@ float hash3(vec3 p) { p = fract(p * .1031); p += dot(p, p.zyx + 31.32); return f
 vec2 hash2(vec2 p) { return vec2(hash(p), hash(p + 17.31)); }
 float noise(vec2 p) {
   vec2 i = floor(p), f = fract(p), u = f * f * (3. - 2. * f);
-  return mix(mix(hash(i), hash(i + vec2(1, 0)), u.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), u.x), u.y);
+  // Keep lattice offsets in integer arithmetic before float conversion so
+  // Adreno 830 doesn't FMA-distribute (i + 1.) * 123.34 into i * 123.34 + 123.34,
+  // whose 1-ULP difference hash() amplifies into a vertical terrain cliff.
+  ivec2 iv = ivec2(i);
+  return mix(
+    mix(hash(vec2(iv)), hash(vec2(iv + ivec2(1, 0))), u.x),
+    mix(hash(vec2(iv + ivec2(0, 1))), hash(vec2(iv + ivec2(1, 1))), u.x),
+    u.y
+  );
 }
 float fbm(vec2 p, int oct) {
   float s = 0., a = .5;

@@ -171,14 +171,15 @@
   transition-property: opacity, color, background-color, border-color, fill, stroke, box-shadow, filter !important;
 }
 
-/* (0.6.4) Control Centre's Display: a veil over everything, --os-dim set
-   by MenuBar from the brightness. Click-through. */
-.screen::after {
-  content: '';
+/* (0.6.4) Control Centre's Display: a dedicated leaf veil over everything,
+   mutated via style.opacity directly so dragging Display never triggers a
+   root CSS custom-property recalc across the OS. Click-through. */
+.dimVeil {
   position: absolute;
   inset: 0;
   z-index: 2147483000;
   background: #000;
-  opacity: var(--os-dim, 0);
+  opacity: 0;
+  will-change: opacity;
   pointer-events: none;
 }

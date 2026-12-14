@@ -51,7 +51,12 @@ export const RIM_GLSL = `
 float rimHash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 float rimNoise(vec2 p) {
   vec2 i = floor(p), f = fract(p), u = f * f * (3. - 2. * f);
-  return mix(mix(rimHash(i), rimHash(i + vec2(1, 0)), u.x), mix(rimHash(i + vec2(0, 1)), rimHash(i + vec2(1, 1)), u.x), u.y);
+  ivec2 iv = ivec2(i);
+  return mix(
+    mix(rimHash(vec2(iv)), rimHash(vec2(iv + ivec2(1, 0))), u.x),
+    mix(rimHash(vec2(iv + ivec2(0, 1))), rimHash(vec2(iv + ivec2(1, 1))), u.x),
+    u.y
+  );
 }
 // (Its lobes mirror across the desk's line, x: the meadow's passes run
 // in a frame mirrored in x to the terrain's, and must meet the same rim.)

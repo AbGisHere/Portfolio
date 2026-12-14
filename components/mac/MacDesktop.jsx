@@ -4,7 +4,7 @@ import dynamic from 'next/dynamic';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTheme } from '../ThemeProvider';
 import { osReduceMotion } from './motionStore';
-import { kickGlass } from './glassStore';
+import { isOsDragging, kickGlass } from './glassStore';
 import { setEmbedScreenEl, setScreenPointer } from '../gradient/screenSpot';
 import { APPS } from './apps';
 import { SITES } from './browserSites.mjs';
@@ -119,10 +119,15 @@ export default function MacDesktop({ embed = null, paused = false, duo = false }
     };
   }, [embed]);
 
-  // In idle time once the OS is up: the windows' code (every app's body
-  // ships with it), so an app's content opens with its window rather than a
-  // beat after the glass, and the Browser's favicons, fetched and decoded,
-  // so its start page doesn't open on blank tiles; and deduplicated
+  // Load the Window chunk as soon as MacDesktop mounts (it only mounts once
+  // the laptop/Duo screen wakes), so tapping any dock icon opens the window
+  // immediately instead of waiting behind requestIdleCallback on slow phones.
+  useEffect(() => {
+    loadWindow().catch(() => {});
+  }, []);
+
+  // In idle time once the OS is up: the Browser's favicons, fetched and
+  // decoded, so its start page doesn't open on blank tiles; and deduplicated
   // preconnects to each framed project once the house isn't actively downloading.
   useEffect(() => {
     let done = false;
@@ -142,7 +147,6 @@ export default function MacDesktop({ embed = null, paused = false, duo = false }
     const warm = () => {
       if (done) return;
       done = true;
-      loadWindow().catch(() => {});
       if (!iconsWarmed) {
         iconsWarmed = true;
         for (const { icon } of SITES) {
@@ -195,7 +199,7 @@ export default function MacDesktop({ embed = null, paused = false, duo = false }
     () =>
       embed
         ? e => {
-            if (osReduceMotion()) return;
+            if (osReduceMotion() || isOsDragging()) return;
             const r = screenRectRef.current || (screenRectRef.current = screenRef.current?.getBoundingClientRect() ?? null);
             if (!r || !r.width || !r.height) return;
             const px = Math.max(-1, Math.min(1, ((e.clientX - r.left) / r.width) * 2 - 1));
@@ -239,6 +243,7 @@ export default function MacDesktop({ embed = null, paused = false, duo = false }
         </div>
         <MenuBar embedded={Boolean(embed)} onLaunch={launch} duo={duo} />
         <Dock onLaunch={launch} windows={windows} autoHide={!duo && windows.some(w => w.max && !w.min)} side={duo ? 'right' : 'bottom'} />
+        <div data-dim-veil className={styles.dimVeil} aria-hidden="true" />
       </div>
     </div>
   );
