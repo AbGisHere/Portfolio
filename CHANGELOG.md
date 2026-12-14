@@ -6,6 +6,16 @@ in `CLAUDE.md` and `docs/parts/`. Measurements are production builds on an Apple
 Chromium unless noted. "GPU ms" is `?bench` (median of interleaved runs,
 budget 8.33 ms at 120 Hz); "idle" is main-thread ms per second at rest.
 
+## 0.6.42 — 2026-12-15
+
+Surgical real-phone regression fixes from `profile-0.6.41-night.json` (zero pixel change on settled frames). Keeps the `0.6.40` wins (Pixel 10 `rest.opening` `36.1/1511 → 60.3/17`, `1,719 → 0 ms` long tasks; OnePlus 11R `61.2 → 87.4 fps`; S25 `277 → 0 ms` long tasks; off-thread `underIndices` cutting Tab A9+ `meshReady` `10.9 → 2.2 s` and Moto G71 `6.4 → 3.6 s`) while undoing the budget-GPU and Mali-G78 regressions.
+
+- **Tiered `!extParallel` shader compile budget** (`MistCanvas.jsx`): live BrowserStack Moto G71 repro confirmed cold-load `rest.opening` stalls (`2.4 fps / 2,924 ms` long tasks on `0.6.41`, `45.9 fps` warm) when queuing 3 compiles with a `600 ms` grace window on budget driver queues. Kept `3` compile slots + `600 ms` grace on flagship/standard phones (Pixel 10, OnePlus 11R, S25, Pixel 7) and restored `2` slots + `200 ms` grace on `budgetGpu` (`Adreno 619` / `Mali-G5x`: Moto G71, Tab A9+, Galaxy M32).
+- **Reverted `copyFrame()` `gl.blitFramebuffer` → `gl.copyTexSubImage2D`** (`MistCanvas.jsx`): removed `glass.copyFbo` and mid-frame `DRAW_FRAMEBUFFER` blits (`0 → 0.8–0.9 blits/draw` in `0.6.41`), which regressed Mali-G78 on Galaxy S21 (`climb 35.8 → 27.1 fps`, `climbHouse 42.7/50 → 38.1/167`, `climbAlt 47.1 → 39.7`) and doubled iPhone 13's `climbHouse` worst frame (`74 → 131 ms`) with no FPS gain.
+- **Reverted `budgetGpu` `1`-band `intro.hold` bake cap** (`MistCanvas.jsx`): restored `touchDevice ? 3 : 18` bands/frame during `intro.hold` after `introDebug` showed `bakeStep` dropping `18 → 5` on Galaxy M32 (`intro 26.5/431 → 21.8/762`) and `15 → 11` on Tab A9+, spilling unbaked bands into `rest.opening`.
+- **Simplified caustics scroll skip** (`MistCanvas.jsx`): dropped the `15 Hz` touch climb timer (showed no climb gain on any phone) while keeping the pure-win `poolClipped` letterbox `slopeOnly` skip.
+- **Checked**: `test:adaptive` 14/14, `test:unit` 98/98, `pass-preparation-test` 17/17, production build + `hygiene` 31/31, `startup` passed (154.4 KB gz first-load, 12 scripts), `screen` 4/4 (`laptop 8.3–9.3/s`, `duo 3.7/s`), `intro` 4/4 (hold 420–425 ms, portrait 119.5–120 fps, max 9.4–16.9 ms), and 6/6 house/pool stills vs live `abgupta.me` bit-exact (`mean=0.0000, p99=0, max=0, changed=0`).
+
 ## 0.6.41 — 2026-12-15
 
 The Duo's split view and home bar, the Terminal, and fixes to scrolling and switching on the OS. Pushed without `qa`, on the owner's call.
