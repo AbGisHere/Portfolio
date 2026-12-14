@@ -597,7 +597,7 @@ export function grassOf(recipe, { prev = null, e = 1 } = {}) {
  * passes rest while the camera looks away from it (straight down at the
  * desk, turning).
  */
-export function boxSeen(P, cm, w, h, lo, hi) {
+export function boxSeen(P, cm, w, h, lo, hi, yPad = 0) {
   const fx = P.ys * P.cos;
   const fy = -P.sin;
   const fz = P.yc * P.cos;
@@ -610,7 +610,8 @@ export function boxSeen(P, cm, w, h, lo, hi) {
   const sx = P.sx;
   const sy = P.sy;
   const wsx = w - sx;
-  const hsy = h - sy;
+  const syTop = sy - yPad;
+  const hsy = h - sy - yPad;
   const lx = lo[0] - cm.x;
   const ly = lo[1] - cm.y;
   const lz = lo[2] - cm.z;
@@ -628,7 +629,7 @@ export function boxSeen(P, cm, w, h, lo, hi) {
     if (z < 0.05) o0++;
     if (x * f + sx * z < 0) o1++;
     if (wsx * z - x * f < 0) o2++;
-    if (sy * z - y * f < 0) o3++;
+    if (syTop * z - y * f < 0) o3++;
     if (hsy * z + y * f < 0) o4++;
   }
   return o0 < 8 && o1 < 8 && o2 < 8 && o3 < 8 && o4 < 8;

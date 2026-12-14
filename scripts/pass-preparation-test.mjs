@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { countInFlight, createPreparationQueue, disposePassProgram, pollPassProgram, startPassProgram } from '../components/gradient/gl/passPreparation.js';
+import { countInFlight, createCompilePacer, createPreparationQueue, disposePassProgram, pollPassProgram, startPassProgram } from '../components/gradient/gl/passPreparation.js';
 
 const driver = () => {
   const calls = [];
@@ -231,4 +231,63 @@ test('countInFlight respects a custom non-blocking poll wrapper when ext is abse
   ]);
   assert.equal(countInFlight(d.gl, null, handles, (gl, ext, h, w) => pollPassProgram(gl, ext, h, w, 10_000)), 2);
   assert.equal(d.calls.includes(d.gl.LINK_STATUS), false);
+});
+
+test('createCompilePacer slow-starts at 1 slot, ramps to 3 on fast links, and backs off on slow links or rAF stalls', () => {
+  let clock = 1000;
+  let blockMs = 5;
+  const d = driver();
+  const origParam = d.gl.getProgramParameter;
+  d.gl.getProgramParameter = (p, k) => {
+    if (k === d.gl.LINK_STATUS) clock += blockMs;
+    return origParam(p, k);
+  };
+  const pacer = createCompilePacer({ extParallel: null, touchDevice: true, now: () => clock });
+  assert.equal(pacer.graceMs, 500);
+  assert.equal(pacer.maxSlots, 1);
+
+  // Too early for idle poll
+  const h1 = startPassProgram(d.gl, 'fast1', 'vs', 'fs');
+  h1.startedAt = clock;
+  assert.equal(pacer.poll(d.gl, h1, false), null);
+
+  // Clean link 1 ramps 1 -> 2 slots (600 ms grace)
+  clock += 550;
+  assert.equal(pacer.poll(d.gl, h1, false), h1.prog);
+  assert.equal(pacer.maxSlots, 2);
+  assert.equal(pacer.graceMs, 600);
+
+  // Clean link 2 ramps 2 -> 3 slots
+  const h2 = startPassProgram(d.gl, 'fast2', 'vs', 'fs');
+  h2.startedAt = clock;
+  clock += 650;
+  assert.equal(pacer.poll(d.gl, h2, false), h2.prog);
+  assert.equal(pacer.maxSlots, 3);
+
+  // Slow blocking link (even on wait=true opening link) drops to 1 slot + raises graceMs
+  blockMs = 450;
+  const h3 = startPassProgram(d.gl, 'slow', 'vs', 'fs');
+  h3.startedAt = clock;
+  clock += 620;
+  assert.equal(pacer.poll(d.gl, h3, true), h3.prog);
+  assert.equal(pacer.maxSlots, 1);
+  assert.ok(pacer.graceMs >= 1300, `expected graceMs >= 1300, got ${pacer.graceMs}`);
+  assert.equal(pacer.cooldownMs, 100);
+
+  // GPU compositor rAF stall while compiling also clamps back to 1 slot
+  const pacer2 = createCompilePacer({ extParallel: null, touchDevice: true, now: () => clock });
+  pacer2.noteFrameGap(600, true);
+  assert.equal(pacer2.maxSlots, 1);
+  assert.ok(pacer2.graceMs >= 720);
+});
+
+test('createCompilePacer with extParallel uses COMPLETION_STATUS_KHR with zero artificial grace', () => {
+  const d = driver();
+  const pacer = createCompilePacer({ extParallel: d.ext, touchDevice: true });
+  assert.equal(pacer.graceMs, 0);
+  assert.equal(pacer.maxSlots, 2);
+  const h = startPassProgram(d.gl, 'par', 'vs', 'fs');
+  assert.equal(pacer.poll(d.gl, h, false), null);
+  d.complete();
+  assert.equal(pacer.poll(d.gl, h, false), h.prog);
 });

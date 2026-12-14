@@ -101,6 +101,104 @@ export function countInFlight(gl, ext, handles, poll = pollPassProgram) {
   return count;
 }
 
+/**
+ * Adaptive non-parallel shader compile pacer — works on any phone, tablet, or
+ * laptop without maintaining a GPU name list. Uses TCP-style slow start when
+ * KHR_parallel_shader_compile is absent: starts at 1 in-flight slot so slow
+ * GPU drivers (cold Adreno 619, Mali-G5x, weak Chromebooks) never jam Chrome's
+ * GPU compositor process with 2–3 simultaneous heavy shaders, then ramps
+ * 1 → 2 → 3 slots (600 ms grace) as soon as compiles finish cleanly without
+ * blocking LINK_STATUS or stalling rAF. Any blocking link or rAF freeze while
+ * compiling immediately drops back to 1 slot and raises graceMs.
+ */
+export function createCompilePacer({
+  extParallel = null,
+  touchDevice = false,
+  now = () => (typeof performance !== 'undefined' ? performance.now() : Date.now()),
+  initialGraceMs = 500,
+  minGraceMs = 600,
+  maxGraceMs = 2600,
+  initialCooldownMs = 48,
+  fastCooldownMs = 32,
+  maxCooldownMs = 100,
+} = {}) {
+  let graceMs = extParallel ? 0 : initialGraceMs;
+  let maxSlots = extParallel ? (touchDevice ? 2 : 3) : 1;
+  let cooldownMs = extParallel ? 0 : initialCooldownMs;
+  let lastLinkAt = -1e9;
+  let cleanStreak = 0;
+  let maxGapDuringCompile = 0;
+  let congested = false;
+
+  function noteFrameGap(gapMs, inFlight) {
+    if (extParallel || !inFlight || !(gapMs > 0) || gapMs > 10000) return;
+    if (gapMs > maxGapDuringCompile) maxGapDuringCompile = gapMs;
+    if (gapMs >= 150) {
+      congested = true;
+      cleanStreak = 0;
+      maxSlots = 1;
+      cooldownMs = maxCooldownMs;
+      graceMs = Math.min(maxGraceMs, Math.max(graceMs + 300, Math.round(gapMs * 1.2)));
+    }
+  }
+
+  function observe(blockMs, elapsedMs, isIdle = true) {
+    if (extParallel) return;
+    const hitched = blockMs >= 70 || (isIdle && maxGapDuringCompile >= 150);
+    if (hitched) {
+      congested = true;
+      cleanStreak = 0;
+      const totalMs = Math.max(0, elapsedMs) + blockMs;
+      graceMs = Math.min(maxGraceMs, Math.max(graceMs + 400, Math.round(totalMs * 1.25)));
+      if (blockMs >= 140 || maxGapDuringCompile >= 150) maxSlots = 1;
+      else if (maxSlots > 2) maxSlots = 2;
+      cooldownMs = maxCooldownMs;
+    } else if (isIdle && blockMs < 40 && maxGapDuringCompile < 100) {
+      cleanStreak++;
+      if (!congested && maxSlots < 3) {
+        maxSlots++;
+        if (maxSlots >= 2) {
+          graceMs = Math.max(graceMs, minGraceMs);
+          cooldownMs = fastCooldownMs;
+        }
+      } else if (cleanStreak >= 4 && graceMs > minGraceMs) {
+        graceMs = Math.max(minGraceMs, Math.round(graceMs * 0.85));
+        cleanStreak = 0;
+      }
+    } else if (isIdle) {
+      cleanStreak = 0;
+    }
+    if (isIdle) maxGapDuringCompile = 0;
+  }
+
+  function poll(gl, handle, wait = false) {
+    if (!handle || handle.failed || handle.disposed || !handle.prog) return null;
+    if (handle.ready) return handle.prog;
+    const throttle = !extParallel && !wait;
+    const tNow = throttle ? now() : 0;
+    if (throttle && tNow - lastLinkAt < cooldownMs) return null;
+    if (throttle && tNow - (handle.startedAt ?? 0) < graceMs) return null;
+    const t0 = !extParallel ? now() : 0;
+    const p = pollPassProgram(gl, extParallel, handle, wait, 0);
+    if (!extParallel && (p || handle.failed)) {
+      const t1 = now();
+      const blockMs = Math.max(0, t1 - t0);
+      if (throttle) lastLinkAt = t1;
+      observe(blockMs, Math.max(0, t0 - (handle.startedAt ?? t0)), throttle);
+    }
+    return p;
+  }
+
+  return {
+    poll,
+    observe,
+    noteFrameGap,
+    get graceMs() { return graceMs; },
+    get maxSlots() { return maxSlots; },
+    get cooldownMs() { return cooldownMs; },
+  };
+}
+
 /** Round-robin retries with 100ms backoff on pending compiles; a step that
  * returns 'again' runs first at the next idle slot. */
 export function createPreparationQueue({

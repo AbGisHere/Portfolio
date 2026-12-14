@@ -215,7 +215,9 @@ export function makeBloom(gl, unit, pre = null, invalidate = true) {
     // the canvas in one pass (blending off); else the glow is added on.
     // `reuse`: at rest when the bright sources haven't changed, reuse the
     // already-blurred `targets[0].tex` (skips bright + 4 blur passes).
-    apply(frame, w, h, amount, base = null, scale = [1, 1], reuse = false) {
+    // `lbY`: optional vertical letterbox inset in full-res device px; skips
+    // full-res `add` shading under opaque black letterbox bars during scrolls.
+    apply(frame, w, h, amount, base = null, scale = [1, 1], reuse = false, lbY = 0) {
       resize(w, h);
       gl.disable(gl.DEPTH_TEST);
       gl.disable(gl.BLEND);
@@ -234,6 +236,11 @@ export function makeBloom(gl, unit, pre = null, invalidate = true) {
         hasGlow = true;
       }
       gl.viewport(0, 0, w, h);
+      const scY = lbY > 0 && lbY * 2 < h ? lbY : 0;
+      if (scY > 0) {
+        gl.enable(gl.SCISSOR_TEST);
+        gl.scissor(0, scY, w, h - 2 * scY);
+      }
       if (!base) {
         gl.enable(gl.BLEND);
         gl.blendFunc(gl.ONE, gl.ONE);
@@ -251,6 +258,7 @@ export function makeBloom(gl, unit, pre = null, invalidate = true) {
           gl.activeTexture(gl.TEXTURE0 + unit);
         }
       }, Boolean(base));
+      if (scY > 0) gl.disable(gl.SCISSOR_TEST);
       gl.disable(gl.BLEND);
       gl.bindVertexArray(null);
       gl.activeTexture(gl.TEXTURE0);
