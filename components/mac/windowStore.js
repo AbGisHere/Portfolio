@@ -28,6 +28,8 @@ const subscribe = fn => {
 };
 
 const getState = () => state;
+/** The current state, outside React (splitStore.js). */
+export const getWindows = getState;
 const serverState = { windows: [], focus: null };
 
 export function useWindows() {

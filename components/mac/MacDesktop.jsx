@@ -10,6 +10,9 @@ import { APPS } from './apps';
 import { SITES } from './browserSites.mjs';
 import { blurAll, boxIn, openApp, useWindows } from './windowStore';
 import { usePanel } from './panelStore';
+import { setLauncher } from './appControls';
+import { duoLaunch, isPaired, shownSplit, useSplit } from './splitStore';
+import { FoldDivider, HomeBar } from './DuoSplit';
 import { getHouseReadiness, subscribeHouseReadiness } from '../scroll/houseReadiness';
 import { MM } from './screen';
 import MenuBar from './MenuBar';
@@ -31,19 +34,27 @@ const DOCK_MM = 19;
  * The screen's box in the viewport: the laptop's 302.3 × 197.9 mm panel,
  * as large as fits, centred; `mm` is CSS px per millimetre.
  */
-/** (0.6.16) A window's box: zoomed, the desktop inset by the dock's gap (as Window.jsx). */
-const boxOf = boxIn;
+const shown = w => !w.min && !w.closing;
+const contains = (a, b) => a.x <= b.x && a.y <= b.y && a.x + a.w >= b.x + b.w && a.y + a.h >= b.y + b.h;
+const overlaps = (a, b) => b.x < a.x + a.w && b.x + b.w > a.x && b.y < a.y + a.h && b.y + b.h > a.y;
+
+/** (0.6.40) Is `w` wholly behind a window above it? Then it's hidden (kept
+ * mounted, so an app's page doesn't reload): the one in front stays on the
+ * WebGL glass instead of flipping to CSS, which flashed the bare wallpaper
+ * for a frame on every switch between two full-screen apps. */
+function coveredBy(windows, w, rectOf) {
+  if (!shown(w)) return false;
+  const a = rectOf(w);
+  return windows.some(v => v !== w && shown(v) && v.z > w.z && contains(rectOf(v), a));
+}
 
 /** (0.6.16) Is `w` over another visible window? Its WebGL glass would sit
- * under that window's content, so it draws its glass as CSS instead. */
-function overAnother(windows, w, area) {
+ * under that window's content, so it draws its glass as CSS instead.
+ * Windows wholly covered (hidden) don't count. */
+function overAnother(windows, w, rectOf, covered) {
   if (w.min) return false;
-  const a = boxOf(w, area);
-  return windows.some(v => {
-    if (v === w || v.min || v.z >= w.z) return false;
-    const b = boxOf(v, area);
-    return b.x < a.x + a.w && b.x + b.w > a.x && b.y < a.y + a.h && b.y + b.h > a.y;
-  });
+  const a = rectOf(w);
+  return windows.some(v => v !== w && !v.min && v.z < w.z && !covered.has(v.app) && overlaps(a, rectOf(v)));
 }
 
 /** (0.6.30) The Duo's inner screen in mm (tabletShape.js's TABLET.screen). */
@@ -102,7 +113,36 @@ export default function MacDesktop({ embed = null, paused = false, duo = false }
 
   // (0.6.30) On the Duo (DuoScreen.jsx) every app opens full screen, as a
   // phone's do, beside the right column where the dock stands.
-  const launch = useCallback(app => openApp(app, duo ? { ...APPS[app].size, max: true } : APPS[app].size, area), [area, duo]);
+  // (0.6.40) There a second app takes the other side of the fold
+  // (splitStore.js).
+  const launch = useCallback(
+    app => (duo ? duoLaunch(app, a => openApp(a, { ...APPS[a].size, max: true }, area)) : openApp(app, APPS[app].size, area)),
+    [area, duo],
+  );
+
+  // (0.6.40) Apps opened from inside another (the Terminal's `open`).
+  useEffect(() => {
+    setLauncher(launch);
+    return () => setLauncher(null);
+  }, [launch]);
+
+  // (0.6.40) The split's two halves, either side of the divider (on the
+  // fold, the screen's middle, until it's dragged), the dock's gap from it
+  // and from the screen's edges.
+  const { split, pair, at } = useSplit();
+  const both = duo ? shownSplit(windows, split) : null;
+  const fold = Math.round(box.h * at);
+  const slots = useMemo(() => {
+    if (!both) return null;
+    const x = area.x + area.gap;
+    const w = area.w - 2 * area.gap;
+    return {
+      [both.top]: { x, y: area.y, w, h: fold - area.gap - area.y },
+      [both.bottom]: { x, y: fold + area.gap, w, h: box.h - 2 * area.gap - fold },
+    };
+  }, [both, area, fold, box.h]);
+  const rectOf = w => slots?.[w.app] ?? boxIn(w, area);
+  const covered = new Set(windows.filter(w => coveredBy(windows, w, rectOf)).map(w => w.app));
 
   // Embedded on the 3D laptop: MistCanvas renders the wallpaper & glass
   // directly into laptopShader.js (single WebGL2 context); this tree only
@@ -238,8 +278,18 @@ export default function MacDesktop({ embed = null, paused = false, duo = false }
           }}
         >
           {windows.map(w => (
-            <Window key={w.app} win={w} focused={focus === w.app} area={area} over={overAnother(windows, w, area)} />
+            <Window
+              key={w.app}
+              win={w}
+              focused={focus === w.app}
+              area={area}
+              slot={slots?.[w.app]}
+              covered={covered.has(w.app)}
+              over={overAnother(windows, w, rectOf, covered)}
+            />
           ))}
+          {both && <FoldDivider fold={fold} area={area} height={box.h} paired={isPaired(pair, both)} />}
+          {duo && windows.some(shown) && <HomeBar area={area} height={box.h} />}
         </div>
         <MenuBar embedded={Boolean(embed)} onLaunch={launch} duo={duo} />
         <Dock onLaunch={launch} windows={windows} autoHide={!duo && windows.some(w => w.max && !w.min)} side={duo ? 'right' : 'bottom'} />

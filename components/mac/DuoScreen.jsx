@@ -4,6 +4,7 @@ import dynamic from 'next/dynamic';
 import { useEffect, useRef, useState } from 'react';
 import { DUO_MM, getDuoSpot, subscribeDuoSpot } from '../gradient/screenSpot';
 import { quadMatrix } from './quadMatrix';
+import { setOsLive } from './osLive';
 import styles from './LaptopScreen.module.css';
 
 // The phone's OS loads on the way down to the desk, in its own chunk.
@@ -45,6 +46,7 @@ export default function DuoScreen() {
         el.style.visibility = 'hidden';
         el.style.opacity = '0';
         el.style.pointerEvents = 'none';
+        setOsLive('duo', false);
         el.style.willChange = 'auto';
         return;
       }
@@ -52,10 +54,15 @@ export default function DuoScreen() {
       el.style.willChange = 'transform, opacity';
       el.style.opacity = String(spot.ui);
       el.style.pointerEvents = spot.ui > 0.4 ? 'auto' : 'none';
+      setOsLive('duo', spot.ui > 0.4);
       el.style.transform = quadMatrix(EMBED.w, EMBED.h, spot.q);
     };
     place(getDuoSpot());
-    return subscribeDuoSpot(place);
+    const off = subscribeDuoSpot(place);
+    return () => {
+      off();
+      setOsLive('duo', false);
+    };
   }, []);
 
   useEffect(() => {

@@ -131,6 +131,49 @@ function mailItems(menu, m) {
 }
 
 export const MAIL_TO = 'hello@abgupta.me';
-export const OWN_MENUS = { browser: browserItems, mail: mailItems };
+/** (0.6.40) The Terminal's own menus (TerminalApp.jsx). */
+function terminalItems(menu, t, windows) {
+  switch (menu) {
+    case 'Shell':
+      return [
+        { label: 'Show Help', run: () => t.run('help') },
+        { label: 'List Projects', run: () => t.run('projects') },
+        '-',
+        { label: 'Clear Scrollback', run: t.clear },
+        '-',
+        { label: 'Close Window', run: () => closeApp('terminal') },
+      ];
+    case 'Edit':
+      return [
+        { label: 'Copy All Output', run: t.copyAll },
+        { label: 'Clear Screen', run: t.clear },
+      ];
+    case 'View':
+      return [
+        { label: 'Bigger', disabled: t.size >= 1.6, run: t.bigger },
+        { label: 'Smaller', disabled: t.size <= 0.7, run: t.smaller },
+        { label: 'Actual Size', disabled: t.size === 1, run: t.actual },
+        '-',
+        {
+          label: windows.find(w => w.app === 'terminal')?.max ? 'Exit Full Screen' : 'Enter Full Screen',
+          run: () => toggleZoom('terminal'),
+        },
+      ];
+    case 'Window':
+      return [
+        { label: 'Minimise', run: () => minimiseApp('terminal') },
+        { label: 'Zoom', run: () => toggleZoom('terminal') },
+      ];
+    case 'Help':
+      return [
+        { label: 'Type help in the shell', run: () => t.run('help') },
+        { label: 'Not every command is in help', disabled: true },
+      ];
+    default:
+      return null;
+  }
+}
+
+export const OWN_MENUS = { browser: browserItems, mail: mailItems, terminal: terminalItems };
 
 

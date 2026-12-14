@@ -4,6 +4,7 @@ import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState } from 
 import { APPS, AppIcon } from './apps';
 import MailApp from './MailApp';
 import BrowserApp from './BrowserApp';
+import TerminalApp from './TerminalApp';
 import { clearGlassLive, glassLiveFor, setGlassDragOffset, setGlassLiveBox, setOsDragging, useGlass } from './glassStore';
 import { closeApp, focusApp, minimiseApp, moveApp, resizeApp, toggleZoom, boxIn } from './windowStore';
 import styles from './Window.module.css';
@@ -53,7 +54,7 @@ function AppPlaceholder({ app }) {
   );
 }
 
-export default memo(function Window({ win, focused, area, over }) {
+export default memo(function Window({ win, focused, area, over, slot = null, covered = false }) {
   const { app } = win;
   const ref = useRef(null);
   const draggingRef = useRef(false);
@@ -70,7 +71,7 @@ export default memo(function Window({ win, focused, area, over }) {
   const [liveOver, setLiveOver] = useState(null);
   // (0.6.28) Off the moment a close starts too, so the GL rim leaves with
   // the window instead of lingering where it was.
-  const onGlass = !win.min && !win.closing && !(liveOver ?? over);
+  const onGlass = !win.min && !win.closing && !covered && !(liveOver ?? over);
   const glassRef = useGlass(GLASS, onGlass);
   const setRef = useCallback(
     el => {
@@ -83,7 +84,7 @@ export default memo(function Window({ win, focused, area, over }) {
   // Keep the glass on the box while it eases somewhere new.
   useEffect(() => {
     glassLiveFor(SETTLE_MS);
-  }, [win.x, win.y, win.w, win.h, win.max, win.min, onGlass]);
+  }, [win.x, win.y, win.w, win.h, win.max, win.min, onGlass, slot?.y, slot?.h]);
 
   // Where the dock's icon is, so opening grows the window out of it and
   // minimising or closing (0.6.28) shrinks it back in.
@@ -104,7 +105,8 @@ export default memo(function Window({ win, focused, area, over }) {
   // Zoomed: the desktop down to the screen's bottom (the dock hides, 0.6.28),
   // inset by the dock's gap so the corners stay concentric.
   // Unzoomed, the box is kept inside the area (boxIn).
-  const rect = boxIn(win, area);
+  // (0.6.40) On the Duo's split view, its half of the screen.
+  const rect = slot ?? boxIn(win, area);
 
   const screenScale = () => {
     const sc = ref.current?.closest('[data-screen]');
@@ -299,6 +301,11 @@ export default memo(function Window({ win, focused, area, over }) {
       data-min={win.min || undefined}
       data-closing={win.closing || undefined}
       data-max={win.max || undefined}
+      data-covered={covered || undefined}
+      // (0.6.40) A wheel or trackpad scroll over an app stays in it: it
+      // scrolls the app's content or does nothing, never glides the page
+      // to the house (SmoothScroll.jsx, `OWNS_SCROLL`).
+      data-owns-scroll
       data-dragging={dragging || undefined}
       aria-label={APPS[app].title}
       aria-hidden={win.min || undefined}
@@ -340,7 +347,7 @@ export default memo(function Window({ win, focused, area, over }) {
         <h2 className={styles.title}>{APPS[app].title}</h2>
       </div>
       <div className={styles.body}>
-        {app === 'mail' ? <MailApp /> : app === 'browser' ? <BrowserApp /> : <AppPlaceholder app={app} />}
+        {app === 'mail' ? <MailApp /> : app === 'browser' ? <BrowserApp /> : app === 'terminal' ? <TerminalApp /> : <AppPlaceholder app={app} />}
       </div>
       {!win.max &&
         EDGES.map(edge => (

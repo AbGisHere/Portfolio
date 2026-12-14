@@ -11,3 +11,14 @@ export const setControls = (app, next) => {
 };
 
 export const getControls = app => controls.get(app) || null;
+
+/**
+ * (0.6.40) Opening an app from inside another (the Terminal's `open`): the
+ * desktop registers its launcher, which knows the layout (the laptop's
+ * windows, the Duo's full-screen apps and split view).
+ */
+let launcher = null;
+export const setLauncher = fn => {
+  launcher = fn;
+};
+export const launchApp = app => launcher?.(app);

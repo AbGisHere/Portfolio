@@ -4,6 +4,7 @@ import dynamic from 'next/dynamic';
 import { useEffect, useRef, useState } from 'react';
 import { getScreenSpot, SCREEN_MM, subscribeScreenSpot } from '../gradient/screenSpot';
 import { quadMatrix } from './quadMatrix';
+import { setOsLive } from './osLive';
 import styles from './LaptopScreen.module.css';
 
 // The OS loads only once the laptop first wakes, in its own chunk.
@@ -49,6 +50,7 @@ export default function LaptopScreen() {
         el.style.visibility = 'hidden';
         el.style.opacity = '0';
         el.style.pointerEvents = 'none';
+        setOsLive('laptop', false);
         el.style.willChange = 'auto';
         return;
       }
@@ -56,10 +58,15 @@ export default function LaptopScreen() {
       el.style.willChange = 'transform, opacity';
       el.style.opacity = String(spot.ui);
       el.style.pointerEvents = spot.ui > 0.4 ? 'auto' : 'none';
+      setOsLive('laptop', spot.ui > 0.4);
       el.style.transform = quadMatrix(EMBED.w, EMBED.h, spot.q);
     };
     place(getScreenSpot());
-    return subscribeScreenSpot(place);
+    const off = subscribeScreenSpot(place);
+    return () => {
+      off();
+      setOsLive('laptop', false);
+    };
   }, []);
 
   // (0.6.29) Fetch the OS's code on the way down to the desk (LaptopScreen

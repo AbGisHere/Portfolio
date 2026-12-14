@@ -724,6 +724,17 @@
   box-shadow: inset 1px 1px 0 rgb(255 255 255 / 40%), inset 0 0 0 0.5px rgb(255 255 255 / 18%);
 }
 
+/* (0.6.40) On, over an app on the Duo: still gold. The clear stand-ins
+   above outrank the shared on-state rule, so on the Duo Wi-Fi, Bluetooth
+   and the other toggles read as off whenever an app was open. */
+:global(header[data-duo]) .disc[data-on][data-over],
+:global(header[data-duo]) .round[data-on][data-over] {
+  background: color-mix(in srgb, var(--os-gold) 62%, transparent);
+  box-shadow:
+    inset 1px 1px 0 rgb(255 255 255 / 45%),
+    inset 0 0 0 0.5px rgb(255 255 255 / 22%);
+}
+
 /* The sliders and the song over an app (laptop and Duo): the OS's ink,
    not white, and a gold wash, so they read on a light page as on a dark
    one. */

@@ -1,0 +1,117 @@
+/* (0.6.40) The Duo's split view: the divider on the fold and the home bar.
+   Above the windows, below the dim veil. No backdrop filters (the Duo's
+   OS, MacDesktop.module.css). */
+
+.divider {
+  position: absolute;
+  z-index: 2147482000;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+  transition: transform 0.28s cubic-bezier(0.2, 0.9, 0.3, 1);
+}
+
+.divider[data-dragging] {
+  transition: none;
+}
+
+.handle {
+  display: grid;
+  place-items: center;
+  width: calc(var(--mm) * 16);
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: row-resize;
+  touch-action: none;
+  pointer-events: auto;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.pill {
+  width: calc(var(--mm) * 9);
+  height: calc(var(--mm) * 0.9);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--os-ink) 55%, transparent);
+  box-shadow: 0 0 0 0.5px color-mix(in srgb, var(--os-ink) 18%, transparent);
+  transition:
+    width 0.22s ease,
+    background-color 0.22s ease;
+}
+
+/* Paired: the pill grows and goes solid, a link between the two. */
+.divider[data-paired] .pill {
+  width: calc(var(--mm) * 13);
+  background: var(--os-ink);
+}
+
+.divider[data-dragging] .pill {
+  width: calc(var(--mm) * 12);
+  background: var(--os-ink);
+}
+
+.handle:focus-visible {
+  outline: 2px solid var(--os-ink);
+  outline-offset: -2px;
+  border-radius: calc(var(--mm) * 1.2);
+}
+
+/* The side about to close, darkened under the dragged divider. */
+.shade {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 200vh;
+  background: rgb(0 0 0 / 0.42);
+  pointer-events: none;
+}
+
+.shade[data-side='top'] {
+  bottom: 50%;
+}
+
+.shade[data-side='bottom'] {
+  top: 50%;
+}
+
+.home {
+  position: absolute;
+  z-index: 2147482000;
+  display: grid;
+  place-items: end center;
+  touch-action: none;
+}
+
+.homeKey {
+  display: grid;
+  place-items: center;
+  width: calc(var(--mm) * 30);
+  height: calc(var(--mm) * 3);
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: grab;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.bar {
+  width: calc(var(--mm) * 22);
+  height: calc(var(--mm) * 0.8);
+  border-radius: 999px;
+  background: var(--os-ink);
+  opacity: 0.7;
+}
+
+.homeKey:focus-visible {
+  outline: 2px solid var(--os-ink);
+  outline-offset: -2px;
+  border-radius: calc(var(--mm) * 1.2);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .divider,
+  .pill {
+    transition: none;
+  }
+}

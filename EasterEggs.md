@@ -60,3 +60,23 @@ Click a Wi-Fi or Bluetooth card past its icon and it grows into its menu.
 - **Things on the desk to pair with:** the Desk Lamp, the Tea Mug, the
   Reading Glasses, and "The Developer's Headphones", which never connect:
   "In use. Always."
+
+## Terminal (0.6.41, `components/mac/TerminalApp.jsx`)
+
+Not in `help`, on purpose.
+
+- **`sudo` anything:** not in the sudoers file; the incident is reported to
+  the desk lamp. `sudo rm -rf /`: the house on the hill took weeks.
+- **`ls ~/secrets`:** permission denied, and sudo won't help.
+- **`cat EasterEggs.md`:** the list stays with the developer, with a hint
+  toward the battery.
+- **`ls -a`:** a `.lamp-was-here`.
+- **`lights` / `theme`:** really switches the site between day and night.
+- **`date` on 5 September:** the owner's birthday.
+- **`fortune`:** a true line about the site, or a hint at another egg.
+- **`weather`:** the scene's, by day or night. **`ping`:** the desk
+  answers. **`touch grass`:** it's just outside the laptop.
+- **`lampsay` / `cowsay`:** a desk lamp says it.
+- **`coffee` / `tea`, `brew install`:** the mug on the desk is full.
+- **`vim`, `:q`, `rm`, `ssh`, `shutdown`, `hack`, `make me a sandwich`,
+  `git blame`, `npm`, `xyzzy`, `42`, `konami`:** a line each.

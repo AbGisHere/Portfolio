@@ -389,7 +389,11 @@
 .bar[data-duo] .status .clock {
   /* As on the Duo: the time about as wide as the ring under it. */
   height: auto;
-  padding: 0;
+  /* (0.6.40) Its pill (hover, press, focus) clear of the digits: padded,
+     with the padding taken back out so the time doesn't move. */
+  margin: calc(var(--mm) * -0.6) calc(var(--mm) * -1.6);
+  padding: calc(var(--mm) * 0.6) calc(var(--mm) * 1.6);
+  border-radius: 999px;
   font-size: calc(var(--mm) * 4.4);
   font-weight: 600;
   line-height: 1.1;

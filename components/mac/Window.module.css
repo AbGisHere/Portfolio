@@ -85,6 +85,26 @@
     var(--os-window-shadow-rest);
 }
 
+/* (0.6.40) The Duo's split divider being dragged: the two windows follow
+   it frame by frame, not eased behind it. */
+:global([data-fold-drag]) .window {
+  transition: none;
+}
+
+/* (0.6.40) A framed site in an app that isn't in use takes no touches: the
+   first touch lands on the OS (focusing the app), where a swipe never
+   carries on into the page, as one inside the frame did once the site
+   reached its end. */
+.window:not([data-focused]) iframe {
+  pointer-events: none;
+}
+
+/* (0.6.40) Wholly behind a window above it: hidden, still mounted (an
+   app's page keeps its state), and off the WebGL glass (MacDesktop.jsx). */
+.window[data-covered] {
+  visibility: hidden;
+}
+
 .window[data-min] {
   opacity: 0;
   pointer-events: none;

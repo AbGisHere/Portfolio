@@ -1,0 +1,63 @@
+/* (0.6.40) Terminal: the window's own body (glass rim, near-solid black or
+   white), monospace in the OS's ink, the prompt in its gold. The font is the
+   system's monospace, as the OS uses the system's UI face. */
+.term {
+  height: 100%;
+  cursor: text;
+
+  --term-size: calc(var(--mm) * 2.5 * var(--term-k, 1));
+}
+
+.scroll {
+  height: 100%;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: calc(var(--mm) * 1) calc(var(--mm) * 2.4) calc(var(--mm) * 2.4);
+  font-family: ui-monospace, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace;
+  font-size: var(--term-size);
+  line-height: 1.45;
+  color: var(--os-ink);
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+.line {
+  margin: 0;
+  font: inherit;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.line[data-kind='err'] {
+  color: color-mix(in srgb, #e5534b 82%, var(--os-ink));
+}
+
+.prompt {
+  white-space: pre;
+}
+
+.who {
+  color: var(--os-gold);
+  font-weight: 600;
+}
+
+.dir {
+  color: var(--os-ink-dim);
+}
+
+.inputLine {
+  display: flex;
+  align-items: baseline;
+}
+
+.input {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  outline: none;
+  background: none;
+  font: inherit;
+  color: inherit;
+  caret-color: var(--os-gold);
+}

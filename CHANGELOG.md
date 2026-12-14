@@ -6,6 +6,19 @@ in `CLAUDE.md` and `docs/parts/`. Measurements are production builds on an Apple
 Chromium unless noted. "GPU ms" is `?bench` (median of interleaved runs,
 budget 8.33 ms at 120 Hz); "idle" is main-thread ms per second at rest.
 
+## 0.6.41 — 2026-12-15
+
+The Duo's split view and home bar, the Terminal, and fixes to scrolling and switching on the OS. Pushed without `qa`, on the owner's call.
+
+- **Split view on the Duo** (`splitStore.js`, `DuoSplit.jsx`, `MacDesktop.jsx`): opening a second app puts it on the other side of the fold; with two split, a third replaces the side not in use. The divider drags anywhere (each side keeps 28 mm), the windows following it frame by frame; pulled to within 14 mm of an edge, that side's app closes on release, its half darkened while dragged. A tap pairs the two (opening either opens both, the divider where it was left) or unpairs them. ↑/↓ move it from the keyboard, Shift+↑/↓ close a side.
+- **The home bar** (`DuoSplit.jsx`): under any open app on the Duo; a swipe up puts every app away.
+- **No flash switching apps** (`MacDesktop.jsx`, `Window.jsx`): a window wholly covered by one above is hidden (`visibility`, still mounted, so a framed site or a draft keeps its state). The front window stays on the WebGL glass instead of flipping to CSS, which showed the bare wallpaper for a frame on every switch.
+- **Scrolls on the OS stay on the OS** (`Window.jsx`, `Window.module.css`, `osLive.js`): a wheel or trackpad over an app scrolls its content or nothing, never gliding the page to the house (windows are `data-owns-scroll`); a framed site in an app not in use takes no touches, so the first touch lands on the OS; and on a touch screen the page doesn't scroll natively while a device's OS takes touches (`overflow: hidden` on the root; the glide still moves it), as a swipe inside a framed site with nothing left to scroll was handed on to the page. A swipe past the end of a site in the focused app may still reach the page.
+- **Control Centre on the Duo** (`ControlCentre.module.css`): toggles that are on stay gold over an app; the Duo's clear stand-ins had outranked the on state.
+- **The Duo's clock** (`MenuBar.module.css`): its pill padded clear of the digits.
+- **The Terminal** (`TerminalApp.jsx`, `appMenus.js`, `appControls.js`): a home folder built from `app/site.js` and `browserSites.mjs` (about, résumé, skills, contact, a file per project, a locked `secrets/`); `ls`, `cd`, `cat`, `tree`, `grep`, `find`, `open` (apps, projects in the Browser, GitHub and LinkedIn in a new tab), `copy`, `hire`, `links`, `man`, `history`, `!!`/`!n`, `fetch`, `uptime`; Tab completion, ↑/↓ history, ⌘K clears; its own Shell, Edit, View, Window and Help menus. Apps open from inside another through `launchApp` (`appControls.js`), so the Duo's layout and split view apply. Its eggs are in `EasterEggs.md`.
+- **Checked**: on `/duo` and `/mac` in Chromium (dev server): split, pair, home, reopen paired, divider drags and closing either side; the Terminal's commands and `open mail`; no console errors. Not checked: `qa`, a production build, real phones.
+
 ## 0.6.40 — 2026-12-15
 
 Probe-backed real-phone optimization pass (zero pixel change on settled frames).
