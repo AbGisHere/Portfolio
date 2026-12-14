@@ -8,7 +8,7 @@ import { kickGlass } from './glassStore';
 import { setEmbedScreenEl, setScreenPointer } from '../gradient/screenSpot';
 import { APPS } from './apps';
 import { SITES } from './browserSites.mjs';
-import { blurAll, openApp, useWindows } from './windowStore';
+import { blurAll, boxIn, openApp, useWindows } from './windowStore';
 import { usePanel } from './panelStore';
 import { MM } from './screen';
 import MenuBar from './MenuBar';
@@ -28,7 +28,7 @@ const DOCK_MM = 19;
  * as large as fits, centred; `mm` is CSS px per millimetre.
  */
 /** (0.6.16) A window's box: zoomed, the desktop inset by the dock's gap (as Window.jsx). */
-const boxOf = (w, area) => (w.max ? { x: area.x + area.gap, y: area.y, w: area.w - 2 * area.gap, h: area.fh } : w);
+const boxOf = boxIn;
 
 /** (0.6.16) Is `w` over another visible window? Its WebGL glass would sit
  * under that window's content, so it draws its glass as CSS instead. */

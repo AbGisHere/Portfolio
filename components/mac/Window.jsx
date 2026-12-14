@@ -5,7 +5,7 @@ import { APPS, AppIcon } from './apps';
 import MailApp from './MailApp';
 import BrowserApp from './BrowserApp';
 import { glassLiveFor, kickGlass, useGlass } from './glassStore';
-import { closeApp, focusApp, minimiseApp, moveApp, resizeApp, toggleZoom } from './windowStore';
+import { closeApp, focusApp, minimiseApp, moveApp, resizeApp, toggleZoom, boxIn } from './windowStore';
 import styles from './Window.module.css';
 
 /**
@@ -107,9 +107,8 @@ export default memo(function Window({ win, focused, area, over }) {
 
   // Zoomed: the desktop down to the screen's bottom (the dock hides, 0.6.28),
   // inset by the dock's gap so the corners stay concentric.
-  const rect = win.max
-    ? { x: area.x + area.gap, y: area.y, w: area.w - 2 * area.gap, h: area.fh }
-    : win;
+  // Unzoomed, the box is kept inside the area (boxIn).
+  const rect = boxIn(win, area);
 
   const screenScale = () => {
     const sc = ref.current?.closest('[data-screen]');
@@ -124,8 +123,8 @@ export default memo(function Window({ win, focused, area, over }) {
     focusApp(app);
     const sx = e.clientX;
     const sy = e.clientY;
-    const ox = win.x;
-    const oy = win.y;
+    const ox = rect.x;
+    const oy = rect.y;
     const [kx, ky] = screenScale();
     const el = e.currentTarget;
     const winEl = ref.current;
@@ -137,11 +136,11 @@ export default memo(function Window({ win, focused, area, over }) {
     // Read before any write: no layout read per pointer move.
     const boxes = siblingBoxes(winEl);
     const move = ev => {
-      lastX = Math.round(Math.min(area.x + area.w - 80, Math.max(area.x + 80 - win.w, ox + (ev.clientX - sx) * kx)));
+      lastX = Math.round(Math.min(area.x + area.w - 80, Math.max(area.x + 80 - rect.w, ox + (ev.clientX - sx) * kx)));
       lastY = Math.round(Math.min(area.y + area.h - 40, Math.max(area.y, oy + (ev.clientY - sy) * ky)));
       if (!winEl) return;
       winEl.style.transform = `translate3d(${lastX - ox}px, ${lastY - oy}px, 0)`;
-      const o = overBoxes(boxes, lastX, lastY, win.w, win.h);
+      const o = overBoxes(boxes, lastX, lastY, rect.w, rect.h);
       if (o !== lastOver) setLiveOver((lastOver = o));
       kickGlass();
     };
@@ -174,7 +173,7 @@ export default memo(function Window({ win, focused, area, over }) {
     focusApp(app);
     const sx = e.clientX;
     const sy = e.clientY;
-    const o = { x: win.x, y: win.y, w: win.w, h: win.h };
+    const o = { x: rect.x, y: rect.y, w: rect.w, h: rect.h };
     const [kx, ky] = screenScale();
     const el = e.currentTarget;
     const winEl = ref.current;

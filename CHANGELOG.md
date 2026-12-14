@@ -6,6 +6,13 @@ in `CLAUDE.md` and `docs/parts/`. Measurements are production builds on an Apple
 Chromium unless noted. "GPU ms" is `?bench` (median of interleaved runs,
 budget 8.33 ms at 120 Hz); "idle" is main-thread ms per second at rest.
 
+## 0.6.35 — 2026-12-14
+
+Windows fit the screen, and the dock stops flickering. Pushed without `qa`, on the owner's call.
+
+- A window is drawn inside the screen it's on (`boxIn`, `windowStore.js`): one opened at the laptop's size (Mail, say) no longer runs off the Duo's narrower screen. Too big, it shrinks and moves fully into view; one that fits keeps the drag's limits, so it may still hang off a side. Dragging and resizing start from the box you see.
+- The dock's icons are drawn once at their largest and scaled down by `transform` instead of resized (`Dock.module.css`). Resizing redrew each SVG every frame of the swell, and Chrome's redraws flickered between two versions of a tile's gradient, plainest on Photos. Recorded frame by frame on a production build: 16 of 16 frames steady, from flickering before.
+
 ## 0.6.34 — 2026-12-14
 
 An app opens with its content. Pushed without `qa`, on the owner's call.

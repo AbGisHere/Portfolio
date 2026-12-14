@@ -120,3 +120,20 @@ export function resizeApp(app, rect) {
 export function blurAll() {
   if (state.focus !== null) emit({ ...state, focus: null });
 }
+
+/** (0.6.35) Where a window is drawn in `area`: zoomed, the desktop; else its
+ * own box, kept inside the area. A window opened on the laptop's layout keeps
+ * its size in the store, so on the Duo's narrower screen it's fitted here. */
+export function boxIn(w, area) {
+  if (w.max) return { x: area.x + area.gap, y: area.y, w: area.w - 2 * area.gap, h: area.fh };
+  const bw = Math.min(w.w, area.w - 2 * area.gap);
+  const bh = Math.min(w.h, area.h);
+  // Shrunk to fit: inside the area. Otherwise the drag's own limits (a
+  // window may hang off the side, as on the laptop, but not out of reach).
+  const fit = bw < w.w || bh < w.h;
+  const x = fit
+    ? Math.min(Math.max(w.x, area.x + area.gap), area.x + area.w - area.gap - bw)
+    : Math.min(area.x + area.w - 80, Math.max(area.x + 80 - bw, w.x));
+  const y = fit ? Math.min(Math.max(w.y, area.y), area.y + area.h - bh) : Math.min(area.y + area.h - 40, Math.max(area.y, w.y));
+  return { x, y, w: bw, h: bh };
+}
