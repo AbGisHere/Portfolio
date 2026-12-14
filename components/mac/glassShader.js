@@ -217,10 +217,13 @@ export function createGlass(gl) {
   let fb = null;
   let W = 0;
   let H = 0;
+  let mipped = false;
+  const discard = [gl.COLOR_ATTACHMENT0];
   const free = () => {
     if (tex) gl.deleteTexture(tex);
     if (fb) gl.deleteFramebuffer(fb);
     tex = fb = null;
+    mipped = false;
   };
   const rects = new Float32Array(MAX * 4);
   const opts = new Float32Array(MAX * 4);
@@ -256,8 +259,10 @@ export function createGlass(gl) {
     /**
      * Draws the composed wallpaper to `target` (null = default canvas) through the panes:
      * [{ x, y, w, h (device px, top-left origin), radius, amt, shadow, refract, frost, tint, body }].
+     * When `mipmap` is false (glass-only update with unchanged wallpaper), skips
+     * regenerating the mipmap chain on `tex` once it has been generated.
      */
-    draw(panes, night, dpr, target = null) {
+    draw(panes, night, dpr, target = null, mipmap = true) {
       const n = Math.min(panes.length, MAX);
       let bx0 = W, by0 = H, bx1 = 0, by1 = 0;
       for (let i = 0; i < n; i++) {
@@ -284,8 +289,12 @@ export function createGlass(gl) {
       }
       gl.activeTexture(gl.TEXTURE0);
       gl.bindTexture(gl.TEXTURE_2D, tex);
-      // (0.6.20) Only panes tap the blurred levels.
-      if (n > 0) gl.generateMipmap(gl.TEXTURE_2D);
+      // (0.6.20) Only panes tap the blurred levels; skip regenerating when the
+      // underlying wallpaper is unchanged and already mipmapped.
+      if (n > 0 && (mipmap || !mipped)) {
+        gl.generateMipmap(gl.TEXTURE_2D);
+        mipped = true;
+      }
       bx0 = Math.max(0, bx0);
       by0 = Math.max(0, by0);
       bx1 = Math.min(W, bx1);
@@ -296,11 +305,13 @@ export function createGlass(gl) {
       if (useScissor) {
         gl.bindFramebuffer(gl.READ_FRAMEBUFFER, fb);
         gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, target);
+        if (target) gl.invalidateFramebuffer(gl.DRAW_FRAMEBUFFER, discard);
         gl.blitFramebuffer(0, 0, W, H, 0, 0, W, H, gl.COLOR_BUFFER_BIT, gl.NEAREST);
         gl.enable(gl.SCISSOR_TEST);
         gl.scissor(bx0, by0, bw, bh);
       } else {
         gl.bindFramebuffer(gl.FRAMEBUFFER, target);
+        if (target) gl.invalidateFramebuffer(gl.FRAMEBUFFER, discard);
       }
       gl.viewport(0, 0, W, H);
       gl.useProgram(prog);

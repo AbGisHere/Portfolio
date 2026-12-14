@@ -608,6 +608,7 @@ export function createWallpaper(gl) {
 
   const full = (prog, fb, w, h) => {
     gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
+    if (fb) gl.invalidateFramebuffer(gl.FRAMEBUFFER, discard);
     gl.viewport(0, 0, w, h);
     gl.useProgram(prog.p);
     gl.bindVertexArray(triVao);
@@ -744,6 +745,7 @@ export function createWallpaper(gl) {
       // Single MSAA resolve for the frame.
       gl.bindFramebuffer(gl.READ_FRAMEBUFFER, res.msaa);
       gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, res.copy.fb);
+      gl.invalidateFramebuffer(gl.DRAW_FRAMEBUFFER, discard);
       gl.blitFramebuffer(0, 0, W, H, 0, 0, W, H, gl.COLOR_BUFFER_BIT, gl.NEAREST);
       // (0.6.6) The multisampled samples are done with once resolved: a
       // tiled GPU needn't write them back to memory.

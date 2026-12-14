@@ -253,6 +253,7 @@ export function makeWater(gl, unit, pre = null) {
   // One pass from the current target into the other.
   const pass = (prog, set) => {
     gl.bindFramebuffer(gl.FRAMEBUFFER, targets[1 - cur].fbo);
+    gl.invalidateFramebuffer(gl.FRAMEBUFFER, [gl.COLOR_ATTACHMENT0]);
     gl.useProgram(prog);
     gl.bindTexture(gl.TEXTURE_2D, targets[cur].tex);
     gl.uniform1i(u(prog, 'uField'), unit);
@@ -392,6 +393,7 @@ export function makeWater(gl, unit, pre = null) {
       gl.drawArrays(gl.TRIANGLES, 0, 3);
       // Pass 2: refract R/G/B reading the baked slope via 1 texelFetch/vertex.
       gl.bindFramebuffer(gl.FRAMEBUFFER, caus.fbo);
+      gl.invalidateFramebuffer(gl.FRAMEBUFFER, [gl.COLOR_ATTACHMENT0]);
       gl.viewport(0, 0, CAUSTICS.nx, CAUSTICS.nz);
       gl.clearColor(0, 0, 0, 1);
       gl.clear(gl.COLOR_BUFFER_BIT);

@@ -6,6 +6,17 @@ in `CLAUDE.md` and `docs/parts/`. Measurements are production builds on an Apple
 Chromium unless noted. "GPU ms" is `?bench` (median of interleaved runs,
 budget 8.33 ms at 120 Hz); "idle" is main-thread ms per second at rest.
 
+## 0.6.38 — 2026-12-14
+
+Real-phone GPU, rest-throttling and opening-stall optimization pass (zero pixel change on settled frames).
+
+- **Rest throttling off the desk** (`MistCanvas.jsx`): gated `screenFading` and `screenGlassDirty` in `canThrottleRest`, the draw guard and the rAF keepalive on `deskSeen && !noLaptop`, and cleared them in `releaseDeviceScreen`/`disposeDeviceScreen`. Fixes the bug observed in `profile-0.6.36-night.json` where 5/6 phones had `rest.can = false, nap = 0` at `house` and `pool` rest (verified live on portrait `393×852@2`: `rest.can = true`, `nap = 29–31 ms`).
+- **Device screen wallpaper/glass decoupling & scroll pacing** (`MistCanvas.jsx`, `glassShader.js`, `wallpaperShader.js`): tracked `screenWpLast` separately from `screenLast` so glass-only updates (`screenUi` fade, hover, Control Centre) reuse `screenGlass.target` without re-running 4× MSAA HDR ribbons, bloom, tonemap or glass mipmaps (`mipmap = false` once generated); paced glacial wallpaper drift (`uTime * 0.13`) to `restScreenHz` (`4 Hz` Duo / `10 Hz` laptop) during camera scrolls too (verified `deskToScreen` scroll `screenRedraws` dropped to `3.7/s`, -94%); added `gl.invalidateFramebuffer` on offscreen wallpaper/glass FBOs before full overwrites/blits.
+- **Touch pool water/caustics scroll pacing & FBO invalidation** (`MistCanvas.jsx`, `poolWater.js`): applied the `30 Hz` `waterRestDt` touch pacing during `climb` / `climbHouse` scrolls (not when `frozen` or mid-switch), halving 448k-triangle caustics work on 60–90 Hz phones; added `gl.invalidateFramebuffer` in `poolWater.js` (`pass()` ping-pong and `caus.fbo`) and `MistCanvas.jsx` (`peaksKept.fbo`).
+- **Opening PSO warm-up splitting & compile pipelining** (`MistCanvas.jsx`): split `warmDeskPipelines` and `warmHousePipelines` to 1 shader/VAO PSO per idle turn (breaking multi-PSO Android ANGLE/Vulkan long tasks at `rest.opening`), and added `kickDeskCompiles()` / `kickHouseCompiles()` to keep `canStartCompile()` slots (`2` mobile / `3` desktop) filled in scroll approach order.
+- **House draw-call coalescing & light culling** (`MistCanvas.jsx`, `houseShader.js`): coalesced contiguous same-program runs in `drawSolid` (variant path) and early-rejected outdoor front-room lamps against the front glass opening before fetching `L_K`/`L_W` (UBO path only; `HOUSE_LIGHT_GLSL` and `LIGHTMAP_BAKED.glslKey` unchanged).
+- **Checked**: `test:adaptive` 14/14, `test:unit` 96/96, production build + `hygiene` 31/31, `startup` passed (154.4 KB gz first-load, 12 scripts), `screen` 4/4, `intro` 4/4 (hold 415–744 ms), `parity` 47/47, `switch` 6/6 GL (11/12 overall, 1 untouched `layers` jitter frame), GL vs live `v0.6.37` (`abgupta.me`) 23/23 (`mean 0.00, p99 0`) and 6/6 house/pool stills bit-exact (`0` changed pixels).
+
 ## 0.6.37 — 2026-12-14
 
 More for search to read: the résumé's public facts. Pushed without `qa`, on the owner's call.
