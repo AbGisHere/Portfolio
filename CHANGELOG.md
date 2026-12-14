@@ -6,6 +6,14 @@ in `CLAUDE.md` and `docs/parts/`. Measurements are production builds on an Apple
 Chromium unless noted. "GPU ms" is `?bench` (median of interleaved runs,
 budget 8.33 ms at 120 Hz); "idle" is main-thread ms per second at rest.
 
+## 0.6.37 — 2026-12-14
+
+More for search to read: the résumé's public facts. Pushed without `qa`, on the owner's call.
+
+- `app/site.js` holds the facts from the owner's résumé (September 2026), public ones only (never the phone or the personal address): VIT Vellore, B.Tech CSE (CSE Core), batch of 2029; Mumbai; the Motilal Oswal frontend internship; the DSA platform, the Innohack portal and CashFlow 5.0; hackathon placings and awards; skills; LinkedIn.
+- The page's HTML gains About, Experience, More work, Hackathons and awards, and Skills; the JSON-LD's Person gains `homeLocation`, `alumniOf`, `hasCredential`, `knowsAbout`, `award`, `hasOccupation` and LinkedIn in `sameAs` (and a `rel="me"` link); `llms.txt` the same sections.
+- The title is "Abhinav Gupta (AbG) — Software engineer · Next.js, React & WebGL"; the description (151 characters) names Mumbai and VIT Vellore. Build and hygiene pass.
+
 ## 0.6.36 — 2026-12-14
 
 Zero-pixel-diff optimization pass across the lightmap wire format, opening shader startup, OS screen loading and caching.

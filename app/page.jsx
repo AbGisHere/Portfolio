@@ -21,6 +21,25 @@ export default function Home() {
       <div className="visually-hidden">
         <h1>{SITE.name}</h1>
         <p>{SITE.description}</p>
+        {/* (0.6.37) The résumé's public facts, as text a search engine reads. */}
+        <section aria-labelledby="about">
+          <h2 id="about">About</h2>
+          <p>
+            {SITE.name} ({SITE.alternateName}) is a {SITE.role.toLowerCase()} from {SITE.home.city}, studying for a{' '}
+            {SITE.education.degree} at {SITE.education.school}, batch of {SITE.education.graduates}, building full-stack
+            web apps and real-time systems with {SITE.focus.replace('&', 'and')}.
+          </p>
+        </section>
+        <section aria-labelledby="experience">
+          <h2 id="experience">Experience</h2>
+          <ul>
+            {SITE.experience.map(e => (
+              <li key={e.org}>
+                {e.role}, {e.org}, {e.where} ({e.when}): {e.what}
+              </li>
+            ))}
+          </ul>
+        </section>
         <section aria-labelledby="projects">
           <h2 id="projects">Projects</h2>
           <ul>
@@ -33,6 +52,28 @@ export default function Home() {
             ))}
           </ul>
         </section>
+        <section aria-labelledby="more-work">
+          <h2 id="more-work">More work</h2>
+          <ul>
+            {SITE.work.map(w => (
+              <li key={w.name}>
+                {w.name}: {w.what}
+              </li>
+            ))}
+          </ul>
+        </section>
+        <section aria-labelledby="awards">
+          <h2 id="awards">Hackathons and awards</h2>
+          <ul>
+            {SITE.awards.map(a => (
+              <li key={a}>{a}</li>
+            ))}
+          </ul>
+        </section>
+        <section aria-labelledby="skills">
+          <h2 id="skills">Skills</h2>
+          <p>{SITE.skills.join(', ')}.</p>
+        </section>
         <section aria-labelledby="elsewhere">
           <h2 id="elsewhere">Code and contact</h2>
           <ul>
@@ -40,6 +81,11 @@ export default function Home() {
               <a href={SITE.github} rel="me" tabIndex={-1}>
                 GitHub
               </a>: the code behind the projects.
+            </li>
+            <li>
+              <a href={SITE.linkedin} rel="me" tabIndex={-1}>
+                LinkedIn
+              </a>
             </li>
             <li>
               Email: <a href={`mailto:${SITE.email}`} tabIndex={-1}>

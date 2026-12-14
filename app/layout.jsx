@@ -13,7 +13,7 @@ import '@/styles/utilities.css';
 // (0.6.32) The name with the role in results and shares; the profile
 // Open Graph type (a person's site); search engines may show the full
 // snippet and the share image large.
-const TITLE = `${SITE.name} — ${SITE.role}`;
+const TITLE = `${SITE.name} (${SITE.alternateName}) — ${SITE.role} · ${SITE.focus}`;
 export const metadata = {
   metadataBase: new URL(SITE.url),
   title: { default: TITLE, template: `%s · ${SITE.name}` },
@@ -87,7 +87,27 @@ const jsonLd = {
       email: `mailto:${SITE.email}`,
       description: SITE.description,
       jobTitle: SITE.role,
-      sameAs: [SITE.github],
+      sameAs: [SITE.github, SITE.linkedin],
+      // (0.6.37) From the résumé: what tells this Abhinav Gupta apart.
+      homeLocation: {
+        '@type': 'Place',
+        name: SITE.home.city,
+        address: { '@type': 'PostalAddress', addressLocality: SITE.home.city, addressRegion: SITE.home.region, addressCountry: SITE.home.country },
+      },
+      alumniOf: { '@type': 'CollegeOrUniversity', name: SITE.education.school, url: SITE.education.schoolUrl },
+      hasCredential: {
+        '@type': 'EducationalOccupationalCredential',
+        name: `${SITE.education.degree}, expected ${SITE.education.graduates}`,
+        credentialCategory: 'degree',
+        recognizedBy: { '@type': 'CollegeOrUniversity', name: SITE.education.school },
+      },
+      knowsAbout: SITE.skills,
+      award: SITE.awards,
+      hasOccupation: SITE.experience.map(e => ({
+        '@type': 'Occupation',
+        name: e.role,
+        description: `${e.org}, ${e.where}, ${e.when}. ${e.what}`,
+      })),
     },
     {
       '@type': 'WebSite',
@@ -134,6 +154,7 @@ export default function RootLayout({ children }) {
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
         {/* (0.6.32) The owner's GitHub is the owner's (rel=me). */}
         <link rel="me" href={SITE.github} />
+        <link rel="me" href={SITE.linkedin} />
       </head>
       <body>
         <script
