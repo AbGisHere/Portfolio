@@ -25,8 +25,30 @@
 import { decodeHouseStream, decodeLightmapR11 } from './houseBlob';
 import { loadStoredLightmap } from './lightmapCache';
 import { houseLightData } from './houseShader';
+import { HOUSE_PART, POOL } from './houseShape';
+import { PACKED_WORDS } from './houseVertices';
 import { lightmapHashOf } from './houseLightmap';
 import { bakedLightmapUrl } from './lightmapBaked';
+
+// Filter the ~92 underwater pool-tile triangles off the main thread so
+// houseProgram() never scans 1.55M indices synchronously on mobile.
+const buildUnderIndices = hm => {
+  if (!hm?.vertices || !hm?.indices || !hm?.tables?.scalars) return null;
+  const vf = new Float32Array(hm.vertices.buffer, hm.vertices.byteOffset, hm.vertices.length);
+  const scalars = hm.tables.scalars;
+  const idx = hm.indices;
+  const pyMax = POOL.at[1] + 0.02;
+  const tileId = HOUSE_PART.tile;
+  const out = [];
+  for (let i = 0; i < idx.length; i += 3) {
+    const a = idx[i], b = idx[i + 1], c = idx[i + 2];
+    const pIdx = hm.vertices[a * PACKED_WORDS + 3] >>> 20;
+    if (Math.floor(scalars[pIdx] + 0.001) !== tileId) continue;
+    const ya = vf[a * PACKED_WORDS + 1], yb = vf[b * PACKED_WORDS + 1], yc = vf[c * PACKED_WORDS + 1];
+    if (ya < pyMax || yb < pyMax || yc < pyMax) out.push(a, b, c);
+  }
+  return out.length ? new Uint32Array(out) : null;
+};
 
 const DB = 'portfolio-house';
 const STORE = 'mesh';
@@ -87,10 +109,14 @@ const build = async () => {
   return buildHouse();
 };
 
-const send = ({ house, curtains }, cached, key, lightmapData, lights) => self.postMessage(
-  { house, curtains, cached, key, lightmapData, lightData: lights?.data ?? null, lmKey: lights?.key ?? null },
-  [...(lightmapData ? [lightmapData.buffer] : []), ...(lights?.data ? [lights.data.data.buffer] : []), house.vertices.buffer, house.tables.normals.buffer, house.tables.scalars.buffer, house.indices.buffer, house.runs.first.buffer, house.runs.count.buffer, house.runs.box.buffer, house.runs.variant.buffer, ...house.leaves.flatMap(l => [l.data.buffer, l.runs.first.buffer, l.runs.count.buffer, l.runs.box.buffer]), curtains.vertices.buffer, curtains.indices.buffer],
-);
+const send = ({ house, curtains }, cached, key, lightmapData, lights) => {
+  const underIndices = buildUnderIndices(house);
+  if (underIndices) house.underIndices = underIndices;
+  return self.postMessage(
+    { house, curtains, cached, key, lightmapData, lightData: lights?.data ?? null, lmKey: lights?.key ?? null },
+    [...(underIndices ? [underIndices.buffer] : []), ...(lightmapData ? [lightmapData.buffer] : []), ...(lights?.data ? [lights.data.data.buffer] : []), house.vertices.buffer, house.tables.normals.buffer, house.tables.scalars.buffer, house.indices.buffer, house.runs.first.buffer, house.runs.count.buffer, house.runs.box.buffer, house.runs.variant.buffer, ...house.leaves.flatMap(l => [l.data.buffer, l.runs.first.buffer, l.runs.count.buffer, l.runs.box.buffer]), curtains.vertices.buffer, curtains.indices.buffer],
+  );
+};
 
 const shippedLightmap = async (url, signal) => {
   if (!url || typeof DecompressionStream === 'undefined') return null;

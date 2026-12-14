@@ -392,22 +392,22 @@ export default function MistCanvas({ recipe, onFail }) {
     };
     const touchDevice = !!window.matchMedia?.('(hover: none) and (pointer: coarse)').matches;
     const budgetGpu = isBudgetGpu();
-    // Without KHR_parallel_shader_compile (verified absent on Android Chrome
-    // Pixel 7 via live probe), querying LINK_STATUS immediately after
-    // gl.linkProgram blocks the main thread and serializes every queued shader
-    // into a multi-second long task. Give each program a 200 ms grace window
-    // (pollPassProgram minAgeMs) to finish on Chrome's GPU process, and retire
-    // at most one non-parallel idle link every 32 ms.
+    // Without KHR_parallel_shader_compile (verified absent on Pixel 7, Pixel 10,
+    // and Galaxy S21 Android Chrome), querying LINK_STATUS too early blocks the
+    // main thread while heavy shaders finish compiling. Give each program a
+    // 600 ms grace window (pollPassProgram minAgeMs) to finish on Chrome's GPU
+    // process, allow 3 in-flight compiles to overlap, and retire at most one
+    // non-parallel idle link every 32 ms.
     let lastSyncLinkAt = -1e9;
     const readyProgram = (handle, wait = requiredPass) => {
       const throttle = !extParallel && !wait && handle && !handle.ready && !handle.failed && !handle.disposed;
       if (throttle && performance.now() - lastSyncLinkAt < 32) return null;
-      const p = pollPassProgram(gl, extParallel, handle, wait, 200);
+      const p = pollPassProgram(gl, extParallel, handle, wait, 600);
       if (throttle && (p || handle.failed)) lastSyncLinkAt = performance.now();
       return p;
     };
     const compilesInFlight = () => countInFlight(gl, extParallel, asyncPrograms, (_gl, _ext, h, w) => readyProgram(h, w));
-    const canStartCompile = () => compilesInFlight() < (touchDevice ? 2 : 3);
+    const canStartCompile = () => compilesInFlight() < (touchDevice && extParallel ? 2 : 3);
 
     // (0.4.33) Staggered non-blocking parallel compiles: secondary pass shaders
     // are started lazily 1–2 per idle slot in scroll approach order (or on demand
@@ -1187,10 +1187,13 @@ export default function MistCanvas({ recipe, onFail }) {
       gl.bindBuffer(gl.ARRAY_BUFFER, buf);
       // Exact underwater-tile IBO (~92 tris) so 60 Hz `house-under` caustics
       // only shades actual underwater pool tiles instead of 12k terrace tris.
+      // Prefer worker-filtered indices to avoid scanning 1.55M indices on main thread.
       let underIbo = null;
       let underVao = null;
       let underCount = 0;
-      if (hm.vertices && hm.indices && hm.tables?.scalars) {
+      let underIdx = hm.underIndices || null;
+      hm.underIndices = null;
+      if (!underIdx && hm.vertices && hm.indices && hm.tables?.scalars) {
         const vf = new Float32Array(hm.vertices.buffer, hm.vertices.byteOffset, hm.vertices.length);
         const scalars = hm.tables.scalars;
         const idx = hm.indices;
@@ -1205,18 +1208,19 @@ export default function MistCanvas({ recipe, onFail }) {
           const ya = vf[a * pw + 1], yb = vf[b * pw + 1], yc = vf[c * pw + 1];
           if (ya < pyMax || yb < pyMax || yc < pyMax) uIdx.push(a, b, c);
         }
-        if (uIdx.length) {
-          underCount = uIdx.length;
-          underIbo = gl.createBuffer();
-          underVao = gl.createVertexArray();
-          gl.bindVertexArray(underVao);
-          gl.bindBuffer(gl.ARRAY_BUFFER, hb);
-          gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, underIbo);
-          gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint32Array(uIdx), gl.STATIC_DRAW);
-          H.pointPacked(gl);
-          gl.bindVertexArray(null);
-          gl.bindBuffer(gl.ARRAY_BUFFER, buf);
-        }
+        if (uIdx.length) underIdx = new Uint32Array(uIdx);
+      }
+      if (underIdx && underIdx.length) {
+        underCount = underIdx.length;
+        underIbo = gl.createBuffer();
+        underVao = gl.createVertexArray();
+        gl.bindVertexArray(underVao);
+        gl.bindBuffer(gl.ARRAY_BUFFER, hb);
+        gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, underIbo);
+        gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, underIdx, gl.STATIC_DRAW);
+        H.pointPacked(gl);
+        gl.bindVertexArray(null);
+        gl.bindBuffer(gl.ARRAY_BUFFER, buf);
       }
       hm.vertices = null;
       hm.indices = null;
@@ -1273,8 +1277,10 @@ export default function MistCanvas({ recipe, onFail }) {
       // program reading the house's VAO samples them.
       const vtables = H.uploadTables(gl, hm.tables);
       hm.tables = null;
-      // (M7) Shared HouseFrame UBO (std140, 76 floats) + one-time sampler binds.
+      // (M7) Shared HouseFrame UBO (std140, 76 floats) + separate mirror UBO
+      // so pool reflection and main house never orphan the same buffer twice/frame.
       const houseUbo = gl.createBuffer();
+      const mirrorUbo = gl.createBuffer();
       const houseUboData = new Float32Array(H.HOUSE_FRAME_FLOATS);
       houseUboData[0] = 1; houseUboData[2] = 1; houseUboData[3] = 1;
       houseUboData[4] = (w || 1) * 0.5; houseUboData[5] = (h || 1) * 0.5; houseUboData[6] = w || 1; houseUboData[7] = h || 1;
@@ -1282,6 +1288,8 @@ export default function MistCanvas({ recipe, onFail }) {
       houseUboData[43] = 1; houseUboData[47] = h || 1;
       houseUboData[58] = canvas.width || 1; houseUboData[59] = canvas.height || 1;
       houseUboData.set(IDENTITY, 60);
+      gl.bindBuffer(gl.UNIFORM_BUFFER, mirrorUbo);
+      gl.bufferData(gl.UNIFORM_BUFFER, houseUboData, gl.DYNAMIC_DRAW);
       gl.bindBuffer(gl.UNIFORM_BUFFER, houseUbo);
       gl.bufferData(gl.UNIFORM_BUFFER, houseUboData, gl.DYNAMIC_DRAW);
       gl.bindBufferBase(gl.UNIFORM_BUFFER, H.HOUSE_FRAME_BINDING, houseUbo);
@@ -1357,9 +1365,12 @@ export default function MistCanvas({ recipe, onFail }) {
         lightTex: lt,
         vtables,
         ubo: houseUbo,
+        mirrorUbo,
         uboData: houseUboData,
         uboUploaded: new Float32Array(H.HOUSE_FRAME_FLOATS),
         uboHasData: false,
+        mirrorUboUploaded: new Float32Array(H.HOUSE_FRAME_FLOATS),
+        mirrorUboHasData: false,
         bindProg: bindHouseProg,
         lightmap: lm,
         indexed: indexedHouse,
@@ -1713,6 +1724,7 @@ export default function MistCanvas({ recipe, onFail }) {
     let reflectKept = false;
     let waterRestDt = 0;
     let lastWaterAt = 0;
+    let lastCausticsAt = 0;
     let peaksSkipSince = 0;
     // (0.5.19) The mountains behind the house, in the kept frame too (they
     // fill every pixel nothing stands on, opaque): at rest from the pool
@@ -1907,12 +1919,18 @@ export default function MistCanvas({ recipe, onFail }) {
         g.size = [tw, th];
         glassCopyKey = null;
         // (0.5.28) RGBA8 matches aoPass.frame natively, avoiding RGBA→RGB
-        // format conversion during copyTexSubImage2D.
+        // format conversion during copyTexSubImage2D / blitFramebuffer.
         gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, tw, th, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
         gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
         gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
         gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
         gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+        if (!g.copyFbo) {
+          g.copyFbo = gl.createFramebuffer();
+          gl.bindFramebuffer(gl.FRAMEBUFFER, g.copyFbo);
+          gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, g.tex, 0);
+          gl.bindFramebuffer(gl.FRAMEBUFFER, frameTarget());
+        }
       }
       gl.activeTexture(gl.TEXTURE0);
     };
@@ -1973,7 +1991,22 @@ export default function MistCanvas({ recipe, onFail }) {
       const baseKey = poolSeen && stillHit ? stillKey : (stillWorldHit ? stillWorldKey : stillHit ? stillKey : null);
       const poolOnly = !full && !noPoolCopy && !!baseKey && glassCopyKey === baseKey && poolSeen;
       const r = full ? [0, 0, fw(), fh()] : (poolOnly ? poolRectPx() : null) ?? customRect ?? houseRect();
-      if (r) gl.copyTexSubImage2D(gl.TEXTURE_2D, 0, r[0], r[1], r[0], r[1], r[2], r[3]);
+      if (r) {
+        if (frameInTarget && g.copyFbo) {
+          const lbY = !full && lbShare > 0 ? lbInset(fh(), lbPadPx) : 0;
+          if (lbY > 0) gl.disable(gl.SCISSOR_TEST);
+          gl.bindFramebuffer(gl.READ_FRAMEBUFFER, frameInTarget.fbo);
+          gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, g.copyFbo);
+          gl.blitFramebuffer(r[0], r[1], r[0] + r[2], r[1] + r[3], r[0], r[1], r[0] + r[2], r[1] + r[3], gl.COLOR_BUFFER_BIT, gl.NEAREST);
+          gl.bindFramebuffer(gl.FRAMEBUFFER, frameInTarget.fbo);
+          if (lbY > 0) {
+            gl.enable(gl.SCISSOR_TEST);
+            gl.scissor(0, lbY, fw(), fh() - 2 * lbY);
+          }
+        } else {
+          gl.copyTexSubImage2D(gl.TEXTURE_2D, 0, r[0], r[1], r[0], r[1], r[2], r[3]);
+        }
+      }
       if (!full && !poolOnly) glassCopyKey = poolSeen && stillKey ? stillKey : (stillWorldKey ?? stillKey ?? null);
       gl.activeTexture(gl.TEXTURE0);
     };
@@ -5349,20 +5382,22 @@ export default function MistCanvas({ recipe, onFail }) {
       ubo[52] = colours.dir[0]; ubo[53] = colours.dir[1]; ubo[54] = GRASS_HAZE[0]; ubo[55] = GRASS_HAZE[1];
       ubo[56] = mirror ? 1 : 0; ubo[57] = POOL.at[1]; ubo[58] = aoPass?.size?.[0] ?? fw(); ubo[59] = aoPass?.size?.[1] ?? fh();
       ubo.set(sh ? sh.map.matrix : IDENTITY, 60);
-      // Orphan the UBO only when its bytes changed (e.g. lawn/under right after
-      // solid reuse identical HouseFrame bytes with zero bufferData allocation).
-      gl.bindBufferBase(gl.UNIFORM_BUFFER, H.HOUSE_FRAME_BINDING, g.ubo);
-      let uboChanged = !g.uboHasData;
+      // Orphan the UBO only when its bytes changed; mirror uses its own buffer
+      // so pool reflection and main house don't stall the same UBO twice/frame.
+      const uboBuf = mirror && g.mirrorUbo ? g.mirrorUbo : g.ubo;
+      const prevUbo = mirror && g.mirrorUbo ? g.mirrorUboUploaded : g.uboUploaded;
+      let uboChanged = mirror && g.mirrorUbo ? !g.mirrorUboHasData : !g.uboHasData;
+      gl.bindBufferBase(gl.UNIFORM_BUFFER, H.HOUSE_FRAME_BINDING, uboBuf);
       if (!uboChanged) {
-        const prevUbo = g.uboUploaded;
         for (let i = 0; i < ubo.length; i++) {
           if (ubo[i] !== prevUbo[i]) { uboChanged = true; break; }
         }
       }
       if (uboChanged) {
         gl.bufferData(gl.UNIFORM_BUFFER, ubo, gl.STREAM_DRAW);
-        g.uboUploaded.set(ubo);
-        g.uboHasData = true;
+        prevUbo.set(ubo);
+        if (mirror && g.mirrorUbo) g.mirrorUboHasData = true;
+        else g.uboHasData = true;
       }
       // TEXTURE16 (lightTex) & TEXTURE17 (lightmap) are bound permanently on
       // houseProgram() init and never reassigned by any other pass.
@@ -6439,7 +6474,7 @@ export default function MistCanvas({ recipe, onFail }) {
       // bands within a tight budget instead of waiting 18 sequential rAF frames
       // (desktop: up to 18 bands / 8 ms; touch: up to 3 bands / 6 ms, TDR-safe).
       const batch = intro?.phase === 'hold';
-      const maxBands = !batch ? 1 : touchDevice ? 3 : 18;
+      const maxBands = !batch ? 1 : budgetGpu ? 1 : touchDevice ? 3 : 18;
       const budgetMs = touchDevice ? 6 : 8;
       const t0 = batch ? performance.now() : 0;
       const uBox = peaksU(P.bake)('uBox');
@@ -7819,15 +7854,33 @@ export default function MistCanvas({ recipe, onFail }) {
           waterRestDt = 0;
           waterStepped = profiler ? profiler.measure('water', () => water.step(wdt)) : water.step(wdt);
           // (0.4.2) And the sun's caustics on its floor from the new surface
-          // (synced to the water step rather than redrawn at 120 Hz).
+          // (synced to the water step rather than redrawn at 120 Hz). During
+          // active touch climb scrolls, keep the 1-tri slope pass live every
+          // step while pacing the 448k-tri caustics refraction pass to 15 Hz
+          // (or skipping it while the pool sits under active letterbox bars);
+          // settled frames always render full caustics.
           if (meadowAt && !noCaustics && H) {
             const L = H.lightDir(meadowAt.colours.dir);
             const lKey = `${L[0].toFixed(4)},${L[1].toFixed(4)},${L[2].toFixed(4)}`;
-            if (noCausticsSync || waterStepped || !causticsReady || lKey !== causticsLightKey) {
+            const lightMoved = lKey !== causticsLightKey;
+            if (noCausticsSync || waterStepped || !causticsReady || lightMoved) {
+              let slopeOnly = false;
+              if (!noCausticsSync && !canThrottleRest && !orbit && !frozen && touchDevice && causticsReady && !lightMoved) {
+                let poolClipped = false;
+                if (lbShare > 0) {
+                  const pr = poolRect();
+                  const lbCss = lbInset(h, Math.ceil((lbPadPx * h) / Math.max(fh(), 1)));
+                  if (!pr || pr[3] <= lbCss || pr[1] >= h - lbCss) poolClipped = true;
+                }
+                if (poolClipped || (now - lastCausticsAt < 1000 / 15 - 2)) slopeOnly = true;
+              }
               causticsReady = profiler
-                ? profiler.measure('caustics', () => water.caustics(L, 10, skyT))
-                : water.caustics(L, 10, skyT);
-              if (causticsReady) causticsLightKey = lKey;
+                ? profiler.measure('caustics', () => water.caustics(L, 10, skyT, slopeOnly))
+                : water.caustics(L, 10, skyT, slopeOnly);
+              if (causticsReady && !slopeOnly) {
+                causticsLightKey = lKey;
+                lastCausticsAt = now;
+              }
             }
           }
           gl.useProgram(prog);
@@ -8144,6 +8197,7 @@ export default function MistCanvas({ recipe, onFail }) {
       if (shadow) shadow.map.dispose();
       if (glass) {
         gl.deleteTexture(glass.tex);
+        if (glass.copyFbo) gl.deleteFramebuffer(glass.copyFbo);
         if (glass.waterVao) gl.deleteVertexArray(glass.waterVao);
         if (glass.waterBuf) gl.deleteBuffer(glass.waterBuf);
         if (glass.waterIbo) gl.deleteBuffer(glass.waterIbo);
@@ -8175,6 +8229,7 @@ export default function MistCanvas({ recipe, onFail }) {
         gl.deleteTexture(house.vtables.normals);
         gl.deleteTexture(house.vtables.scalars);
         if (house.ubo) gl.deleteBuffer(house.ubo);
+        if (house.mirrorUbo) gl.deleteBuffer(house.mirrorUbo);
         house.lightmap?.dispose();
         if (house.ibo) gl.deleteBuffer(house.ibo);
         if (house.underIbo) gl.deleteBuffer(house.underIbo);

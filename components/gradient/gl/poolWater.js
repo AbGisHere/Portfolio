@@ -373,8 +373,10 @@ export function makeWater(gl, unit, pre = null, invalidate = true) {
     },
     // The caustics for light from L (toward it) into `cUnit`; leaves the
     // default framebuffer bound and blending off (the caller resets its
-    // viewport and program).
-    caustics(L, cUnit, t) {
+    // viewport and program). When `slopeOnly` is true, refreshes only the
+    // lightweight 1-triangle slope texture (used by water surface refraction)
+    // and keeps the existing caustics map bound on `cUnit`.
+    caustics(L, cUnit, t, slopeOnly = false) {
       if (!caus) return false;
       gl.disable(gl.DEPTH_TEST);
       gl.disable(gl.BLEND);
@@ -391,6 +393,14 @@ export function makeWater(gl, unit, pre = null, invalidate = true) {
       gl.uniform1f(caus.su.t, t);
       gl.bindVertexArray(vao);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
+      if (slopeOnly) {
+        gl.bindVertexArray(null);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+        gl.activeTexture(gl.TEXTURE0 + cUnit);
+        gl.bindTexture(gl.TEXTURE_2D, caus.tex);
+        gl.activeTexture(gl.TEXTURE0);
+        return true;
+      }
       // Pass 2: refract R/G/B reading the baked slope via 1 texelFetch/vertex.
       gl.bindFramebuffer(gl.FRAMEBUFFER, caus.fbo);
       if (invalidate) gl.invalidateFramebuffer(gl.FRAMEBUFFER, [gl.COLOR_ATTACHMENT0]);

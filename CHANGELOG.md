@@ -6,6 +6,17 @@ in `CLAUDE.md` and `docs/parts/`. Measurements are production builds on an Apple
 Chromium unless noted. "GPU ms" is `?bench` (median of interleaved runs,
 budget 8.33 ms at 120 Hz); "idle" is main-thread ms per second at rest.
 
+## 0.6.40 — 2026-12-15
+
+Probe-backed real-phone optimization pass (zero pixel change on settled frames).
+
+- **Android `!extParallel` compile window & concurrency** (`MistCanvas.jsx`): live BrowserStack probes confirmed `KHR_parallel_shader_compile` is absent on Pixel 10 (PowerVR), Galaxy S21 (Mali-G78), and Pixel 7 (Mali-G710), with 9 Pixel 10 `LINK_STATUS` stalls of `82–461 ms` right after `0.6.39`'s `200 ms` grace window. Raised the idle non-parallel `minAgeMs` grace window to `600 ms` and allowed `3` overlapping in-flight compiles (`wait = true` still bypasses immediately on early scroll).
+- **Off-thread underwater-tile index filtering** (`houseWorker.js`, `MistCanvas.jsx`): moved the `1.55M`-index underwater pool-tile scan out of `houseProgram()` on the main thread into `houseWorker.js` (`buildUnderIndices`, transferred zero-copy; main-thread fallback retained).
+- **Hardware `blitFramebuffer` glass copy & dedicated `mirrorUbo`** (`MistCanvas.jsx`): attached a cached `glass.copyFbo` to `glass.tex` and replaced `gl.copyTexSubImage2D` with `gl.blitFramebuffer` when drawing into `frameInTarget` (with letterbox scissor handled without `gl.isEnabled` queries), and allocated a dedicated `house.mirrorUbo` so `drawPoolReflection` and `drawHouse` never orphan/overwrite the same `UNIFORM_BUFFER` twice per frame.
+- **Caustics letterbox skip & `15 Hz` touch climb-scroll pacing** (`poolWater.js`, `MistCanvas.jsx`): added `slopeOnly` mode to `water.caustics()` so the 1-triangle `slopeTex` stays live on every water step while skipping the 448k-triangle caustics refraction pass when the pool sits under active letterbox bars and pacing it to `15 Hz` during active touch climb scrolls (full 30 Hz touch / 60 Hz desktop at rest, `frozen`, and `orbit`).
+- **Budget GPU `intro.hold` bake cap** (`MistCanvas.jsx`): capped `peaksBakeStep` `intro.hold` batching from `3` down to `1` band/frame on `budgetGpu` (Adreno 619 / Mali-G52) to prevent `1.4–1.6 s` intro frames on Moto G71 and Tab A9+.
+- **Checked**: `test:adaptive` 14/14, `test:unit` 98/98, `pass-preparation-test` 17/17, production build + `hygiene` 31/31, `startup` passed (154.4 KB gz first-load, 12 scripts), `screen` 4/4 (`laptop 9/s`, `duo 3.7–4/s`), `intro` 4/4 (worst tilt 42.1 ms, portrait 120 fps, max 9.3–9.4 ms), and 6/6 house/pool stills vs live `v0.6.39` bit-exact (`mean=0.0000, p99=0, max=0, changed=0`).
+
 ## 0.6.39 — 2026-12-14
 
 Real-device polish, Adreno 830 terrain fix and OS drag smoothness pass.
