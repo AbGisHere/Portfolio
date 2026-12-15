@@ -1347,7 +1347,10 @@ uniform float uGeoScale;
 // moves): uGeoScale is then the shape's against the frame's.
 uniform float uFrameScale;
 uniform vec2 uHorMax;
-G readG(vec3 rd) {
+// Pure pitch homography (cos(lift), sin(lift)) from tilted intro camera back
+// into the landed (lift = 0) G-buffer; (1, 0) everywhere else.
+uniform vec2 uGeoTilt;
+G readG(vec3 rd, vec3 f, vec3 r, vec3 u, float lens) {
   if (uSkipGeo > .5 || uReady < .5) {
     G s; s.t = -1.; s.n = vec3(0, 1, 0); s.snow = 0.; s.T = 1.; s.mh = 0.; s.ao = 1.; s.hit = 0.; s.strata = .5; s.hor = vec4(-1);
     if ((uSkipGeo > .5 || uNear > 0.) && rd.y < -.0005 && uCam.y >= ${f(SHELF.y - 0.5)}) {
@@ -1366,10 +1369,27 @@ G readG(vec3 rd) {
       return s;
     }
   }
+  vec2 gFrag = gl_FragCoord.xy;
+  bool tilted = abs(uGeoTilt.y) > 1e-5;
+  if (tilted) {
+    vec3 f0 = uGeoTilt.x * f - uGeoTilt.y * u;
+    vec3 u0 = uGeoTilt.y * f + uGeoTilt.x * u;
+    float z0 = dot(rd, f0);
+    if (z0 <= 1e-4) {
+      G s; s.t = -1.; s.n = vec3(0, 1, 0); s.snow = 0.; s.T = 1.; s.mh = 0.; s.ao = 1.; s.hit = 0.; s.strata = .5; s.hor = vec4(-1);
+      return s;
+    }
+    vec2 uv0 = vec2(dot(rd, r), dot(rd, u0)) * (lens / z0);
+    gFrag = ((uv0 + uShift) * uRes.y + uRes) * .5;
+    if (gFrag.x < 0. || gFrag.x >= uRes.x || gFrag.y < 0. || gFrag.y >= uRes.y) {
+      G s; s.t = -1.; s.n = vec3(0, 1, 0); s.snow = 0.; s.T = 1.; s.mh = 0.; s.ao = 1.; s.hit = 0.; s.strata = .5; s.hor = vec4(-1);
+      return s;
+    }
+  }
   vec4 a, b;
   float hit;
-  if (uGeoScale >= .999) {
-    ivec2 px = ivec2(gl_FragCoord.xy * uGeoScale);
+  if (uGeoScale >= .999 && !tilted) {
+    ivec2 px = ivec2(gFrag * uGeoScale);
     a = texelFetch(uG0, px, 0);
     b = texelFetch(uG1, px, 0);
     hit = a.x > 0. ? 1. : 0.;
@@ -1377,7 +1397,7 @@ G readG(vec3 rd) {
     // Depth-aware 2x2 bilateral upsample + smooth silhouette edge coverage
     // while moving: removes nearest-neighbor square blocks without blurring
     // across ridge depth jumps or altering resting 1.0x frames.
-    vec2 gc = gl_FragCoord.xy * uGeoScale - .5;
+    vec2 gc = gFrag * uGeoScale - .5;
     ivec2 maxPx = max(ivec2(0), ivec2(uRes * uGeoScale) - 1);
     ivec2 p0 = clamp(ivec2(floor(gc)), ivec2(0), maxPx);
     ivec2 p1 = min(p0 + 1, maxPx);
@@ -1431,7 +1451,7 @@ G readG(vec3 rd) {
             + texelFetch(uG1, ivec2(p0.x, p1.y), 0) * k01 + texelFetch(uG1, p1, 0) * k11) * invK;
         } else {
           a = aC;
-          b = texelFetch(uG1, ivec2(gl_FragCoord.xy * uGeoScale), 0);
+          b = texelFetch(uG1, clamp(ivec2(gFrag * uGeoScale), ivec2(0), maxPx), 0);
         }
         hit = cov >= .999 ? 1. : cov;
         if (hit < .999) b.x = mix(1., b.x, smoothstep(.12, .88, hit));
@@ -1441,7 +1461,7 @@ G readG(vec3 rd) {
   G g;
   g.t = a.x * 1000.; g.n = vec3(a.y, sqrt(max(1. - a.y * a.y - a.z * a.z, 0.)), a.z); g.snow = a.w;
   g.T = b.x; g.mh = b.y; g.ao = b.z; g.hit = hit; g.strata = b.w;
-  g.hor = g.hit > 0. ? texture(uG2, min(gl_FragCoord.xy / uRes * uGeoScale * uFrameScale, uHorMax)) : vec4(-1.);
+  g.hor = g.hit > 0. ? texture(uG2, min(gFrag / uRes * uGeoScale * uFrameScale, uHorMax)) : vec4(-1.);
   return g;
 }`;
 
@@ -1486,7 +1506,7 @@ layout(location = 1) out vec4 o1;
 void main() {
   vec3 f, r, u; float lens; vec2 uv;
   vec3 rd = viewRay(f, r, u, lens, uv);
-  G g = readG(rd);
+  G g = readG(rd, f, r, u, lens);
   vec3 base, mist;
   lightParts(g, rd, uv, f, r, u, lens, base, mist);
   o0 = vec4(pow(base, vec3(1. / 2.2)), 1.);
@@ -1525,7 +1545,7 @@ out vec4 o;
 void main() {
   vec3 f, r, u; float lens; vec2 uv;
   vec3 rd = viewRay(f, r, u, lens, uv);
-  G g = readG(rd);
+  G g = readG(rd, f, r, u, lens);
   vec3 base, mist;
   lightParts(g, rd, uv, f, r, u, lens, base, mist);
   // (0.5.6) From the plateau, the gorge's mist seen edge-on past the rim

@@ -622,7 +622,7 @@ export const runsChecksum = runs => {
 // (0.4.50) The same for the leaves' runs (leafInstances.js), all templates.
 export const leafChecksum = leaves => leaves.reduce((sum, L) => sum + runsChecksum(L.runs) * (L.template + 1), 0);
 
-export function houseRanges(runs, seen, { pad = 0.1, mirror = null, rooms = ZONE_BOXES, keep = null } = {}) {
+export function houseRanges(runs, seen, { pad = 0.1, mirror = null, rooms = ZONE_BOXES, keep = null, skipDetail = 0 } = {}) {
   const out = [];
   const lo = [0, 0, 0];
   const hi = [0, 0, 0];
@@ -631,6 +631,18 @@ export function houseRanges(runs, seen, { pad = 0.1, mirror = null, rooms = ZONE
     // (0.4.44) A run the path's visible set leaves out.
     if (keep && !keep[r]) continue;
     const o = r * 6;
+    if (skipDetail > 0 && mirror === null && runs.variant) {
+      const v = runs.variant[r];
+      if (v >= 1 && v <= 4 && indoors(box, o, rooms)) {
+        if (v <= 3) continue;
+        if (skipDetail >= 2) {
+          const dx = box[o + 3] - box[o];
+          const dy = box[o + 4] - box[o + 1];
+          const dz = box[o + 5] - box[o + 2];
+          if (dx * dx + dy * dy + dz * dz < 2.35 * 2.35) continue;
+        }
+      }
+    }
     for (let axis = 0; axis < 3; axis++) {
       lo[axis] = box[o + axis] - pad;
       hi[axis] = box[o + 3 + axis] + pad;

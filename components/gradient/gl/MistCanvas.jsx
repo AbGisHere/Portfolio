@@ -2,7 +2,7 @@
 
 import { osReduceMotion } from '../../mac/motionStore';
 import { PEAKS_ALL_FS, PEAKS_BAKE_FS, PEAKS_COARSE_FS, PEAKS_CONSTS_FS, PEAKS_FAR_VS, PEAKS_FS, PEAKS_GEO_FS, PEAKS_HOR_FS, PEAKS_LIT_FS, PEAKS_MIX_FS, PEAKS_VS, flowNoise } from './peaksShader';
-import { BAKE as PEAKS_BAKE, BEARINGS as PEAKS_BEARINGS, SHELF as PEAKS_SHELF } from '../peaks';
+import { BAKE as PEAKS_BAKE, BEARINGS as PEAKS_BEARINGS, SHELF as PEAKS_SHELF, peaksCameraAt } from '../peaks';
 const PEAKS_BEARINGS_F32 = new Float32Array(PEAKS_BEARINGS);
 import { useEffect, useRef } from 'react';
 import { createPassProfiler } from './passProfiler';
@@ -3286,8 +3286,20 @@ export default function MistCanvas({ recipe, onFail }) {
       }
     }
     if (!intro) document.documentElement.dataset.intro = 'off';
+    let introBakeStart = 0;
+    let introBakeMs = 0;
+    let introTiltScale = 1;
+    let introFence = null;
+    const clearIntroFence = () => {
+      if (introFence) {
+        gl.deleteSync(introFence);
+        introFence = null;
+      }
+    };
     const endIntro = () => {
       showCanvas();
+      introTiltScale = 1;
+      clearIntroFence();
       if (!intro && !introLift) return;
       intro = null;
       introLift = 0;
@@ -3310,6 +3322,19 @@ export default function MistCanvas({ recipe, onFail }) {
         const bakeFrac = peaksBake ? peaksBake.step / (peaksBake.outer ? 18 : 10) : 0;
         setIntroP(Math.min(0.9, pBase + 0.75 * bakeFrac) + (peaksShown && outerDone ? 0.1 : 0));
         if (introHoldOnly || ((!peaksShown || !outerDone) && !gone && now - intro.at < INTRO_HOLD_MS)) return false;
+        // Wait asynchronously on a GPU fence (`gl.fenceSync` + non-blocking
+        // `clientWaitSync(0)`) so slow mobile GPUs (Adreno 619) finish executing
+        // all queued offscreen `peaksBake` + `peaksGeo` passes behind the CSS sky
+        // backdrop before `intro.tilt` starts its clock.
+        if (!gone && now - intro.at < INTRO_HOLD_MS) {
+          if (!introFence) return false;
+          const st = gl.clientWaitSync(introFence, 0, 0);
+          if (st === gl.TIMEOUT_EXPIRED) return false;
+          clearIntroFence();
+          if (introBakeStart) introBakeMs = performance.now() - introBakeStart;
+        } else {
+          clearIntroFence();
+        }
         setIntroP(1);
         intro.phase = 'tilt';
         intro.at = now;
@@ -3321,6 +3346,7 @@ export default function MistCanvas({ recipe, onFail }) {
         // `moveScale` (0.5×) + banded settle holds locked 60 fps on phones.
         introFull = intro.full;
         introHoldEma = Math.round(emaGap * 10) / 10;
+        introTiltScale = !intro.full && !noMotionRes && !frozen && (introBakeMs > 2500 || emaGap > 45) ? 0.5 : 1;
         document.documentElement.dataset.intro = 'tilt';
         // Mark seen once the tilt actually starts (not during mount setup) so
         // React StrictMode's dev double-mount doesn't shorten fresh loads to 900 ms.
@@ -4907,11 +4933,13 @@ export default function MistCanvas({ recipe, onFail }) {
       // the camera's objects may be reused.)
       const keep = ctx.keep ?? null;
       const yPad = ctx.yPad || 0;
+      const farFromHouse = Math.hypot(c.x, c.y - 4, c.z + 72) > 40;
+      const skipDetail = !mirror && !restFrame && !frozen && !noMotionRes && farFromHouse && motionTier >= 1 ? (motionTier >= 2 ? 2 : 1) : 0;
       const R = (mirror && mirrorRect) || [];
-      const key = [P.cos, P.sin, P.yc, P.ys, P.f, P.zoom, P.sx, P.sy, c.x, c.y, c.z, fw, fh, !!mirror, keep, yPad, R[0], R[1], R[2], R[3]];
+      const key = [P.cos, P.sin, P.yc, P.ys, P.f, P.zoom, P.sx, P.sy, c.x, c.y, c.z, fw, fh, !!mirror, keep, yPad, skipDetail, R[0], R[1], R[2], R[3]];
       if (rangeKey && rangeList.runs === g.runs && key.every((v, i) => v === rangeKey[i])) return rangeList;
       rangeKey = key;
-      rangeList = H.houseRanges(g.runs, seenFor(ctx), { mirror: mirror ? POOL.at[1] : null, keep });
+      rangeList = H.houseRanges(g.runs, seenFor(ctx), { mirror: mirror ? POOL.at[1] : null, keep, skipDetail });
       rangeList.runs = g.runs;
       return rangeList;
     };
@@ -6462,6 +6490,7 @@ export default function MistCanvas({ recipe, onFail }) {
         // Made with their units unbound, so neither is read while drawn.
         // (0.5.11) And the outer box (heights only), baked after the shape
         // shows: past the far box the march read the noise itself.
+        if (!introBakeStart) introBakeStart = performance.now();
         peaksBake = { near: make(PEAKS_BAKE.nearN, PEAKS_SPARE), far: make(PEAKS_BAKE.farN, PEAKS_SPARE), outer: noOuter ? null : make(PEAKS_BAKE.outerN, PEAKS_SPARE, true), step: 0, ready: false, outerReady: false };
         gl.activeTexture(gl.TEXTURE0 + PEAKS_SPARE);
         gl.bindTexture(gl.TEXTURE_2D, null);
@@ -6469,9 +6498,10 @@ export default function MistCanvas({ recipe, onFail }) {
       }
       // During `intro.hold` (canvas hidden behind CSS sky backdrop), batch bake
       // bands within a tight budget instead of waiting 18 sequential rAF frames
-      // (desktop: up to 18 bands / 8 ms; touch: up to 3 bands / 6 ms, TDR-safe).
+      // (desktop: up to 18 bands / 8 ms; touch: 3 near/far bands when fast, 1
+      // band/frame for outer or slow GPUs so Adreno never queues multi-second backlogs).
       const batch = intro?.phase === 'hold';
-      const maxBands = !batch ? 1 : touchDevice ? 3 : 18;
+      const maxBands = !batch ? 1 : !touchDevice ? 18 : (peaksBake.step >= 10 || lastGap > 50) ? 1 : 3;
       const budgetMs = touchDevice ? 6 : 8;
       const t0 = batch ? performance.now() : 0;
       const uBox = peaksU(P.bake)('uBox');
@@ -6497,6 +6527,7 @@ export default function MistCanvas({ recipe, onFail }) {
           gl.activeTexture(gl.TEXTURE0);
         } else if (peaksBake.step === 10) {
           peaksBake.ready = true;
+          if (!introBakeMs && introBakeStart) introBakeMs = performance.now() - introBakeStart;
           for (const [unit, x] of [[PEAKS_HN, peaksBake.near], [PEAKS_HF, peaksBake.far]]) {
             gl.activeTexture(gl.TEXTURE0 + unit);
             gl.bindTexture(gl.TEXTURE_2D, x.t);
@@ -6509,9 +6540,10 @@ export default function MistCanvas({ recipe, onFail }) {
       gl.viewport(0, 0, fw(), fh());
       return peaksBake.ready;
     }
-    function peaksLight(p, pk) {
+    function peaksLight(p, pk, tiltRad = 0) {
       const u = peaksU(p);
       peaksView(p, pk);
+      gl.uniform2f(u('uGeoTilt'), Math.cos(tiltRad), Math.sin(tiltRad));
       gl.uniform3fv(u('uSunDir'), pk.sun);
       gl.uniform3fv(u('uMoonDir'), pk.moon);
       gl.uniform3fv(u('uLightDir'), pk.dir);
@@ -6736,7 +6768,7 @@ export default function MistCanvas({ recipe, onFail }) {
       if (prepOnly) peaksPrepped = peaksFrameNo;
       // The scroll's stops follow the opening (../../scroll/stops.js).
       setDs(document.documentElement, 'opening', '3d');
-      const holdBaking = !introHoldOnly && intro?.phase === 'hold' && (!peaksShown || (peaksBake?.outer && !peaksBake.outerReady));
+      const holdBaking = !introHoldOnly && intro?.phase === 'hold';
       if (!holdBaking) showCanvas();
       // (0.5.3) Its own textures on its own units again: on the desk's
       // paths the house's passes may have bound theirs there.
@@ -6762,7 +6794,13 @@ export default function MistCanvas({ recipe, onFail }) {
       gl.bindVertexArray(null);
       gl.disable(gl.DEPTH_TEST);
       gl.disable(gl.SCISSOR_TEST);
-      const viewKey = [W, H, frameScale, ...pk.cam.pos, ...pk.cam.look, ...(pk.cam.right ?? []), pk.cam.fov, ...(pk.cam.shift ?? []), ...pk.bearings.flat()].join();
+      // During `intro.hold` and `intro.tilt`, the camera only rotates in pitch
+      // from a fixed world position; marching the landed (lift = 0) view once
+      // during `intro.hold` lets `intro.tilt` reproject it via exact pitch
+      // homography (`uGeoTilt`) with zero raymarching during the 2.2 s tilt.
+      const introGeoMode = !!(intro && !introHoldOnly && !pk.behind && !frozen && P.geo);
+      const geoPk = introGeoMode ? { ...pk, cam: peaksCameraAt(0, 0) } : pk;
+      const viewKey = [W, H, introGeoMode ? 1 : frameScale, ...geoPk.cam.pos, ...geoPk.cam.look, ...(geoPk.cam.right ?? []), geoPk.cam.fov, ...(geoPk.cam.shift ?? []), ...geoPk.bearings.flat()].join();
       const makeHor = () => {
         const h = floatTarget(half(W, 2), half(H, 2), 1);
         gl.activeTexture(gl.TEXTURE0 + PEAKS_SPARE);
@@ -6808,8 +6846,8 @@ export default function MistCanvas({ recipe, onFail }) {
         const use = moved && peaksShown && !noBearUse ? bearUse(pk) : null;
         if (moved) {
           const pc = peaksGeo.prevCam;
-          const camJump = pc ? Math.hypot(pk.cam.pos[0] - pc.pos[0], pk.cam.pos[1] - pc.pos[1], pk.cam.pos[2] - pc.pos[2]) : Infinity;
-          const cb = pc ? camBasis(pk.cam) : null;
+          const camJump = pc ? Math.hypot(geoPk.cam.pos[0] - pc.pos[0], geoPk.cam.pos[1] - pc.pos[1], geoPk.cam.pos[2] - pc.pos[2]) : Infinity;
+          const cb = pc ? camBasis(geoPk.cam) : null;
           const angDelta = pc ? Math.hypot(cb.f[0] - pc.f[0], cb.f[1] - pc.f[1], cb.f[2] - pc.f[2]) : Infinity;
           // Normalize screen-space mountain speed to px per 60 Hz frame (16.67 ms)
           // so a single longer frame never looks like a sudden scroll acceleration.
@@ -6956,7 +6994,7 @@ export default function MistCanvas({ recipe, onFail }) {
         }
         const GW = peaksGeo.scale < 1 ? Math.max(1, Math.ceil(W * peaksGeo.scale)) : W;
         const GH = peaksGeo.scale < 1 ? Math.max(1, Math.ceil(H * peaksGeo.scale)) : H;
-        const clipY = horizonClipY(pk, GW, GH);
+        const clipY = horizonClipY(geoPk, GW, GH);
         const BANDS = 8;
         const HBANDS = 4;
         const STEPS = 1 + BANDS + HBANDS;
@@ -6986,7 +7024,7 @@ export default function MistCanvas({ recipe, onFail }) {
                 gl.scissor(0, cy0, cw, cy1 - cy0);
               }
               gl.useProgram(P.coarse);
-              peaksView(P.coarse, pk);
+              peaksView(P.coarse, geoPk);
               gl.uniform2f(peaksU(P.coarse)('uFull'), GW, GH);
               timed('peaks-coarse', () => gl.drawArrays(gl.TRIANGLES, 0, 3));
               if (sc) gl.disable(gl.SCISSOR_TEST);
@@ -7025,7 +7063,7 @@ export default function MistCanvas({ recipe, onFail }) {
                 gl.depthMask(false);
               }
               gl.useProgram(G);
-              peaksView(G, pk);
+              peaksView(G, geoPk);
               gl.uniform2f(peaksU(G)('uRes'), GW, GH);
               gl.uniform1f(peaksU(G)('uMotion'), peaksGeo.scale < 1 ? 1 : 0);
               gl.uniform1i(peaksU(G)('uCoarse'), PEAKS_G2);
@@ -7093,7 +7131,7 @@ export default function MistCanvas({ recipe, onFail }) {
               gl.enable(gl.SCISSOR_TEST);
               gl.scissor(0, y0, hw, y1 - y0);
               gl.useProgram(P.hor);
-              peaksView(P.hor, pk);
+              peaksView(P.hor, geoPk);
               gl.uniform1i(peaksU(P.hor)('uG0'), PEAKS_G0);
               gl.uniform2f(peaksU(P.hor)('uRes'), GW, GH);
               gl.uniform4fv(peaksU(P.hor)('uBearUse'), use ?? BEAR_ALL);
@@ -7110,11 +7148,11 @@ export default function MistCanvas({ recipe, onFail }) {
             peaksGeo.holdPrev = false;
             peaksGeo.holdCurr = false;
             peaksGeo.dispScale = peaksGeo.scale;
-            const cb = camBasis(pk.cam);
+            const cb = camBasis(geoPk.cam);
             peaksGeo.prevCam = {
-              pos: [pk.cam.pos[0], pk.cam.pos[1], pk.cam.pos[2]],
+              pos: [geoPk.cam.pos[0], geoPk.cam.pos[1], geoPk.cam.pos[2]],
               f: cb.f, r: cb.r, u: cb.u, lens: cb.lens, shift: cb.shift,
-              gw: GW, gh: GH, behind: !!pk.behind,
+              gw: GW, gh: GH, behind: !!geoPk.behind,
             };
             if (!peaksShown) {
               peaksShown = true;
@@ -7155,7 +7193,8 @@ export default function MistCanvas({ recipe, onFail }) {
       // backdrop during `intro.hold` and baking/marching mountains, skip
       // full-screen `peaks-lit` / `peaks-mix` shading (saves 250–350 ms per
       // hold frame on budget mobile GPUs, slashing 8–12 s holds by 50–75%).
-      if (!introHoldOnly && intro?.phase === 'hold' && (!peaksShown || (peaksBake?.outer && !peaksBake.outerReady))) {
+      if (!introHoldOnly && intro?.phase === 'hold') {
+        const outerDone = !!peaksBake && (!peaksBake.outer || peaksBake.outerReady);
         // Pre-warm the `peaks-lit` PSO with a 1×1 scissored draw while hidden
         // behind the CSS sky backdrop so frame 1 of `intro.tilt` never pays a
         // synchronous driver pipeline compile spike.
@@ -7167,18 +7206,24 @@ export default function MistCanvas({ recipe, onFail }) {
           gl.viewport(0, 0, W, H);
           gl.enable(gl.SCISSOR_TEST);
           gl.scissor(0, 0, 1, 1);
-          peaksLight(L, pk);
+          peaksLight(L, pk, introGeoMode && peaksGeo?.ready ? (introLift * Math.PI) / 180 : 0);
           peaksFlow(L);
           gl.drawArrays(gl.TRIANGLES, 0, 3);
           gl.disable(gl.SCISSOR_TEST);
+        }
+        if (peaksShown && outerDone && !introFence) {
+          if (!intro.full && !noMotionRes && !frozen) deskFrameTarget();
+          introFence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+          gl.flush();
         }
         gl.useProgram(prog);
         return true;
       }
       showCanvas();
+      const tiltRad = introGeoMode && peaksGeo?.ready && intro?.phase === 'tilt' ? (introLift * Math.PI) / 180 : 0;
       // The drop (the camera moving) or no float targets: light and
       // composite in one, straight onto the frame.
-      const key = [viewKey, peaksGeo?.ready, peaksReveal, ...pk.sun, ...pk.moon, ...pk.stops, ...pk.body, pk.light.night, pk.light.glow, peaksLapse, !!peaksMoon?.ready].join();
+      const key = [viewKey, tiltRad, peaksGeo?.ready, peaksReveal, ...pk.sun, ...pk.moon, ...pk.stops, ...pk.body, pk.light.night, pk.light.glow, peaksLapse, !!peaksMoon?.ready].join();
       // While the light is changing (a switch), one pass a frame is cheaper
       // than storing the parts and compositing them; they're stored once it
       // settles.
@@ -7211,6 +7256,29 @@ export default function MistCanvas({ recipe, onFail }) {
       }
       if (pk.a < 1 || !P.lit || changing) {
         const L = P.direct || P.all;
+        const tiltTgt = !prev && intro?.phase === 'tilt' && !intro.full && introTiltScale < 1 && pk.a >= 1 ? deskFrameTarget() : null;
+        if (tiltTgt) {
+          const prevFS = frameScale;
+          frameScale = introTiltScale;
+          const sw = fw(), sh = fh();
+          gl.useProgram(L);
+          gl.bindFramebuffer(gl.FRAMEBUFFER, tiltTgt.fbo);
+          drop(gl.COLOR_ATTACHMENT0, gl.DEPTH_ATTACHMENT);
+          gl.viewport(0, 0, sw, sh);
+          peaksLight(L, pk, tiltRad);
+          peaksFlow(L);
+          timed('peaks-lit', () => gl.drawArrays(gl.TRIANGLES, 0, 3));
+          gl.bindFramebuffer(gl.READ_FRAMEBUFFER, tiltTgt.fbo);
+          gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, null);
+          gl.blitFramebuffer(0, 0, sw, sh, 0, 0, W, H, gl.COLOR_BUFFER_BIT, gl.LINEAR);
+          gl.bindFramebuffer(gl.FRAMEBUFFER, tiltTgt.fbo);
+          drop(gl.COLOR_ATTACHMENT0, gl.DEPTH_ATTACHMENT);
+          gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+          frameScale = prevFS;
+          gl.viewport(0, 0, W, H);
+          gl.useProgram(prog);
+          return true;
+        }
         gl.useProgram(L);
         gl.bindFramebuffer(gl.FRAMEBUFFER, prev);
         gl.viewport(0, 0, W, H);
@@ -7223,7 +7291,7 @@ export default function MistCanvas({ recipe, onFail }) {
           gl.enable(gl.BLEND);
           gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
         }
-        peaksLight(L, pk);
+        peaksLight(L, pk, tiltRad);
         peaksFlow(L);
         timed('peaks-lit', () => gl.drawArrays(gl.TRIANGLES, 0, 3));
         if (lbL > 0) gl.disable(gl.SCISSOR_TEST);
@@ -7329,7 +7397,7 @@ export default function MistCanvas({ recipe, onFail }) {
         gl.viewport(0, 0, fw(), fh());
         // (0.5.3) Over the drop the 3D opening is the whole frame.
         if (peaksNow?.a >= 1 && !peaksNow.behind) {
-          if (still || stillWorld || deskFrame) freeStill();
+          if (!intro && (still || stillWorld || deskFrame)) freeStill();
           gl.disable(gl.DEPTH_TEST);
           if (drawPeaks()) {
             lastDrawn = vs;
@@ -7800,6 +7868,9 @@ export default function MistCanvas({ recipe, onFail }) {
       if (!woke && gap > 0) {
         lastGap = Math.min(gap, 100);
         emaGap = emaGap * 0.85 + lastGap * 0.15;
+        if (intro?.phase === 'tilt' && !intro.full && !noMotionRes && !frozen && gap > 60 && gap < 2000) {
+          introTiltScale = 0.5;
+        }
         if (!extParallel && asyncPrograms.size > 0) {
           let pending = false;
           for (const h of asyncPrograms) {
@@ -7922,7 +7993,7 @@ export default function MistCanvas({ recipe, onFail }) {
       const bakePending = !!(peaksBake?.outer && !peaksBake.outerReady);
       const peaksWork = !!(peaksCompiling || (peaksGeo && !peaksNow?.skipGeo && (bakePending || !peaksGeo.ready || peaksGeo.scale < 1 || peaksGeo.reprojDirty || peaksGeo.use || peaksGeo.refining)));
       const screenBusy = deskSeen && !noLaptop && (screenFading || screenGlassDirty || screenGlassLiveDirty);
-      const canThrottleRest = !noRestThrottle && !busy && !crestMoved && !probing && !orbit && settled() && !walkerLive && !screenBusy && (!peaksNow || peaksNow.skipGeo || peaksReveal >= 1) && !peaksWork && !grassListPending && !flowerListPending;
+      const canThrottleRest = !intro && !noRestThrottle && !busy && !crestMoved && !probing && !orbit && settled() && !walkerLive && !screenBusy && (!peaksNow || peaksNow.skipGeo || peaksReveal >= 1) && !peaksWork && !grassListPending && !flowerListPending;
       // (0.4.2) The pool's water steps while it's in view (at 30 Hz on touch
       // devices both at rest and during climb scrolls, accumulating dt so wave
       // physics run at identical speed while halving 448k-tri caustics load).
@@ -8284,6 +8355,7 @@ export default function MistCanvas({ recipe, onFail }) {
         if (glass.waterIbo) gl.deleteBuffer(glass.waterIbo);
       }
       // (0.5.28) Dispose grass & flower transform-feedback live-list GPU resources.
+      clearIntroFence();
       if (zeroIdBuf) gl.deleteBuffer(zeroIdBuf);
       if (grassListPending) gl.deleteSync(grassListPending.fence);
       if (grassList) {

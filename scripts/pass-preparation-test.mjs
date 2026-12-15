@@ -243,7 +243,7 @@ test('createCompilePacer slow-starts at 1 slot, ramps to 3 on fast links, and ba
     return origParam(p, k);
   };
   const pacer = createCompilePacer({ extParallel: null, touchDevice: true, now: () => clock });
-  assert.equal(pacer.graceMs, 500);
+  assert.equal(pacer.graceMs, 650);
   assert.equal(pacer.maxSlots, 1);
 
   // Too early for idle poll
@@ -251,16 +251,16 @@ test('createCompilePacer slow-starts at 1 slot, ramps to 3 on fast links, and ba
   h1.startedAt = clock;
   assert.equal(pacer.poll(d.gl, h1, false), null);
 
-  // Clean link 1 ramps 1 -> 2 slots (600 ms grace)
-  clock += 550;
+  // Clean link 1 ramps 1 -> 2 slots (650 ms grace)
+  clock += 660;
   assert.equal(pacer.poll(d.gl, h1, false), h1.prog);
   assert.equal(pacer.maxSlots, 2);
-  assert.equal(pacer.graceMs, 600);
+  assert.equal(pacer.graceMs, 650);
 
   // Clean link 2 ramps 2 -> 3 slots
   const h2 = startPassProgram(d.gl, 'fast2', 'vs', 'fs');
   h2.startedAt = clock;
-  clock += 650;
+  clock += 660;
   assert.equal(pacer.poll(d.gl, h2, false), h2.prog);
   assert.equal(pacer.maxSlots, 3);
 
