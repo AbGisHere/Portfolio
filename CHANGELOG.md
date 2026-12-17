@@ -6,6 +6,15 @@ in `CLAUDE.md` and `docs/parts/`. Measurements are production builds on an Apple
 Chromium unless noted. "GPU ms" is `?bench` (median of interleaved runs,
 budget 8.33 ms at 120 Hz); "idle" is main-thread ms per second at rest.
 
+## 0.6.46 — 2026-12-17
+
+The Finder, and a CTF across the OS.
+
+- **Finder** (`components/mac/FinderApp.jsx`): the home folder the Terminal shows, moved to `homeFolder.js` so both read one tree from `app/site.js` and `browserSites.mjs`. Icons or a list, a sidebar (Home, Projects, Applications), a preview of the selection (a file's text, a project's blurb with Open in Browser and a new tab, an app's note), search across every file, folder and app, arrows / Return / ⌘↑ / ⌘[ ⌘], and its own File, Edit, View, Go and Help menus. A project opens in the Browser, an app launches. On a narrow window (the Duo) the places become chips and the preview a sheet; a tap opens, as a phone's Files does.
+- **Terminal:** text selected in it is copied as it's let go; `rev`, `base64` and the CTF's `keys` and `unlock`.
+- **"The locked file"** (`components/mac/ctfStore.js`, `EasterEggs.md`): `EasterEggs.md` and `secrets/` stay locked until four keys are found: the battery overclocked, `.lamp-was-here` in the Terminal, a guest network's password and a device's PIN in Control Centre, and the lights off three times by any switch. Each stage is AES-GCM ciphertext (`ctfSealed.js`) under a key derived (PBKDF2) from the answer before it; the plaintext is only in the gitignored `scripts/ctf/plain.json` (`npm run ctf-seal`). Each clue also posts a card in Notification Centre (a tap copies it) so it plays on the Duo; the battery's has a Copy. Progress stays in the browser.
+- Measured: dev Chromium, a full playthrough from a clean start to the unlock and reward, wrong answers refused at each prompt, no console errors; the production bundle carries no answer the hunt depends on. Not run: `qa`, real phones, Safari. Pushed without `qa`, on the owner's call.
+
 ## 0.6.45 — 2026-12-17
 
 Each app zoomed on its own, as an OS's Cmd+ does. While a device's OS is up (`isOsLive()`, `osLive.js`; always on `/mac` and `/duo`), Ctrl or Cmd with `+`, `-` or `0` zooms the focused app's window body instead of the browser zooming the page (`components/mac/zoomStore.js`): CSS `zoom`, so text grows and reflows inside the same window, in steps `0.67 / 0.75 / 0.85 / 1 / 1.15 / 1.3 / 1.5 / 1.75 / 2`, kept per app for the visit. Zoom In, Zoom Out and Actual Size join every View menu (the Browser's, the Terminal's and the shared one); the Terminal's own Bigger/Smaller (`--term-k`) folded into it, so the two never stack. Measured: on `/mac` (dev, Chromium) Ctrl+ ×3 → `1.5`, Ctrl− → `1.3`, Ctrl+0 → `1`, the page unzoomed, no console errors. Not covered: keys pressed inside a framed site (its frame gets them), trackpad pinch and the browser's own menu zoom. Pushed without `qa`, on the owner's call.

@@ -16,3 +16,6 @@ scripts/out/
 
 # (0.4.56) The prebuilt house, made by every build (scripts/house-prebuild.mjs)
 /public/house/
+
+# The CTF's plaintext answers (npm run ctf-seal): never committed, the repo is public
+scripts/ctf/plain.json

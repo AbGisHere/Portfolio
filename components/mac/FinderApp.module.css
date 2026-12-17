@@ -1,0 +1,624 @@
+/* (0.6.46) Finder: a sidebar of places, a toolbar, the folder as icons or a
+   list, and a preview of the selection. Sized in the screen's mm, in the
+   OS's ink and gold; no backdrop filters (the Duo's rule, CLAUDE.md). On a
+   narrow window (the Duo) the sidebar and the preview step aside. */
+.finder {
+  display: flex;
+  height: 100%;
+  font-size: calc(var(--mm) * 2.55);
+  color: var(--os-ink);
+  outline: none;
+  user-select: none;
+  container-type: inline-size;
+}
+
+/* ── Sidebar ─────────────────────────────────────────────────────────── */
+
+.sidebar {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: calc(var(--mm) * 0.3);
+  width: calc(var(--mm) * 30);
+  padding: calc(var(--mm) * 1) calc(var(--mm) * 1.4);
+  border-right: 0.5px solid var(--os-line);
+}
+
+.sideHead {
+  margin: calc(var(--mm) * 0.6) calc(var(--mm) * 1) calc(var(--mm) * 0.4);
+  color: var(--os-ink-dim);
+  font-size: 0.82em;
+  font-weight: 600;
+}
+
+.place {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--mm) * 1.2);
+  padding: calc(var(--mm) * 0.8) calc(var(--mm) * 1);
+  border: 0;
+  border-radius: calc(var(--mm) * 1.2);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  background: none;
+  cursor: default;
+}
+
+.place:hover {
+  background: color-mix(in srgb, var(--os-ink) 7%, transparent);
+}
+
+.place[aria-current='page'] {
+  background: var(--os-gold-soft);
+}
+
+.place:focus-visible,
+.tool:focus-visible,
+.primary:focus-visible,
+.secondary:focus-visible {
+  outline: 2px solid var(--os-gold);
+  outline-offset: 1px;
+}
+
+.placeIcon {
+  flex: none;
+  width: calc(var(--mm) * 3.4);
+  height: calc(var(--mm) * 3.4);
+}
+
+/* ── Toolbar ─────────────────────────────────────────────────────────── */
+
+.main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.toolbar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: calc(var(--mm) * 1.4);
+  padding: calc(var(--mm) * 0.6) calc(var(--mm) * 2) calc(var(--mm) * 1.2);
+  border-bottom: 0.5px solid var(--os-line);
+}
+
+.nav,
+.views {
+  display: flex;
+  gap: calc(var(--mm) * 0.3);
+}
+
+.tool {
+  display: grid;
+  place-items: center;
+  width: calc(var(--mm) * 4.6);
+  height: calc(var(--mm) * 4.2);
+  padding: 0;
+  border: 0;
+  border-radius: calc(var(--mm) * 1);
+  color: var(--os-ink);
+  background: none;
+  cursor: default;
+}
+
+.tool svg {
+  width: 56%;
+  height: 56%;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.tool:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--os-ink) 8%, transparent);
+}
+
+.tool:disabled {
+  opacity: 0.32;
+}
+
+.tool[aria-pressed='true'] {
+  color: var(--os-gold);
+  background: var(--os-gold-soft);
+}
+
+.where {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  font-size: 1.08em;
+  font-weight: 650;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.search {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--mm) * 0.8);
+  width: calc(var(--mm) * 24);
+  padding: calc(var(--mm) * 0.7) calc(var(--mm) * 1.2);
+  border-radius: calc(var(--mm) * 1.2);
+  background: color-mix(in srgb, var(--os-ink) 7%, transparent);
+}
+
+.search svg {
+  flex: none;
+  width: calc(var(--mm) * 2.4);
+  height: calc(var(--mm) * 2.4);
+  fill: none;
+  stroke: var(--os-ink-dim);
+  stroke-width: 1.6;
+  stroke-linecap: round;
+}
+
+.search input {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  outline: none;
+  color: inherit;
+  font: inherit;
+  background: none;
+  user-select: text;
+}
+
+.search input::placeholder {
+  color: var(--os-ink-dim);
+}
+
+.search input::-webkit-search-cancel-button {
+  display: none;
+}
+
+.search:focus-within {
+  outline: 2px solid var(--os-gold);
+  outline-offset: 0;
+}
+
+/* ── Content ─────────────────────────────────────────────────────────── */
+
+.content {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
+.grid,
+.list {
+  flex: 1;
+  min-width: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(calc(var(--mm) * 17), 1fr));
+  grid-auto-rows: min-content;
+  gap: calc(var(--mm) * 1.2);
+  align-content: start;
+  padding: calc(var(--mm) * 2);
+}
+
+.cell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: calc(var(--mm) * 0.8);
+  padding: calc(var(--mm) * 1.2) calc(var(--mm) * 0.6);
+  border-radius: calc(var(--mm) * 1.6);
+  cursor: default;
+}
+
+.icon {
+  width: calc(var(--mm) * 9.6);
+  height: calc(var(--mm) * 9.6);
+}
+
+.label {
+  max-width: 100%;
+  padding: calc(var(--mm) * 0.15) calc(var(--mm) * 0.8);
+  overflow: hidden;
+  border-radius: calc(var(--mm) * 0.8);
+  text-align: center;
+  text-overflow: ellipsis;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.cell[aria-selected='true'] {
+  background: color-mix(in srgb, var(--os-ink) 8%, transparent);
+}
+
+.cell[aria-selected='true'] .label {
+  color: #fff;
+  background: color-mix(in srgb, var(--os-gold) 88%, #000);
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  padding: calc(var(--mm) * 0.6) calc(var(--mm) * 1.4) calc(var(--mm) * 2);
+}
+
+.listHead,
+.row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) calc(var(--mm) * 22);
+  grid-auto-flow: column;
+  grid-auto-columns: calc(var(--mm) * 24);
+  align-items: center;
+  gap: calc(var(--mm) * 1.4);
+}
+
+.listHead {
+  padding: calc(var(--mm) * 0.6) calc(var(--mm) * 1);
+  border-bottom: 0.5px solid var(--os-line);
+  color: var(--os-ink-dim);
+  font-size: 0.86em;
+  font-weight: 600;
+}
+
+.row {
+  grid-template-columns: calc(var(--mm) * 3.4) minmax(0, 1fr) calc(var(--mm) * 22);
+  padding: calc(var(--mm) * 0.7) calc(var(--mm) * 1);
+  border-radius: calc(var(--mm) * 1);
+  cursor: default;
+}
+
+.row:nth-child(even) {
+  background: color-mix(in srgb, var(--os-ink) 3.5%, transparent);
+}
+
+.row .label {
+  display: block;
+  padding: 0;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.listHead > :first-child {
+  padding-left: calc(var(--mm) * 4.8);
+}
+
+.row[aria-selected='true'] {
+  color: #fff;
+  background: color-mix(in srgb, var(--os-gold) 88%, #000);
+}
+
+.row[aria-selected='true'] .kind {
+  color: rgb(255 255 255 / 78%);
+}
+
+.rowIcon {
+  width: calc(var(--mm) * 3.4);
+  height: calc(var(--mm) * 3.4);
+}
+
+.kind {
+  overflow: hidden;
+  color: var(--os-ink-dim);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.empty {
+  flex: 1;
+  margin: 0;
+  padding-top: calc(var(--mm) * 12);
+  color: var(--os-ink-dim);
+  text-align: center;
+}
+
+/* ── Icons ───────────────────────────────────────────────────────────── */
+
+.folderBack {
+  fill: color-mix(in srgb, var(--os-gold) 72%, #000);
+}
+
+.folderFront {
+  fill: var(--os-gold);
+}
+
+.docPage {
+  fill: color-mix(in srgb, #fff 92%, var(--os-gold));
+  stroke: color-mix(in srgb, var(--os-ink) 22%, transparent);
+  stroke-width: 1.2;
+}
+
+.docFold {
+  fill: none;
+  stroke: color-mix(in srgb, var(--os-ink) 22%, transparent);
+  stroke-width: 1.2;
+}
+
+.docLines path {
+  stroke: color-mix(in srgb, #000 22%, transparent);
+  stroke-width: 2.4;
+  stroke-linecap: round;
+}
+
+.docLock {
+  fill: color-mix(in srgb, var(--os-gold) 80%, #000);
+  stroke: color-mix(in srgb, var(--os-gold) 80%, #000);
+}
+
+.projectIcon {
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  padding: 9%;
+  border-radius: 24%;
+  background: color-mix(in srgb, var(--tint) 26%, #fff);
+  box-shadow: inset 0 0 0 0.5px rgb(0 0 0 / 14%), 0 1px 2px rgb(0 0 0 / 16%);
+}
+
+.projectIcon img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.rowIcon.projectIcon {
+  padding: 6%;
+  border-radius: 26%;
+}
+
+/* ── Preview ─────────────────────────────────────────────────────────── */
+
+.side {
+  flex: none;
+  width: calc(var(--mm) * 46);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border-left: 0.5px solid var(--os-line);
+}
+
+.previewEmpty {
+  display: grid;
+  height: 100%;
+  place-items: center;
+  padding: calc(var(--mm) * 3);
+  color: var(--os-ink-dim);
+  text-align: center;
+}
+
+.preview {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: calc(var(--mm) * 3) calc(var(--mm) * 2.6);
+  text-align: center;
+  user-select: text;
+}
+
+.previewIcon {
+  width: calc(var(--mm) * 15);
+  height: calc(var(--mm) * 15);
+  margin-bottom: calc(var(--mm) * 1.6);
+}
+
+.previewName {
+  margin: 0;
+  font-size: 1.12em;
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+
+.previewKind {
+  margin: calc(var(--mm) * 0.4) 0 0;
+  color: var(--os-ink-dim);
+  font-size: 0.9em;
+}
+
+.previewBlurb {
+  margin: calc(var(--mm) * 1.8) 0 0;
+  line-height: 1.45;
+}
+
+.previewText {
+  align-self: stretch;
+  margin: calc(var(--mm) * 1.8) 0 0;
+  padding: calc(var(--mm) * 1.4);
+  overflow-x: auto;
+  border-radius: calc(var(--mm) * 1.2);
+  font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  font-size: 0.82em;
+  line-height: 1.5;
+  text-align: left;
+  white-space: pre-wrap;
+  background: color-mix(in srgb, var(--os-ink) 5%, transparent);
+}
+
+.previewActions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: calc(var(--mm) * 1);
+  margin-top: calc(var(--mm) * 2.2);
+}
+
+.primary,
+.secondary {
+  padding: calc(var(--mm) * 0.8) calc(var(--mm) * 2);
+  border: 0;
+  border-radius: 999px;
+  font: inherit;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: default;
+}
+
+.primary {
+  color: #fff;
+  background: color-mix(in srgb, var(--os-gold) 88%, #000);
+}
+
+.secondary {
+  color: var(--os-gold);
+  background: var(--os-gold-soft);
+}
+
+/* ── A narrow window (the Duo, or a small one) ───────────────────────── */
+
+@container (max-width: 520px) {
+  .search {
+    width: calc(var(--mm) * 16);
+  }
+}
+
+/* The places as chips, and the close button of the preview's sheet: only
+   on a narrow window. */
+.chips,
+.sheetClose {
+  display: none;
+}
+
+/* Narrow: the preview becomes a sheet over the folder, shown while
+   something is selected (a tap on a document selects it). */
+@container (max-width: 640px) {
+  .side {
+    display: none;
+    position: absolute;
+    inset: auto 0 0;
+    z-index: 1;
+    width: auto;
+    max-height: 72%;
+    border-top: 0.5px solid var(--os-line);
+    border-left: 0;
+    border-radius: calc(var(--mm) * 3) calc(var(--mm) * 3) 0 0;
+    background: var(--os-window-glass);
+    box-shadow: 0 -6px 24px rgb(0 0 0 / 18%);
+  }
+
+  .finder[data-sel] .side {
+    display: block;
+  }
+
+  .preview {
+    position: relative;
+  }
+
+  .sheetClose {
+    position: absolute;
+    top: calc(var(--mm) * 1.4);
+    right: calc(var(--mm) * 1.4);
+    display: grid;
+    place-items: center;
+    width: calc(var(--mm) * 4.6);
+    height: calc(var(--mm) * 4.6);
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    color: var(--os-ink-dim);
+    background: color-mix(in srgb, var(--os-ink) 8%, transparent);
+  }
+
+  .sheetClose svg {
+    width: 50%;
+    height: 50%;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.8;
+    stroke-linecap: round;
+  }
+}
+
+@container (max-width: 440px) {
+  .sidebar {
+    display: none;
+  }
+
+  .chips {
+    display: flex;
+    flex: none;
+    gap: calc(var(--mm) * 0.8);
+    padding: calc(var(--mm) * 1.2) calc(var(--mm) * 2) 0;
+  }
+
+  .chip {
+    padding: calc(var(--mm) * 0.7) calc(var(--mm) * 1.8);
+    border: 0;
+    border-radius: 999px;
+    color: inherit;
+    font: inherit;
+    background: color-mix(in srgb, var(--os-ink) 7%, transparent);
+  }
+
+  .chip[aria-current='page'] {
+    color: var(--os-gold);
+    font-weight: 600;
+    background: var(--os-gold-soft);
+  }
+
+  .chip:focus-visible {
+    outline: 2px solid var(--os-gold);
+    outline-offset: 1px;
+  }
+}
+
+/* (0.6.46) A locked item's door (the CTF): the keys as four dots, the passphrase. */
+.keys {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--mm) * 0.8);
+  margin: calc(var(--mm) * 1.6) 0 0;
+  color: var(--os-ink-dim);
+  font-size: 0.9em;
+}
+
+.key {
+  width: calc(var(--mm) * 1.6);
+  height: calc(var(--mm) * 1.6);
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--os-gold) 70%, transparent);
+}
+
+.key[data-on] {
+  background: var(--os-gold);
+}
+
+.keys span:last-child {
+  margin-left: calc(var(--mm) * 0.6);
+}
+
+.unlock {
+  display: flex;
+  gap: calc(var(--mm) * 1);
+  align-self: stretch;
+  margin-top: calc(var(--mm) * 2);
+}
+
+.unlockField {
+  flex: 1;
+  min-width: 0;
+  padding: calc(var(--mm) * 0.8) calc(var(--mm) * 1.4);
+  border: 0;
+  border-radius: 999px;
+  outline: none;
+  color: inherit;
+  font: inherit;
+  background: color-mix(in srgb, var(--os-ink) 8%, transparent);
+  user-select: text;
+}
+
+.unlockField:focus-visible {
+  outline: 2px solid var(--os-gold);
+}
+
+.unlockError {
+  margin: calc(var(--mm) * 1) 0 0;
+  color: color-mix(in srgb, #e5534b 82%, var(--os-ink));
+  font-size: 0.9em;
+}

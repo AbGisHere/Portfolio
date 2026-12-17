@@ -855,3 +855,70 @@
   border-radius: 0 calc(var(--mm) * 0.4) calc(var(--mm) * 0.4) 0;
   transform: translateY(-50%);
 }
+
+/* (0.6.46) A row's password or PIN (the CTF), asked under it. No backdrop
+   filters: the Duo's rule (CLAUDE.md). */
+.ask {
+  display: flex;
+  flex-wrap: wrap;
+  gap: calc(var(--mm) * 1);
+  padding: calc(var(--mm) * 0.4) calc(var(--mm) * 1.2) calc(var(--mm) * 1.2) calc(var(--mm) * 8.4);
+}
+
+.askField {
+  flex: 1;
+  min-width: 0;
+  padding: calc(var(--mm) * 0.9) calc(var(--mm) * 1.4);
+  border: 0;
+  border-radius: calc(var(--mm) * 1.4);
+  outline: none;
+  color: var(--os-ink);
+  font: inherit;
+  font-size: calc(var(--mm) * 2.5);
+  letter-spacing: 0.04em;
+  background: color-mix(in srgb, var(--os-ink) 9%, transparent);
+}
+
+.askField:focus-visible {
+  outline: 2px solid var(--os-gold);
+}
+
+.askField[aria-invalid] {
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, #e5534b 70%, transparent);
+}
+
+.askGo {
+  padding: calc(var(--mm) * 0.9) calc(var(--mm) * 2);
+  border: 0;
+  border-radius: 999px;
+  color: #fff;
+  font: inherit;
+  font-size: calc(var(--mm) * 2.4);
+  font-weight: 600;
+  background: color-mix(in srgb, var(--os-gold) 88%, #000);
+}
+
+.askGo:disabled {
+  opacity: 0.5;
+}
+
+.askGo:focus-visible {
+  outline: 2px solid var(--os-gold);
+  outline-offset: 2px;
+}
+
+.askError {
+  flex-basis: 100%;
+  margin: 0;
+  color: color-mix(in srgb, #e5534b 82%, var(--os-ink));
+  font-size: calc(var(--mm) * 2.2);
+}
+
+.askText {
+  margin: 0;
+  padding: calc(var(--mm) * 0.4) calc(var(--mm) * 1.6) calc(var(--mm) * 1.4) calc(var(--mm) * 8.4);
+  color: var(--os-ink);
+  font-size: calc(var(--mm) * 2.3);
+  line-height: 1.45;
+  white-space: pre-line;
+}

@@ -2,6 +2,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useTheme } from '../ThemeProvider';
+import { joinFirefly, pairMug, useCtf } from './ctfStore';
 import { beginLayoutReads, endLayoutReads, glassLiveFor, layoutBoxIn, setOsDragging, useGlass } from './glassStore';
 import { DUO_MORPH_MS } from './panelStore';
 import { osReduceMotion } from './motionStore';
@@ -25,6 +26,8 @@ import styles from './ControlCentre.module.css';
 const KNOWN = ['Meadow'];
 const NETWORKS = ['Pool House', 'Firefly Guest', 'Birdsong 5G', 'FBI Surveillance Van'];
 const DEVICES = ['Desk Lamp', 'Tea Mug', 'Reading Glasses', "The Developer's Headphones"];
+const FIREFLY = 'Firefly Guest';
+const MUG = 'Tea Mug';
 // Always busy.
 const HEADPHONES = "The Developer's Headphones";
 
@@ -100,7 +103,7 @@ function GoldGlass({ as: Tag = 'span', over, on, show = true, className, childre
   );
 }
 
-function Detail({ over, from, to, closing, title, on, onToggle, onBack, off, sections, onPick, icon }) {
+function Detail({ over, from, to, closing, title, on, onToggle, onBack, off, sections, onPick, icon, ask = null }) {
   const ref = useCCGlass({ refract: 0.7, frost: 0 }, !over);
   const box = useRef(null);
   const inner = useRef(null);
@@ -115,7 +118,7 @@ function Detail({ over, from, to, closing, title, on, onToggle, onBack, off, sec
     const el = box.current;
     const cs = getComputedStyle(el);
     setH(inner.current.offsetHeight + parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom));
-  }, [on, rows]);
+  }, [on, rows, ask?.id, ask?.error, ask?.text]);
   useLayoutEffect(() => {
     if (closing) return setGrown(false);
     const f = requestAnimationFrame(() => setGrown(true));
@@ -173,7 +176,7 @@ function Detail({ over, from, to, closing, title, on, onToggle, onBack, off, sec
                   <span className={styles.rowLabel}>{it.label}</span>
                   {it.note && <span className={styles.rowNote}>{it.note}</span>}
                 </button>
-              ))}
+              )).flatMap((row, i) => (ask && sec.items[i].id === ask.id ? [row, <Ask key={`${ask.id}-ask`} ask={ask} />] : [row]))}
             </div>
           ))
         ) : (
@@ -181,6 +184,44 @@ function Detail({ over, from, to, closing, title, on, onToggle, onBack, off, sec
         )}
       </div>
     </div>
+  );
+}
+
+/**
+ * (0.6.46) A row's password or PIN, asked under it (the CTF, ctfStore.js):
+ * a field and a button, a line when it's wrong, and once it's right, what
+ * the network or the device says.
+ */
+function Ask({ ask }) {
+  const [value, setValue] = useState('');
+  if (ask.text) return <p className={styles.askText}>{ask.text}</p>;
+  return (
+    <form
+      className={styles.ask}
+      onSubmit={e => {
+        e.preventDefault();
+        if (value.trim()) ask.onSubmit(value);
+      }}
+    >
+      <input
+        className={styles.askField}
+        type={ask.pin ? 'text' : 'password'}
+        inputMode={ask.pin ? 'numeric' : undefined}
+        maxLength={ask.pin ? 4 : 64}
+        value={value}
+        onChange={e => setValue(e.target.value)}
+        placeholder={ask.placeholder}
+        aria-label={ask.placeholder}
+        aria-invalid={ask.error ? true : undefined}
+        autoComplete="off"
+        spellCheck={false}
+        autoFocus
+      />
+      <button type="submit" className={styles.askGo} disabled={ask.busy}>
+        {ask.pin ? 'Pair' : 'Join'}
+      </button>
+      {ask.error && <p className={styles.askError}>{ask.error}</p>}
+    </form>
   );
 }
 
@@ -496,6 +537,19 @@ export default function ControlCentre({ saver, setSaver, brightness, setBrightne
   const [bt, setBt] = useState(true);
   const [network, setNetwork] = useState(KNOWN[0]);
   const [paired, setPaired] = useState(() => new Set(['Desk Lamp']));
+  // (0.6.46) The CTF's two prompts: Firefly Guest's password, the Tea Mug's PIN.
+  const ctf = useCtf();
+  const [ask, setAsk] = useState(null);
+  const tryAsk = async (kind, value) => {
+    setAsk(a => ({ ...a, busy: true, error: null }));
+    const text = kind === 'wifi' ? await joinFirefly(value) : await pairMug(value);
+    if (!text) {
+      return setAsk(a => ({ ...a, busy: false, error: kind === 'wifi' ? 'Incorrect password.' : 'Pairing failed. Wrong PIN?' }));
+    }
+    if (kind === 'wifi') setNetwork(FIREFLY);
+    else setPaired(prev => new Set(prev).add(MUG));
+    setAsk(a => ({ ...a, busy: false, text }));
+  };
   const [busy, setBusy] = useState(false);
   // (0.6.5) Which toggle's menu is open in Control Centre's place, and
   // the boxes it grows between: the card that opened it, and the grid.
@@ -527,6 +581,7 @@ export default function ControlCentre({ saver, setSaver, brightness, setBrightne
     kickFor(600);
   };
   const closeMenu = () => {
+    setAsk(null);
     setMorph(m => m && { ...m, closing: true });
     kickFor(600);
     clearTimeout(closeTimer.current);
@@ -634,10 +689,16 @@ export default function ControlCentre({ saver, setSaver, brightness, setBrightne
                 id: n,
                 label: n,
                 on: network === n,
+                note: n === FIREFLY && !ctf.notes.firefly && network !== n ? 'Password' : null,
               })),
             },
           ]}
-          onPick={setNetwork}
+          ask={ask?.kind === 'wifi' ? { ...ask, id: FIREFLY, placeholder: 'Password', onSubmit: v => tryAsk('wifi', v) } : null}
+          onPick={n => {
+            if (n === FIREFLY && !ctf.notes.firefly) return setAsk(a => (a?.kind === 'wifi' && !a.text ? null : { kind: 'wifi' }));
+            setAsk(null);
+            setNetwork(n);
+          }}
         />
       )}
       {view === 'bt' && morph && (
@@ -663,8 +724,10 @@ export default function ControlCentre({ saver, setSaver, brightness, setBrightne
               })),
             },
           ]}
+          ask={ask?.kind === 'bt' ? { ...ask, id: MUG, pin: true, placeholder: 'PIN', onSubmit: v => tryAsk('bt', v) } : null}
           onPick={d => {
             if (d === HEADPHONES) return setBusy(true);
+            if (d === MUG && !ctf.notes.mug && !paired.has(MUG)) return setAsk(a => (a?.kind === 'bt' && !a.text ? null : { kind: 'bt' }));
             setPaired(prev => {
               const next = new Set(prev);
               next.has(d) ? next.delete(d) : next.add(d);

@@ -175,6 +175,57 @@ function terminalItems(menu, t, windows) {
   }
 }
 
-export const OWN_MENUS = { browser: browserItems, mail: mailItems, terminal: terminalItems };
+/** (0.6.46) The Finder's own menus (FinderApp.jsx). */
+function finderItems(menu, f, windows) {
+  const sel = f.selected;
+  switch (menu) {
+    case 'File':
+      return [
+        { label: sel?.kind === 'folder' ? 'Open Folder' : 'Open', disabled: !sel || sel.kind === 'locked', run: f.open },
+        { label: 'Open in New Tab', disabled: sel?.kind !== 'project', run: f.openNewTab },
+        '-',
+        { label: 'Close Window', run: f.close },
+      ];
+    case 'Edit':
+      return [
+        { label: sel?.kind === 'project' ? 'Copy Address' : 'Copy', disabled: !sel || sel.kind === 'locked' || sel.kind === 'folder', run: f.copy },
+        '-',
+        { label: 'Find…', run: f.find },
+      ];
+    case 'View':
+      return [
+        { label: 'as Icons', checked: f.view === 'icons', run: () => f.setView('icons') },
+        { label: 'as List', checked: f.view === 'list', run: () => f.setView('list') },
+        '-',
+        { label: f.sidebar ? 'Hide Sidebar' : 'Show Sidebar', run: f.toggleSidebar },
+        { label: f.preview ? 'Hide Preview' : 'Show Preview', run: f.togglePreview },
+        '-',
+        ...zoomItems('finder'),
+        '-',
+        {
+          label: windows.find(w => w.app === 'finder')?.max ? 'Exit Full Screen' : 'Enter Full Screen',
+          run: () => toggleZoom('finder'),
+        },
+      ];
+    case 'Go':
+      return [
+        { label: 'Back', disabled: !f.canBack, run: f.back },
+        { label: 'Forward', disabled: !f.canForward, run: f.forward },
+        { label: 'Enclosing Folder', disabled: !f.canUp, run: f.up },
+        '-',
+        ...f.places.map(p => ({ label: p.label, run: () => f.go(p.path) })),
+      ];
+    case 'Help':
+      return [
+        { label: 'Double-click to open; a tap on a touch screen', disabled: true },
+        { label: 'Projects open in the Browser', disabled: true },
+        { label: 'The same files are in the Terminal', disabled: true },
+      ];
+    default:
+      return null;
+  }
+}
+
+export const OWN_MENUS = { browser: browserItems, mail: mailItems, terminal: terminalItems, finder: finderItems };
 
 

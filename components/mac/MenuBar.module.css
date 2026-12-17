@@ -457,3 +457,35 @@
 .duoStatus[data-away] {
   visibility: hidden;
 }
+
+/* (0.6.46) The CTF's battery line: selectable, with a Copy beside it. */
+.copyLine {
+  display: flex;
+  align-items: baseline;
+  gap: calc(var(--mm) * 1.2);
+}
+
+.copyText {
+  flex: 1;
+  min-width: 0;
+  font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  overflow-wrap: anywhere;
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+.copy {
+  flex: none;
+  padding: calc(var(--mm) * 0.3) calc(var(--mm) * 1.4);
+  border: 0;
+  border-radius: 999px;
+  color: var(--os-gold);
+  font: inherit;
+  font-weight: 600;
+  background: var(--os-gold-soft);
+}
+
+.copy:focus-visible {
+  outline: 2px solid var(--os-gold);
+  outline-offset: 2px;
+}

@@ -2,9 +2,11 @@
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { SITE } from '../../app/site';
+import { HOME, openProject, projectBy, slug } from './homeFolder';
+import { ctfTime, getCtf, keysFound, lampNote, resetCtf, unlock } from './ctfStore';
 import { SITES } from './browserSites.mjs';
 import { APPS } from './apps';
-import { getControls, launchApp, setControls } from './appControls';
+import { launchApp, setControls } from './appControls';
 import { closeApp } from './windowStore';
 import { useTheme } from '../ThemeProvider';
 import styles from './TerminalApp.module.css';
@@ -22,60 +24,6 @@ const HOST = 'abgupta';
 
 // ── The home folder ──────────────────────────────────────────────────────
 
-const slug = s => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
-const wrapList = (items, per = 4) => {
-  const rows = [];
-  for (let i = 0; i < items.length; i += per) rows.push(`  ${items.slice(i, i + per).join(', ')}`);
-  return rows.join('\n');
-};
-
-function buildHome() {
-  const ed = SITE.education;
-  const about = [
-    `${SITE.name} (${SITE.alternateName})`,
-    `${SITE.role} from ${SITE.home.city}.`,
-    `${ed.degree}`,
-    `${ed.school}, graduating ${ed.graduates}.`,
-    '',
-    `Works in ${SITE.focus}. This site, and the OS on its laptop, are built by hand.`,
-    '',
-    'Try: cat resume.txt · ls projects · open mail',
-  ].join('\n');
-  const resume = [
-    'EXPERIENCE',
-    ...SITE.experience.map(x => `  ${x.role}\n  ${x.org}, ${x.where} · ${x.when}\n  ${x.what}`),
-    '',
-    'EDUCATION',
-    `  ${ed.degree}\n  ${ed.school} · graduating ${ed.graduates}`,
-    '',
-    'MORE WORK',
-    ...SITE.work.map(w => `  ${w.name}\n  ${w.what}`),
-    '',
-    'AWARDS',
-    ...SITE.awards.map(a => `  · ${a}`),
-  ].join('\n');
-  const contact = [
-    `Email     ${SITE.email}   (or: open mail)`,
-    `GitHub    ${SITE.github}`,
-    `LinkedIn  ${SITE.linkedin}`,
-  ].join('\n');
-  const projects = {};
-  for (const s of SITES) {
-    if (!s.url) continue;
-    projects[`${slug(s.title)}.txt`] = `${s.title}\n${s.blurb}\n${s.url}\n\nopen ${slug(s.title)}  (in the Browser)`;
-  }
-  return {
-    'about.txt': about,
-    'resume.txt': resume,
-    'skills.txt': wrapList(SITE.skills, 6),
-    'contact.txt': contact,
-    'projects/': projects,
-    'secrets/': null, // locked (an egg)
-    'EasterEggs.md': null, // an egg
-  };
-}
-
-const HOME = buildHome();
 
 /** The node at a path (`~`, `projects`, `~/projects/x.txt`, `..`). */
 function resolve(cwd, arg = '') {
@@ -131,6 +79,8 @@ const FORTUNES = [
   'The mug on the desk holds coffee by day and tea by night.',
   'There are easter eggs all over this OS. You’ve found the Terminal’s.',
   'The battery doesn’t like being clicked seven times in a row.',
+  'Some lines read better backwards. rev can help.',
+  'Locked files have keys. keys counts yours.',
   'Push the Sound slider hard against its end. Twice.',
   'The Wi-Fi networks in Control Centre are all from the scene.',
   'The windows here are real glass, drawn by the GPU, refracting the wallpaper.',
@@ -179,26 +129,9 @@ function treeOf(r, depth = 0) {
 
 const APP_ALIASES = { files: 'finder', finder: 'finder', safari: 'browser', browser: 'browser', mail: 'mail', notes: 'notes', photos: 'photos', settings: 'settings', about: 'about', terminal: 'terminal' };
 
-/** Opens a project in the Browser, waiting for it to be up. */
-function openProject(id) {
-  launchApp('browser');
-  let tries = 0;
-  const go = () => {
-    const b = getControls('browser');
-    if (b) return void b.open(id);
-    if ((tries += 1) < 120) requestAnimationFrame(go);
-  };
-  go();
-}
-
-const projectBy = name => {
-  const n = slug(name.replace(/\.txt$/, ''));
-  return SITES.find(s => s.url && (slug(s.title) === n || s.id === n));
-};
-
 const COMMANDS = [
   'tree', 'grep', 'find', 'copy', 'links', 'hire', 'man', 'fetch', 'uptime', 'fortune', 'help', 'ls', 'cd', 'cat', 'pwd', 'open', 'about', 'resume', 'skills', 'contact', 'projects',
-  'whoami', 'date', 'echo', 'history', 'clear', 'exit', 'uname',
+  'whoami', 'date', 'echo', 'history', 'clear', 'exit', 'uname', 'keys', 'unlock', 'rev', 'base64',
 ];
 
 /** Runs one line: returns { out, err, clear, cwd }. */
@@ -207,10 +140,22 @@ function run(line, ctx) {
   const arg = args.join(' ');
   const { cwd } = ctx;
   const cat = name => {
+    // (0.6.46) The CTF (ctfStore.js): the lamp's note, and secrets/ once unlocked.
+    if (/(^|\/)\.lamp-was-here$/.test(name)) {
+      return { later: lampNote().then(text => ({ out: text || 'the lamp was here.\n(it left nothing behind. not yet.)' })) };
+    }
+    if (/(^|\/)secrets\/you-got-in\.txt$/.test(name) && getCtf().reward) {
+      const c = getCtf();
+      return { out: `${c.reward.secret}\n\ntime: ${ctfTime(c)}` };
+    }
     const r = resolve(cwd, name);
     if (r.missing) return { err: `cat: ${name}: No such file or directory` };
     if (r.dir) return { err: `cat: ${name}: Is a directory` };
-    if (r.key === 'EasterEggs.md') return { out: 'cat: EasterEggs.md: The list stays with the developer.\nA hint, though: there are more around the OS. Start with the battery.' };
+    if (r.key === 'EasterEggs.md') {
+      const c = getCtf();
+      if (c.reward) return { out: ['EASTER EGGS (unlocked)', '', ...c.reward.eggs.map(e => `  · ${e}`)].join('\n') };
+      return { out: `cat: EasterEggs.md: Locked. ${keysFound(c)} of 4 keys found (try: keys).\nThe list stays with the developer, unless you find the keys. Start with the battery.` };
+    }
     return { out: r.node };
   };
 
@@ -227,6 +172,7 @@ function run(line, ctx) {
       const target = args.find(a => !a.startsWith('-')) || '';
       const r = resolve(cwd, target);
       if (r.missing) return { err: `ls: ${target}: No such file or directory` };
+      if ((r.key === 'secrets/' || (r.dir && r.node === null)) && getCtf().reward) return { out: 'you-got-in.txt' };
       if (r.key === 'secrets/' || (r.dir && r.node === null)) return { err: `ls: ${target || 'secrets'}: Permission denied\nSome things stay hidden. (sudo won’t help. Promise.)` };
       if (r.file) return { out: target };
       const names = Object.keys(r.node);
@@ -382,6 +328,40 @@ function run(line, ctx) {
       const up = Math.round(performance.now() / 1000);
       return { out: `up ${up < 60 ? `${up} s` : `${Math.floor(up / 60)} min ${up % 60} s`} on this page, 1 user (you)` };
     }
+    // (0.6.46) The CTF's tools and its door.
+    case 'keys': {
+      if (arg === '--reset') {
+        resetCtf();
+        return { out: 'Keys forgotten. The battery is waiting.' };
+      }
+      const c = getCtf();
+      const row = c.keys.map(k => (k ? '■' : '□')).join(' ');
+      if (c.reward) return { out: `[${row}]  unlocked in ${ctfTime(c)}. cat EasterEggs.md · ls secrets` };
+      const got = c.keys.map((k, i) => (k ? `  key ${i + 1}: ${k}` : null)).filter(Boolean);
+      return { out: [`[${row}]  ${keysFound(c)} of 4`, ...got, keysFound(c) === 4 ? '\nAll four. Run: unlock <key1> <key2> <key3> <key4>' : ''].filter(s => s !== '').join('\n') };
+    }
+    case 'unlock': {
+      if (args.length !== 4) return { err: 'unlock: four keys, in order: unlock <key1> <key2> <key3> <key4>' };
+      return {
+        later: unlock(args).then(r =>
+          r ? { out: `Unlocked. ${ctfTime(getCtf())} from the first key.\n\ncat EasterEggs.md · ls secrets · cat secrets/you-got-in.txt` } : { err: 'unlock: wrong keys. (keys shows the ones you have.)' },
+        ),
+      };
+    }
+    case 'rev':
+      if (!arg) return { err: 'rev: some text to reverse' };
+      return { out: [...arg].reverse().join('') };
+    case 'base64': {
+      const decode = args[0] === '-d' || args[0] === '--decode';
+      const text = (decode ? args.slice(1) : args).join(' ');
+      if (!text) return { err: 'base64: some text (base64 -d <text> decodes)' };
+      try {
+        if (!decode) return { out: btoa(unescape(encodeURIComponent(text))) };
+        return { out: decodeURIComponent(escape(atob(text.replace(/\s+/g, '')))) };
+      } catch {
+        return { err: 'base64: invalid input' };
+      }
+    }
     case 'fortune':
       return { out: FORTUNES[Math.floor(Math.random() * FORTUNES.length)] };
     case 'ping':
@@ -503,7 +483,15 @@ export default function TerminalApp() {
       history.current = [...history.current, again];
       text = again;
     }
-    const res = run(text, { cwd, history: history.current, theme, toggleTheme: toggle, duo: Boolean(field.current?.closest('[data-duo]')) });
+    const res0 = run(text, { cwd, history: history.current, theme, toggleTheme: toggle, duo: Boolean(field.current?.closest('[data-duo]')) });
+    // A command that answers later (the CTF's crypto): its prompt now, its output once it's in.
+    if (res0.later) {
+      push([prompt]);
+      setInput('');
+      res0.later.then(r => push([r.err ? { kind: 'err', text: r.err } : { kind: 'out', text: r.out }]));
+      return;
+    }
+    const res = res0;
     if (res.clear) {
       clear();
     } else {
@@ -564,10 +552,27 @@ export default function TerminalApp() {
   });
   useEffect(() => () => setControls('terminal', null), []);
 
+  const copySelection = () => {
+    const f = field.current;
+    let text = '';
+    if (f && document.activeElement === f && f.selectionEnd > f.selectionStart) {
+      text = f.value.slice(f.selectionStart, f.selectionEnd);
+    } else {
+      const sel = window.getSelection();
+      if (sel && !sel.isCollapsed && scroller.current?.contains(sel.anchorNode) && scroller.current.contains(sel.focusNode)) {
+        text = sel.toString();
+      }
+    }
+    if (text.trim()) navigator.clipboard?.writeText(text).catch(() => {});
+  };
+
   return (
     // A click anywhere but on selected text puts the caret back in the line.
+    // Text selected in the Terminal is copied as it's let go, as in a
+    // terminal's copy-on-select (the output, or part of the typed line).
     <div
       className={styles.term}
+      onPointerUp={copySelection}
       onClick={() => {
         if (!window.getSelection()?.toString()) field.current?.focus({ preventScroll: true });
       }}

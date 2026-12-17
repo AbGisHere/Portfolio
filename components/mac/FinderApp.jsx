@@ -1,0 +1,478 @@
+'use client';
+
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { APPS, AppIcon, DOCK } from './apps';
+import { launchApp, setControls } from './appControls';
+import { HOME, openProject, projectBy } from './homeFolder';
+import { closeApp } from './windowStore';
+import { ctfTime, keysFound, unlock, useCtf } from './ctfStore';
+import styles from './FinderApp.module.css';
+
+/**
+ * (0.6.46) Finder: the home folder the Terminal shows (homeFolder.js), as
+ * icons or a list, with a sidebar, a preview of what's selected, search
+ * across everything, and its own menus (appMenus.js). A project opens in
+ * the Browser, an app launches, a folder opens in place. Click selects and
+ * double-click opens with a mouse; one tap opens on a touch screen, as a
+ * phone's Files does.
+ */
+
+const APPS_LOC = 'apps';
+const PLACES = [
+  { id: 'home', label: 'Home', path: [] },
+  { id: 'projects', label: 'Projects', path: ['projects/'] },
+  { id: APPS_LOC, label: 'Applications', path: APPS_LOC },
+];
+
+const sameLoc = (a, b) => (a === APPS_LOC || b === APPS_LOC ? a === b : a.join('/') === b.join('/'));
+const nameOf = key => key.replace(/\/$/, '');
+
+// (0.6.46) Once the CTF is solved (ctfStore.js), the locked items open.
+let reward = null;
+let rewardTime = null;
+
+function itemFor(key, node, path) {
+  const name = nameOf(key);
+  const at = [...path, key];
+  if (node === null && reward && key === 'EasterEggs.md') {
+    return { key, name, kind: 'text', at, text: ['EASTER EGGS (unlocked)', '', ...reward.eggs.map(e => `· ${e}`)].join('\n') };
+  }
+  if (node === null && reward && key === 'secrets/') return { key, name, kind: 'folder', at, count: 1 };
+  if (node === null) return { key, name, kind: 'locked', at };
+  if (key.endsWith('/')) return { key, name, kind: 'folder', at, count: Object.keys(node).length };
+  const site = path.at(-1) === 'projects/' ? projectBy(key) : null;
+  if (site) return { key, name: site.title, kind: 'project', at, site, text: node };
+  return { key, name, kind: 'text', at, text: node };
+}
+
+function itemsAt(path) {
+  if (path === APPS_LOC) {
+    return DOCK.map(app => ({ key: app, name: APPS[app].name, kind: 'app', app, at: APPS_LOC, text: APPS[app].note }));
+  }
+  if (reward && path.at(-1) === 'secrets/') {
+    return [{ key: 'you-got-in.txt', name: 'you-got-in.txt', kind: 'text', at: [...path, 'you-got-in.txt'], text: `${reward.secret}\n\ntime: ${rewardTime}` }];
+  }
+  let node = HOME;
+  for (const p of path) node = node?.[p];
+  if (!node || typeof node !== 'object') return [];
+  return Object.entries(node).map(([k, v]) => itemFor(k, v, path));
+}
+
+/** Every file, folder and app whose name (or a file's text) has the query. */
+function search(query) {
+  const q = query.trim().toLowerCase();
+  if (!q) return [];
+  const out = [];
+  const walk = (node, path) => {
+    for (const [k, v] of Object.entries(node)) {
+      const it = itemFor(k, v, path);
+      if (it.name.toLowerCase().includes(q) || (typeof v === 'string' && v.toLowerCase().includes(q))) out.push(it);
+      if (k.endsWith('/') && v) walk(v, [...path, k]);
+    }
+  };
+  walk(HOME, []);
+  for (const it of itemsAt(APPS_LOC)) if (it.name.toLowerCase().includes(q)) out.push(it);
+  return out;
+}
+
+const KIND = { folder: 'Folder', text: 'Text document', project: 'Project', app: 'Application', locked: 'Locked' };
+const placeLabel = path => (path === APPS_LOC ? 'Applications' : path.length ? nameOf(path.at(-1)) : 'Home');
+const pathLabel = at => (at === APPS_LOC ? 'Applications' : ['~', ...at.slice(0, -1).map(nameOf)].join(' › '));
+
+function FolderGlyph({ className }) {
+  return (
+    <svg className={className} viewBox="0 0 64 52" aria-hidden="true">
+      <path className={styles.folderBack} d="M4 9c0-2.8 2.2-5 5-5h14c1.6 0 3 .7 4 2l3 4h25c2.8 0 5 2.2 5 5v28c0 2.8-2.2 5-5 5H9c-2.8 0-5-2.2-5-5V9z" />
+      <path className={styles.folderFront} d="M2 19c0-2.8 2.2-5 5-5h50c2.8 0 5 2.2 5 5v24c0 3.3-2.7 6-6 6H8c-3.3 0-6-2.7-6-6V19z" />
+    </svg>
+  );
+}
+
+function DocGlyph({ className, locked }) {
+  return (
+    <svg className={className} viewBox="0 0 52 64" aria-hidden="true">
+      <path className={styles.docPage} d="M8 2h24l14 14v42c0 2.2-1.8 4-4 4H8c-2.2 0-4-1.8-4-4V6c0-2.2 1.8-4 4-4z" />
+      <path className={styles.docFold} d="M32 2v10c0 2.2 1.8 4 4 4h10" />
+      {locked ? (
+        <g className={styles.docLock}>
+          <rect x="16" y="33" width="20" height="15" rx="3" />
+          <path d="M20 33v-4a6 6 0 0 1 12 0v4" fill="none" strokeWidth="3" />
+        </g>
+      ) : (
+        <g className={styles.docLines}>
+          <path d="M12 26h28M12 33h28M12 40h28M12 47h18" />
+        </g>
+      )}
+    </svg>
+  );
+}
+
+function ItemIcon({ it, className }) {
+  if (it.kind === 'folder') return <FolderGlyph className={className} />;
+  if (it.kind === 'app') return <AppIcon app={it.app} className={className} />;
+  if (it.kind === 'project') {
+    return (
+      <span className={`${className} ${styles.projectIcon}`} style={{ '--tint': it.site.tint }} aria-hidden="true">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={it.site.icon} alt="" draggable={false} />
+      </span>
+    );
+  }
+  return <DocGlyph className={className} locked={it.kind === 'locked'} />;
+}
+
+/** (0.6.46) A locked item's door: the keys found so far, and the passphrase. */
+function Unlock() {
+  const ctf = useCtf();
+  const [value, setValue] = useState('');
+  const [error, setError] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const n = keysFound(ctf);
+  return (
+    <>
+      <p className={styles.keys} aria-label={`${n} of 4 keys found`}>
+        {ctf.keys.map((k, i) => (
+          <span key={i} className={styles.key} data-on={k ? '' : undefined} aria-hidden="true" />
+        ))}
+        <span>{n} of 4 keys</span>
+      </p>
+      <p className={styles.previewBlurb}>{n ? 'Four keys open it. Keep going.' : 'Four keys open it. Start with the battery.'}</p>
+      <form
+        className={styles.unlock}
+        onSubmit={async e => {
+          e.preventDefault();
+          const words = value.trim().split(/\s+/);
+          if (words.length !== 4) return setError('Four keys, in order, separated by spaces.');
+          setBusy(true);
+          const ok = await unlock(words);
+          setBusy(false);
+          setError(ok ? null : 'Those keys don’t fit.');
+        }}
+      >
+        <input
+          className={styles.unlockField}
+          type="password"
+          value={value}
+          onChange={e => setValue(e.target.value)}
+          placeholder="key1 key2 key3 key4"
+          aria-label="The four keys, in order"
+          aria-invalid={error ? true : undefined}
+          autoComplete="off"
+          spellCheck={false}
+        />
+        <button type="submit" className={styles.primary} disabled={busy}>
+          Unlock
+        </button>
+      </form>
+      {error && <p className={styles.unlockError}>{error}</p>}
+    </>
+  );
+}
+
+function Preview({ it, onOpen, onClose }) {
+  if (!it) {
+    return (
+      <div className={styles.previewEmpty}>
+        <p>Select an item to see it here.</p>
+      </div>
+    );
+  }
+  const locked = it.kind === 'locked';
+  return (
+    <div className={styles.preview}>
+      <button type="button" className={styles.sheetClose} onClick={onClose} aria-label="Close preview">
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 4 8 8M12 4l-8 8" /></svg>
+      </button>
+      <ItemIcon it={it} className={styles.previewIcon} />
+      <p className={styles.previewName}>{it.name}</p>
+      <p className={styles.previewKind}>
+        {KIND[it.kind]}
+        {it.kind === 'folder' ? ` · ${it.count} item${it.count === 1 ? '' : 's'}` : ''}
+      </p>
+      {it.kind === 'project' && <p className={styles.previewBlurb}>{it.site.blurb}</p>}
+      {it.kind === 'text' && <pre className={styles.previewText}>{it.text}</pre>}
+      {it.kind === 'app' && <p className={styles.previewBlurb}>{it.text}</p>}
+      {locked && <Unlock />}
+      <div className={styles.previewActions}>
+        {it.kind === 'project' && (
+          <>
+            <button type="button" className={styles.primary} onClick={() => onOpen(it)}>
+              Open in Browser
+            </button>
+            <a className={styles.secondary} href={it.site.url} target="_blank" rel="noopener noreferrer">
+              New tab ↗
+            </a>
+          </>
+        )}
+        {it.kind === 'app' && (
+          <button type="button" className={styles.primary} onClick={() => onOpen(it)}>
+            Open {it.name}
+          </button>
+        )}
+        {it.kind === 'folder' && (
+          <button type="button" className={styles.primary} onClick={() => onOpen(it)}>
+            Open folder
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+export default function FinderApp() {
+  const [hist, setHist] = useState({ list: [PLACES[1].path], at: 0 });
+  const [selKey, setSelKey] = useState(null);
+  const [view, setView] = useState('icons');
+  const [query, setQuery] = useState('');
+  const [sidebar, setSidebar] = useState(true);
+  const [preview, setPreview] = useState(true);
+  const rootRef = useRef(null);
+  const gridRef = useRef(null);
+  const searchRef = useRef(null);
+  const touch = useRef(false);
+
+  const ctf = useCtf();
+  reward = ctf.reward;
+  rewardTime = ctfTime(ctf);
+  const loc = hist.list[hist.at];
+  const searching = query.trim().length > 0;
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const items = useMemo(() => (searching ? search(query) : itemsAt(loc)), [searching, query, loc, ctf.reward]);
+  const selected = items.find(it => it.key + String(it.at) === selKey) || null;
+  const idOf = it => it.key + String(it.at);
+
+  const go = useCallback(path => {
+    setQuery('');
+    setSelKey(null);
+    setHist(h => {
+      if (sameLoc(h.list[h.at], path)) return h;
+      const list = [...h.list.slice(0, h.at + 1), path];
+      return { list, at: list.length - 1 };
+    });
+  }, []);
+  const back = useCallback(() => {
+    setSelKey(null);
+    setHist(h => (h.at > 0 ? { ...h, at: h.at - 1 } : h));
+  }, []);
+  const forward = useCallback(() => {
+    setSelKey(null);
+    setHist(h => (h.at < h.list.length - 1 ? { ...h, at: h.at + 1 } : h));
+  }, []);
+  const up = useCallback(() => {
+    if (loc !== APPS_LOC && loc.length) go(loc.slice(0, -1));
+  }, [loc, go]);
+
+  const open = useCallback(
+    it => {
+      if (!it) return;
+      if (it.kind === 'folder') go(it.at);
+      else if (it.kind === 'project') openProject(it.site.id);
+      else if (it.kind === 'app' && it.app !== 'finder') launchApp(it.app);
+      else setSelKey(idOf(it));
+    },
+    [go],
+  );
+
+  const copy = useCallback(() => {
+    if (!selected) return;
+    const text = selected.kind === 'project' ? selected.site.url : selected.text || selected.name;
+    navigator.clipboard?.writeText(text).catch(() => {});
+  }, [selected]);
+
+  // The menus (appMenus.js) read this when they open.
+  useEffect(() => {
+    setControls('finder', {
+      selected,
+      view,
+      sidebar,
+      preview,
+      canBack: hist.at > 0,
+      canForward: hist.at < hist.list.length - 1,
+      canUp: !searching && loc !== APPS_LOC && loc.length > 0,
+      loc,
+      places: PLACES,
+      open: () => open(selected),
+      openNewTab: () => selected?.site && window.open(selected.site.url, '_blank', 'noopener,noreferrer'),
+      copy,
+      find: () => searchRef.current?.focus(),
+      setView,
+      toggleSidebar: () => setSidebar(s => !s),
+      togglePreview: () => setPreview(s => !s),
+      back,
+      forward,
+      up,
+      go,
+      close: () => closeApp('finder'),
+    });
+  });
+  useEffect(() => () => setControls('finder', null), []);
+
+  // Arrows move the selection (by rows in the icon grid), Return opens,
+  // ⌘↑ goes to the enclosing folder, ⌘[ and ⌘] back and forward.
+  const onKey = e => {
+    if (e.target === searchRef.current) {
+      if (e.key === 'Escape') setQuery('');
+      if (e.key !== 'ArrowDown' && e.key !== 'Enter') return;
+    }
+    const mod = e.metaKey || e.ctrlKey;
+    if (mod && e.key === 'ArrowUp') return void (e.preventDefault(), up());
+    if (mod && e.key === '[') return void (e.preventDefault(), back());
+    if (mod && e.key === ']') return void (e.preventDefault(), forward());
+    if (e.key === 'Enter' || (mod && e.key === 'ArrowDown')) {
+      if (selected) {
+        e.preventDefault();
+        open(selected);
+      }
+      return;
+    }
+    const step = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -1, ArrowDown: 1 }[e.key];
+    if (!step || !items.length) return;
+    e.preventDefault();
+    let cols = 1;
+    if (view === 'icons' && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
+      const kids = [...(gridRef.current?.children || [])];
+      const top = kids[0]?.offsetTop;
+      cols = Math.max(1, kids.filter(k => k.offsetTop === top).length);
+    }
+    const i = selected ? items.indexOf(selected) : -1;
+    const next = i < 0 ? 0 : Math.max(0, Math.min(items.length - 1, i + step * cols));
+    setSelKey(idOf(items[next]));
+    if (e.target === searchRef.current) rootRef.current?.focus({ preventScroll: true });
+  };
+
+  useEffect(() => {
+    gridRef.current?.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: 'nearest' });
+  }, [selKey]);
+
+  const title = searching ? `Searching “${query.trim()}”` : placeLabel(loc);
+
+  return (
+    <div
+      ref={rootRef}
+      className={styles.finder}
+      data-sidebar={sidebar || undefined}
+      data-preview={preview || undefined}
+      data-sel={selected ? '' : undefined}
+      tabIndex={-1}
+      onKeyDown={onKey}
+      onPointerDown={e => {
+        touch.current = e.pointerType === 'touch';
+      }}
+    >
+      {sidebar && (
+        <nav className={styles.sidebar} aria-label="Places">
+          <p className={styles.sideHead}>Favourites</p>
+          {PLACES.map(p => (
+            <button
+              key={p.id}
+              type="button"
+              className={styles.place}
+              aria-current={!searching && sameLoc(loc, p.path) ? 'page' : undefined}
+              onClick={() => go(p.path)}
+            >
+              {p.id === APPS_LOC ? <AppIcon app="finder" className={styles.placeIcon} /> : <FolderGlyph className={styles.placeIcon} />}
+              {p.label}
+            </button>
+          ))}
+        </nav>
+      )}
+
+      <div className={styles.main}>
+        <div className={styles.toolbar}>
+          <div className={styles.nav}>
+            <button type="button" className={styles.tool} onClick={back} disabled={hist.at === 0} aria-label="Back">
+              <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3 5 8l5 5" /></svg>
+            </button>
+            <button type="button" className={styles.tool} onClick={forward} disabled={hist.at >= hist.list.length - 1} aria-label="Forward">
+              <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m6 3 5 5-5 5" /></svg>
+            </button>
+          </div>
+          <h3 className={styles.where}>{title}</h3>
+          <div className={styles.views} role="group" aria-label="View">
+            <button type="button" className={styles.tool} aria-pressed={view === 'icons'} onClick={() => setView('icons')} aria-label="as Icons">
+              <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 2.5h4v4h-4zM9.5 2.5h4v4h-4zM2.5 9.5h4v4h-4zM9.5 9.5h4v4h-4z" /></svg>
+            </button>
+            <button type="button" className={styles.tool} aria-pressed={view === 'list'} onClick={() => setView('list')} aria-label="as List">
+              <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 4h12M2 8h12M2 12h12" /></svg>
+            </button>
+          </div>
+          <label className={styles.search}>
+            <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.5" /><path d="m10.5 10.5 3 3" /></svg>
+            <input
+              ref={searchRef}
+              type="search"
+              value={query}
+              onChange={e => {
+                setQuery(e.target.value);
+                setSelKey(null);
+              }}
+              placeholder="Search"
+              aria-label="Search files, projects and apps"
+              autoComplete="off"
+              spellCheck={false}
+            />
+          </label>
+        </div>
+
+        <nav className={styles.chips} aria-label="Places">
+          {PLACES.map(p => (
+            <button
+              key={p.id}
+              type="button"
+              className={styles.chip}
+              aria-current={!searching && sameLoc(loc, p.path) ? 'page' : undefined}
+              onClick={() => go(p.path)}
+            >
+              {p.label}
+            </button>
+          ))}
+        </nav>
+
+        <div className={styles.content}>
+          {items.length === 0 ? (
+            <p className={styles.empty}>{searching ? 'No results.' : 'This folder is empty.'}</p>
+          ) : (
+            <div
+              ref={gridRef}
+              className={view === 'icons' ? styles.grid : styles.list}
+              role="listbox"
+              aria-label={title}
+              onClick={e => {
+                if (e.target === e.currentTarget) setSelKey(null);
+              }}
+            >
+              {view === 'list' && (
+                <div className={styles.listHead} aria-hidden="true">
+                  <span>Name</span>
+                  <span>Kind</span>
+                  {searching && <span>Where</span>}
+                </div>
+              )}
+              {items.map(it => (
+                <div
+                  key={idOf(it)}
+                  role="option"
+                  aria-selected={selected === it}
+                  className={view === 'icons' ? styles.cell : styles.row}
+                  onClick={() => (touch.current && it.kind !== 'text' && it.kind !== 'locked' ? open(it) : setSelKey(idOf(it)))}
+                  onDoubleClick={() => open(it)}
+                  title={it.kind === 'project' ? it.site.blurb : undefined}
+                >
+                  <ItemIcon it={it} className={view === 'icons' ? styles.icon : styles.rowIcon} />
+                  <span className={styles.label}>{it.name}</span>
+                  {view === 'list' && <span className={styles.kind}>{KIND[it.kind]}</span>}
+                  {view === 'list' && searching && <span className={styles.kind}>{pathLabel(it.at)}</span>}
+                </div>
+              ))}
+            </div>
+          )}
+          {preview && (
+            <aside className={styles.side} aria-label="Preview">
+              <Preview it={selected} onOpen={open} onClose={() => setSelKey(null)} />
+            </aside>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}

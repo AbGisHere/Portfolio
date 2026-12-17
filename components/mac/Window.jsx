@@ -5,6 +5,7 @@ import { APPS, AppIcon } from './apps';
 import MailApp from './MailApp';
 import BrowserApp from './BrowserApp';
 import TerminalApp from './TerminalApp';
+import FinderApp from './FinderApp';
 import { clearGlassLive, glassLiveFor, setGlassDragOffset, setGlassLiveBox, setOsDragging, useGlass } from './glassStore';
 import { closeApp, focusApp, minimiseApp, moveApp, resizeApp, toggleZoom, boxIn } from './windowStore';
 import { useAppZoom } from './zoomStore';
@@ -349,7 +350,7 @@ export default memo(function Window({ win, focused, area, over, slot = null, cov
         <h2 className={styles.title}>{APPS[app].title}</h2>
       </div>
       <div className={styles.body} style={zoom !== 1 ? { zoom } : undefined}>
-        {app === 'mail' ? <MailApp /> : app === 'browser' ? <BrowserApp /> : app === 'terminal' ? <TerminalApp /> : <AppPlaceholder app={app} />}
+        {app === 'mail' ? <MailApp /> : app === 'browser' ? <BrowserApp /> : app === 'terminal' ? <TerminalApp /> : app === 'finder' ? <FinderApp /> : <AppPlaceholder app={app} />}
       </div>
       {!win.max &&
         EDGES.map(edge => (

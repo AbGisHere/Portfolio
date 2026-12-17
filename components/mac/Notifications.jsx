@@ -4,6 +4,7 @@ import { useLayoutEffect, useRef, useState } from 'react';
 import { AppIcon } from './apps';
 import { glassLiveFor, useGlass } from './glassStore';
 import { useWindows } from './windowStore';
+import { useCtf } from './ctfStore';
 import styles from './Notifications.module.css';
 
 /**
@@ -89,10 +90,25 @@ function Card({ n, over, onOpen, onDismiss }) {
 export default function Notifications({ onOpenApp, onClose }) {
   const { windows } = useWindows();
   const [items, setItems] = useState(SEED);
+  // (0.6.46) The CTF's clues (ctfStore.js) as they're found, newest first,
+  // so every stage can be played on the Duo too, where the battery has no panel.
+  const ctf = useCtf();
+  const [gone, setGone] = useState(() => new Set());
+  const [copied, setCopied] = useState(null);
+  const clues = [
+    ctf.notes.lights && { id: 'ctf-lights', app: 'settings', title: 'Lights', body: ctf.notes.lights.split('\n')[0], when: 'now' },
+    ctf.notes.mug && { id: 'ctf-mug', app: 'settings', title: 'Tea Mug', body: ctf.notes.mug, when: 'now' },
+    ctf.notes.firefly && { id: 'ctf-firefly', app: 'settings', title: 'Firefly Guest', body: ctf.notes.firefly, when: 'now' },
+    ctf.notes.battery && { id: 'ctf-battery', app: 'settings', title: 'Battery', body: ctf.notes.battery, when: 'tap to copy' },
+  ].filter(n => n && !gone.has(n.id));
   const [over, setOver] = useState(false);
   const blurRef = useGlass({ frost: 2, layer: -1, refract: 0 }, !over);
   const ref = useRef(null);
-  const dismiss = id => setItems(list => list.filter(n => n.id !== id));
+  const all = [...clues, ...items];
+  const dismiss = id => {
+    if (id.startsWith('ctf-')) setGone(s => new Set(s).add(id));
+    else setItems(list => list.filter(n => n.id !== id));
+  };
 
   // A window under the cards? Layout offsets, not projected boxes (the OS
   // may sit under a matrix3d on the laptop).
@@ -115,7 +131,7 @@ export default function Notifications({ onOpenApp, onClose }) {
         return r.x < left + w && r.x + r.w > left && r.y < top + h && r.y + r.h > top;
       }),
     );
-  }, [windows, items]);
+  }, [windows, all.length]);
 
   const close = (
     <svg viewBox="0 0 10 10" aria-hidden="true">
@@ -133,12 +149,15 @@ export default function Notifications({ onOpenApp, onClose }) {
         <FrostButton
           over={over}
           className={styles.round}
-          data-clear={items.length > 0 || undefined}
-          aria-label={items.length ? 'Clear all notifications' : 'Close Notification Centre'}
-          onClick={items.length ? () => setItems([]) : onClose}
+          data-clear={all.length > 0 || undefined}
+          aria-label={all.length ? 'Clear all notifications' : 'Close Notification Centre'}
+          onClick={all.length ? () => {
+            setItems([]);
+            setGone(new Set(clues.map(n => n.id).concat([...gone])));
+          } : onClose}
         >
           {close}
-          {items.length > 0 && (
+          {all.length > 0 && (
             <span className={styles.clearLabel} aria-hidden="true">
               <span>Clear all</span>
             </span>
@@ -146,11 +165,25 @@ export default function Notifications({ onOpenApp, onClose }) {
         </FrostButton>
       </div>
 
-      {items.length > 0 ? (
+      {all.length > 0 ? (
         <>
           <ul className={styles.list}>
-            {items.map(n => (
-              <Card key={n.id} n={n} over={over} onOpen={() => onOpenApp?.(n.app)} onDismiss={() => dismiss(n.id)} />
+            {all.map(n => (
+              <Card
+                key={n.id}
+                n={copied === n.id ? { ...n, when: 'Copied' } : n}
+                over={over}
+                onOpen={
+                  // A CTF clue copies itself (for a decoder); the rest open their app.
+                  n.id.startsWith('ctf-')
+                    ? () => {
+                        navigator.clipboard?.writeText(n.body).catch(() => {});
+                        setCopied(n.id);
+                      }
+                    : () => onOpenApp?.(n.app)
+                }
+                onDismiss={() => dismiss(n.id)}
+              />
             ))}
           </ul>
         </>

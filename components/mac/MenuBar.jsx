@@ -7,6 +7,7 @@ import { closeApp, focusApp, minimiseApp, toggleZoom, useWindows } from './windo
 import { useGlass } from './glassStore';
 import { getControls } from './appControls';
 import { OWN_MENUS } from './appMenus';
+import { batteryStage, useCtf } from './ctfStore';
 import { zoomItems } from './zoomStore';
 import { setOsReduceMotion } from './motionStore';
 import { DUO_MORPH_MS, setPanel } from './panelStore';
@@ -110,6 +111,26 @@ function batteryNote(pct, charging, over) {
   if (pct === 100) return 'Full. For now.';
   if (charging) return 'Charging.';
   return null;
+}
+
+/** (0.6.46) The CTF's battery line (ctfStore.js): selectable, with a Copy for a decoder. */
+function CopyLine({ text }) {
+  const [done, setDone] = useState(false);
+  return (
+    <p className={`${styles.panelDim} ${styles.copyLine}`}>
+      <span className={styles.copyText}>{text}</span>
+      <button
+        type="button"
+        className={styles.copy}
+        onClick={() => {
+          navigator.clipboard?.writeText(text).catch(() => {});
+          setDone(true);
+        }}
+      >
+        {done ? 'Copied' : 'Copy'}
+      </button>
+    </p>
+  );
 }
 
 /**
@@ -335,11 +356,16 @@ export default function MenuBar({ embedded = false, onLaunch, duo = false }) {
     taps.current = [...taps.current.filter(x => t - x < 1800), t];
     if (taps.current.length >= 7) {
       taps.current = [];
-      setOver(v => !v);
+      setOver(v => {
+        // The CTF's first stage (ctfStore.js): its line shows with the overclock.
+        if (!v) batteryStage();
+        return !v;
+      });
     }
   };
   const pct = over ? 101 : Math.round((bat?.level ?? 1) * 100);
   const note = batteryNote(pct, bat?.charging, over);
+  const ctf = useCtf();
   // It really reduces motion: the wallpaper eases to a stop, the dock stops
   // magnifying, and slides and bounces become fades (motionStore.js, CSS).
   useEffect(() => {
@@ -626,6 +652,8 @@ export default function MenuBar({ embedded = false, onLaunch, duo = false }) {
               </p>
               <p className={styles.panelDim}>Power Source: {POWER_SOURCE}</p>
               {note && <p className={styles.panelDim}>{note}</p>}
+              {over && ctf.notes.battery && <CopyLine text={ctf.notes.battery} />}
+              {ctf.notes.lights && <p className={styles.panelDim}>{ctf.notes.lights.split('\n')[0]}</p>}
               <div role="separator" className={styles.divider} />
               <p className={styles.panelHead}>Energy Mode</p>
               <button

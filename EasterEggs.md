@@ -80,3 +80,31 @@ Not in `help`, on purpose.
 - **`coffee` / `tea`, `brew install`:** the mug on the desk is full.
 - **`vim`, `:q`, `rm`, `ssh`, `shutdown`, `hack`, `make me a sandwich`,
   `git blame`, `npm`, `xyzzy`, `42`, `konami`:** a line each.
+
+## The locked file: a CTF (0.6.46, `components/mac/ctfStore.js`)
+
+`EasterEggs.md` and `secrets/` are locked in the Finder and the Terminal
+until four keys are found, each from a different corner of the OS, each
+stage's clue leading to the next:
+
+1. **The battery**, overclocked: a line that reads better backwards
+   (`rev`).
+2. **The Terminal's** `.lamp-was-here`: a line in base64 (`base64 -d`).
+3. **Control Centre**: a guest network's password, then a device's PIN.
+4. **The lights**, off three times, by any switch (Dark Mode, `lights`,
+   the lamp, the sun).
+
+Then `unlock <four keys>` in the Terminal, or the four keys in the Finder's
+locked item, opens the list of eggs, `secrets/you-got-in.txt` and the time
+taken from the first key. `keys` shows progress and `keys --reset` starts
+over. Each clue also posts a card in Notification Centre, so every stage
+works on the Duo.
+
+The answers aren't in the source: every stage is AES-GCM ciphertext
+(`components/mac/ctfSealed.js`) under a key derived (PBKDF2) from the
+answer before it, so reading the code shows no later stage without
+solving the one before. The plaintext lives only in the gitignored
+`scripts/ctf/plain.json`; `npm run ctf-seal` reseals after an edit, and
+the reward's list is rebuilt from this file then. Progress stays in the
+visitor's browser (`localStorage`); nothing is sent anywhere.
+

@@ -18,6 +18,7 @@ import { MM } from './screen';
 import MenuBar from './MenuBar';
 import Dock from './Dock';
 import { installZoomKeys } from './zoomStore';
+import { lightsOff } from './ctfStore';
 import styles from './MacDesktop.module.css';
 
 // Dev-only standalone WebGL canvas & interactive windows loaded only when needed.
@@ -99,6 +100,13 @@ export default function MacDesktop({ embed = null, paused = false, duo = false }
   const night = theme === 'night';
   const screenRef = useRef(null);
   useEffect(() => installZoomKeys(!embed), [embed]);
+  // (0.6.46) The CTF's last stage: the lights off three times, by any
+  // switch (Dark Mode, the Terminal's `lights`, the lamp, the sun).
+  const lastTheme = useRef(theme);
+  useEffect(() => {
+    if (lastTheme.current !== theme && theme === 'night') lightsOff();
+    lastTheme.current = theme;
+  }, [theme]);
 
   const bar = MM.bar * box.mm;
   const area = useMemo(
