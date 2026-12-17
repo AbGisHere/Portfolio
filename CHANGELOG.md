@@ -6,6 +6,13 @@ in `CLAUDE.md` and `docs/parts/`. Measurements are production builds on an Apple
 Chromium unless noted. "GPU ms" is `?bench` (median of interleaved runs,
 budget 8.33 ms at 120 Hz); "idle" is main-thread ms per second at rest.
 
+## 0.6.48 — 2026-12-17
+
+- **The glass follows its DOM everywhere.** A WebGL glass pane re-read its box only when told to, so one moved by a container resizing stayed behind (the Reduce Motion button's disc, off-centre once the battery panel gained the CTF's lines; 0.6.47 fixed Control Centre's menus alone). `glassStore.js` now watches each pane's ancestors up to the device's screen with one `ResizeObserver` (counted per element, let go with the last pane), and a resize keeps the glass live for 0.4 s. Nothing fires at rest.
+- **Finder:** a locked item takes its four keys in four fields (Space or Return to the next, Return on the last unlocks; an eye shows them; a gap is named). Selection as macOS draws it: a soft plate behind the icon alone and the name in a pill that hugs it. Double-click opens a text file in a reader over the folder (✕ or Esc) and a locked item at its first key. Files drag onto folders, the sidebar's places and the dock's Trash (`dragStore.js`), and every drop ends in an alert: "Only the developer can rearrange this Mac. (Admin access only.)", and in the Trash a line per item (the résumé, a live project, an app, a locked file). Mouse only: HTML drag and drop doesn't run on touch.
+- **The CTF:** key 1's line ends "(run ls -a)".
+- Measured: dev Chromium, the four fields with Space and Return, a missing key named, the right keys unlocking, a drop on a folder and on the Trash, the reader opening and closing, the battery panel's disc in place; no console errors. Pushed without `qa`, on the owner's call.
+
 ## 0.6.47 — 2026-12-17
 
 The CTF's first fixes, from the owner's playthrough.

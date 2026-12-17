@@ -3,6 +3,7 @@
    OS's ink and gold; no backdrop filters (the Duo's rule, CLAUDE.md). On a
    narrow window (the Duo) the sidebar and the preview step aside. */
 .finder {
+  position: relative;
   display: flex;
   height: 100%;
   font-size: calc(var(--mm) * 2.55);
@@ -213,10 +214,27 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: calc(var(--mm) * 0.8);
-  padding: calc(var(--mm) * 1.2) calc(var(--mm) * 0.6);
-  border-radius: calc(var(--mm) * 1.6);
+  gap: calc(var(--mm) * 0.6);
+  padding: calc(var(--mm) * 0.8) calc(var(--mm) * 0.4);
   cursor: default;
+}
+
+/* (0.6.48) As macOS selects an icon: a soft rounded plate behind the icon
+   alone, and the name in an accent pill that hugs its text. */
+.iconWrap {
+  display: grid;
+  place-items: center;
+  padding: calc(var(--mm) * 0.9);
+  border-radius: calc(var(--mm) * 1.8);
+  transition: background-color 0.12s ease;
+}
+
+.cell:hover .iconWrap {
+  background: color-mix(in srgb, var(--os-ink) 4%, transparent);
+}
+
+.cell[aria-selected='true'] .iconWrap {
+  background: color-mix(in srgb, var(--os-ink) 10%, transparent);
 }
 
 .icon {
@@ -225,20 +243,18 @@
 }
 
 .label {
+  width: fit-content;
   max-width: 100%;
-  padding: calc(var(--mm) * 0.15) calc(var(--mm) * 0.8);
+  padding: calc(var(--mm) * 0.2) calc(var(--mm) * 0.9);
   overflow: hidden;
-  border-radius: calc(var(--mm) * 0.8);
+  border-radius: calc(var(--mm) * 0.9);
+  line-height: 1.25;
   text-align: center;
   text-overflow: ellipsis;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
-}
-
-.cell[aria-selected='true'] {
-  background: color-mix(in srgb, var(--os-ink) 8%, transparent);
 }
 
 .cell[aria-selected='true'] .label {
@@ -595,9 +611,25 @@
 
 .unlock {
   display: flex;
-  gap: calc(var(--mm) * 1);
+  flex-direction: column;
+  gap: calc(var(--mm) * 0.9);
   align-self: stretch;
   margin-top: calc(var(--mm) * 2);
+}
+
+.unlockRow {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--mm) * 1);
+}
+
+.unlockNum {
+  flex: none;
+  width: calc(var(--mm) * 2.4);
+  color: var(--os-gold);
+  font-size: 0.86em;
+  font-weight: 650;
+  text-align: right;
 }
 
 .unlockField {
@@ -617,8 +649,175 @@
   outline: 2px solid var(--os-gold);
 }
 
+.unlockActions {
+  display: flex;
+  justify-content: flex-end;
+  gap: calc(var(--mm) * 1);
+  margin-top: calc(var(--mm) * 0.4);
+}
+
+.eye {
+  display: grid;
+  place-items: center;
+  width: calc(var(--mm) * 4.8);
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  color: var(--os-ink-dim);
+  background: color-mix(in srgb, var(--os-ink) 8%, transparent);
+}
+
+.eye svg {
+  width: 58%;
+  height: 58%;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.eye[aria-pressed='true'] {
+  color: var(--os-gold);
+  background: var(--os-gold-soft);
+}
+
+.eye:focus-visible {
+  outline: 2px solid var(--os-gold);
+  outline-offset: 1px;
+}
+
 .unlockError {
   margin: calc(var(--mm) * 1) 0 0;
   color: color-mix(in srgb, #e5534b 82%, var(--os-ink));
   font-size: 0.9em;
+}
+
+/* (0.6.48) A text file opened (double-click), read in place of the folder. */
+.reader {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  background: var(--os-window-glass);
+}
+
+.readerHead {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: calc(var(--mm) * 1.2);
+  padding: calc(var(--mm) * 1.2) calc(var(--mm) * 2);
+  border-bottom: 0.5px solid var(--os-line);
+}
+
+.readerIcon {
+  width: calc(var(--mm) * 3.4);
+  height: calc(var(--mm) * 3.4);
+}
+
+.readerName {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  font-size: 1em;
+  font-weight: 650;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.readerText {
+  flex: 1;
+  margin: 0;
+  padding: calc(var(--mm) * 2.4) calc(var(--mm) * 3);
+  overflow: auto;
+  overscroll-behavior: contain;
+  font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  font-size: 0.92em;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  user-select: text;
+}
+
+/* (0.6.48) A drop target under a dragged file, and the alert that follows a
+   drop: the files never move. No backdrop filters (the Duo's rule). */
+.cell[data-drop] .iconWrap,
+.place[data-drop] {
+  background: var(--os-gold-soft);
+  box-shadow: inset 0 0 0 1.5px var(--os-gold);
+}
+
+.alertBack {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  display: grid;
+  place-items: start center;
+  padding-top: calc(var(--mm) * 6);
+  background: color-mix(in srgb, #000 14%, transparent);
+  border-radius: inherit;
+}
+
+.alert {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: min(calc(var(--mm) * 62), 86%);
+  padding: calc(var(--mm) * 3) calc(var(--mm) * 3) calc(var(--mm) * 2.4);
+  border-radius: calc(var(--mm) * 3);
+  text-align: center;
+  background: var(--os-window-glass);
+  box-shadow: 0 0 0 0.5px var(--os-window-edge), 0 calc(var(--mm) * 2) calc(var(--mm) * 6) rgb(0 0 0 / 28%);
+  animation: alertIn 0.22s cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+@keyframes alertIn {
+  from {
+    opacity: 0;
+    transform: translateY(calc(var(--mm) * -2)) scale(0.96);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .alert {
+    animation: none;
+  }
+}
+
+.alertIcon {
+  width: calc(var(--mm) * 8);
+  height: calc(var(--mm) * 8);
+  margin-bottom: calc(var(--mm) * 1.2);
+}
+
+.alertIcon path:first-child {
+  fill: var(--os-gold);
+  stroke: var(--os-gold);
+  stroke-width: 3;
+  stroke-linejoin: round;
+}
+
+.alertMark {
+  fill: none;
+  stroke: #fff;
+  stroke-width: 4;
+  stroke-linecap: round;
+}
+
+.alertTitle {
+  margin: 0;
+  font-weight: 700;
+}
+
+.alertBody {
+  margin: calc(var(--mm) * 0.8) 0 calc(var(--mm) * 2);
+  color: var(--os-ink-dim);
+  font-size: 0.92em;
+  line-height: 1.45;
+}
+
+.alert .primary {
+  min-width: calc(var(--mm) * 16);
 }

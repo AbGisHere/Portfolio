@@ -5,6 +5,7 @@ import { APPS, AppIcon, DOCK } from "./apps";
 import { glassLiveFor, useGlass } from "./glassStore";
 import { osReduceMotion } from "./motionStore";
 import { usePanel } from "./panelStore";
+import { dropProps } from "./dragStore";
 import styles from "./Dock.module.css";
 
 /**
@@ -171,8 +172,17 @@ export default function Dock({ onLaunch, windows, autoHide = false, side = 'bott
     if (fresh) setBounce((b) => ({ ...b, [app]: (b[app] ?? 0) + 1 }));
   };
 
+  // (0.6.48) The Trash takes a file dragged from the Finder (dragStore.js),
+  // which then explains why it can't go.
+  const [trashOver, setTrashOver] = useState(false);
   const slot = (app, label, onClick, running) => (
-    <li key={app} className={styles.slot} data-slot={app}>
+    <li
+      key={app}
+      className={styles.slot}
+      data-slot={app}
+      data-drop={app === "trash" && trashOver ? "" : undefined}
+      {...(app === "trash" ? dropProps("trash", null, setTrashOver) : null)}
+    >
       <button
         type="button"
         className={styles.button}

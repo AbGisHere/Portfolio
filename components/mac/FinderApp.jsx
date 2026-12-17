@@ -6,6 +6,7 @@ import { launchApp, setControls } from './appControls';
 import { HOME, openProject, projectBy } from './homeFolder';
 import { closeApp } from './windowStore';
 import { ctfTime, keysFound, unlock, useCtf } from './ctfStore';
+import { DRAG_TYPE, dropProps, onDropped, setDragging } from './dragStore';
 import styles from './FinderApp.module.css';
 
 /**
@@ -75,6 +76,23 @@ function search(query) {
   return out;
 }
 
+/** (0.6.48) Why a dropped file stays put: a folder or a place, or the Trash. */
+function dropMessage({ target, into, item }) {
+  const name = item.name;
+  if (target === 'trash') {
+    if (item.kind === 'locked') return { title: 'Nice try.', body: `“${name}” is locked. Locked things don’t go in the Bin either.` };
+    if (item.kind === 'project') return { title: `${name} is still live.`, body: `It runs at ${new URL(item.site.url).host}. It stays.` };
+    if (item.kind === 'app') return { title: `${name} can’t be moved to the Bin.`, body: 'It’s needed by this Mac. And by the developer’s ego.' };
+    if (item.key === 'resume.txt') return { title: 'Bin the résumé?', body: 'The developer worked hard on that. It stays.' };
+    if (item.kind === 'folder') return { title: `“${name}” can’t be moved to the Bin.`, body: 'Everything in it is still in use.' };
+    return { title: `“${name}” can’t be moved to the Bin.`, body: 'Only the developer can throw things away on this Mac.' };
+  }
+  return {
+    title: 'The operation can’t be completed.',
+    body: `You don’t have permission to move “${name}”${into ? ` into “${into}”` : ''}. Only the developer can rearrange this Mac. (Admin access only.)`,
+  };
+}
+
 const KIND = { folder: 'Folder', text: 'Text document', project: 'Project', app: 'Application', locked: 'Locked' };
 const placeLabel = path => (path === APPS_LOC ? 'Applications' : path.length ? nameOf(path.at(-1)) : 'Home');
 const pathLabel = at => (at === APPS_LOC ? 'Applications' : ['~', ...at.slice(0, -1).map(nameOf)].join(' › '));
@@ -121,13 +139,32 @@ function ItemIcon({ it, className }) {
   return <DocGlyph className={className} locked={it.kind === 'locked'} />;
 }
 
-/** (0.6.46) A locked item's door: the keys found so far, and the passphrase. */
+/**
+ * (0.6.46) A locked item's door: the keys found so far, and four fields,
+ * one per key (0.6.48). Space or Return moves to the next; Return on the
+ * last unlocks; the eye shows or hides them all.
+ */
 function Unlock() {
   const ctf = useCtf();
-  const [value, setValue] = useState('');
+  const [vals, setVals] = useState(['', '', '', '']);
+  const [show, setShow] = useState(false);
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(false);
+  const fields = useRef([]);
   const n = keysFound(ctf);
+  const submit = async () => {
+    const words = vals.map(v => v.trim());
+    const empty = words.findIndex(w => !w);
+    if (empty >= 0) {
+      setError(`Key ${empty + 1} is missing.`);
+      fields.current[empty]?.focus();
+      return;
+    }
+    setBusy(true);
+    const ok = await unlock(words);
+    setBusy(false);
+    setError(ok ? null : 'Those keys don’t fit.');
+  };
   return (
     <>
       <p className={styles.keys} aria-label={`${n} of 4 keys found`}>
@@ -136,33 +173,64 @@ function Unlock() {
         ))}
         <span>{n} of 4 keys</span>
       </p>
-      <p className={styles.previewBlurb}>{n ? 'Four keys open it. Keep going.' : 'Four keys open it. Start with the battery.'}</p>
+      <p className={styles.previewBlurb}>{n ? 'Four keys open it, in order. Keep going.' : 'Four keys open it. Start with the battery.'}</p>
       <form
         className={styles.unlock}
-        onSubmit={async e => {
+        onSubmit={e => {
           e.preventDefault();
-          const words = value.trim().split(/\s+/);
-          if (words.length !== 4) return setError('Four keys, in order, separated by spaces.');
-          setBusy(true);
-          const ok = await unlock(words);
-          setBusy(false);
-          setError(ok ? null : 'Those keys don’t fit.');
+          submit();
         }}
       >
-        <input
-          className={styles.unlockField}
-          type="password"
-          value={value}
-          onChange={e => setValue(e.target.value)}
-          placeholder="key1 key2 key3 key4"
-          aria-label="The four keys, in order"
-          aria-invalid={error ? true : undefined}
-          autoComplete="off"
-          spellCheck={false}
-        />
-        <button type="submit" className={styles.primary} disabled={busy}>
-          Unlock
-        </button>
+        {vals.map((v, i) => (
+          <label key={i} className={styles.unlockRow}>
+            <span className={styles.unlockNum}>{i + 1}</span>
+            <input
+              ref={el => {
+                fields.current[i] = el;
+              }}
+              className={styles.unlockField}
+              type={show ? 'text' : 'password'}
+              value={v}
+              onChange={e => {
+                const next = [...vals];
+                next[i] = e.target.value.replace(/\s+/g, '');
+                setVals(next);
+                setError(null);
+              }}
+              onKeyDown={e => {
+                if ((e.key === ' ' || e.key === 'Enter') && i < 3) {
+                  e.preventDefault();
+                  fields.current[i + 1]?.focus();
+                }
+              }}
+              placeholder={`Key ${i + 1}`}
+              aria-label={`Key ${i + 1}`}
+              aria-invalid={error ? true : undefined}
+              autoComplete="off"
+              autoCapitalize="off"
+              spellCheck={false}
+            />
+          </label>
+        ))}
+        <div className={styles.unlockActions}>
+          <button
+            type="button"
+            className={styles.eye}
+            aria-pressed={show}
+            aria-label={show ? 'Hide the keys' : 'Show the keys'}
+            title={show ? 'Hide the keys' : 'Show the keys'}
+            onClick={() => setShow(s => !s)}
+          >
+            <svg viewBox="0 0 20 20" aria-hidden="true">
+              <path d="M1.8 10S5 4.5 10 4.5 18.2 10 18.2 10 15 15.5 10 15.5 1.8 10 1.8 10z" />
+              <circle cx="10" cy="10" r="2.6" />
+              {!show && <path d="M3.5 16.5 16.5 3.5" />}
+            </svg>
+          </button>
+          <button type="submit" className={styles.primary} disabled={busy}>
+            Unlock
+          </button>
+        </div>
       </form>
       {error && <p className={styles.unlockError}>{error}</p>}
     </>
@@ -215,6 +283,7 @@ function Preview({ it, onOpen, onClose }) {
           </button>
         )}
       </div>
+
     </div>
   );
 }
@@ -226,6 +295,12 @@ export default function FinderApp() {
   const [query, setQuery] = useState('');
   const [sidebar, setSidebar] = useState(true);
   const [preview, setPreview] = useState(true);
+  // (0.6.48) A text file opened (double-click): read in place of the folder.
+  const [doc, setDoc] = useState(null);
+  // (0.6.48) A drop's alert, and the folder or place a file is held over.
+  const [alertMsg, setAlertMsg] = useState(null);
+  const [over, setOver] = useState(null);
+  useEffect(() => onDropped(d => setAlertMsg(dropMessage(d))), []);
   const rootRef = useRef(null);
   const gridRef = useRef(null);
   const searchRef = useRef(null);
@@ -268,7 +343,15 @@ export default function FinderApp() {
       if (it.kind === 'folder') go(it.at);
       else if (it.kind === 'project') openProject(it.site.id);
       else if (it.kind === 'app' && it.app !== 'finder') launchApp(it.app);
-      else setSelKey(idOf(it));
+      else if (it.kind === 'text') {
+        setSelKey(idOf(it));
+        setDoc(it);
+      } else {
+        // Locked: its door, the first key's field (the preview shown).
+        setSelKey(idOf(it));
+        setPreview(true);
+        requestAnimationFrame(() => rootRef.current?.querySelector('input[aria-label="Key 1"]')?.focus());
+      }
     },
     [go],
   );
@@ -310,6 +393,18 @@ export default function FinderApp() {
   // Arrows move the selection (by rows in the icon grid), Return opens,
   // ⌘↑ goes to the enclosing folder, ⌘[ and ⌘] back and forward.
   const onKey = e => {
+    // Keys typed in a field (the unlock's) are the field's, not the Finder's.
+    const tag = e.target?.tagName;
+    if ((tag === 'INPUT' || tag === 'TEXTAREA') && e.target !== searchRef.current) return;
+    if (alertMsg) {
+      if (e.key === 'Escape' || e.key === 'Enter') setAlertMsg(null);
+      return;
+    }
+    if (doc && e.key === 'Escape') {
+      e.preventDefault();
+      setDoc(null);
+      return;
+    }
     if (e.target === searchRef.current) {
       if (e.key === 'Escape') setQuery('');
       if (e.key !== 'ArrowDown' && e.key !== 'Enter') return;
@@ -343,6 +438,8 @@ export default function FinderApp() {
   useEffect(() => {
     gridRef.current?.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: 'nearest' });
   }, [selKey]);
+  // A folder change or a search closes an open file.
+  useEffect(() => setDoc(null), [loc, query]);
 
   const title = searching ? `Searching “${query.trim()}”` : placeLabel(loc);
 
@@ -369,6 +466,8 @@ export default function FinderApp() {
               className={styles.place}
               aria-current={!searching && sameLoc(loc, p.path) ? 'page' : undefined}
               onClick={() => go(p.path)}
+              data-drop={over === p.id ? '' : undefined}
+              {...dropProps('folder', p.label, on => setOver(on ? p.id : null))}
             >
               {p.id === APPS_LOC ? <AppIcon app="finder" className={styles.placeIcon} /> : <FolderGlyph className={styles.placeIcon} />}
               {p.label}
@@ -457,14 +556,45 @@ export default function FinderApp() {
                   onClick={() => (touch.current && it.kind !== 'text' && it.kind !== 'locked' ? open(it) : setSelKey(idOf(it)))}
                   onDoubleClick={() => open(it)}
                   title={it.kind === 'project' ? it.site.blurb : undefined}
+                  draggable
+                  onDragStart={e => {
+                    setDragging(it);
+                    setSelKey(idOf(it));
+                    e.dataTransfer.effectAllowed = 'move';
+                    e.dataTransfer.setData(DRAG_TYPE, it.name);
+                  }}
+                  onDragEnd={() => {
+                    setDragging(null);
+                    setOver(null);
+                  }}
+                  data-drop={over === idOf(it) ? '' : undefined}
+                  {...(it.kind === 'folder' || it.kind === 'locked' ? dropProps('folder', it.name, on => setOver(on ? idOf(it) : null)) : null)}
                 >
-                  <ItemIcon it={it} className={view === 'icons' ? styles.icon : styles.rowIcon} />
+                  {view === 'icons' ? (
+                    <span className={styles.iconWrap}>
+                      <ItemIcon it={it} className={styles.icon} />
+                    </span>
+                  ) : (
+                    <ItemIcon it={it} className={styles.rowIcon} />
+                  )}
                   <span className={styles.label}>{it.name}</span>
                   {view === 'list' && <span className={styles.kind}>{KIND[it.kind]}</span>}
                   {view === 'list' && searching && <span className={styles.kind}>{pathLabel(it.at)}</span>}
                 </div>
               ))}
             </div>
+          )}
+          {doc && (
+            <article className={styles.reader} aria-label={doc.name}>
+              <header className={styles.readerHead}>
+                <DocGlyph className={styles.readerIcon} />
+                <h4 className={styles.readerName}>{doc.name}</h4>
+                <button type="button" className={styles.tool} onClick={() => setDoc(null)} aria-label={`Close ${doc.name}`}>
+                  <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 4 8 8M12 4l-8 8" /></svg>
+                </button>
+              </header>
+              <pre className={styles.readerText}>{doc.text}</pre>
+            </article>
           )}
           {preview && (
             <aside className={styles.side} aria-label="Preview">
@@ -473,6 +603,23 @@ export default function FinderApp() {
           )}
         </div>
       </div>
+      {alertMsg && (
+        <div className={styles.alertBack} onPointerDown={e => e.target === e.currentTarget && setAlertMsg(null)}>
+          <div className={styles.alert} role="alertdialog" aria-modal="true" aria-labelledby="finder-alert-title">
+            <svg className={styles.alertIcon} viewBox="0 0 48 48" aria-hidden="true">
+              <path d="M24 5 45 42H3z" />
+              <path className={styles.alertMark} d="M24 18v11M24 34.5v.5" />
+            </svg>
+            <p id="finder-alert-title" className={styles.alertTitle}>{alertMsg.title}</p>
+            <p className={styles.alertBody}>{alertMsg.body}</p>
+            {/* eslint-disable-next-line jsx-a11y/no-autofocus */}
+            <button type="button" className={styles.primary} autoFocus onClick={() => setAlertMsg(null)}>
+              OK
+            </button>
+          </div>
+        </div>
+      )}
+
     </div>
   );
 }

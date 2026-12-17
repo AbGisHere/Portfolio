@@ -304,3 +304,10 @@
   width: calc(var(--mm) * 3);
   height: auto;
 }
+
+/* (0.6.48) A file from the Finder held over the Trash: it leans in. */
+.slot[data-drop] .icon {
+  filter: drop-shadow(0 0 6px color-mix(in srgb, var(--os-gold) 70%, transparent));
+  transform: scale(1.08);
+  transition: transform 0.15s ease, filter 0.15s ease;
+}

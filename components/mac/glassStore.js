@@ -137,10 +137,67 @@ export function glassPanes() {
   return { values: () => ordered };
 }
 
+/**
+ * (0.6.47) A pane moves when what's around it changes size (a battery panel
+ * gaining a line, a menu growing a prompt), and the glass only re-reads the
+ * boxes when told to. So each pane's containers, up to the device's screen,
+ * are watched: one resizing keeps the glass live for a moment, and the
+ * WebGL glass follows its DOM wherever it moves. Counted per element, so an
+ * ancestor shared by many panes is watched once and let go with the last.
+ */
+const watched = new Map();
+const settledOnce = new WeakSet();
+let ro = null;
+
+function ancestorsOf(el) {
+  const out = [];
+  for (let n = el; n && n.nodeType === 1; n = n.parentElement) {
+    if (n.hasAttribute('data-screen')) break;
+    out.push(n);
+  }
+  return out;
+}
+
+function watch(el) {
+  if (typeof ResizeObserver === 'undefined') return [];
+  ro ??= new ResizeObserver(entries => {
+    let moved = false;
+    for (const e of entries) {
+      // The first report of each element is just its size on observe.
+      if (settledOnce.has(e.target)) moved = true;
+      else settledOnce.add(e.target);
+    }
+    if (moved) glassLiveFor(400);
+  });
+  const els = ancestorsOf(el);
+  for (const n of els) {
+    const c = watched.get(n) || 0;
+    if (!c) ro.observe(n);
+    watched.set(n, c + 1);
+  }
+  return els;
+}
+
+function unwatch(els) {
+  for (const n of els || []) {
+    const c = (watched.get(n) || 1) - 1;
+    if (c) watched.set(n, c);
+    else {
+      watched.delete(n);
+      ro?.unobserve(n);
+    }
+  }
+}
+
 /** Registers (or updates) a pane; its radius is the element's CSS border-radius. */
 export function glassSet(id, el, opts) {
   const prev = panes.get(id);
-  panes.set(id, { amt: prev?.amt ?? (opts.on === false ? 0 : 1), ...prev, el, ...opts });
+  let watching = prev?.watching;
+  if (prev?.el !== el) {
+    unwatch(watching);
+    watching = watch(el);
+  }
+  panes.set(id, { amt: prev?.amt ?? (opts.on === false ? 0 : 1), ...prev, el, ...opts, watching });
   ordered = null;
   kickGlass();
 }
@@ -195,6 +252,7 @@ export function paneRadius(pane, w, h, now) {
   return Math.min(pane.rCss, w / 2, h / 2);
 }
 export function glassRemove(id) {
+  unwatch(panes.get(id)?.watching);
   panes.delete(id);
   ordered = null;
   kickGlass();
