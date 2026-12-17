@@ -1,5 +1,6 @@
 import { SITES } from './browserSites.mjs';
 import { closeApp, minimiseApp, toggleZoom } from './windowStore';
+import { zoomItems } from './zoomStore';
 
 /**
  * (0.6.30) The apps' own menus, from what each publishes (appControls.js):
@@ -35,6 +36,8 @@ function browserItems(menu, b, windows) {
     case 'View':
       return [
         { label: 'Reload Page', disabled: !b.site?.url, run: b.reload },
+        '-',
+        ...zoomItems('browser'),
         '-',
         { label: b.showBar ? 'Hide Favourites Bar' : 'Show Favourites Bar', run: b.toggleBar },
         '-',
@@ -150,9 +153,7 @@ function terminalItems(menu, t, windows) {
       ];
     case 'View':
       return [
-        { label: 'Bigger', disabled: t.size >= 1.6, run: t.bigger },
-        { label: 'Smaller', disabled: t.size <= 0.7, run: t.smaller },
-        { label: 'Actual Size', disabled: t.size === 1, run: t.actual },
+        ...zoomItems('terminal'),
         '-',
         {
           label: windows.find(w => w.app === 'terminal')?.max ? 'Exit Full Screen' : 'Enter Full Screen',

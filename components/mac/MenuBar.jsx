@@ -7,6 +7,7 @@ import { closeApp, focusApp, minimiseApp, toggleZoom, useWindows } from './windo
 import { useGlass } from './glassStore';
 import { getControls } from './appControls';
 import { OWN_MENUS } from './appMenus';
+import { zoomItems } from './zoomStore';
 import { setOsReduceMotion } from './motionStore';
 import { DUO_MORPH_MS, setPanel } from './panelStore';
 import DynamicIsland from './DynamicIsland';
@@ -271,6 +272,8 @@ function itemsFor(menu, app, windows) {
       return [{ label: 'Close Window', disabled: !has, run: () => closeApp(app) }];
     case 'View':
       return [
+        ...zoomItems(app, !has),
+        '-',
         {
           label: windows.find(w => w.app === app)?.max ? 'Exit Full Screen' : 'Enter Full Screen',
           disabled: !has,

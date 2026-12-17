@@ -17,6 +17,7 @@ import { getHouseReadiness, subscribeHouseReadiness } from '../scroll/houseReadi
 import { MM } from './screen';
 import MenuBar from './MenuBar';
 import Dock from './Dock';
+import { installZoomKeys } from './zoomStore';
 import styles from './MacDesktop.module.css';
 
 // Dev-only standalone WebGL canvas & interactive windows loaded only when needed.
@@ -97,6 +98,7 @@ export default function MacDesktop({ embed = null, paused = false, duo = false }
   const behind = duo && (panel === '@cc' || panel === '@notes');
   const night = theme === 'night';
   const screenRef = useRef(null);
+  useEffect(() => installZoomKeys(!embed), [embed]);
 
   const bar = MM.bar * box.mm;
   const area = useMemo(

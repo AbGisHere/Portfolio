@@ -470,7 +470,6 @@ export default function TerminalApp() {
   const [lines, setLines] = useState(() => [{ id: 0, kind: 'out', text: WELCOME() }]);
   const [cwd, setCwd] = useState('');
   const [input, setInput] = useState('');
-  const [size, setSize] = useState(1);
   const history = useRef([]);
   const at = useRef(-1);
   const nextId = useRef(1);
@@ -560,10 +559,6 @@ export default function TerminalApp() {
     setControls('terminal', {
       clear,
       run: text => submit(text),
-      bigger: () => setSize(s => Math.min(1.6, +(s + 0.1).toFixed(2))),
-      smaller: () => setSize(s => Math.max(0.7, +(s - 0.1).toFixed(2))),
-      actual: () => setSize(1),
-      size,
       copyAll: () => navigator.clipboard?.writeText(scroller.current?.innerText || ''),
     });
   });
@@ -573,7 +568,6 @@ export default function TerminalApp() {
     // A click anywhere but on selected text puts the caret back in the line.
     <div
       className={styles.term}
-      style={{ '--term-k': size }}
       onClick={() => {
         if (!window.getSelection()?.toString()) field.current?.focus({ preventScroll: true });
       }}

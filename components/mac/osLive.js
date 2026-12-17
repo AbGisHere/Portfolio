@@ -14,6 +14,9 @@
 const live = new Set();
 let coarse = null;
 
+/** Whether any device's OS is up (zoomStore.js: Ctrl/Cmd +/- zoom the app). */
+export const isOsLive = () => live.size > 0;
+
 export function setOsLive(device, on) {
   if (typeof window === 'undefined') return;
   if (on) live.add(device);

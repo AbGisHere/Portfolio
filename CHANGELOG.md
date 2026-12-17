@@ -6,6 +6,10 @@ in `CLAUDE.md` and `docs/parts/`. Measurements are production builds on an Apple
 Chromium unless noted. "GPU ms" is `?bench` (median of interleaved runs,
 budget 8.33 ms at 120 Hz); "idle" is main-thread ms per second at rest.
 
+## 0.6.45 — 2026-12-17
+
+Each app zoomed on its own, as an OS's Cmd+ does. While a device's OS is up (`isOsLive()`, `osLive.js`; always on `/mac` and `/duo`), Ctrl or Cmd with `+`, `-` or `0` zooms the focused app's window body instead of the browser zooming the page (`components/mac/zoomStore.js`): CSS `zoom`, so text grows and reflows inside the same window, in steps `0.67 / 0.75 / 0.85 / 1 / 1.15 / 1.3 / 1.5 / 1.75 / 2`, kept per app for the visit. Zoom In, Zoom Out and Actual Size join every View menu (the Browser's, the Terminal's and the shared one); the Terminal's own Bigger/Smaller (`--term-k`) folded into it, so the two never stack. Measured: on `/mac` (dev, Chromium) Ctrl+ ×3 → `1.5`, Ctrl− → `1.3`, Ctrl+0 → `1`, the page unzoomed, no console errors. Not covered: keys pressed inside a framed site (its frame gets them), trackpad pinch and the browser's own menu zoom. Pushed without `qa`, on the owner's call.
+
 ## 0.6.44 — 2026-12-15
 
 Zero-raymarch `intro.tilt` homography, GPU-fence hold drain, non-parallel compile grace floor, and far-distance-only indoor house detail LOD (zero pixel change on settled stills; verified across desktop Retina + 4 real BrowserStack devices).

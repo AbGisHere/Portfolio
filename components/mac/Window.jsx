@@ -7,6 +7,7 @@ import BrowserApp from './BrowserApp';
 import TerminalApp from './TerminalApp';
 import { clearGlassLive, glassLiveFor, setGlassDragOffset, setGlassLiveBox, setOsDragging, useGlass } from './glassStore';
 import { closeApp, focusApp, minimiseApp, moveApp, resizeApp, toggleZoom, boxIn } from './windowStore';
+import { useAppZoom } from './zoomStore';
 import styles from './Window.module.css';
 
 /**
@@ -56,6 +57,7 @@ function AppPlaceholder({ app }) {
 
 export default memo(function Window({ win, focused, area, over, slot = null, covered = false }) {
   const { app } = win;
+  const zoom = useAppZoom(app);
   const ref = useRef(null);
   const draggingRef = useRef(false);
   const [toDock, setToDock] = useState(null);
@@ -346,7 +348,7 @@ export default memo(function Window({ win, focused, area, over, slot = null, cov
         </div>
         <h2 className={styles.title}>{APPS[app].title}</h2>
       </div>
-      <div className={styles.body}>
+      <div className={styles.body} style={zoom !== 1 ? { zoom } : undefined}>
         {app === 'mail' ? <MailApp /> : app === 'browser' ? <BrowserApp /> : app === 'terminal' ? <TerminalApp /> : <AppPlaceholder app={app} />}
       </div>
       {!win.max &&
