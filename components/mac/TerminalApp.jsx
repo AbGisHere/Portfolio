@@ -131,7 +131,7 @@ const APP_ALIASES = { files: 'finder', finder: 'finder', safari: 'browser', brow
 
 const COMMANDS = [
   'tree', 'grep', 'find', 'copy', 'links', 'hire', 'man', 'fetch', 'uptime', 'fortune', 'help', 'ls', 'cd', 'cat', 'pwd', 'open', 'about', 'resume', 'skills', 'contact', 'projects',
-  'whoami', 'date', 'echo', 'history', 'clear', 'exit', 'uname', 'keys', 'unlock', 'rev', 'base64',
+  'whoami', 'date', 'echo', 'history', 'clear', 'exit', 'uname', 'keys', 'unlock', 'rev', 'base64', 'cal',
 ];
 
 /** Runs one line: returns { out, err, clear, cwd }. */
@@ -347,6 +347,35 @@ function run(line, ctx) {
           r ? { out: `Unlocked. ${ctfTime(getCtf())} from the first key.\n\ncat EasterEggs.md · ls secrets · cat secrets/you-got-in.txt` } : { err: 'unlock: wrong keys. (keys shows the ones you have.)' },
         ),
       };
+    }
+    // (0.6.46) A month, as cal prints it; the owner's birthday marked (the CTF's PIN clue).
+    case 'cal': {
+      const MONTHS = ['january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december'];
+      const now = new Date();
+      const a = (args[0] || '').toLowerCase();
+      let m = now.getMonth();
+      if (a) {
+        const byName = MONTHS.findIndex(n => n.startsWith(a.slice(0, 3)));
+        const byNum = Number(a) - 1;
+        m = byName >= 0 ? byName : Number.isInteger(byNum) && byNum >= 0 && byNum < 12 ? byNum : -1;
+        if (m < 0) return { err: `cal: ${args[0]}: not a month (try: cal september)` };
+      }
+      const y = now.getFullYear();
+      const first = new Date(y, m, 1).getDay();
+      const days = new Date(y, m + 1, 0).getDate();
+      const title = `${MONTHS[m][0].toUpperCase()}${MONTHS[m].slice(1)} ${y}`;
+      const rows = [title.padStart(Math.floor((20 + title.length) / 2)), 'Su Mo Tu We Th Fr Sa'];
+      let row = '   '.repeat(first);
+      for (let d = 1; d <= days; d++) {
+        row += `${String(d).padStart(2)} `;
+        if ((first + d) % 7 === 0 || d === days) {
+          rows.push(row.trimEnd());
+          row = '';
+        }
+      }
+      if (m === 8) rows.push('', ' 5  🎂 the developer’s birthday');
+      else if (m === now.getMonth() && !a) rows.push('', `today: ${now.getDate()}`);
+      return { out: rows.join('\n') };
     }
     case 'rev':
       if (!arg) return { err: 'rev: some text to reverse' };

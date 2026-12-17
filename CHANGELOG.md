@@ -6,6 +6,16 @@ in `CLAUDE.md` and `docs/parts/`. Measurements are production builds on an Apple
 Chromium unless noted. "GPU ms" is `?bench` (median of interleaved runs,
 budget 8.33 ms at 120 Hz); "idle" is main-thread ms per second at rest.
 
+## 0.6.47 — 2026-12-17
+
+The CTF's first fixes, from the owner's playthrough.
+
+- Control Centre's WebGL glass (the menu's card and its gold discs) stayed where it was when a password or PIN prompt grew the menu, leaving empty discs and rows outside the card; it now follows the menu live as it resizes (`glassLiveFor` on its height).
+- The Tea Mug said "Wrong PIN?" before key 2 was found, even to the right PIN; it now says it doesn't trust you yet.
+- The PIN's clue had nowhere to lead: `cal` in the Terminal prints a month, and `cal september` marks the developer's birthday; Firefly Guest's welcome note says "Calendars remember. (try: cal)".
+- The last clue names its switches: the whole scene to night three times, Control Centre's Dark Mode included.
+- Measured: dev Chromium, the prompt and its error with the glass in place, `cal september`, no console errors. Pushed without `qa`, on the owner's call.
+
 ## 0.6.46 — 2026-12-17
 
 The Finder, and a CTF across the OS.

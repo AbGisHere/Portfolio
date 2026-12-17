@@ -90,9 +90,10 @@ stage's clue leading to the next:
 1. **The battery**, overclocked: a line that reads better backwards
    (`rev`).
 2. **The Terminal's** `.lamp-was-here`: a line in base64 (`base64 -d`).
-3. **Control Centre**: a guest network's password, then a device's PIN.
-4. **The lights**, off three times, by any switch (Dark Mode, `lights`,
-   the lamp, the sun).
+3. **Control Centre**: a guest network's password, then a device's PIN
+   (the developer's birthday, which `cal september` in the Terminal marks).
+4. **The scene to night**, three times, by any switch (Control Centre's
+   Dark Mode turns the sky too, `lights`, the lamp, the sun); the clue says so.
 
 Then `unlock <four keys>` in the Terminal, or the four keys in the Finder's
 locked item, opens the list of eggs, `secrets/you-got-in.txt` and the time

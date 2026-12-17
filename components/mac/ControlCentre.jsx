@@ -119,6 +119,11 @@ function Detail({ over, from, to, closing, title, on, onToggle, onBack, off, sec
     const cs = getComputedStyle(el);
     setH(inner.current.offsetHeight + parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom));
   }, [on, rows, ask?.id, ask?.error, ask?.text]);
+  // (0.6.46) The box grows or shrinks (0.36 s) when a prompt or its message
+  // comes and goes: the WebGL glass (the card, the discs) follows it live.
+  useLayoutEffect(() => {
+    glassLiveFor(500);
+  }, [h]);
   useLayoutEffect(() => {
     if (closing) return setGrown(false);
     const f = requestAnimationFrame(() => setGrown(true));
@@ -544,7 +549,8 @@ export default function ControlCentre({ saver, setSaver, brightness, setBrightne
     setAsk(a => ({ ...a, busy: true, error: null }));
     const text = kind === 'wifi' ? await joinFirefly(value) : await pairMug(value);
     if (!text) {
-      return setAsk(a => ({ ...a, busy: false, error: kind === 'wifi' ? 'Incorrect password.' : 'Pairing failed. Wrong PIN?' }));
+      const error = kind === 'wifi' ? 'Incorrect password.' : !ctf.keys[1] ? 'The Tea Mug doesn’t trust you yet.' : 'Pairing failed. Wrong PIN?';
+      return setAsk(a => ({ ...a, busy: false, error }));
     }
     if (kind === 'wifi') setNetwork(FIREFLY);
     else setPaired(prev => new Set(prev).add(MUG));
