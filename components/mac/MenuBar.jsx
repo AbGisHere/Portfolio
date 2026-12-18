@@ -12,6 +12,7 @@ import { zoomItems } from './zoomStore';
 import { setOsReduceMotion } from './motionStore';
 import { DUO_MORPH_MS, setPanel } from './panelStore';
 import DynamicIsland from './DynamicIsland';
+import { islandLive } from './islandStore';
 import styles from './MenuBar.module.css';
 
 const DUO_INLINE = 3;
@@ -346,6 +347,21 @@ function GlassButton({ active, className, children, ...rest }) {
 export default function MenuBar({ embedded = false, onLaunch, duo = false }) {
   const { windows, focus } = useWindows();
   const bat = useBattery();
+  // (0.6.49) Plugging in shows in the Dynamic Island, as on a Mac.
+  const wasCharging = useRef(null);
+  const mountedAt = useRef(0);
+  useEffect(() => {
+    mountedAt.current = performance.now();
+  }, []);
+  useEffect(() => {
+    const now = bat?.charging;
+    if (now == null) return;
+    // Not in the first seconds: the Battery API settles after load.
+    if (wasCharging.current != null && now !== wasCharging.current && performance.now() - mountedAt.current > 4000) {
+      islandLive('charging', { text: now ? `${Math.round(bat.level * 100)}%` : 'On battery', on: now });
+    }
+    wasCharging.current = now;
+  }, [bat]);
   // (0.6.3) The OS's energy mode: Reduce Motion, in place of Low Power.
   const [saver, setSaver] = useState(false);
   // Seven quick clicks on the battery overclock it to 101% (an easter egg).
@@ -416,6 +432,7 @@ export default function MenuBar({ embedded = false, onLaunch, duo = false }) {
     v => {
       const veil = getDimVeil();
       if (veil) veil.style.opacity = String((1 - v) * 0.85);
+      islandLive('brightness', { value: v });
     },
     [getDimVeil],
   );

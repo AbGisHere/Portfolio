@@ -32,3 +32,33 @@ export function islandShow(activity, ms = 2600) {
   }, ms);
   emit();
 }
+
+/**
+ * (0.6.49) Live activities, after Droppy's HUDs: a black capsule grown
+ * sideways out of the hardware pill, a glyph left of the camera and a
+ * value right of it (a bar for `value` 0–1, else `text`). One at a time;
+ * a new one of the same kind updates in place (a slider dragging) rather
+ * than replaying the morph.
+ */
+let live = null;
+let liveTimer = 0;
+const liveSubs = new Set();
+const liveEmit = () => liveSubs.forEach(fn => fn());
+const liveSubscribe = fn => {
+  liveSubs.add(fn);
+  return () => liveSubs.delete(fn);
+};
+
+export function useIslandLive() {
+  return useSyncExternalStore(liveSubscribe, () => live, () => null);
+}
+
+export function islandLive(kind, { value, text, on = true } = {}, ms = 1600) {
+  live = { kind, value, text, on, id: live?.kind === kind ? live.id : ++seq };
+  clearTimeout(liveTimer);
+  liveTimer = setTimeout(() => {
+    live = null;
+    liveEmit();
+  }, ms);
+  liveEmit();
+}

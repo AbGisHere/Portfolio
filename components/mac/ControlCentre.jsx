@@ -4,6 +4,8 @@ import { createContext, useCallback, useContext, useEffect, useLayoutEffect, use
 import { useTheme } from '../ThemeProvider';
 import { joinFirefly, pairMug, useCtf } from './ctfStore';
 import { beginLayoutReads, endLayoutReads, glassLiveFor, layoutBoxIn, setOsDragging, useGlass } from './glassStore';
+import { islandLive } from './islandStore';
+import { hasMusic, seekMusic, skip, toggleMusic, trackAt, useMusic } from './musicStore';
 import { DUO_MORPH_MS } from './panelStore';
 import { osReduceMotion } from './motionStore';
 import { useWindows } from './windowStore';
@@ -364,6 +366,11 @@ function Round({ over, on, label, onClick, children }) {
   );
 }
 
+const clock = t => {
+  const s = Number.isFinite(t) && t > 0 ? t : 0;
+  return `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+};
+
 const ICONS = {
   wifi: (
     <svg viewBox="0 0 20 20">
@@ -598,7 +605,9 @@ export default function ControlCentre({ saver, setSaver, brightness, setBrightne
   };
   const [focus, setFocus] = useState(false);
   const [volume, setVolume] = useState(0.6);
-  const [playing, setPlaying] = useState(false);
+  const music = useMusic();
+  const track = trackAt(music.index) ?? (hasMusic() ? trackAt(0) : null);
+  const playing = music.playing;
   // Sound to 11: push the slider against its end twice and it reads 11.
   const [eleven, setEleven] = useState(false);
   const atMax = useRef(0);
@@ -613,6 +622,27 @@ export default function ControlCentre({ saver, setSaver, brightness, setBrightne
     const t = setTimeout(() => setEntering(false), DUO_MORPH_MS * 0.3);
     return () => clearTimeout(t);
   }, [entering]);
+  // (0.6.49) Each switch shows in the Dynamic Island as it flips.
+  const flipWifi = () => {
+    setWifi(!wifi);
+    islandLive('wifi', { text: wifi ? 'Off' : network, on: !wifi });
+  };
+  const flipBt = () => {
+    setBt(!bt);
+    islandLive('bluetooth', { text: bt ? 'Off' : 'Connected', on: !bt });
+  };
+  const flipFocus = () => {
+    setFocus(!focus);
+    islandLive('focus', { text: focus ? 'Off' : 'Do Not Disturb', on: !focus });
+  };
+  const flipSaver = () => {
+    setSaver(!saver);
+    islandLive('motion', { text: saver ? 'Off' : 'On', on: !saver });
+  };
+  const flipTheme = () => {
+    toggleTheme();
+    islandLive('theme', { text: night ? 'Light' : 'Dark' });
+  };
   const pct = overclock ? 101 : Math.round((bat?.level ?? 1) * 100);
   const low = pct <= 20 && !bat?.charging && !saver;
 
@@ -680,7 +710,7 @@ export default function ControlCentre({ saver, setSaver, brightness, setBrightne
           over={over}
           title="Wi-Fi"
           on={wifi}
-          onToggle={() => setWifi(v => !v)}
+          onToggle={() => flipWifi()}
           onBack={closeMenu}
           off="Wi-Fi is off."
           icon={ICONS.wifi}
@@ -715,7 +745,7 @@ export default function ControlCentre({ saver, setSaver, brightness, setBrightne
           over={over}
           title="Bluetooth"
           on={bt}
-          onToggle={() => setBt(v => !v)}
+          onToggle={() => flipBt()}
           onBack={closeMenu}
           off="Bluetooth is off."
           icon={ICONS.bluetooth}
@@ -746,7 +776,7 @@ export default function ControlCentre({ saver, setSaver, brightness, setBrightne
         <Away.Provider value={(!!view && !morph?.closing) || leaving || entering}>
           <div ref={grid} className={styles.grid} data-cc-grid data-away={(view && !morph?.closing) || undefined}>
             <Module over={over} className={styles.half} data-m-to={duo ? 'wifi' : undefined} data-m-pin={duo ? 'svg' : undefined}>
-              <Toggle over={over} on={wifi} onClick={() => setWifi(v => !v)} onOpen={e => openMenu('wifi', e)} label="Wi-Fi" sub={wifi ? network : 'Off'}>
+              <Toggle over={over} on={wifi} onClick={() => flipWifi()} onOpen={e => openMenu('wifi', e)} label="Wi-Fi" sub={wifi ? network : 'Off'}>
                 {ICONS.wifi}
               </Toggle>
             </Module>
@@ -754,7 +784,7 @@ export default function ControlCentre({ saver, setSaver, brightness, setBrightne
               <Toggle
                 over={over}
                 on={bt}
-                onClick={() => setBt(v => !v)}
+                onClick={() => flipBt()}
                 onOpen={e => openMenu('bt', e)}
                 label="Bluetooth"
                 sub={!bt ? 'Off' : paired.size === 1 ? [...paired][0] : paired.size ? `${paired.size} connected` : 'On'}
@@ -763,50 +793,61 @@ export default function ControlCentre({ saver, setSaver, brightness, setBrightne
               </Toggle>
             </Module>
             <Module over={over} className={styles.half}>
-              <Toggle over={over} on={focus} onClick={() => setFocus(v => !v)} label="Focus" sub={focus ? 'Do Not Disturb' : 'Off'}>
+              <Toggle over={over} on={focus} onClick={flipFocus} label="Focus" sub={focus ? 'Do Not Disturb' : 'Off'}>
                 {ICONS.focus}
               </Toggle>
             </Module>
-            <Round over={over} on={saver} label="Reduce Motion" onClick={() => setSaver(v => !v)}>
+            <Round over={over} on={saver} label="Reduce Motion" onClick={flipSaver}>
               {ICONS.motion}
             </Round>
-            <Round over={over} on={night} label="Dark Mode" onClick={toggleTheme}>
+            <Round over={over} on={night} label="Dark Mode" onClick={flipTheme}>
               {ICONS.appearance}
             </Round>
 
             {/* Now Playing, after iOS's player, laid across: the art, the track
-            and its progress, the controls. Music comes later. */}
+            and its progress, the controls (0.6.49: musicStore, shared with
+            the Dynamic Island; "Not Playing" until music.js has tracks). */}
             <Module over={over} wide className={styles.player}>
               <div className={styles.art} aria-hidden="true">
-                {ICONS.note}
+                {track?.art ? <img src={track.art} alt="" draggable={false} /> : ICONS.note}
               </div>
               <div className={styles.now}>
-                <p className={styles.song}>Not Playing</p>
-                <p className={styles.artist}>Coming soon</p>
-                <div className={styles.progress} aria-hidden="true">
-                  <span className={styles.bar}>
-                    <span />
+                <p className={styles.song}>{track ? track.title : 'Not Playing'}</p>
+                <p className={styles.artist}>{track ? track.artist : 'Music soon'}</p>
+                <div className={styles.progress}>
+                  <span
+                    className={styles.bar}
+                    onPointerDown={e => {
+                      if (!music.dur) return;
+                      const r = e.currentTarget.getBoundingClientRect();
+                      seekMusic(((e.clientX - r.left) / r.width) * music.dur);
+                    }}
+                  >
+                    <span style={{ width: `${music.dur ? (music.time / music.dur) * 100 : 0}%` }} />
                   </span>
-                  <span className={styles.times}>
-                    <span>0:00</span>
-                    <span>0:00</span>
+                  <span className={styles.times} aria-hidden="true">
+                    <span>{clock(music.time)}</span>
+                    <span>{clock(music.dur)}</span>
                   </span>
                 </div>
               </div>
               <div className={styles.controls}>
-                <button type="button" className={styles.ctl} aria-label="Previous" disabled>
+                <button type="button" className={styles.ctl} aria-label="Previous" disabled={!track} onClick={() => skip(-1)}>
                   {ICONS.prev}
                 </button>
-                <button type="button" className={`${styles.ctl} ${styles.playBtn}`} aria-label={playing ? 'Pause' : 'Play'} onClick={() => setPlaying(v => !v)}>
+                <button type="button" className={`${styles.ctl} ${styles.playBtn}`} aria-label={playing ? 'Pause' : 'Play'} disabled={!track} onClick={toggleMusic}>
                   {playing ? ICONS.pause : ICONS.play}
                 </button>
-                <button type="button" className={styles.ctl} aria-label="Next" disabled>
+                <button type="button" className={styles.ctl} aria-label="Next" disabled={!track} onClick={() => skip(1)}>
                   {ICONS.next}
                 </button>
               </div>
             </Module>
 
-            <Slider over={over} name="Display" label="Display" value={brightness} onPreview={previewBrightness} onChange={setBrightness} icon={ICONS.sun} />
+            <Slider over={over} name="Display" label="Display" value={brightness} onPreview={previewBrightness} onChange={v => {
+                setBrightness(v);
+                islandLive('brightness', { value: v });
+              }} icon={ICONS.sun} />
             <Slider
               over={over}
               name="Sound"
@@ -818,10 +859,12 @@ export default function ControlCentre({ saver, setSaver, brightness, setBrightne
               }
               value={volume}
               onPreview={v => {
+                islandLive('volume', { value: v });
                 if (v < 1) setEleven(prev => (prev ? false : prev));
               }}
               onChange={v => {
                 setVolume(v);
+                islandLive('volume', { value: v });
                 if (v < 1) setEleven(false);
               }}
               onEnd={v => {

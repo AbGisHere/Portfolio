@@ -6,6 +6,17 @@ in `CLAUDE.md` and `docs/parts/`. Measurements are production builds on an Apple
 Chromium unless noted. "GPU ms" is `?bench` (median of interleaved runs,
 budget 8.33 ms at 120 Hz); "idle" is main-thread ms per second at rest.
 
+## 0.6.49 — 2026-12-18
+
+The Dynamic Island grown out, on the owner's reference (Droppy).
+
+- **One pill.** The island expands and contracts around the hardware pill, which never goes: the black is pinned to the camera's row, folding back has no overshoot, content stays while the pill closes on it, and the shadow fades with it. On the laptop the WebGL glass sits on a box below the camera's row, so it never draws over the lid's own pill.
+- **Live activities** (`islandLive`): Sound (green) and Display (gold) as bars with their number; Wi-Fi, Bluetooth, Focus, Reduce Motion and Dark Mode as they flip; Caps Lock; charging (ignored in the first 4 s, while the Battery API settles). Laid out as a Mac notch HUD: the glyph and name left of the camera, the value right.
+- **Now Playing** (`musicStore.js`, one audio element shared with Control Centre's player): compact while something plays (art, bars), a card on hover (art, title, artist, a scrubber, back / play / forward), "Not Playing" when nothing is. Its height fits its content; its foot fades into the OS's clear glass at one ratio of its height. Bars coloured from the cover art (`artTint.js`). An output picker: the device's speakers, and the Tea Mug once paired, which muffles the music (Web Audio). `music.js` is empty: royalty-free tracks are the owner's to add.
+- **Two at once:** a capsule while music plays buds the music off as a bubble beside the pill.
+- **Fixed:** the island took no pointer (the menu bar is click-through), so its hover never fired; the old hover peek is gone.
+- Measured: dev Chromium, each state by screenshot (capsules, compact, card, outputs, bubble, the empty card), the close sampled frame by frame (no frame without a fill), a temporary silent track for the player (removed); `test:unit` 100 pass. Not seen on the 3D laptop or the Duo; the motion judged by the owner. Pushed without `qa`, on the owner's call.
+
 ## 0.6.48 — 2026-12-17
 
 - **The glass follows its DOM everywhere.** A WebGL glass pane re-read its box only when told to, so one moved by a container resizing stayed behind (the Reduce Motion button's disc, off-centre once the battery panel gained the CTF's lines; 0.6.47 fixed Control Centre's menus alone). `glassStore.js` now watches each pane's ancestors up to the device's screen with one `ResizeObserver` (counted per element, let go with the last pane), and a resize keeps the glass live for 0.4 s. Nothing fires at rest.

@@ -922,3 +922,11 @@
   line-height: 1.45;
   white-space: pre-line;
 }
+
+/* (0.6.49) A track's own art fills the tile. */
+.art img {
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  object-fit: cover;
+}

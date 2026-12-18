@@ -61,6 +61,12 @@ Click a Wi-Fi or Bluetooth card past its icon and it grows into its menu.
   Reading Glasses, and "The Developer's Headphones", which never connect:
   "In use. Always."
 
+## Dynamic Island (0.6.49, `components/mac/DynamicIsland.jsx`)
+
+- **The Tea Mug as a speaker:** once it's paired (the CTF's key 2), the
+  Now Playing card's output picker lists it, and choosing it plays the
+  music as if from inside a mug: muffled and hollow (Web Audio).
+
 ## Terminal (0.6.41, `components/mac/TerminalApp.jsx`)
 
 Not in `help`, on purpose.

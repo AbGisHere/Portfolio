@@ -19,13 +19,49 @@
   overflow: hidden;
   color: #f3e9d6;
   background: #000;
+  /* The menu bar is click-through; the island takes the pointer. */
+  pointer-events: auto;
+  text-shadow: none;
+  /* The same shadow, invisible: it fades with the pill, never cut off. */
+  box-shadow: 0 0 0 rgb(0 0 0 / 0%);
   border-radius: calc(var(--mm) * var(--r));
   transform: translateX(-50%);
+  /* Folding back (0.6.49): one pill contracting, no overshoot; it stays
+     black until it is the hardware pill's size, then (embedded) hands over
+     to the lid's own pill in the same frame. */
   transition:
-    width 0.5s cubic-bezier(0.3, 1.35, 0.45, 1),
-    height 0.5s cubic-bezier(0.3, 1.35, 0.45, 1),
-    border-radius 0.5s cubic-bezier(0.3, 1.35, 0.45, 1),
-    background 0.22s ease;
+    width 0.55s cubic-bezier(0.32, 0.72, 0, 1),
+    height 0.55s cubic-bezier(0.32, 0.72, 0, 1),
+    border-radius 0.55s cubic-bezier(0.32, 0.72, 0, 1),
+    box-shadow 0.45s ease;
+}
+
+/* Growing: the spring, black at once. */
+.island:is([data-mode='live'], [data-mode='music'], [data-mode='player'], [data-mode='activity']) {
+  transition:
+    width 0.5s cubic-bezier(0.3, 1.25, 0.45, 1),
+    height 0.5s cubic-bezier(0.3, 1.25, 0.45, 1),
+    border-radius 0.5s cubic-bezier(0.3, 1.25, 0.45, 1),
+    box-shadow 0.4s ease;
+}
+
+.island[data-embed][data-mode='rest'] .camera {
+  transition: opacity 0s 0.55s;
+}
+
+/* Content leaving: stays while the pill closes on it, fading late. */
+.leaving {
+  animation: out 0.5s ease-in both;
+}
+
+@keyframes out {
+  60% {
+    opacity: 0.6;
+  }
+
+  to {
+    opacity: 0;
+  }
 }
 
 /* Embedded on the 3D laptop: at rest, the hardware pill + camera lens + glass
@@ -38,9 +74,119 @@
   opacity: 0;
 }
 
-/* Hover: wider, the same height, the camera's row kept. */
-.island[data-mode='peek'] {
-  --w: 46;
+
+/* (0.6.49) A live activity: the pill grown sideways at its own height,
+   the glyph left of the camera, the value right of it. */
+.island[data-mode='live'] {
+  --w: 60;
+}
+
+/* A longer word ("Do Not Disturb", a network's name) gets just its room. */
+.live {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  /* After a Mac's notch HUD: the glyph and the control's name on the left
+     wing, the bar and its number (or the state) on the right, each 3 mm
+     in from the pill's ends, everything on the row's centre line. */
+  display: grid;
+  grid-template-columns: 1fr calc(var(--mm) * 7) 1fr;
+  align-items: center;
+  width: calc(var(--mm) * (60 - 6));
+  translate: -50% 0;
+  animation: in 0.3s 0.1s ease both;
+}
+
+.wing {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--mm) * 2.2);
+  min-width: 0;
+  line-height: 1;
+}
+
+.wing:first-child {
+  grid-column: 1;
+}
+
+.wing:last-child {
+  grid-column: 3;
+  justify-content: flex-end;
+}
+
+.liveName,
+.liveNum {
+  color: #f3e9d6;
+  font-size: calc(var(--mm) * 2.4);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.liveNum {
+  min-width: 2.2ch;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.liveGlyph {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: calc(var(--mm) * 3.8);
+  height: calc(var(--mm) * 3.8);
+  color: #f3e9d6;
+}
+
+.live[data-off] .liveGlyph {
+  color: rgb(243 233 214 / 45%);
+}
+
+.liveGlyph svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.liveGlyph [data-fill] {
+  fill: currentColor;
+  stroke: none;
+}
+
+.liveBar {
+  width: calc(var(--mm) * 11);
+  height: calc(var(--mm) * 1.1);
+  overflow: hidden;
+  background: rgb(243 233 214 / 18%);
+  border-radius: calc(var(--mm) * 0.65);
+}
+
+.liveBar > span {
+  display: block;
+  height: 100%;
+  background: #d9ae62;
+  border-radius: inherit;
+  transform-origin: left;
+  transition: transform 0.12s linear;
+}
+
+.liveText {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  line-height: 1;
+  color: rgb(243 233 214 / 72%);
+  font-size: calc(var(--mm) * 2.4);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.live[data-off] .liveText {
+  color: rgb(243 233 214 / 58%);
 }
 
 /* An activity: drops below the hardware row, with the screen's radius. */
@@ -65,31 +211,6 @@
   border-radius: 50%;
   box-shadow: inset 0 0 0 calc(var(--mm) * 0.18) #101014;
   transition: opacity 0.2s ease;
-}
-
-.peek {
-  position: absolute;
-  inset: 0 calc(var(--mm) * 1.2);
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  animation: in 0.35s 0.12s ease both;
-}
-
-.peekIcon {
-  width: calc(var(--mm) * 4.2);
-  height: calc(var(--mm) * 4.2);
-}
-
-.peekGlyph {
-  color: #d9ae62;
-  font-size: calc(var(--mm) * 3.4);
-}
-
-.peekTitle {
-  font-size: calc(var(--mm) * 2.5);
-  font-weight: 600;
-  white-space: nowrap;
 }
 
 .activity {
@@ -164,7 +285,9 @@
 
 @media (prefers-reduced-motion: reduce) {
   .island,
-  .peek,
+  .live,
+  .leaving,
+  .liveBar > span,
   .activity,
   .pulse {
     transition: none;
@@ -172,7 +295,7 @@
   }
 }
 
-/* (0.6.30) The Duo's: no cutout at rest (nothing drawn until a peek or an
+/* (0.6.30) The Duo's: no cutout at rest (nothing drawn until a card or an
    activity). */
 .island[data-duo][data-mode='rest'] {
   opacity: 0;
@@ -180,4 +303,419 @@
 
 .island[data-duo] .camera {
   display: none;
+}
+
+/* Sound in green, so it never reads as the Display's gold. */
+.live[data-kind='volume'] {
+  --live-accent: #5fd068;
+}
+
+.live[data-kind='volume'] .liveBar > span {
+  background: var(--live-accent);
+}
+
+/* (0.6.49) Now Playing. Compact while playing: the art left of the camera,
+   the bars right of it, at the pill's own height. */
+.island[data-mode='music'] {
+  --w: 32;
+}
+
+/* Hovered: the card, grown down from the camera's row. */
+.island[data-mode='player'] {
+  --w: 74;
+  --h: 32;
+  --r: 7.5;
+
+  box-shadow: 0 calc(var(--mm) * 2) calc(var(--mm) * 6) rgb(0 0 0 / 35%);
+}
+
+.music {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  display: grid;
+  grid-template-columns: 1fr calc(var(--mm) * 7) 1fr;
+  align-items: center;
+  width: calc(var(--mm) * (32 - 3.4));
+  translate: -50% 0;
+  animation: in 0.3s 0.1s ease both;
+}
+
+.music > :first-child {
+  justify-self: start;
+}
+
+.music > :last-child {
+  grid-column: 3;
+  justify-self: end;
+}
+
+.musicArt {
+  width: calc(var(--mm) * 4);
+  height: calc(var(--mm) * 4);
+  border-radius: calc(var(--mm) * 0.9);
+  object-fit: cover;
+}
+
+.artBlank {
+  display: grid;
+  place-items: center;
+  color: rgb(255 255 255 / 85%);
+  background: linear-gradient(140deg, var(--tint, #d9ae62), #1a1410);
+}
+
+.artBlank svg {
+  width: 58%;
+  height: 58%;
+  fill: currentColor;
+}
+
+.bars {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--mm) * 0.35);
+  height: calc(var(--mm) * 3);
+}
+
+.bars > span {
+  width: calc(var(--mm) * 0.45);
+  height: 100%;
+  /* Across the bars, from the art's first colour to its second. */
+  background: color-mix(in oklab, var(--tint, #d9ae62) calc(100% - var(--i) * 25%), var(--tint2, var(--tint, #d9ae62)));
+  border-radius: calc(var(--mm) * 0.3);
+  transform: scaleY(0.3);
+}
+
+.bars[data-playing] > span {
+  animation: bar calc(0.7s + var(--i) * 0.13s) calc(var(--i) * -0.21s) ease-in-out infinite alternate;
+}
+
+@keyframes bar {
+  0% {
+    transform: scaleY(0.25);
+  }
+
+  45% {
+    transform: scaleY(1);
+  }
+
+  100% {
+    transform: scaleY(0.45);
+  }
+}
+
+.player {
+  position: absolute;
+  top: calc(var(--mm) * 6.4);
+  left: 50%;
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--mm) * 2.2);
+  width: calc(var(--mm) * (74 - 9));
+  translate: -50% 0;
+  animation: in 0.35s 0.14s ease both;
+}
+
+.playerTop {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--mm) * 2.6);
+}
+
+.playerArt {
+  flex: none;
+  width: calc(var(--mm) * 9.5);
+  height: calc(var(--mm) * 9.5);
+  border-radius: calc(var(--mm) * 1.8);
+  object-fit: cover;
+}
+
+.playerText {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.25;
+}
+
+.playerTitle,
+.playerArtist {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.playerTitle {
+  font-size: calc(var(--mm) * 3.1);
+  font-weight: 650;
+}
+
+.playerArtist {
+  color: rgb(243 233 214 / 55%);
+  font-size: calc(var(--mm) * 2.7);
+}
+
+.scrub {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--mm) * 2);
+  color: rgb(243 233 214 / 55%);
+  font-size: calc(var(--mm) * 2.2);
+  font-variant-numeric: tabular-nums;
+}
+
+.scrubBar {
+  flex: 1;
+  height: calc(var(--mm) * 1.3);
+  overflow: hidden;
+  background: rgb(243 233 214 / 16%);
+  border-radius: calc(var(--mm) * 0.65);
+  cursor: pointer;
+  touch-action: none;
+}
+
+.scrubBar > span {
+  display: block;
+  height: 100%;
+  background: rgb(243 233 214 / 78%);
+  border-radius: inherit;
+  transform-origin: left;
+}
+
+.scrubBar:focus-visible {
+  outline: calc(var(--mm) * 0.4) solid var(--tint, #d9ae62);
+  outline-offset: calc(var(--mm) * 0.3);
+}
+
+.playerCtl {
+  position: relative;
+  display: flex;
+  justify-content: center;
+  gap: calc(var(--mm) * 7);
+}
+
+.playerCtl button {
+  display: grid;
+  place-items: center;
+  width: calc(var(--mm) * 7);
+  height: calc(var(--mm) * 7);
+  padding: 0;
+  color: #f3e9d6;
+  background: none;
+  border: 0;
+  border-radius: 50%;
+  cursor: pointer;
+}
+
+.playerCtl button:hover {
+  background: rgb(243 233 214 / 10%);
+}
+
+.playerCtl button:focus-visible {
+  outline: calc(var(--mm) * 0.4) solid var(--tint, #d9ae62);
+}
+
+.playerCtl svg {
+  width: 72%;
+  height: 72%;
+  fill: currentColor;
+}
+
+.playerCtl .playBig svg {
+  width: 85%;
+  height: 85%;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .music,
+  .player,
+  .bars[data-playing] > span {
+    animation: none;
+  }
+}
+
+/* (0.6.49) Glass at the card's foot: black over the camera's row, fading
+   into the OS's WebGL glass (the wallpaper refracted) toward the bottom. */
+.island[data-glass] {
+  /* The black and the glass keep one ratio of the card's height, however
+     tall it grows (the outputs open), but the black never covers less than
+     the hardware pill's row and a little more: the island is permanent,
+     everything around it software. */
+  background: linear-gradient(
+    to bottom,
+    #000 max(calc(var(--mm) * 9), 38%),
+    rgb(0 0 0 / 62%) max(calc(var(--mm) * 11), 64%),
+    rgb(0 0 0 / 22%) 100%
+  );
+  /* The rim is the glass's own (glassShader.js), drawn on this very edge. */
+}
+
+.player[data-empty] .playerTitle {
+  color: rgb(243 233 214 / 80%);
+}
+
+.player[data-empty] .bars,
+.player[data-empty] .scrub {
+  opacity: 0.35;
+}
+
+.playerCtl button:disabled {
+  opacity: 0.3;
+  cursor: default;
+  background: none;
+}
+
+/* (0.6.49) Two activities at once: the music as its own bubble, budded off
+   the pill's right end, as Droppy does. */
+.bubble {
+  --w: 60;
+
+  position: absolute;
+  top: calc(var(--mm) * 1.85);
+  left: calc(50% + var(--mm) * (var(--w) / 2 + 1.4));
+  z-index: 3;
+  display: grid;
+  place-items: center;
+  width: calc(var(--mm) * 5.9);
+  height: calc(var(--mm) * 5.9);
+  background: #000;
+  border-radius: 50%;
+  pointer-events: none;
+  transition: left 0.5s cubic-bezier(0.3, 1.25, 0.45, 1);
+  animation: bud 0.5s cubic-bezier(0.3, 1.25, 0.45, 1) both;
+}
+
+.bubble[data-wide] {
+  --w: 68;
+}
+
+.bubbleArt {
+  width: calc(var(--mm) * 4.2);
+  height: calc(var(--mm) * 4.2);
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.bubbleOut {
+  animation: unbud 0.45s cubic-bezier(0.32, 0.72, 0, 1) both;
+}
+
+@keyframes bud {
+  from {
+    transform: translateX(calc(var(--mm) * -4)) scale(0.3);
+  }
+}
+
+@keyframes unbud {
+  to {
+    transform: translateX(calc(var(--mm) * -4)) scale(0.3);
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bubble,
+  .bubbleOut {
+    transition: none;
+    animation: none;
+  }
+}
+
+/* The glass's own box: everything below the hardware pill's row, so the
+   WebGL glass never draws where the lid's pill is; at rest it has no
+   height at all. Its radius is the card's (the glass reads one radius;
+   its top corners sit under the black). */
+.glassFoot {
+  position: absolute;
+  inset: calc(var(--mm) * 6.2) 0 0;
+  z-index: -1;
+  border-radius: calc(var(--mm) * var(--r));
+  pointer-events: none;
+}
+
+/* (0.6.49) The output picker: a button at the controls' right; open, the
+   card grows a row per output below a hairline. */
+.playerCtl .outBtn {
+  position: absolute;
+  top: 0;
+  right: 0;
+  border-radius: calc(var(--mm) * 1.8);
+}
+
+.playerCtl .outBtn svg {
+  width: 62%;
+  height: 62%;
+  fill: none;
+}
+
+.playerCtl .outBtn[data-on] {
+  background: rgb(243 233 214 / 16%);
+}
+
+
+.outputs {
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--mm) * 1.2);
+  margin: 0;
+  padding: calc(var(--mm) * 2) 0 0;
+  list-style: none;
+  border-top: calc(var(--mm) * 0.15) solid rgb(243 233 214 / 14%);
+  animation: in 0.3s 0.1s ease both;
+}
+
+.outputs button {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--mm) * 2.4);
+  width: 100%;
+  height: calc(var(--mm) * 7.4);
+  padding: 0 calc(var(--mm) * 2.4);
+  color: #f3e9d6;
+  font: inherit;
+  font-size: calc(var(--mm) * 2.7);
+  font-weight: 600;
+  background: rgb(243 233 214 / 7%);
+  border: 0;
+  border-radius: calc(var(--mm) * 3.7);
+  cursor: pointer;
+}
+
+.outputs button[aria-pressed='true'] {
+  background: rgb(243 233 214 / 15%);
+}
+
+.outputs button:hover {
+  background: rgb(243 233 214 / 19%);
+}
+
+.outIcon {
+  display: grid;
+  width: calc(var(--mm) * 3.8);
+  height: calc(var(--mm) * 3.8);
+}
+
+.outIcon svg {
+  width: 100%;
+  height: 100%;
+}
+
+.outName {
+  flex: 1;
+  text-align: left;
+}
+
+.outCheck {
+  display: grid;
+  width: calc(var(--mm) * 3.4);
+  height: calc(var(--mm) * 3.4);
+  background: rgb(243 233 214 / 22%);
+  border-radius: 50%;
+}
+
+.outCheck svg {
+  width: 100%;
+  height: 100%;
+  fill: #f3e9d6;
 }
