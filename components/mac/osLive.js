@@ -17,6 +17,13 @@ let coarse = null;
 /** Whether any device's OS is up (zoomStore.js: Ctrl/Cmd +/- zoom the app). */
 export const isOsLive = () => live.size > 0;
 
+/** Whether osLive currently holds the coarse-pointer page overflow lock. */
+export function isOsScrollLocked() {
+  if (typeof window === 'undefined') return false;
+  coarse ??= matchMedia('(pointer: coarse)');
+  return live.size > 0 && coarse.matches;
+}
+
 export function setOsLive(device, on) {
   if (typeof window === 'undefined') return;
   if (on) live.add(device);

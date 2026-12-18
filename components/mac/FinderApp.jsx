@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { APPS, AppIcon, DOCK } from './apps';
 import { launchApp, setControls } from './appControls';
 import { HOME, openProject, projectBy } from './homeFolder';
@@ -288,7 +288,7 @@ function Preview({ it, onOpen, onClose }) {
   );
 }
 
-export default function FinderApp() {
+export default memo(function FinderApp() {
   const [hist, setHist] = useState({ list: [PLACES[1].path], at: 0 });
   const [selKey, setSelKey] = useState(null);
   const [view, setView] = useState('icons');
@@ -622,4 +622,4 @@ export default function FinderApp() {
 
     </div>
   );
-}
+});

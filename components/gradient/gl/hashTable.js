@@ -15,7 +15,7 @@
  * offset leaves that range (a theme switch), never per frame.
  */
 
-import { MAX_RIDGES } from './mistShader';
+import { MAX_RIDGES } from './mistConstants';
 
 export const LAYERS = 4;
 

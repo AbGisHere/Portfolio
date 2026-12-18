@@ -34,6 +34,12 @@ export default function LaptopScreen() {
   useEffect(() => {
     let wasShown = false;
     let wasSeen = false;
+    let lastVis = '';
+    let lastOp = '';
+    let lastPe = '';
+    let lastWc = '';
+    let lastLive = null;
+    let lastTf = '';
     const place = spot => {
       const el = ref.current;
       const show = Boolean(spot && spot.ui > 0.001);
@@ -47,19 +53,24 @@ export default function LaptopScreen() {
       }
       if (!el) return;
       if (!show) {
-        el.style.visibility = 'hidden';
-        el.style.opacity = '0';
-        el.style.pointerEvents = 'none';
-        setOsLive('laptop', false);
-        el.style.willChange = 'auto';
+        if (lastVis !== 'hidden') el.style.visibility = (lastVis = 'hidden');
+        if (lastOp !== '0') el.style.opacity = (lastOp = '0');
+        if (lastPe !== 'none') el.style.pointerEvents = (lastPe = 'none');
+        if (lastLive !== false) setOsLive('laptop', (lastLive = false));
+        if (lastWc !== 'auto') el.style.willChange = (lastWc = 'auto');
         return;
       }
-      el.style.visibility = 'visible';
-      el.style.willChange = 'transform, opacity';
-      el.style.opacity = String(spot.ui);
-      el.style.pointerEvents = spot.ui > 0.4 ? 'auto' : 'none';
-      setOsLive('laptop', spot.ui > 0.4);
-      el.style.transform = quadMatrix(EMBED.w, EMBED.h, spot.q);
+      const op = String(spot.ui);
+      const pe = spot.ui > 0.4 ? 'auto' : 'none';
+      const osOn = spot.ui > 0.4;
+      const wc = spot.ui >= 1 ? 'transform' : 'transform, opacity';
+      const tf = quadMatrix(EMBED.w, EMBED.h, spot.q);
+      if (lastVis !== 'visible') el.style.visibility = (lastVis = 'visible');
+      if (lastWc !== wc) el.style.willChange = (lastWc = wc);
+      if (lastOp !== op) el.style.opacity = (lastOp = op);
+      if (lastPe !== pe) el.style.pointerEvents = (lastPe = pe);
+      if (lastLive !== osOn) setOsLive('laptop', (lastLive = osOn));
+      if (lastTf !== tf) el.style.transform = (lastTf = tf);
     };
     place(getScreenSpot());
     const off = subscribeScreenSpot(place);

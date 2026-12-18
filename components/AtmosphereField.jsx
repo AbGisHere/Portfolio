@@ -12,7 +12,8 @@ import styles from './AtmosphereField.module.css';
 
 // Two renderers for the same recipe, both browser-only and kept out of the
 // initial bundle: WebGL (default) and the layered DOM fallback.
-const MistCanvas = dynamic(() => import('./gradient/gl/MistCanvas'), { ssr: false });
+const loadMistCanvas = () => import('./gradient/gl/MistCanvas');
+const MistCanvas = dynamic(loadMistCanvas, { ssr: false });
 const LayeredScene = dynamic(() => import('./gradient/layers/LayeredScene'), { ssr: false });
 // (0.6.1) The OS on the laptop's screen: its own chunk, the OS itself loaded
 // only once the laptop wakes (LaptopScreen.jsx).
@@ -25,7 +26,7 @@ const DuoScreen = dynamic(() => import('./mac/DuoScreen'), { ssr: false });
 const LampToggle = dynamic(() => import('./LampToggle'), { ssr: false });
 // (0.5.12) The WebGL renderer's chunk asked for as this module loads, not
 // after hydration and the renderer pick: the mountains come first.
-if (typeof window !== 'undefined' && typeof WebGL2RenderingContext !== 'undefined') import('./gradient/gl/MistCanvas');
+if (typeof window !== 'undefined' && typeof WebGL2RenderingContext !== 'undefined') loadMistCanvas();
 
 const RENDERERS = ['gl', 'layers'];
 // After a lost WebGL context, how long to wait before trying WebGL again, and
@@ -74,8 +75,8 @@ export default function AtmosphereField() {
   // context is handled on its own below.
   const [renderer, setRenderer] = useState(null);
   const [lampSeen, setLampSeen] = useState(false);
-  const [wantLaptop, setWantLaptop] = useState(false);
-  const [wantDuo, setWantDuo] = useState(false);
+  const [device, setDevice] = useState(null);
+  const descended = useRef(false);
   useEffect(() => {
     if (lampSeen) return undefined;
     if (getLampSpot()) {
@@ -88,24 +89,33 @@ export default function AtmosphereField() {
   }, [lampSeen]);
   // Gate LaptopScreen and DuoScreen on the active device and on descent
   // starting, so scroll=0 downloads neither and only the matching device's
-  // OS chunk loads on the way down to the desk (0.6.29).
+  // OS stays mounted across landscape ↔ portrait rotations (0.6.29).
   useEffect(() => {
     if (renderer !== 'gl') return undefined;
-    if (wantLaptop && wantDuo) return undefined;
-    const sync = () => {
+    let offDescent = null;
+    const pick = () => setDevice(window.innerHeight > window.innerWidth ? 'duo' : 'laptop');
+    const onDescent = () => {
       const d = getDescent();
       if (!((d.about ?? 0) > 0.001 || (d.desk ?? 0) > 0 || (d.contact ?? 0) > 0)) return;
-      if (window.innerHeight > window.innerWidth) setWantDuo(true);
-      else setWantLaptop(true);
+      descended.current = true;
+      offDescent?.();
+      offDescent = null;
+      pick();
     };
-    sync();
-    const offDescent = subscribeDescent(sync);
-    window.addEventListener('resize', sync);
+    const onResize = () => {
+      if (descended.current) pick();
+    };
+    if (descended.current) pick();
+    else {
+      onDescent();
+      if (!descended.current) offDescent = subscribeDescent(onDescent);
+    }
+    window.addEventListener('resize', onResize);
     return () => {
-      offDescent();
-      window.removeEventListener('resize', sync);
+      offDescent?.();
+      window.removeEventListener('resize', onResize);
     };
-  }, [renderer, wantLaptop, wantDuo]);
+  }, [renderer]);
   useEffect(() => setRenderer(pickRenderer()), []);
   // (0.5.40) The intro runs only in the GL renderer; the fallback ends its
   // wait (and the loading line) at once.
@@ -147,8 +157,8 @@ export default function AtmosphereField() {
 
       <SunToggle recipe={recipe} />
       {lampSeen && <LampToggle recipe={recipe} />}
-      {renderer === 'gl' && wantLaptop && <LaptopScreen />}
-      {renderer === 'gl' && wantDuo && <DuoScreen />}
+      {renderer === 'gl' && device === 'laptop' && <LaptopScreen />}
+      {renderer === 'gl' && device === 'duo' && <DuoScreen />}
     </aside>
   );
 }

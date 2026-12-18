@@ -24,12 +24,8 @@
 import { DISC_ALPHA, DISC_LIFT, DISC_WHITE, LIMB_EDGE, LIMB_POWER, SET_BLOOM, SET_CORE, SET_LIFT, SET_WASH, SUN_GLOW } from '../sunLook';
 import { hexToRgb } from '../colour';
 import { TURNED_HAZE_GLSL, WORLD_M, YAW_OFF } from '../deskCamera';
-
-/** Shader features `?off=` can compile out, to profile what a frame costs
- * (harness only: without the flag, no define and no cost). */
-export const OFF_FLAGS = ['skip', 'wash', 'bodies', 'ridges', 'slope', 'light', 'rim', 'meadow', 'veil', 'air', 'grain'];
-
-export const MAX_RIDGES = 9; // "Ranges" tops out at 9
+import { MAX_RIDGES, OFF_FLAGS } from './mistConstants';
+export { MAX_RIDGES, OFF_FLAGS };
 
 const f = v => v.toFixed(6);
 const GLOW_N = SUN_GLOW.length;

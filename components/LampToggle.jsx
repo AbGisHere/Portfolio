@@ -40,19 +40,34 @@ export default function LampToggle({ recipe }) {
   useEffect(() => {
     const el = button.current;
     // (0.5.10) Only what changed is written (the path re-parsed only when
-    // it's a new one).
+    // it's a new one); position moves on the compositor via translate3d
+    // rather than triggering layout through left/top.
     const last = {};
-    const set = (k, v) => {
-      if (last[k] !== v) el.style[k] = last[k] = v;
-    };
+    const q = v => Math.round(v * 4) / 4;
     const apply = spot => {
       if (el.hidden !== !spot) el.hidden = !spot;
       if (!spot) return;
-      set('left', `${spot.x}px`);
-      set('top', `${spot.y}px`);
-      set('width', `${spot.w}px`);
-      set('height', `${spot.h}px`);
-      set('clipPath', `path('${spot.path}')`);
+      const qx = q(spot.x);
+      const qy = q(spot.y);
+      const qw = q(spot.w);
+      const qh = q(spot.h);
+      if (last.x !== qx || last.y !== qy) {
+        last.x = qx;
+        last.y = qy;
+        el.style.transform = `translate3d(${qx}px, ${qy}px, 0)`;
+      }
+      if (last.w !== qw) {
+        last.w = qw;
+        el.style.width = `${qw}px`;
+      }
+      if (last.h !== qh) {
+        last.h = qh;
+        el.style.height = `${qh}px`;
+      }
+      if (last.path !== spot.path) {
+        last.path = spot.path;
+        el.style.clipPath = `path('${spot.path}')`;
+      }
     };
     apply(getLampSpot());
     return subscribeLampSpot(apply);

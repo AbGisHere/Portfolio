@@ -19,21 +19,35 @@ export default function Letterbox() {
   const bottom = useRef(null);
 
   useEffect(() => {
+    let w = window.innerWidth;
+    let h = window.innerHeight;
+    let lastShare = null;
+    let lastH = -1;
     const apply = () => {
-      const share = letterboxShare(window.innerWidth, window.innerHeight, getDescent());
-      const t = `scaleY(${share.toFixed(4)})`;
+      const share = letterboxShare(w, h, getDescent());
+      const q = share.toFixed(4);
+      if (q === lastShare && h === lastH) return;
+      lastShare = q;
+      lastH = h;
+      const t = `scaleY(${q})`;
       if (top.current) top.current.style.transform = t;
       if (bottom.current) bottom.current.style.transform = t;
       // Fully open: the bars leave rendering altogether.
       const vis = share === 0 ? 'hidden' : 'visible';
-      if (top.current) top.current.style.visibility = bottom.current.style.visibility = vis;
+      if (top.current) top.current.style.visibility = vis;
+      if (bottom.current) bottom.current.style.visibility = vis;
+    };
+    const onResize = () => {
+      w = window.innerWidth;
+      h = window.innerHeight;
+      apply();
     };
     apply();
     const off = subscribeDescent(apply);
-    window.addEventListener('resize', apply);
+    window.addEventListener('resize', onResize);
     return () => {
       off();
-      window.removeEventListener('resize', apply);
+      window.removeEventListener('resize', onResize);
     };
   }, []);
 

@@ -10,6 +10,7 @@ import { houseLayout } from './houseMesh';
 import { curtainMesh } from './houseRooms';
 import { CURTAIN_STRIDE, HOUSE_STRIDE, packCurtainMesh, packHouseMesh, tagLampFittings } from './houseLights';
 import { packVertices, tableData, vertexTables } from './houseVertices';
+import { buildUnderIndices } from './houseLightData';
 
 /** Indexed float meshes ({ house, curtains }) packed, in place. */
 export function packMeshes(meshes) {
@@ -17,6 +18,8 @@ export function packMeshes(meshes) {
   meshes.house.vertices = packVertices(meshes.house.vertices, HOUSE_STRIDE, tables);
   meshes.curtains.vertices = packVertices(meshes.curtains.vertices, CURTAIN_STRIDE, tables);
   meshes.house.tables = tableData(tables);
+  const underIndices = buildUnderIndices(meshes.house);
+  if (underIndices) meshes.house.underIndices = underIndices;
   return meshes;
 }
 

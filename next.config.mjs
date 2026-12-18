@@ -8,6 +8,8 @@ import { FRAME_ORIGINS } from './components/mac/browserSites.mjs';
 // name, e.g. "MacBook Pro"); never a hostname or anything personal.
 function powerSource() {
   const e = process.env;
+  if (e.POWER_SOURCE) return e.POWER_SOURCE;
+  if (e.NEXT_PUBLIC_POWER_SOURCE) return e.NEXT_PUBLIC_POWER_SOURCE;
   if (e.VERCEL) return 'Vercel';
   if (e.NETLIFY) return 'Netlify';
   if (e.CF_PAGES) return 'Cloudflare Pages';

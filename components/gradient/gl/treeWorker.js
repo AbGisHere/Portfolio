@@ -5,7 +5,7 @@
  * copying. The page lays them out itself if this hasn't answered by the
  * time the trees are first drawn.
  */
-import { treeLayout } from './treeShader';
+import { treeLayout } from './treeLayout';
 
 // (Only inside a worker: the unit tests import every module here.)
 if (typeof self !== 'undefined') {

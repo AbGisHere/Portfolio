@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { APPS, AppIcon, DOCK } from "./apps";
 import { glassLiveFor, useGlass } from "./glassStore";
 import { osReduceMotion } from "./motionStore";
@@ -61,7 +61,20 @@ function restCentres(list) {
   return { slots: out, base };
 }
 
-export default function Dock({ onLaunch, windows, autoHide = false, side = 'bottom' }) {
+function sameDockWindows(a, b) {
+  if (a === b) return true;
+  if (!a || !b || a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i++) {
+    const x = a[i];
+    const y = b[i];
+    if (x.app !== y.app || x.min !== y.min || x.max !== y.max || x.x !== y.x || x.y !== y.y || x.w !== y.w || x.h !== y.h) {
+      return false;
+    }
+  }
+  return true;
+}
+
+export default memo(function Dock({ onLaunch, windows, autoHide = false, side = 'bottom' }) {
   const upright = side === 'right';
   // (0.6.30) On the Duo it steps aside for Control and Notification Centre.
   const panel = usePanel();
@@ -89,65 +102,129 @@ export default function Dock({ onLaunch, windows, autoHide = false, side = 'bott
   // Hidden, the dock's GL glass goes too (it would stay as an empty pill).
   const glassRef = useGlass({ shadow: 1, refract: 1 }, !over && !hidden);
 
-  useLayoutEffect(() => {
-    const el = listRef.current;
-    const parent = el?.closest("[data-screen]");
-    if (!el || !parent) return;
-    // Layout offsets, not projected boxes (the OS may sit under a matrix3d).
-    let top = 0;
-    let left = 0;
-    for (let n = el; n && n !== parent; n = n.offsetParent) {
-      top += n.offsetTop;
-      left += n.offsetLeft;
-    }
-    const d = { width: el.offsetWidth };
-    setOver(
-      windows.some(
-        (w) =>
-          !w.min &&
-          // (0.6.28) A full-screen window now reaches under the dock.
-          (w.max ||
-            (w.y + w.h > top &&
-          w.x < left + d.width &&
-          w.x + w.w > left)),
-      ),
-    );
-  }, [windows]);
+  const dockBoxRef = useRef(null);
+  const windowsRef = useRef(windows);
+  windowsRef.current = windows;
 
   const restRef = useRef(null);
+  const metricRef = useRef(null);
+  const magRaf = useRef(0);
+  const lastClientX = useRef(0);
   const trackT = useRef(0);
   // (0.6.20) Whether every slot is at rest: under reduced motion a
   // pointer move settles once, not on every pixel (each woke the glass).
   const atRest = useRef(true);
-  useEffect(() => () => clearTimeout(trackT.current), []);
-  const rmMql = useRef(null);
-  const enter = (e) => {
-    if (e.pointerType !== "mouse") return;
-    clearTimeout(trackT.current);
-    const list = listRef.current;
-    trackT.current = setTimeout(() => {
-      if (list) list.dataset.track = "";
-    }, ENTER_MS);
-  };
-  const magnify = (e) => {
-    if (e.pointerType !== "mouse") return;
-    const mql = rmMql.current || (rmMql.current = window.matchMedia("(prefers-reduced-motion: reduce)"));
-    if (mql.matches || osReduceMotion()) return void (atRest.current || settle());
-    const list = listRef.current;
-    if (!list) return;
-    // The rest layout, kept until the OS's size (a slot's height) changes.
-    // (0.6.6) Every box read before any is written.
-    let rest = restRef.current;
-    if (!rest || rest.base !== list.firstElementChild?.offsetHeight) {
-      rest = restRef.current = restCentres(list);
+  useEffect(
+    () => () => {
+      clearTimeout(trackT.current);
+      if (magRaf.current) cancelAnimationFrame(magRaf.current);
+    },
+    [],
+  );
+
+  const computeOver = useCallback((ws, box) => {
+    if (!box) return false;
+    return ws.some(
+      (w) =>
+        !w.min &&
+        // (0.6.28) A full-screen window now reaches under the dock.
+        (w.max ||
+          (w.y + w.h > box.top &&
+            w.x < box.left + box.width &&
+            w.x + w.w > box.left)),
+    );
+  }, []);
+
+  // Cache the dock's layout box via ResizeObserver instead of walking
+  // offsetParent on every windows update.
+  useLayoutEffect(() => {
+    const el = listRef.current;
+    const parent = el?.closest("[data-screen]");
+    if (!el || !parent) return undefined;
+    const measure = () => {
+      // Layout offsets, not projected boxes (the OS may sit under a matrix3d).
+      let top = 0;
+      let left = 0;
+      for (let n = el; n && n !== parent; n = n.offsetParent) {
+        top += n.offsetTop;
+        left += n.offsetLeft;
+      }
+      const box = { top, left, width: el.offsetWidth };
+      dockBoxRef.current = box;
+      metricRef.current = null;
+      restRef.current = null;
+      setOver(computeOver(windowsRef.current, box));
+    };
+    measure();
+    const clearMetric = () => {
+      metricRef.current = null;
+    };
+    window.addEventListener("resize", clearMetric, { passive: true });
+    window.addEventListener("scroll", clearMetric, { passive: true });
+    let ro = null;
+    if (typeof ResizeObserver !== "undefined") {
+      ro = new ResizeObserver(measure);
+      ro.observe(parent);
     }
-    if (!rest.slots.length || !rest.base) return;
+    return () => {
+      ro?.disconnect();
+      window.removeEventListener("resize", clearMetric);
+      window.removeEventListener("scroll", clearMetric);
+    };
+  }, [side, computeOver]);
+
+  // Pure JS overlap check against the cached dock box (zero DOM layout reads).
+  useLayoutEffect(() => {
+    if (dockBoxRef.current) setOver(computeOver(windows, dockBoxRef.current));
+  }, [windows, computeOver]);
+
+  const rmMql = useRef(null);
+  const readMetrics = (list) => {
     // The pointer in layout px from the list's centre: the projected box's
     // centre is fixed, and its width over the layout width is the screen's
     // scale (the OS may sit under a matrix3d).
     const r = list.getBoundingClientRect();
     const scale = r.width / (list.offsetWidth || 1) || 1;
-    const px = (e.clientX - (r.left + r.width / 2)) / scale;
+    metricRef.current = { midX: r.left + r.width / 2, scale };
+    const baseH = list.firstElementChild?.offsetHeight;
+    if (!restRef.current || restRef.current.base !== baseH) {
+      restRef.current = restCentres(list);
+    }
+  };
+  const enter = (e) => {
+    if (e.pointerType !== "mouse") return;
+    clearTimeout(trackT.current);
+    const list = listRef.current;
+    if (list) readMetrics(list);
+    trackT.current = setTimeout(() => {
+      if (list) list.dataset.track = "";
+    }, ENTER_MS);
+  };
+  const settle = () => {
+    clearTimeout(trackT.current);
+    if (magRaf.current) {
+      cancelAnimationFrame(magRaf.current);
+      magRaf.current = 0;
+    }
+    metricRef.current = null;
+    const list = listRef.current;
+    if (!list) return;
+    delete list.dataset.track;
+    list.querySelectorAll("[data-slot]").forEach((el) => el.style.setProperty("--s", "1"));
+    atRest.current = true;
+    glassLiveFor(EASE_MS);
+  };
+  const applyMagnify = () => {
+    magRaf.current = 0;
+    const mql = rmMql.current || (rmMql.current = window.matchMedia("(prefers-reduced-motion: reduce)"));
+    if (mql.matches || osReduceMotion()) return void (atRest.current || settle());
+    const list = listRef.current;
+    if (!list) return;
+    if (!metricRef.current || !restRef.current) readMetrics(list);
+    const rest = restRef.current;
+    const m = metricRef.current;
+    if (!rest?.slots.length || !rest.base || !m) return;
+    const px = (lastClientX.current - m.midX) / m.scale;
     for (const { el, c } of rest.slots) {
       const d = Math.abs(px - c) / (rest.base * REACH);
       const k = Math.max(0, 1 - d);
@@ -157,14 +234,10 @@ export default function Dock({ onLaunch, windows, autoHide = false, side = 'bott
     atRest.current = false;
     glassLiveFor(list.hasAttribute("data-track") ? 0 : EASE_MS);
   };
-  const settle = () => {
-    clearTimeout(trackT.current);
-    const list = listRef.current;
-    if (!list) return;
-    delete list.dataset.track;
-    list.querySelectorAll("[data-slot]").forEach((el) => el.style.setProperty("--s", "1"));
-    atRest.current = true;
-    glassLiveFor(EASE_MS);
+  const magnify = (e) => {
+    if (e.pointerType !== "mouse") return;
+    lastClientX.current = e.clientX;
+    if (!magRaf.current) magRaf.current = requestAnimationFrame(applyMagnify);
   };
 
   const launch = (app) => {
@@ -248,4 +321,9 @@ export default function Dock({ onLaunch, windows, autoHide = false, side = 'bott
       </div>
     </nav>
   );
-}
+}, (prev, next) =>
+  prev.onLaunch === next.onLaunch &&
+  prev.autoHide === next.autoHide &&
+  prev.side === next.side &&
+  sameDockWindows(prev.windows, next.windows),
+);

@@ -131,18 +131,23 @@ export function makeBloom(gl, unit, pre = null, invalidate = true) {
   };
   const vao = gl.createVertexArray();
   const targets = [0, 1].map(() => ({ tex: gl.createTexture(), fbo: gl.createFramebuffer() }));
-  let size = [0, 0];
+  const DISCARD_COLOR = [gl.COLOR_ATTACHMENT0];
+  const DISCARD_DEFAULT = [gl.COLOR, gl.DEPTH];
+  const UNIT_SCALE = [1, 1];
+  const size = [0, 0];
   let hasGlow = false;
   let warmed = false;
   const resize = (w, h) => {
-    const s = [Math.max(1, w >> 2), Math.max(1, h >> 2)];
-    if (s[0] === size[0] && s[1] === size[1]) return;
-    size = s;
+    const sw = Math.max(1, w >> 2);
+    const sh = Math.max(1, h >> 2);
+    if (sw === size[0] && sh === size[1]) return;
+    size[0] = sw;
+    size[1] = sh;
     hasGlow = false;
     gl.activeTexture(gl.TEXTURE0 + unit);
     for (const t of targets) {
       gl.bindTexture(gl.TEXTURE_2D, t.tex);
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, s[0], s[1], 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, sw, sh, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
@@ -156,8 +161,8 @@ export function makeBloom(gl, unit, pre = null, invalidate = true) {
   const run = (prog, to, from, set, dropDefault = false) => {
     gl.bindFramebuffer(gl.FRAMEBUFFER, to ? to.fbo : null);
     if (invalidate) {
-      if (to) gl.invalidateFramebuffer(gl.FRAMEBUFFER, [gl.COLOR_ATTACHMENT0]);
-      else if (dropDefault) gl.invalidateFramebuffer(gl.FRAMEBUFFER, [gl.COLOR, gl.DEPTH]);
+      if (to) gl.invalidateFramebuffer(gl.FRAMEBUFFER, DISCARD_COLOR);
+      else if (dropDefault) gl.invalidateFramebuffer(gl.FRAMEBUFFER, DISCARD_DEFAULT);
     }
     gl.useProgram(prog);
     gl.activeTexture(gl.TEXTURE0 + unit);
@@ -200,7 +205,7 @@ export function makeBloom(gl, unit, pre = null, invalidate = true) {
     if (invalidate) {
       for (const t of targets) {
         gl.bindFramebuffer(gl.FRAMEBUFFER, t.fbo);
-        gl.invalidateFramebuffer(gl.FRAMEBUFFER, [gl.COLOR_ATTACHMENT0]);
+        gl.invalidateFramebuffer(gl.FRAMEBUFFER, DISCARD_COLOR);
       }
     }
     gl.disable(gl.BLEND);
@@ -217,7 +222,7 @@ export function makeBloom(gl, unit, pre = null, invalidate = true) {
     // already-blurred `targets[0].tex` (skips bright + 4 blur passes).
     // `lbY`: optional vertical letterbox inset in full-res device px; skips
     // full-res `add` shading under opaque black letterbox bars during scrolls.
-    apply(frame, w, h, amount, base = null, scale = [1, 1], reuse = false, lbY = 0) {
+    apply(frame, w, h, amount, base = null, scale = UNIT_SCALE, reuse = false, lbY = 0) {
       resize(w, h);
       gl.disable(gl.DEPTH_TEST);
       gl.disable(gl.BLEND);

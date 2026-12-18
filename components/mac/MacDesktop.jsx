@@ -1,7 +1,7 @@
 'use client';
 
 import dynamic from 'next/dynamic';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTheme } from '../ThemeProvider';
 import { osReduceMotion } from './motionStore';
 import { isOsDragging, kickGlass } from './glassStore';
@@ -79,6 +79,86 @@ function useScreenBox(fixed, size = MM) {
   return fixed ?? box;
 }
 
+const onSurfaceDown = e => {
+  if (e.target === e.currentTarget) blurAll();
+};
+
+const LaptopSurface = memo(function LaptopSurface({ area }) {
+  const { windows, focus } = useWindows();
+  const rectOf = w => boxIn(w, area);
+  const covered = new Set(windows.filter(w => coveredBy(windows, w, rectOf)).map(w => w.app));
+  return (
+    <div className={styles.surface} onPointerDown={onSurfaceDown}>
+      {windows.map(w => (
+        <Window
+          key={w.app}
+          win={w}
+          focused={focus === w.app}
+          area={area}
+          covered={covered.has(w.app)}
+          over={overAnother(windows, w, rectOf, covered)}
+        />
+      ))}
+    </div>
+  );
+});
+
+const DuoWindows = memo(function DuoWindows({ area, height }) {
+  const { windows, focus } = useWindows();
+  // (0.6.40) The split's two halves, either side of the divider (on the
+  // fold, the screen's middle, until it's dragged), the dock's gap from it
+  // and from the screen's edges.
+  const { split, pair, at } = useSplit();
+  const both = shownSplit(windows, split);
+  const fold = Math.round(height * at);
+  const slots = useMemo(() => {
+    if (!both) return null;
+    const x = area.x + area.gap;
+    const w = area.w - 2 * area.gap;
+    return {
+      [both.top]: { x, y: area.y, w, h: fold - area.gap - area.y },
+      [both.bottom]: { x, y: fold + area.gap, w, h: height - 2 * area.gap - fold },
+    };
+  }, [both, area, fold, height]);
+  const rectOf = w => slots?.[w.app] ?? boxIn(w, area);
+  const covered = new Set(windows.filter(w => coveredBy(windows, w, rectOf)).map(w => w.app));
+  return (
+    <>
+      {windows.map(w => (
+        <Window
+          key={w.app}
+          win={w}
+          focused={focus === w.app}
+          area={area}
+          slot={slots?.[w.app]}
+          covered={covered.has(w.app)}
+          over={overAnother(windows, w, rectOf, covered)}
+        />
+      ))}
+      {both && <FoldDivider fold={fold} area={area} height={height} paired={isPaired(pair, both)} />}
+      {windows.some(shown) && <HomeBar area={area} height={height} />}
+    </>
+  );
+});
+
+const DuoSurface = memo(function DuoSurface({ area, height }) {
+  const panel = usePanel();
+  // (0.6.31) On the Duo, Control Centre and Notification Centre blur the
+  // whole app behind them, as a phone's do (MacDesktop.module.css).
+  const behind = panel === '@cc' || panel === '@notes';
+  return (
+    <div className={styles.surface} data-behind={behind ? '' : undefined} onPointerDown={onSurfaceDown}>
+      <DuoWindows area={area} height={height} />
+    </div>
+  );
+});
+
+const DesktopDock = memo(function DesktopDock({ onLaunch, duo }) {
+  const { windows } = useWindows();
+  const autoHide = !duo && windows.some(w => w.max && !w.min);
+  return <Dock onLaunch={onLaunch} windows={windows} autoHide={autoHide} side={duo ? 'right' : 'bottom'} />;
+});
+
 /**
  * (0.6, dev only) The laptop's OS full screen, for trying it out at /mac:
  * the live wallpaper (0.6.0), and from 0.6.1 the menu bar, the Dynamic
@@ -91,12 +171,7 @@ function useScreenBox(fixed, size = MM) {
  */
 export default function MacDesktop({ embed = null, paused = false, duo = false }) {
   const { theme } = useTheme();
-  const { windows, focus } = useWindows();
   const box = useScreenBox(embed, duo ? DUO_MM : MM);
-  const panel = usePanel();
-  // (0.6.31) On the Duo, Control Centre and Notification Centre blur the
-  // whole app behind them, as a phone's do (MacDesktop.module.css).
-  const behind = duo && (panel === '@cc' || panel === '@notes');
   const night = theme === 'night';
   const screenRef = useRef(null);
   useEffect(() => installZoomKeys(!embed), [embed]);
@@ -136,38 +211,21 @@ export default function MacDesktop({ embed = null, paused = false, duo = false }
     return () => setLauncher(null);
   }, [launch]);
 
-  // (0.6.40) The split's two halves, either side of the divider (on the
-  // fold, the screen's middle, until it's dragged), the dock's gap from it
-  // and from the screen's edges.
-  const { split, pair, at } = useSplit();
-  const both = duo ? shownSplit(windows, split) : null;
-  const fold = Math.round(box.h * at);
-  const slots = useMemo(() => {
-    if (!both) return null;
-    const x = area.x + area.gap;
-    const w = area.w - 2 * area.gap;
-    return {
-      [both.top]: { x, y: area.y, w, h: fold - area.gap - area.y },
-      [both.bottom]: { x, y: fold + area.gap, w, h: box.h - 2 * area.gap - fold },
-    };
-  }, [both, area, fold, box.h]);
-  const rectOf = w => slots?.[w.app] ?? boxIn(w, area);
-  const covered = new Set(windows.filter(w => coveredBy(windows, w, rectOf)).map(w => w.app));
-
   // Embedded on the 3D laptop: MistCanvas renders the wallpaper & glass
   // directly into laptopShader.js (single WebGL2 context); this tree only
   // provides the transparent interactive OS chrome and registers its container
   // so MistCanvas can measure glass panes (dock, menu hover pills).
   useEffect(() => {
     if (!embed) return undefined;
-    setEmbedScreenEl(screenRef.current);
+    setEmbedScreenEl(paused ? null : screenRef.current);
+    if (paused) setScreenPointer(0, 0);
     kickGlass();
     return () => {
       setEmbedScreenEl(null);
       setScreenPointer(0, 0);
       kickGlass();
     };
-  }, [embed]);
+  }, [embed, paused]);
 
   // Load the Window chunk as soon as MacDesktop mounts (it only mounts once
   // the laptop/Duo screen wakes), so tapping any dock icon opens the window
@@ -280,29 +338,9 @@ export default function MacDesktop({ embed = null, paused = false, duo = false }
         onPointerLeave={onEmbedLeave}
       >
         {!embed && <MacStandaloneCanvas theme={theme} paused={paused} screenRef={screenRef} />}
-        <div
-          className={styles.surface}
-          data-behind={behind ? '' : undefined}
-          onPointerDown={e => {
-            if (e.target === e.currentTarget) blurAll();
-          }}
-        >
-          {windows.map(w => (
-            <Window
-              key={w.app}
-              win={w}
-              focused={focus === w.app}
-              area={area}
-              slot={slots?.[w.app]}
-              covered={covered.has(w.app)}
-              over={overAnother(windows, w, rectOf, covered)}
-            />
-          ))}
-          {both && <FoldDivider fold={fold} area={area} height={box.h} paired={isPaired(pair, both)} />}
-          {duo && windows.some(shown) && <HomeBar area={area} height={box.h} />}
-        </div>
+        {duo ? <DuoSurface area={area} height={box.h} /> : <LaptopSurface area={area} />}
         <MenuBar embedded={Boolean(embed)} onLaunch={launch} duo={duo} />
-        <Dock onLaunch={launch} windows={windows} autoHide={!duo && windows.some(w => w.max && !w.min)} side={duo ? 'right' : 'bottom'} />
+        <DesktopDock onLaunch={launch} duo={duo} />
         <div data-dim-veil className={styles.dimVeil} aria-hidden="true" />
       </div>
     </div>

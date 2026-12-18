@@ -70,6 +70,13 @@
   transition: background-color 0.16s ease;
 }
 
+.window[data-glass='css'][data-dragging] {
+  background-color: var(--os-window-glass);
+  background-color: color-mix(in srgb, rgb(29 29 29 / 97%) var(--os-k), rgb(249 249 249 / 97%));
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
 .window:not([data-focused]) {
   box-shadow:
     0 0 0 0.5px var(--os-window-edge),

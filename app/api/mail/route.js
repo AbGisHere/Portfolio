@@ -17,12 +17,21 @@ const MIN_FILL_MS = 3000;
 const MAX = { name: 100, subject: 150, message: 5000, email: 254 };
 const EMAIL = /^[^\s@<>()",;:]+@[^\s@<>()",;:]+\.[^\s@<>()",;:]{2,}$/;
 
+const MAX_HITS = 5000;
 const hits = new Map();
 
 function limited(ip, now) {
   for (const [k, v] of hits) if (now - v.start > WINDOW_MS) hits.delete(k);
   const h = hits.get(ip);
-  if (!h) return void hits.set(ip, { start: now, n: 1 }), false;
+  if (!h) {
+    while (hits.size >= MAX_HITS) {
+      const oldest = hits.keys().next().value;
+      if (oldest === undefined) break;
+      hits.delete(oldest);
+    }
+    hits.set(ip, { start: now, n: 1 });
+    return false;
+  }
   return ++h.n > LIMIT;
 }
 
@@ -32,7 +41,15 @@ const clean = (v, max) => (typeof v === 'string' ? v.replace(/\r\n?/g, '\n').tri
 export async function POST(request) {
   const origin = request.headers.get('origin');
   const host = request.headers.get('host');
-  if (origin && host && new URL(origin).host !== host) return json({ error: 'forbidden' }, 403);
+  if (origin && host) {
+    let originHost;
+    try {
+      originHost = new URL(origin).host;
+    } catch {
+      return json({ error: 'forbidden' }, 403);
+    }
+    if (originHost !== host) return json({ error: 'forbidden' }, 403);
+  }
 
   let data;
   try {
@@ -69,6 +86,7 @@ export async function POST(request) {
       subject: subject ? `${subject} (via the portfolio)` : `A message from ${name || email}`,
       text: `From: ${from}\n\n${message}\n`,
     }),
+    signal: AbortSignal.timeout(8000),
   }).catch(() => null);
   if (!res?.ok) return json({ error: 'send' }, 502);
   return json({ ok: true });

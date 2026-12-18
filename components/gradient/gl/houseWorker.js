@@ -21,34 +21,11 @@
  * unzipped here; any failure leaves the page to bake.
  */
 // Lazy-imported on fallback only so prebuilt production visits never parse
-// or download the 193 KB procedural house builder graph inside the worker.
+// or download the procedural house builder or GLSL shader graph in the worker.
 import { decodeHouseStream, decodeLightmapR11 } from './houseBlob';
 import { loadStoredLightmap } from './lightmapCache';
-import { houseLightData } from './houseShader';
-import { HOUSE_PART, POOL } from './houseShape';
-import { PACKED_WORDS } from './houseVertices';
-import { lightmapHashOf } from './houseLightmap';
-import { bakedLightmapUrl } from './lightmapBaked';
-
-// Filter the ~92 underwater pool-tile triangles off the main thread so
-// houseProgram() never scans 1.55M indices synchronously on mobile.
-const buildUnderIndices = hm => {
-  if (!hm?.vertices || !hm?.indices || !hm?.tables?.scalars) return null;
-  const vf = new Float32Array(hm.vertices.buffer, hm.vertices.byteOffset, hm.vertices.length);
-  const scalars = hm.tables.scalars;
-  const idx = hm.indices;
-  const pyMax = POOL.at[1] + 0.02;
-  const tileId = HOUSE_PART.tile;
-  const out = [];
-  for (let i = 0; i < idx.length; i += 3) {
-    const a = idx[i], b = idx[i + 1], c = idx[i + 2];
-    const pIdx = hm.vertices[a * PACKED_WORDS + 3] >>> 20;
-    if (Math.floor(scalars[pIdx] + 0.001) !== tileId) continue;
-    const ya = vf[a * PACKED_WORDS + 1], yb = vf[b * PACKED_WORDS + 1], yc = vf[c * PACKED_WORDS + 1];
-    if (ya < pyMax || yb < pyMax || yc < pyMax) out.push(a, b, c);
-  }
-  return out.length ? new Uint32Array(out) : null;
-};
+import { buildUnderIndices, houseLightData } from './houseLightData';
+import { LIGHTMAP_BAKED_URL } from './lightmapBakedMeta';
 
 const DB = 'portfolio-house';
 const STORE = 'mesh';
@@ -110,7 +87,7 @@ const build = async () => {
 };
 
 const send = ({ house, curtains }, cached, key, lightmapData, lights) => {
-  const underIndices = buildUnderIndices(house);
+  const underIndices = house.underIndices instanceof Uint32Array ? house.underIndices : buildUnderIndices(house);
   if (underIndices) house.underIndices = underIndices;
   return self.postMessage(
     { house, curtains, cached, key, lightmapData, lightData: lights?.data ?? null, lmKey: lights?.key ?? null },
@@ -145,35 +122,61 @@ if (typeof self !== 'undefined') {
     const useCache = e.data?.cache !== false && typeof indexedDB !== 'undefined' && process.env.NODE_ENV === 'production';
     const key = self.location.href;
     const tryPrebuilt = e.data?.prebuilt !== false && canPrebuilt();
-    // Kick off immutable prebuilt house fetch immediately BEFORE CPU light
-    // generation or IDB open so network & decode overlap with houseLightData().
+    // Kick off immutable prebuilt house & shipped lightmap fetches immediately
+    // BEFORE CPU light generation or IDB open so network & decode overlap with houseLightData().
     const prebuiltPromise = tryPrebuilt ? prebuilt().catch(() => null) : null;
+    let baked = e.data?.baked ?? null;
+    const prodBaked = process.env.NODE_ENV === 'production' && e.data?.wantBaked && !baked && LIGHTMAP_BAKED_URL;
+    if (prodBaked) baked = LIGHTMAP_BAKED_URL;
+    const ac = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    let shippedPromise = baked ? shippedLightmap(baked, ac?.signal) : null;
 
     let lights = null;
     let lmKey = e.data?.lightmap ?? null;
-    let baked = e.data?.baked ?? null;
     if (e.data?.lights) {
       try {
         const data = houseLightData();
         lights = { data: { width: data.width, height: data.height, data: data.data }, key: null };
-        if (e.data.lmContext) lmKey = lights.key = lightmapHashOf(data.data, ...e.data.lmContext);
-        if (e.data.wantBaked) baked = bakedLightmapUrl();
       } catch {
         lights = null;
       }
     }
-    // Start shipped lightmap fetch in parallel with IDB lookup, aborting the
-    // shipped fetch/decode immediately if IDB already holds a stored bake.
-    const ac = typeof AbortController !== 'undefined' ? new AbortController() : null;
-    const keptPromise = lmKey ? loadStoredLightmap(`${key}#${lmKey}`).catch(() => null) : Promise.resolve(null);
-    const shippedPromise = baked ? shippedLightmap(baked, ac?.signal) : Promise.resolve(null);
-    const lightmap = keptPromise.then(d => {
-      if (d) {
-        ac?.abort();
-        return d;
+    // Resolve lightmap: in production with shipped lightmap, avoid importing
+    // houseLightmap.js / houseShader.js unless the shipped fetch fails or was
+    // disabled (`?lmbaked=0` / slow link / dev shader hash check).
+    const lightmap = (async () => {
+      if (!shippedPromise && e.data?.wantBaked && !baked) {
+        try {
+          const { bakedLightmapUrl } = await import('./lightmapBaked');
+          baked = bakedLightmapUrl();
+          if (baked) shippedPromise = shippedLightmap(baked, ac?.signal);
+        } catch {
+          baked = null;
+        }
       }
-      return shippedPromise;
-    });
+      if (lmKey) {
+        const kept = await loadStoredLightmap(`${key}#${lmKey}`).catch(() => null);
+        if (kept) {
+          ac?.abort();
+          return kept;
+        }
+        return shippedPromise ? await shippedPromise : null;
+      }
+      if (shippedPromise) {
+        const shipped = await shippedPromise;
+        if (shipped) return shipped;
+      }
+      if (lights && e.data?.lmContext) {
+        try {
+          const { lightmapHashOf } = await import('./houseLightmap');
+          lmKey = lights.key = lightmapHashOf(lights.data.data, ...e.data.lmContext);
+          return await loadStoredLightmap(`${key}#${lmKey}`).catch(() => null);
+        } catch {
+          return null;
+        }
+      }
+      return null;
+    })();
 
     // Fast path: prebuilt immutable HTTP-cached binary decodes in ~25 ms
     // without cold IDB open or 14.6 MB structured-clone write stalls.

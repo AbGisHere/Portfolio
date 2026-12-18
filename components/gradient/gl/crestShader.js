@@ -22,7 +22,7 @@
  * row up (uCrestRow).
  */
 
-import { MAX_RIDGES } from './mistShader';
+import { MAX_RIDGES } from './mistConstants';
 
 export const CREST_VERTEX = `#version 300 es
 in vec2 aPos;

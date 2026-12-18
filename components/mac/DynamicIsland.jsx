@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { memo, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { AppIcon } from './apps';
 import { useArtTint } from './artTint';
 import { glassLiveFor, useGlass } from './glassStore';
@@ -19,7 +19,7 @@ import styles from './DynamicIsland.module.css';
  * (or "Not Playing"), its foot glass; a second activity at once buds the
  * music off as its own bubble. The camera never moves.
  */
-export default function DynamicIsland({ embedded = false, duo = false }) {
+export default memo(function DynamicIsland({ embedded = false, duo = false }) {
   const ctf = useCtf();
   const [outputs, setOutputs] = useState(false);
   const activity = useIsland();
@@ -88,8 +88,8 @@ export default function DynamicIsland({ embedded = false, duo = false }) {
     if (mode !== 'player' || !isl || !pl) return;
     const mm = parseFloat(getComputedStyle(isl).getPropertyValue('--mm')) || 1;
     const h = Math.round((pl.offsetHeight / mm + 6.4 + 4.5) * 10) / 10;
-    if (h !== cardH) setCardH(h);
-  });
+    setCardH(prev => (h === prev ? prev : h));
+  }, [mode, outputs, OUTPUTS.length, track?.id]);
   const compact = useLinger(mode === 'music');
   const card = useLinger(mode === 'player');
   const shown = live ?? fading;
@@ -102,9 +102,15 @@ export default function DynamicIsland({ embedded = false, duo = false }) {
   // hardware pill, which the laptop's own shader draws) and fades from the
   // moment the card starts closing.
   const glassRef = useGlass({ refract: 1.15, frost: 0, shadow: 1, layer: 3 }, open);
+  const prevOpen = useRef(open);
+  const prevCardH = useRef(cardH);
   useEffect(() => {
-    glassLiveFor(700);
-  }, [mode]);
+    const openChanged = open !== prevOpen.current;
+    const cardHChanged = open && cardH !== prevCardH.current;
+    prevOpen.current = open;
+    prevCardH.current = cardH;
+    if (openChanged || cardHChanged) glassLiveFor(700);
+  }, [open, cardH]);
 
   return (
     <>
@@ -232,7 +238,7 @@ export default function DynamicIsland({ embedded = false, duo = false }) {
     )}
     </>
   );
-}
+});
 
 /** Content that stays 0.56 s after it's no longer wanted, so the pill
  * closes on it (one pill contracting) instead of emptying first. */

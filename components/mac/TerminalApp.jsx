@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { SITE } from '../../app/site';
 import { HOME, openProject, projectBy, slug } from './homeFolder';
 import { ctfTime, getCtf, keysFound, lampNote, resetCtf, unlock } from './ctfStore';
@@ -470,11 +470,20 @@ function Prompt({ dir }) {
   );
 }
 
+const Scrollback = memo(function Scrollback({ lines }) {
+  return lines.map(l => (
+    <pre key={l.id} className={styles.line} data-kind={l.kind}>
+      {l.kind === 'cmd' && <Prompt dir={l.cwd} />}
+      {l.text}
+    </pre>
+  ));
+});
+
 // ── The app ─────────────────────────────────────────────────────────────
 
 const WELCOME = () => `Last login: ${new Date().toDateString()} on ttys000\nWelcome to ${SITE.alternateName}’s shell. Type help to look around.`;
 
-export default function TerminalApp() {
+export default memo(function TerminalApp() {
   const { theme, toggle } = useTheme();
   const [lines, setLines] = useState(() => [{ id: 0, kind: 'out', text: WELCOME() }]);
   const [cwd, setCwd] = useState('');
@@ -607,12 +616,7 @@ export default function TerminalApp() {
       }}
     >
       <div ref={scroller} className={styles.scroll} role="log" aria-live="polite" aria-label="Terminal output">
-        {lines.map(l => (
-          <pre key={l.id} className={styles.line} data-kind={l.kind}>
-            {l.kind === 'cmd' && <Prompt dir={l.cwd} />}
-            {l.text}
-          </pre>
-        ))}
+        <Scrollback lines={lines} />
         <label className={styles.inputLine}>
           <Prompt dir={cwd} />
           <input
@@ -632,4 +636,4 @@ export default function TerminalApp() {
       </div>
     </div>
   );
-}
+});

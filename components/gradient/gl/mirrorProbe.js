@@ -102,26 +102,26 @@ vec3 probeLook(vec3 p, vec3 r, int k) {
   float t = max(min(min(tf.x, tf.y), tf.z), 0.0);
   vec3 d = p + r * t - uProbeAt[k];
   vec3 a = abs(d);
+  const vec4 PROBE_ROT[6] = vec4[6](
+    vec4( 1.0,  0.0, 1.0,  0.0),
+    vec4( 0.0,  1.0, 1.0,  0.0),
+    vec4(-1.0,  0.0, 1.0,  0.0),
+    vec4( 0.0, -1.0, 1.0,  0.0),
+    vec4( 1.0,  0.0, 0.0,  1.0),
+    vec4( 1.0,  0.0, 0.0, -1.0)
+  );
   int face;
-  float yaw = 0.0;
-  float pitch = 0.0;
   if (a.y >= a.x && a.y >= a.z) {
     face = d.y < 0.0 ? 4 : 5;
-    pitch = d.y < 0.0 ? 1.5707963 : -1.5707963;
   } else if (a.x >= a.z) {
     face = d.x > 0.0 ? 1 : 3;
-    yaw = d.x > 0.0 ? 1.5707963 : 4.7123890;
   } else {
     face = d.z > 0.0 ? 0 : 2;
-    yaw = d.z > 0.0 ? 0.0 : 3.1415927;
   }
-  float c = cos(yaw);
-  float s = sin(yaw);
-  vec3 q = vec3(d.x * c - d.z * s, d.y, d.x * s + d.z * c);
-  float cp = cos(pitch);
-  float sp = sin(pitch);
-  float zp = -q.y * sp + q.z * cp;
-  float vp = -q.y * cp - q.z * sp;
+  vec4 rot = PROBE_ROT[face];
+  vec3 q = vec3(d.x * rot.x - d.z * rot.y, d.y, d.x * rot.y + d.z * rot.x);
+  float zp = -q.y * rot.w + q.z * rot.z;
+  float vp = -q.y * rot.z - q.z * rot.w;
   vec2 uv = clamp(vec2(q.x, -vp) / max(zp, 1e-4) * 0.5 + 0.5, ${(0.5 / PROBE.size).toFixed(6)}, ${(1 - 0.5 / PROBE.size).toFixed(6)});
   vec2 org = vec2(float(k % ${COLS}) * 3.0 + float(face % 3), float(k / ${COLS}) * 2.0 + float(face / 3));
   return texture(uProbe, (org + uv) / vec2(${COLS * 3}.0, ${ROWS * 2}.0)).rgb;

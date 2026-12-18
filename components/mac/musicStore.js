@@ -10,6 +10,7 @@ import { TRACKS } from './music';
  */
 
 let audio = null;
+let lastTick = -1;
 let state = { index: -1, playing: false, time: 0, dur: 0, lastPlayed: 0, output: 'speakers' };
 const subs = new Set();
 const emit = () => subs.forEach(fn => fn());
@@ -22,10 +23,15 @@ function el() {
   if (audio || typeof Audio === 'undefined') return audio;
   audio = new Audio();
   audio.preload = 'metadata';
-  audio.addEventListener('play', () => set({ playing: true, lastPlayed: Date.now() }));
-  audio.addEventListener('pause', () => set({ playing: false, lastPlayed: Date.now() }));
+  audio.addEventListener('play', () => {
+    if (graph && (state.output === 'mug' || graph.ctx.state === 'suspended')) graph.ctx.resume?.().catch?.(() => {});
+    set({ playing: true, lastPlayed: Date.now() });
+  });
+  audio.addEventListener('pause', () => {
+    graph?.ctx.suspend?.().catch?.(() => {});
+    set({ playing: false, lastPlayed: Date.now() });
+  });
   audio.addEventListener('loadedmetadata', () => set({ dur: audio.duration || 0 }));
-  let lastTick = 0;
   audio.addEventListener('timeupdate', () => {
     const t = Math.floor(audio.currentTime);
     if (t === lastTick) return;
@@ -54,6 +60,7 @@ export function playTrack(i) {
   if (!a || !TRACKS.length) return;
   const index = (i + TRACKS.length) % TRACKS.length;
   if (index !== state.index) {
+    lastTick = -1;
     a.src = TRACKS[index].src;
     set({ index, time: 0, dur: 0 });
   }
@@ -77,6 +84,7 @@ export function skip(d) {
 
 export function seekMusic(t) {
   if (!audio || !state.dur) return;
+  lastTick = -1;
   audio.currentTime = Math.max(0, Math.min(state.dur, t));
   set({ time: audio.currentTime });
 }
@@ -84,6 +92,7 @@ export function seekMusic(t) {
 /** Stops the music when the OS goes away (the page scrolls off the desk). */
 export function stopMusic() {
   audio?.pause();
+  graph?.ctx.suspend?.().catch?.(() => {});
 }
 
 /**

@@ -228,6 +228,8 @@ export function createGlass(gl, invalidate = true) {
   const rects = new Float32Array(MAX * 4);
   const opts = new Float32Array(MAX * 4);
   const mat = new Float32Array(MAX * 4);
+  // Up to MAX clamped padded pane AABBs [x0, y0, x1, y1], greedily merged to <= 3 tight scissor rects.
+  const scBoxes = new Int32Array(MAX * 4);
 
   return {
     /** (0.6.6) Frees its target, keeping the program; the next target() remakes it. */
@@ -264,7 +266,7 @@ export function createGlass(gl, invalidate = true) {
      */
     draw(panes, night, dpr, target = null, mipmap = true) {
       const n = Math.min(panes.length, MAX);
-      let bx0 = W, by0 = H, bx1 = 0, by1 = 0;
+      let boxCount = 0;
       for (let i = 0; i < n; i++) {
         const q = panes[i];
         const o = i * 4;
@@ -280,12 +282,67 @@ export function createGlass(gl, invalidate = true) {
         mat[o] = q.frost || 0;
         mat[o + 1] = q.tint || 0;
         mat[o + 2] = q.body || 0;
+        if (q.amt <= 0.001) continue;
         // (0.6.20) The shadow's reach, as the shader's (96 px a side).
         const pad = q.shadow ? Math.ceil(96 * dpr) : Math.ceil(4 * dpr);
-        bx0 = Math.min(bx0, Math.floor(q.x) - pad);
-        by0 = Math.min(by0, Math.floor(gy) - pad);
-        bx1 = Math.max(bx1, Math.ceil(q.x + q.w) + pad);
-        by1 = Math.max(by1, Math.ceil(gy + q.h) + pad);
+        const x0 = Math.max(0, Math.floor(q.x) - pad);
+        const y0 = Math.max(0, Math.floor(gy) - pad);
+        const x1 = Math.min(W, Math.ceil(q.x + q.w) + pad);
+        const y1 = Math.min(H, Math.ceil(gy + q.h) + pad);
+        if (x1 > x0 && y1 > y0) {
+          const bo = boxCount * 4;
+          scBoxes[bo] = x0;
+          scBoxes[bo + 1] = y0;
+          scBoxes[bo + 2] = x1;
+          scBoxes[bo + 3] = y1;
+          boxCount++;
+        }
+      }
+      // Greedily merge pairs that reduce shaded area (overlapping boxes) or until <= 3 tight boxes remain
+      // (so top MenuBar + bottom Dock stay two tight bands instead of collapsing to 100% fullscreen).
+      while (boxCount > 1) {
+        let bestI = -1;
+        let bestJ = -1;
+        let bestDelta = Infinity;
+        for (let i = 0; i < boxCount; i++) {
+          const io = i * 4;
+          const ax0 = scBoxes[io], ay0 = scBoxes[io + 1], ax1 = scBoxes[io + 2], ay1 = scBoxes[io + 3];
+          const areaA = (ax1 - ax0) * (ay1 - ay0);
+          for (let j = i + 1; j < boxCount; j++) {
+            const jo = j * 4;
+            const bx0 = scBoxes[jo], by0 = scBoxes[jo + 1], bx1 = scBoxes[jo + 2], by1 = scBoxes[jo + 3];
+            const ux0 = ax0 < bx0 ? ax0 : bx0;
+            const uy0 = ay0 < by0 ? ay0 : by0;
+            const ux1 = ax1 > bx1 ? ax1 : bx1;
+            const uy1 = ay1 > by1 ? ay1 : by1;
+            const delta = (ux1 - ux0) * (uy1 - uy0) - areaA - (bx1 - bx0) * (by1 - by0);
+            if (delta < bestDelta) {
+              bestDelta = delta;
+              bestI = i;
+              bestJ = j;
+            }
+          }
+        }
+        if (boxCount <= 3 && bestDelta > 0) break;
+        const io = bestI * 4;
+        const jo = bestJ * 4;
+        if (scBoxes[jo] < scBoxes[io]) scBoxes[io] = scBoxes[jo];
+        if (scBoxes[jo + 1] < scBoxes[io + 1]) scBoxes[io + 1] = scBoxes[jo + 1];
+        if (scBoxes[jo + 2] > scBoxes[io + 2]) scBoxes[io + 2] = scBoxes[jo + 2];
+        if (scBoxes[jo + 3] > scBoxes[io + 3]) scBoxes[io + 3] = scBoxes[jo + 3];
+        boxCount--;
+        if (bestJ < boxCount) {
+          const lo = boxCount * 4;
+          scBoxes[jo] = scBoxes[lo];
+          scBoxes[jo + 1] = scBoxes[lo + 1];
+          scBoxes[jo + 2] = scBoxes[lo + 2];
+          scBoxes[jo + 3] = scBoxes[lo + 3];
+        }
+      }
+      let totalArea = 0;
+      for (let i = 0; i < boxCount; i++) {
+        const bo = i * 4;
+        totalArea += (scBoxes[bo + 2] - scBoxes[bo]) * (scBoxes[bo + 3] - scBoxes[bo + 1]);
       }
       gl.activeTexture(gl.TEXTURE0);
       gl.bindTexture(gl.TEXTURE_2D, tex);
@@ -295,20 +352,12 @@ export function createGlass(gl, invalidate = true) {
         gl.generateMipmap(gl.TEXTURE_2D);
         mipped = true;
       }
-      bx0 = Math.max(0, bx0);
-      by0 = Math.max(0, by0);
-      bx1 = Math.min(W, bx1);
-      by1 = Math.min(H, by1);
-      const bw = Math.max(0, bx1 - bx0);
-      const bh = Math.max(0, by1 - by0);
-      const useScissor = n > 0 && bw > 0 && bh > 0 && bw * bh < W * H * 0.75;
+      const useScissor = n > 0 && boxCount > 0 && totalArea < W * H * 0.75;
       if (useScissor) {
         gl.bindFramebuffer(gl.READ_FRAMEBUFFER, fb);
         gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, target);
         if (target && invalidate) gl.invalidateFramebuffer(gl.DRAW_FRAMEBUFFER, discard);
         gl.blitFramebuffer(0, 0, W, H, 0, 0, W, H, gl.COLOR_BUFFER_BIT, gl.NEAREST);
-        gl.enable(gl.SCISSOR_TEST);
-        gl.scissor(bx0, by0, bw, bh);
       } else {
         gl.bindFramebuffer(gl.FRAMEBUFFER, target);
         if (target && invalidate) gl.invalidateFramebuffer(gl.FRAMEBUFFER, discard);
@@ -324,8 +373,17 @@ export function createGlass(gl, invalidate = true) {
       gl.uniform4fv(loc.uMat, mat);
       gl.uniform1f(loc.uNight, night);
       gl.uniform1f(loc.uDpr, dpr);
-      gl.drawArrays(gl.TRIANGLES, 0, 3);
-      if (useScissor) gl.disable(gl.SCISSOR_TEST);
+      if (useScissor) {
+        gl.enable(gl.SCISSOR_TEST);
+        for (let i = 0; i < boxCount; i++) {
+          const bo = i * 4;
+          gl.scissor(scBoxes[bo], scBoxes[bo + 1], scBoxes[bo + 2] - scBoxes[bo], scBoxes[bo + 3] - scBoxes[bo + 1]);
+          gl.drawArrays(gl.TRIANGLES, 0, 3);
+        }
+        gl.disable(gl.SCISSOR_TEST);
+      } else {
+        gl.drawArrays(gl.TRIANGLES, 0, 3);
+      }
       gl.bindVertexArray(null);
     },
     dispose() {

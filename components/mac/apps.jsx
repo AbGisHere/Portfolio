@@ -1,4 +1,4 @@
-import { useId } from 'react';
+import { memo, useId } from 'react';
 
 /**
  * (0.6.1) The OS's apps: their names, menus, default window sizes and dock
@@ -435,7 +435,7 @@ export const DOCK = ['finder', 'about', 'mail', 'notes', 'terminal', 'browser', 
 /** The menus shown with no window in front: the desktop's (Finder's). */
 export const DESKTOP_MENUS = APPS.finder.menus;
 
-export function AppIcon({ app, className }) {
+export const AppIcon = memo(function AppIcon({ app, className }) {
   const uid = useId().replace(/[^a-zA-Z0-9_-]/g, '');
   const render = icons[app];
   return (
@@ -443,4 +443,4 @@ export function AppIcon({ app, className }) {
       {render ? render(`${app}-${uid}`) : null}
     </svg>
   );
-}
+});

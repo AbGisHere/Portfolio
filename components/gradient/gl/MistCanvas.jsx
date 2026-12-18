@@ -7,9 +7,10 @@ const PEAKS_BEARINGS_F32 = new Float32Array(PEAKS_BEARINGS);
 import { useEffect, useRef } from 'react';
 import { createPassProfiler } from './passProfiler';
 import { createGpuCompletion } from './gpuCompletion';
-import { FRAGMENT, MAX_RIDGES, OFF_FLAGS, VERTEX } from './mistShader';
-import { CREST_FRAGMENT, CREST_VERTEX } from './crestShader';
-import { buildHashTable } from './hashTable';
+import { MAX_RIDGES, OFF_FLAGS } from './mistConstants';
+const VEC3_NEG_X = new Float32Array([-1, 0, 0]);
+const VEC2_ZERO = new Float32Array([0, 0]);
+const VEC2_NO_FLOWER = new Float32Array([-2, -1]);
 import { QUALITY, adaptiveQuality } from './adaptiveQuality';
 import { countInFlight, createCompilePacer, createPreparationQueue, disposePassProgram, pollPassProgram, startPassProgram } from './passPreparation';
 import {
@@ -163,7 +164,7 @@ function compile(gl, type, src) {
 
 // Both programs draw the same fullscreen triangle, so `aPos` is pinned to
 // attribute 0 in each and one vertex setup serves them both.
-function createProgram(gl, vs = VERTEX, fs = FRAGMENT) {
+function createProgram(gl, vs, fs) {
   const v = compile(gl, gl.VERTEX_SHADER, vs);
   const f = compile(gl, gl.FRAGMENT_SHADER, fs);
   const p = gl.createProgram();
@@ -311,10 +312,28 @@ export default function MistCanvas({ recipe, onFail }) {
     let extAniso = null;
     let maxAniso = 0;
     const off = (params.get('off') ?? '').split(',').filter(k => OFF_FLAGS.includes(k));
-    const mistFragmentSrc = FRAGMENT.replace('// @defines', off.map(k => `#define OFF_${k.toUpperCase()}\n`).join(''));
+    let mistMod = null;
+    let mistModPromise = null;
+    const loadMistMod = () => {
+      if (mistMod || mistModPromise) return;
+      mistModPromise = import('./mistFallback').then(m => {
+        if (stopped) return;
+        mistMod = m;
+        dirty = true;
+        crestsStale = true;
+        kickRef.current();
+      }).catch(err => {
+        if (!stopped) onFail?.(err);
+      });
+    };
     const ensureMistProg = () => {
       if (prog) return prog;
-      prog = createProgram(gl, VERTEX, mistFragmentSrc);
+      if (!mistMod) {
+        loadMistMod();
+        return null;
+      }
+      const mistFragmentSrc = mistMod.FRAGMENT.replace('// @defines', off.map(k => `#define OFF_${k.toUpperCase()}\n`).join(''));
+      prog = createProgram(gl, mistMod.VERTEX, mistFragmentSrc);
       uniform = uniformLookup(prog);
       gl.useProgram(prog);
       gl.uniform1i(uniform('uMoon'), 4);
@@ -878,7 +897,7 @@ export default function MistCanvas({ recipe, onFail }) {
       const h = startLaptopAsync();
       const lp = readyProgram(h, wait);
       if (!lp) return h?.failed ? (laptop = false) : null;
-      const { data, count } = D.laptopMesh();
+      const { data, count, screenFirst, screenCount } = D.laptopMesh();
       const lb = gl.createBuffer();
       const vao = gl.createVertexArray();
       gl.bindVertexArray(vao);
@@ -898,7 +917,7 @@ export default function MistCanvas({ recipe, onFail }) {
       if (extAniso) gl.texParameterf(gl.TEXTURE_2D, extAniso.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(8, maxAniso));
       gl.activeTexture(gl.TEXTURE0);
 
-      laptop = { prog: lp, vao, buf: lb, tex, count, u: uniformLookup(lp) };
+      laptop = { prog: lp, vao, buf: lb, tex, count, screenFirst, screenCount, u: uniformLookup(lp) };
       return laptop;
     };
     // (0.3.10) The tablet and its books (tabletShader.js), on portrait
@@ -1525,6 +1544,9 @@ export default function MistCanvas({ recipe, onFail }) {
       if (!aoPass) return null;
       const size = tiny && aoPass.size[0] === 0 ? [1, 1] : [canvas.width, canvas.height];
       if (aoPass.size[0] !== size[0] || aoPass.size[1] !== size[1]) {
+        if (!aoPass.tex) aoPass.tex = gl.createTexture();
+        if (!aoPass.depth) aoPass.depth = gl.createRenderbuffer();
+        if (!aoPass.fbo) aoPass.fbo = gl.createFramebuffer();
         aoPass.size = size;
         gl.activeTexture(gl.TEXTURE13);
         gl.bindTexture(gl.TEXTURE_2D, aoPass.tex);
@@ -1716,6 +1738,8 @@ export default function MistCanvas({ recipe, onFail }) {
     let waterRestDt = 0;
     let lastWaterAt = 0;
     let peaksSkipSince = 0;
+    let houseOffSince = 0;
+    const bloomScaleScratch = [1, 1];
     // (0.5.19) The mountains behind the house, in the kept frame too (they
     // fill every pixel nothing stands on, opaque): at rest from the pool
     // not one of their pixels changes in 20 s, day or night, so they're
@@ -1793,7 +1817,7 @@ export default function MistCanvas({ recipe, onFail }) {
       const deskLit = deskSeen && !!meadowAt;
       const lp = deskLit ? lampPoseNow() : null;
       const lpKey = lp ? `${lp.yaw},${lp.s},${lp.y}` : false; // (0.6.6) the pose's own fields (was base/a/b/c: always undefined)
-      return [canvas.width, canvas.height, houseSeen, deskSeen, withStaticWorld, houseNight(), deskLit && lampLight().join(','), lpKey, deskLit && meadowAt?.lid, houseComplete, !!g?.lightmap, g?.variants ? g.variants.filter(Boolean).length : -1, meadowAt?.device, grainOut, noGrain, peaksGeo?.ready, peaksLastKey, peaksMoon?.ready, withStaticWorld && meadowAt?.a?.toFixed(3), withStaticWorld && !!trees?.opaque].join('|');
+      return [canvas.width, canvas.height, houseSeen, deskSeen, withStaticWorld, houseNight(), deskLit && lampLight().join(','), lpKey, deskLit && meadowAt?.lid, houseComplete, !!g?.lightmap, g?.variants ? g.variants.filter(Boolean).length : -1, meadowAt?.device, grainOut, noGrain, peaksNow?.skipGeo ? true : peaksGeo?.ready, peaksLastKey, peaksMoon?.ready, withStaticWorld && meadowAt?.a?.toFixed(3), withStaticWorld && !!trees?.opaque].join('|');
     };
     const stillWorldKeyNow = baseKey => {
       const bucket = motion.matches || frozen ? 0 : Math.floor((windPhase / WIND.speed) * STILL_WORLD_HZ);
@@ -1813,6 +1837,48 @@ export default function MistCanvas({ recipe, onFail }) {
       stillWorldScreenGen = -1;
       bloomStillKey = null;
       glassCopyKey = null;
+    };
+    // Release heavy house offscreen targets (keeping compiled shaders) after
+    // resting back on the Opening; recreated lazily when scrolling back down.
+    const freeHouseTargets = () => {
+      if (aoPass && aoPass.size[0] > 0) {
+        if (aoPass.tex) gl.deleteTexture(aoPass.tex);
+        if (aoPass.depth) gl.deleteRenderbuffer(aoPass.depth);
+        if (aoPass.fbo) gl.deleteFramebuffer(aoPass.fbo);
+        aoPass.tex = null;
+        aoPass.depth = null;
+        aoPass.fbo = null;
+        if (aoPass.frame) {
+          gl.deleteTexture(aoPass.frame.tex);
+          gl.deleteFramebuffer(aoPass.frame.fbo);
+          aoPass.frame = null;
+        }
+        aoPass.frameOk = false;
+        aoPass.size = [0, 0];
+      }
+      if (glass && glass.size[0] > 0) {
+        if (glass.tex) gl.deleteTexture(glass.tex);
+        glass.tex = null;
+        glass.size = [0, 0];
+        glassCopyKey = null;
+      }
+      if (reflect && reflect.size[0] > 0) {
+        gl.deleteTexture(reflect.tex);
+        gl.deleteRenderbuffer(reflect.depth);
+        gl.deleteFramebuffer(reflect.fbo);
+        reflect = null;
+        reflectKept = false;
+      }
+    };
+    const freePeaksGeo = () => {
+      if (!peaksGeo) return;
+      for (const unit of [PEAKS_G0, PEAKS_G1, PEAKS_G2]) {
+        gl.activeTexture(gl.TEXTURE0 + unit);
+        gl.bindTexture(gl.TEXTURE_2D, null);
+      }
+      gl.activeTexture(gl.TEXTURE0);
+      for (const t of [peaksGeo, peaksGeo.prev, peaksGeo.prevHor, peaksGeo.coarse, peaksGeo.hor]) dropTarget(t);
+      peaksGeo = null;
     };
     // From a kept buffer into the active frame target (or the reverse), colour and depth.
     // When restoring at Pool rest and nothing outside the pool basin tests depth,
@@ -1905,6 +1971,7 @@ export default function MistCanvas({ recipe, onFail }) {
     const prepareFrameCopy = (g, tiny = false) => {
       const tw = tiny && g.size[0] === 0 ? 1 : canvas.width;
       const th = tiny && g.size[0] === 0 ? 1 : canvas.height;
+      if (!g.tex) g.tex = gl.createTexture();
       gl.activeTexture(gl.TEXTURE11);
       gl.bindTexture(gl.TEXTURE_2D, g.tex);
       if (g.size[0] !== tw || g.size[1] !== th) {
@@ -3525,10 +3592,14 @@ export default function MistCanvas({ recipe, onFail }) {
     };
     const ensureCrestGpu = () => {
       if (crestGpuTried) return crestGpu;
-      crestGpuTried = true;
       if (params.get('crest') !== 'cpu' && extFloat) {
+        if (!mistMod) {
+          loadMistMod();
+          return null;
+        }
+        crestGpuTried = true;
         try {
-          const cprog = createProgram(gl, CREST_VERTEX, CREST_FRAGMENT);
+          const cprog = createProgram(gl, mistMod.CREST_VERTEX, mistMod.CREST_FRAGMENT);
 
           gl.useProgram(cprog);
           gl.activeTexture(gl.TEXTURE3);
@@ -3547,6 +3618,8 @@ export default function MistCanvas({ recipe, onFail }) {
           crestGpu = null;
         }
         gl.useProgram(prog);
+      } else {
+        crestGpuTried = true;
       }
       crestPath();
       return crestGpu;
@@ -3581,7 +3654,7 @@ export default function MistCanvas({ recipe, onFail }) {
       const nLo = Math.min(...seeds) - slack;
       const nHi = Math.max(...seeds) + slack;
       const eAt = x => (x - w / 2) / ridge.U + 0.5;
-      const table = buildHashTable(eAt(ridge.x0 - ext * ridge.dx), eAt(ridge.x0 + (ridge.Q + ext) * ridge.dx), nLo, nHi);
+      const table = mistMod.buildHashTable(eAt(ridge.x0 - ext * ridge.dx), eAt(ridge.x0 + (ridge.Q + ext) * ridge.dx), nLo, nHi);
       if (table.width > gl.getParameter(gl.MAX_TEXTURE_SIZE)) return false;
       gl.activeTexture(gl.TEXTURE3);
       gl.bindTexture(gl.TEXTURE_2D, g.hashTex);
@@ -3894,8 +3967,8 @@ export default function MistCanvas({ recipe, onFail }) {
         setDs(host, 'seed', (value[6] + builtOffset).toFixed(4));
       }
       const { light } = frame;
-      if (need2D) {
-        ensureMistProg();
+      const has2D = !!(need2D && ensureMistProg());
+      if (has2D) {
         gl.useProgram(prog);
         crestsStale = false;
         let { ridges } = scene;
@@ -3994,7 +4067,7 @@ export default function MistCanvas({ recipe, onFail }) {
       const { sky } = frame;
       const { ground } = frame;
       groundShown = !!ground;
-      if (need2D) {
+      if (has2D) {
         gl.uniform1f(uniform('uSkyShift'), sky.shift);
         gl.uniform1f(uniform('uSkyScale'), sky.scale);
         gl.uniform1f(uniform('uHorizon'), view.horizon);
@@ -4017,7 +4090,7 @@ export default function MistCanvas({ recipe, onFail }) {
       }
       if (pitch) {
         const cm = cameraMetres(cam);
-        if (need2D) {
+        if (has2D) {
           gl.uniform4f(uniform('uPitch'), pitch.cos, pitch.sin, pitch.f, pitch.zoom);
           gl.uniform2f(uniform('uYaw'), pitch.yc, pitch.ys);
           gl.uniform4f(uniform('uPrin'), pitch.sx, pitch.sy, pitch.vx, pitch.vy);
@@ -4166,7 +4239,7 @@ export default function MistCanvas({ recipe, onFail }) {
       // (0.4.4) The birds by day, as many as the sky's life has (none under
       // reduced motion: they'd hang in the air).
       birdWeight = life && !motion.matches ? life.amount * life.birds : 0;
-      if (need2D) {
+      if (has2D) {
         gl.uniform1f(uniform('uLifeA'), life ? life.amount : 0);
         if (life) {
           // Under reduced motion the sky holds still and the birds stay away.
@@ -4927,14 +5000,14 @@ export default function MistCanvas({ recipe, onFail }) {
       return keep;
     };
     const solidRanges = (g, ctx) => {
-      if (!ctx || ctx.view || noHouseCull || !g.runs) return g.chunks.map(ch => [ch.offset / 4, ch.count]);
+      if (!ctx || noHouseCull || !g.runs) return g.chunks.map(ch => [ch.offset / 4, ch.count]);
       const { P, c, fw, fh, mirror } = ctx;
       // (The same view's three passes share one list: compared by value, as
       // the camera's objects may be reused.)
       const keep = ctx.keep ?? null;
       const yPad = ctx.yPad || 0;
       const farFromHouse = Math.hypot(c.x, c.y - 4, c.z + 72) > 40;
-      const skipDetail = !mirror && !restFrame && !frozen && !noMotionRes && farFromHouse && motionTier >= 1 ? (motionTier >= 2 ? 2 : 1) : 0;
+      const skipDetail = !mirror && !ctx.view && !restFrame && !frozen && !noMotionRes && farFromHouse && motionTier >= 1 ? (motionTier >= 2 ? 2 : 1) : 0;
       const R = (mirror && mirrorRect) || [];
       const key = [P.cos, P.sin, P.yc, P.ys, P.f, P.zoom, P.sx, P.sy, c.x, c.y, c.z, fw, fh, !!mirror, keep, yPad, skipDetail, R[0], R[1], R[2], R[3]];
       if (rangeKey && rangeList.runs === g.runs && key.every((v, i) => v === rangeKey[i])) return rangeList;
@@ -5015,7 +5088,7 @@ export default function MistCanvas({ recipe, onFail }) {
     };
     const drawLeaves = (g, u, ctx, leafU = null) => {
       if (!g.leaves?.length || (!u && !leafU)) return;
-      const cull = ctx && !ctx.view && !noHouseCull;
+      const cull = ctx && !noHouseCull;
       const cached = cull ? leafRangesFor(g, ctx) : null;
       const canVar = !leafU && u === g.u && !!g.variants;
       let cur = null;
@@ -5362,49 +5435,62 @@ export default function MistCanvas({ recipe, onFail }) {
         g.mirrorU = uniformLookup(mp);
       }
       // (M7) Pack HouseFrame UBO once for the house + all 5 shader variants.
-      const night = houseNight();
-      const ss = (a, b, x) => {
-        const t = Math.max(0, Math.min(1, (x - a) / (b - a)));
-        return t * t * (3 - 2 * t);
-      };
-      const uSun = rgb01(colours.sun);
-      const uEnvTop = rgb01(colours.env[0]);
-      const uEnvLow = rgb01(colours.env[1]);
-      const uFar = rgb01(colours.far);
-      const uGround = rgb01(colours.ground);
+      // On stationary `stillWorldHit` underwater caustics ticks, skip re-packing
+      // and all 5 `rgb01()` allocations when camera/lighting inputs are unchanged.
       const ubo = g.uboData;
-      ubo[0] = P.cos; ubo[1] = P.sin; ubo[2] = P.f; ubo[3] = P.zoom;
-      ubo[4] = P.sx; ubo[5] = P.sy; ubo[6] = vw; ubo[7] = vh;
-      ubo[8] = P.yc; ubo[9] = P.ys; ubo[10] = DEPTH_AB[0]; ubo[11] = DEPTH_AB[1];
-      ubo[12] = c.x; ubo[13] = c.y; ubo[14] = c.z; ubo[15] = night;
-      ubo[16] = ss(0, 0.55, night); ubo[17] = ss(0.2, 0.8, night); ubo[18] = ss(0.45, 1.0, night); ubo[19] = 0;
-      ubo[20] = uSun[0]; ubo[21] = uSun[1]; ubo[22] = uSun[2]; ubo[23] = g.lightmap ? 1 : 0;
-      ubo[24] = colours.sky[0]; ubo[25] = colours.sky[1]; ubo[26] = colours.sky[2]; ubo[27] = sh ? 1 : 0;
-      ubo[28] = uEnvTop[0]; ubo[29] = uEnvTop[1]; ubo[30] = uEnvTop[2]; ubo[31] = causticsReady && poolSeen && !mirror ? 1 : 0;
-      ubo[32] = uEnvLow[0]; ubo[33] = uEnvLow[1]; ubo[34] = uEnvLow[2]; ubo[35] = aoReady && !mirror && !view ? 1 : 0;
-      ubo[36] = uFar[0]; ubo[37] = uFar[1]; ubo[38] = uFar[2]; ubo[39] = noGrain || grainOut || view ? 0 : grainOpacity(recipeRef.current);
-      ubo[40] = uFar[0]; ubo[41] = uFar[1]; ubo[42] = uFar[2]; ubo[43] = w / fw();
-      ubo[44] = uGround[0]; ubo[45] = uGround[1]; ubo[46] = uGround[2]; ubo[47] = fh();
-      ubo[48] = uEnvLow[0]; ubo[49] = uEnvLow[1]; ubo[50] = uEnvLow[2]; ubo[51] = 0;
-      ubo[52] = colours.dir[0]; ubo[53] = colours.dir[1]; ubo[54] = GRASS_HAZE[0]; ubo[55] = GRASS_HAZE[1];
-      ubo[56] = mirror ? 1 : 0; ubo[57] = POOL.at[1]; ubo[58] = aoPass?.size?.[0] ?? fw(); ubo[59] = aoPass?.size?.[1] ?? fh();
-      ubo.set(sh ? sh.map.matrix : IDENTITY, 60);
-      // Orphan the UBO only when its bytes changed; mirror uses its own buffer
-      // so pool reflection and main house don't stall the same UBO twice/frame.
       const uboBuf = mirror && g.mirrorUbo ? g.mirrorUbo : g.ubo;
-      const prevUbo = mirror && g.mirrorUbo ? g.mirrorUboUploaded : g.uboUploaded;
-      let uboChanged = mirror && g.mirrorUbo ? !g.mirrorUboHasData : !g.uboHasData;
+      const causticsFlag = causticsReady && poolSeen && !mirror ? 1 : 0;
+      const aoFlag = aoReady && !mirror && !view ? 1 : 0;
+      const uboFastHit = under && stillWorldHit && !mirror && !view && !who && g.uboHasData
+        && g.uboStillKey === stillWorldKey && g.uboStillCaustics === causticsFlag && g.uboStillAo === aoFlag;
       gl.bindBufferBase(gl.UNIFORM_BUFFER, H.HOUSE_FRAME_BINDING, uboBuf);
-      if (!uboChanged) {
-        for (let i = 0; i < ubo.length; i++) {
-          if (ubo[i] !== prevUbo[i]) { uboChanged = true; break; }
+      if (!uboFastHit) {
+        const night = houseNight();
+        const ss = (a, b, x) => {
+          const t = Math.max(0, Math.min(1, (x - a) / (b - a)));
+          return t * t * (3 - 2 * t);
+        };
+        const uSun = rgb01(colours.sun);
+        const uEnvTop = rgb01(colours.env[0]);
+        const uEnvLow = rgb01(colours.env[1]);
+        const uFar = rgb01(colours.far);
+        const uGround = rgb01(colours.ground);
+        ubo[0] = P.cos; ubo[1] = P.sin; ubo[2] = P.f; ubo[3] = P.zoom;
+        ubo[4] = P.sx; ubo[5] = P.sy; ubo[6] = vw; ubo[7] = vh;
+        ubo[8] = P.yc; ubo[9] = P.ys; ubo[10] = DEPTH_AB[0]; ubo[11] = DEPTH_AB[1];
+        ubo[12] = c.x; ubo[13] = c.y; ubo[14] = c.z; ubo[15] = night;
+        ubo[16] = ss(0, 0.55, night); ubo[17] = ss(0.2, 0.8, night); ubo[18] = ss(0.45, 1.0, night); ubo[19] = 0;
+        ubo[20] = uSun[0]; ubo[21] = uSun[1]; ubo[22] = uSun[2]; ubo[23] = g.lightmap ? 1 : 0;
+        ubo[24] = colours.sky[0]; ubo[25] = colours.sky[1]; ubo[26] = colours.sky[2]; ubo[27] = sh ? 1 : 0;
+        ubo[28] = uEnvTop[0]; ubo[29] = uEnvTop[1]; ubo[30] = uEnvTop[2]; ubo[31] = causticsFlag;
+        ubo[32] = uEnvLow[0]; ubo[33] = uEnvLow[1]; ubo[34] = uEnvLow[2]; ubo[35] = aoFlag;
+        ubo[36] = uFar[0]; ubo[37] = uFar[1]; ubo[38] = uFar[2]; ubo[39] = noGrain || grainOut || view ? 0 : grainOpacity(recipeRef.current);
+        ubo[40] = uFar[0]; ubo[41] = uFar[1]; ubo[42] = uFar[2]; ubo[43] = w / fw();
+        ubo[44] = uGround[0]; ubo[45] = uGround[1]; ubo[46] = uGround[2]; ubo[47] = fh();
+        ubo[48] = uEnvLow[0]; ubo[49] = uEnvLow[1]; ubo[50] = uEnvLow[2]; ubo[51] = 0;
+        ubo[52] = colours.dir[0]; ubo[53] = colours.dir[1]; ubo[54] = GRASS_HAZE[0]; ubo[55] = GRASS_HAZE[1];
+        ubo[56] = mirror ? 1 : 0; ubo[57] = POOL.at[1]; ubo[58] = aoPass?.size?.[0] ?? fw(); ubo[59] = aoPass?.size?.[1] ?? fh();
+        ubo.set(sh ? sh.map.matrix : IDENTITY, 60);
+        // Orphan the UBO only when its bytes changed; mirror uses its own buffer
+        // so pool reflection and main house don't stall the same UBO twice/frame.
+        const prevUbo = mirror && g.mirrorUbo ? g.mirrorUboUploaded : g.uboUploaded;
+        let uboChanged = mirror && g.mirrorUbo ? !g.mirrorUboHasData : !g.uboHasData;
+        if (!uboChanged) {
+          for (let i = 0; i < ubo.length; i++) {
+            if (ubo[i] !== prevUbo[i]) { uboChanged = true; break; }
+          }
         }
-      }
-      if (uboChanged) {
-        gl.bufferData(gl.UNIFORM_BUFFER, ubo, gl.STREAM_DRAW);
-        prevUbo.set(ubo);
-        if (mirror && g.mirrorUbo) g.mirrorUboHasData = true;
-        else g.uboHasData = true;
+        if (uboChanged) {
+          gl.bufferData(gl.UNIFORM_BUFFER, ubo, gl.STREAM_DRAW);
+          prevUbo.set(ubo);
+          if (mirror && g.mirrorUbo) g.mirrorUboHasData = true;
+          else g.uboHasData = true;
+        }
+        if (!(mirror && g.mirrorUbo)) {
+          g.uboStillKey = !mirror && !view && !who && stillWorldKey ? stillWorldKey : null;
+          g.uboStillCaustics = causticsFlag;
+          g.uboStillAo = aoFlag;
+        }
       }
       // TEXTURE16 (lightTex) & TEXTURE17 (lightmap) are bound permanently on
       // houseProgram() init and never reassigned by any other pass.
@@ -5472,6 +5558,7 @@ export default function MistCanvas({ recipe, onFail }) {
         gl.bindBufferBase(gl.UNIFORM_BUFFER, H.HOUSE_FRAME_BINDING, g.ubo);
         gl.bufferData(gl.UNIFORM_BUFFER, ubo, gl.STREAM_DRAW);
         g.uboHasData = false;
+        g.uboStillKey = null;
         gl.uniform1f(g.u('uMorph'), 0);
         H.bindTables(gl, pb.vtables);
         gl.bindVertexArray(pb.vao);
@@ -5845,7 +5932,7 @@ export default function MistCanvas({ recipe, onFail }) {
       const wantRate = instant || calm ? 0 : 1;
       screenRate = instant ? wantRate : screenRate + (wantRate - screenRate) * (1 - Math.exp(-dt * 2.4));
       if (Math.abs(wantRate - screenRate) < 0.001) screenRate = wantRate;
-      const pt = calm ? [0, 0] : getScreenPointer();
+      const pt = calm ? VEC2_ZERO : getScreenPointer();
       const draggingOs = isOsDragging();
       const ptrAlpha = instant ? 1 : 1 - Math.exp(-dt * 3.2);
       const tx = isTablet ? 0 : draggingOs ? screenPtr[0] : pt[0];
@@ -5856,7 +5943,8 @@ export default function MistCanvas({ recipe, onFail }) {
       if (Math.abs(ty - screenPtr[1]) < 1e-4) screenPtr[1] = ty;
       const ptrStill = screenPtr[0] === tx && screenPtr[1] === ty;
 
-      let moving = glassLive(performance.now());
+      const liveCss = glassLive(performance.now());
+      let moving = liveCss;
       // (0.6.30) The Duo's OS has the laptop's glass too (DuoScreen.jsx).
       const embedEl = screenUi > 0.001 ? getEmbedScreenEl() : null;
       const screenDpr = sw / (isTablet ? DUO_EMBED_W : SCREEN_EMBED_W);
@@ -5864,86 +5952,96 @@ export default function MistCanvas({ recipe, onFail }) {
       // tint easing, the same screen at the same size): reuse the panes
       // as they were. Reading them forces a layout of the whole OS, which
       // at rest on the laptop ran every draw.
-      const sameKey = embedEl === screenPaneKey.el && screenUi === screenPaneKey.ui && screenDpr === screenPaneKey.dpr;
+      const layoutKeyChanged = embedEl !== screenPaneKey.el || screenDpr !== screenPaneKey.dpr;
+      const sameKey = !layoutKeyChanged && screenUi === screenPaneKey.ui;
       const sameScreen = !screenGlassDirty && !screenGlassLiveDirty && !screenFading && !moving && sameKey;
       screenPaneKey.el = embedEl;
       screenPaneKey.ui = screenUi;
       screenPaneKey.dpr = screenDpr;
       if (!sameScreen) screenPaneList.length = 0;
       if (embedEl && !sameScreen) {
-        // Fast path during window drag/resize: update pane coordinates purely
-        // in JS from cached layout boxes + live offsets so we never lift
-        // .screen's matrix3d or trigger GPU layer re-rasterization per frame.
-        let usedFast = false;
-        if (!screenGlassDirty && !screenFading && !moving && sameKey && screenGlassLiveDirty) {
-          usedFast = true;
-          for (const pane of glassPanes().values()) {
-            if (!pane.el?.isConnected) continue;
-            const amt = pane.amt * screenUi;
-            if (amt <= 0.001) continue;
-            const base = pane.liveBox || pane.box;
-            if (!base || base.width <= 0) {
-              usedFast = false;
-              screenPaneList.length = 0;
-              break;
-            }
-            const lx = pane.liveBox ? base.left : base.left + (pane.dragDx || 0);
-            const ly = pane.liveBox ? base.top : base.top + (pane.dragDy || 0);
-            const radius = paneRadius(pane, base.width, base.height, nowMs);
-            if (screenPaneList.length < 24) {
-              const slot = screenPanePool[screenPaneList.length];
-              slot.x = lx * screenDpr;
-              slot.y = ly * screenDpr;
-              slot.w = base.width * screenDpr;
-              slot.h = base.height * screenDpr;
-              slot.radius = radius * screenDpr;
-              slot.amt = amt;
-              slot.shadow = pane.shadow || 0;
-              slot.refract = pane.refract ?? 1;
-              slot.frost = pane.frost || 0;
-              slot.tint = pane.tintNow || 0;
-              slot.body = pane.body || 0;
-              screenPaneList.push(slot);
-            }
-          }
+        const panes = glassPanes().values();
+        // Ease opacity/tint purely in JS first so we never lift .screen's
+        // matrix3d when zero panes are visible or when only opacity/tint/drag
+        // changed and every visible pane already has a cached layout box.
+        const needDomLayout = screenGlassDirty || liveCss || layoutKeyChanged;
+        let anyVisible = false;
+        let allHaveBox = true;
+        for (let i = 0; i < panes.length; i++) {
+          const pane = panes[i];
+          if (!pane.el?.isConnected) continue;
+          const target = pane.on === false ? 0 : 1;
+          const a = instant ? 1 : 1 - Math.exp(-dt * 18);
+          pane.amt += (target - pane.amt) * a;
+          if (Math.abs(target - pane.amt) < 0.002) pane.amt = target;
+          else moving = true;
+          if (easeTint(pane, dt, instant)) moving = true;
+          const amt = pane.amt * screenUi;
+          if (amt <= 0.001) continue;
+          anyVisible = true;
+          const base = pane.liveBox || pane.box;
+          if (!base || base.width <= 0) allHaveBox = false;
         }
-        if (!usedFast) {
-          screenLayoutReads++;
-          const reads = beginLayoutReads(embedEl);
-          for (const pane of glassPanes().values()) {
-            if (!pane.el?.isConnected) continue;
-            const target = pane.on === false ? 0 : 1;
-            const a = instant ? 1 : 1 - Math.exp(-dt * 18);
-            pane.amt += (target - pane.amt) * a;
-            if (Math.abs(target - pane.amt) < 0.002) pane.amt = target;
-            else moving = true;
-            if (easeTint(pane, dt, instant)) moving = true;
-            const amt = pane.amt * screenUi;
-            if (amt <= 0.001) continue;
-            const r = layoutBoxIn(pane.el, reads);
-            if (!r || r.width <= 0) continue;
-            // Cache resting box (subtracting any live drag offset) for fast-path drag updates.
-            pane.box = pane.liveBox
-              ? pane.box || r
-              : { left: r.left - (pane.dragDx || 0), top: r.top - (pane.dragDy || 0), width: r.width, height: r.height };
-            const radius = paneRadius(pane, r.width, r.height, nowMs);
-            if (screenPaneList.length < 24) {
-              const slot = screenPanePool[screenPaneList.length];
-              slot.x = r.left * screenDpr;
-              slot.y = r.top * screenDpr;
-              slot.w = r.width * screenDpr;
-              slot.h = r.height * screenDpr;
-              slot.radius = radius * screenDpr;
-              slot.amt = amt;
-              slot.shadow = pane.shadow || 0;
-              slot.refract = pane.refract ?? 1;
-              slot.frost = pane.frost || 0;
-              slot.tint = pane.tintNow || 0;
-              slot.body = pane.body || 0;
-              screenPaneList.push(slot);
+        if (anyVisible) {
+          if (!needDomLayout && allHaveBox) {
+            for (let i = 0; i < panes.length; i++) {
+              const pane = panes[i];
+              if (!pane.el?.isConnected) continue;
+              const amt = pane.amt * screenUi;
+              if (amt <= 0.001) continue;
+              const base = pane.liveBox || pane.box;
+              const lx = pane.liveBox ? base.left : base.left + (pane.dragDx || 0);
+              const ly = pane.liveBox ? base.top : base.top + (pane.dragDy || 0);
+              const radius = paneRadius(pane, base.width, base.height, nowMs);
+              if (screenPaneList.length < 24) {
+                const slot = screenPanePool[screenPaneList.length];
+                slot.x = lx * screenDpr;
+                slot.y = ly * screenDpr;
+                slot.w = base.width * screenDpr;
+                slot.h = base.height * screenDpr;
+                slot.radius = radius * screenDpr;
+                slot.amt = amt;
+                slot.shadow = pane.shadow || 0;
+                slot.refract = pane.refract ?? 1;
+                slot.frost = pane.frost || 0;
+                slot.tint = pane.tintNow || 0;
+                slot.body = pane.body || 0;
+                screenPaneList.push(slot);
+              }
             }
+          } else {
+            screenLayoutReads++;
+            const reads = beginLayoutReads(embedEl);
+            for (let i = 0; i < panes.length; i++) {
+              const pane = panes[i];
+              if (!pane.el?.isConnected) continue;
+              const amt = pane.amt * screenUi;
+              if (amt <= 0.001) continue;
+              const r = layoutBoxIn(pane.el, reads);
+              if (!r || r.width <= 0) continue;
+              // Cache resting box (subtracting any live drag offset) for fast-path updates.
+              pane.box = pane.liveBox
+                ? pane.box || r
+                : { left: r.left - (pane.dragDx || 0), top: r.top - (pane.dragDy || 0), width: r.width, height: r.height };
+              const radius = paneRadius(pane, r.width, r.height, nowMs);
+              if (screenPaneList.length < 24) {
+                const slot = screenPanePool[screenPaneList.length];
+                slot.x = r.left * screenDpr;
+                slot.y = r.top * screenDpr;
+                slot.w = r.width * screenDpr;
+                slot.h = r.height * screenDpr;
+                slot.radius = radius * screenDpr;
+                slot.amt = amt;
+                slot.shadow = pane.shadow || 0;
+                slot.refract = pane.refract ?? 1;
+                slot.frost = pane.frost || 0;
+                slot.tint = pane.tintNow || 0;
+                slot.body = pane.body || 0;
+                screenPaneList.push(slot);
+              }
+            }
+            endLayoutReads(reads);
           }
-          endLayoutReads(reads);
         }
       }
       screenFading = moving;
@@ -6051,7 +6149,7 @@ export default function MistCanvas({ recipe, onFail }) {
     }
 
     // (0.3.8) The laptop on the desk, writing its depth.
-    function drawLaptop() {
+    function drawLaptop(screenOnly = false) {
       const g = laptopProgram();
       if (!g) return;
       const { pitch: P, cm: c, colours, lid: deg = 0 } = meadowAt;
@@ -6089,7 +6187,8 @@ export default function MistCanvas({ recipe, onFail }) {
       gl.uniform1f(g.u('uCssPerPx'), w / fw());
       gl.uniform1f(g.u('uResY'), fh());
       gl.bindVertexArray(g.vao);
-      gl.drawArrays(gl.TRIANGLES, 0, g.count);
+      if (screenOnly && g.screenCount) gl.drawArrays(gl.TRIANGLES, g.screenFirst, g.screenCount);
+      else gl.drawArrays(gl.TRIANGLES, 0, g.count);
       gl.bindVertexArray(null);
       restoreShadowUnit();
       gl.useProgram(prog);
@@ -6200,7 +6299,8 @@ export default function MistCanvas({ recipe, onFail }) {
         gl.uniform3f(g.u('uCamM'), cm.x, cm.y, cm.z);
         gl.uniform2f(g.u('uDepthAB'), ...DEPTH_AB);
         gl.uniform2f(g.u('uHazeAt'), ...GRASS_HAZE);
-        gl.uniform2f(g.u('uPaintNear'), ...(peaksNow?.behind ? [170, 240] : [0, 0]));
+        if (peaksNow?.behind) gl.uniform2f(g.u('uPaintNear'), 170, 240);
+        else gl.uniform2f(g.u('uPaintNear'), 0, 0);
         gl.uniform1i(g.u('uMeadow'), 5);
         gl.uniform1f(g.u('uMeadowA'), meadowShown ? (paintA ?? a) : 0);
         gl.uniform1f(g.u('uGrassT'), windPhase / WIND.speed);
@@ -6213,7 +6313,7 @@ export default function MistCanvas({ recipe, onFail }) {
         gl.uniform3fv(g.u('uBloom'), rgb01(colours.bloom));
         // (0.3.5) The painted flowers fade in where the grass's own fade out
         // (none fade where those can't be drawn).
-        if (g === flowerPass) gl.uniform2fv(g.u('uFlowerNear'), flowers ? FLOWERS.fade : [-2, -1]);
+        if (g === flowerPass) gl.uniform2fv(g.u('uFlowerNear'), flowers ? FLOWERS.fade : VEC2_NO_FLOWER);
         setPrints(g.u, prints);
         gl.drawArrays(gl.TRIANGLES, 0, 3);
         // (M2) Paint the mound lawn mesh right after MEADOW_PAINT_FLAT (before
@@ -6231,7 +6331,8 @@ export default function MistCanvas({ recipe, onFail }) {
           gl.uniform2f(lg.u('uDepthAB'), ...DEPTH_AB);
           gl.uniform3f(lg.u('uCamM'), cm.x, cm.y, cm.z);
           gl.uniform2f(lg.u('uHazeAt'), ...GRASS_HAZE);
-          gl.uniform2f(lg.u('uPaintNear'), ...(peaksNow?.behind ? [170, 240] : [0, 0]));
+          if (peaksNow?.behind) gl.uniform2f(lg.u('uPaintNear'), 170, 240);
+          else gl.uniform2f(lg.u('uPaintNear'), 0, 0);
           gl.uniform1i(lg.u('uMeadow'), 5);
           gl.uniform1f(lg.u('uMeadowA'), meadowShown ? (paintA ?? a) : 0);
           gl.uniform1f(lg.u('uGrassT'), windPhase / WIND.speed);
@@ -6440,9 +6541,9 @@ export default function MistCanvas({ recipe, onFail }) {
       gl.uniform1i(u('uLoop4'), 4);
       gl.uniform3fv(u('uCam'), pk.cam.pos);
       gl.uniform3fv(u('uLook'), pk.cam.look);
-      gl.uniform3fv(u('uRight'), pk.cam.right ?? [-1, 0, 0]);
+      gl.uniform3fv(u('uRight'), pk.cam.right ?? VEC3_NEG_X);
       gl.uniform1f(u('uFov'), pk.cam.fov);
-      gl.uniform2fv(u('uShift'), pk.cam.shift ?? [0, 0]);
+      gl.uniform2fv(u('uShift'), pk.cam.shift ?? VEC2_ZERO);
       gl.uniform1f(u('uNear'), pk.behind ? 0.5 : 0);
       gl.uniform1f(u('uSkipGeo'), pk.skipGeo ? 1 : 0);
       gl.uniform1f(u('uGrade'), pk.light.grade ?? 0);
@@ -6533,6 +6634,15 @@ export default function MistCanvas({ recipe, onFail }) {
             gl.bindTexture(gl.TEXTURE_2D, x.t);
           }
           gl.activeTexture(gl.TEXTURE0);
+        }
+        if (peaksBake.ready && (peaksBake.outerReady || !peaksBake.outer)) {
+          gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+          for (const x of [peaksBake.near, peaksBake.far, peaksBake.outer]) {
+            if (x?.fbo) {
+              gl.deleteFramebuffer(x.fbo);
+              x.fbo = null;
+            }
+          }
         }
         if (batch && performance.now() - t0 > budgetMs) break;
       }
@@ -6724,7 +6834,7 @@ export default function MistCanvas({ recipe, onFail }) {
       let fx = cam.look[0] - cam.pos[0], fy = cam.look[1] - cam.pos[1], fz = cam.look[2] - cam.pos[2];
       const fl = Math.hypot(fx, fy, fz) || 1;
       fx /= fl; fy /= fl; fz /= fl;
-      const rr = cam.right ?? [-1, 0, 0];
+      const rr = cam.right ?? VEC3_NEG_X;
       const d = rr[0] * fx + rr[1] * fy + rr[2] * fz;
       let rx = rr[0] - fx * d, ry = rr[1] - fy * d, rz = rr[2] - fz * d;
       const rl = Math.hypot(rx, ry, rz);
@@ -7398,27 +7508,40 @@ export default function MistCanvas({ recipe, onFail }) {
         // (0.5.3) Over the drop the 3D opening is the whole frame.
         if (peaksNow?.a >= 1 && !peaksNow.behind) {
           if (!intro && (still || stillWorld || deskFrame)) freeStill();
+          if (!intro && !houseSeen && !lawnSeen && !meadowAt && housePipelinesWarmed) {
+            const nowT = performance.now();
+            if (!houseOffSince) houseOffSince = nowT;
+            else if (nowT - houseOffSince > 2000) freeHouseTargets();
+          } else {
+            houseOffSince = 0;
+          }
+          peaksSkipSince = 0;
           gl.disable(gl.DEPTH_TEST);
           if (drawPeaks()) {
             lastDrawn = vs;
             return;
           }
         }
-        // Only release reprojection history off the peaks completely, or after
-        // resting >1.5 s on the straight-down Pool hold (`skipGeo`, never on
-        // Opening or mountain flight: 0.5.31).
-        if (peaksGeo && (peaksGeo.prev || peaksGeo.prevHor)) {
+        houseOffSince = 0;
+        // Release reprojection history off the peaks completely, or after
+        // resting >1.5 s on the straight-down Pool hold (`skipGeo`), and free
+        // the full `peaksGeo` main targets after >2 s parked on Pool.
+        if (peaksGeo) {
           if (!peaksNow) {
-            dropTarget(peaksGeo.prev);
-            dropTarget(peaksGeo.prevHor);
-            peaksGeo.prev = null;
-            peaksGeo.prevHor = null;
-            peaksGeo.holdPrev = false;
+            if (peaksGeo.prev || peaksGeo.prevHor) {
+              dropTarget(peaksGeo.prev);
+              dropTarget(peaksGeo.prevHor);
+              peaksGeo.prev = null;
+              peaksGeo.prevHor = null;
+              peaksGeo.holdPrev = false;
+            }
             peaksSkipSince = 0;
           } else if (peaksNow.behind && peaksNow.skipGeo && houseSeen && poolSeen) {
             const nowT = performance.now();
             if (!peaksSkipSince) peaksSkipSince = nowT;
-            else if (nowT - peaksSkipSince > 1500) {
+            else if (nowT - peaksSkipSince > 2000) {
+              freePeaksGeo();
+            } else if (nowT - peaksSkipSince > 1500 && (peaksGeo.prev || peaksGeo.prevHor)) {
               dropTarget(peaksGeo.prev);
               dropTarget(peaksGeo.prevHor);
               peaksGeo.prev = null;
@@ -7431,8 +7554,7 @@ export default function MistCanvas({ recipe, onFail }) {
         } else {
           peaksSkipSince = 0;
         }
-        if (!peaksCovers2D()) {
-          ensureMistProg();
+        if (!peaksCovers2D() && ensureMistProg()) {
           gl.useProgram(prog);
           gl.uniform1f(uniform('uSkyT'), skyT);
           for (let i = 0; i < vs.length; i++) {
@@ -7526,12 +7648,13 @@ export default function MistCanvas({ recipe, onFail }) {
           gl.disable(gl.DEPTH_TEST);
           // (0.5.0) Over the clouds the 3D opening covers every pixel.
           if (!(peaksNow?.a >= 1 && drawPeaks())) {
-            ensureMistProg();
-            if (crestsStale) rebuild();
-            gl.useProgram(prog);
-            gl.drawArrays(gl.TRIANGLES, 0, 3);
-            drawMeadow(prints);
-            if (peaksNow) drawPeaks();
+            if (ensureMistProg()) {
+              if (crestsStale) rebuild();
+              gl.useProgram(prog);
+              gl.drawArrays(gl.TRIANGLES, 0, 3);
+              drawMeadow(prints);
+              if (peaksNow) drawPeaks();
+            }
           }
           lastDrawn = vs;
           return;
@@ -7583,17 +7706,18 @@ export default function MistCanvas({ recipe, onFail }) {
           gl.depthFunc(gl.LEQUAL);
           gl.depthMask(false);
           if (!peaksIn && !(peaksNow?.behind && drawPeaks(frameTarget()))) {
-            ensureMistProg();
-            if (crestsStale) {
-              rebuild();
-              gl.bindVertexArray(null);
-              gl.depthFunc(gl.LEQUAL);
-              gl.depthMask(false);
+            if (ensureMistProg()) {
+              if (crestsStale) {
+                rebuild();
+                gl.bindVertexArray(null);
+                gl.depthFunc(gl.LEQUAL);
+                gl.depthMask(false);
+              }
+              gl.useProgram(prog);
+              ensureMoonTex();
+              applyLbScissor();
+              timed('scene', () => gl.drawArrays(gl.TRIANGLES, 0, 3));
             }
-            gl.useProgram(prog);
-            ensureMoonTex();
-            applyLbScissor();
-            timed('scene', () => gl.drawArrays(gl.TRIANGLES, 0, 3));
           }
           applyLbScissor();
           gl.depthMask(true);
@@ -7639,7 +7763,7 @@ export default function MistCanvas({ recipe, onFail }) {
           gl.depthFunc(gl.LEQUAL);
           gl.depthMask(false);
           if (meadowAt.device === 'tablet') drawTablet(true);
-          else drawLaptop();
+          else drawLaptop(true);
           gl.depthMask(true);
           gl.depthFunc(gl.LESS);
         };
@@ -7742,8 +7866,10 @@ export default function MistCanvas({ recipe, onFail }) {
           const bloomKeyNow = stillOk ? keyNow : null;
           const reuseBloom = !noBloomCache && !!bloomKeyNow && bloomStillKey === bloomKeyNow && (stillWorldHit || stillHit);
           const bloomLbY = lbInset(canvas.height, Math.ceil(24 * (canvas.height / Math.max(h, 1))));
-          if (profiler) profiler.measure('bloom', () => bloom.apply(src, canvas.width, canvas.height, 0.7 * night, base, [fw() / canvas.width, fh() / canvas.height], reuseBloom, bloomLbY));
-          else bloom.apply(src, canvas.width, canvas.height, 0.7 * night, base, [fw() / canvas.width, fh() / canvas.height], reuseBloom, bloomLbY);
+          bloomScaleScratch[0] = fw() / canvas.width;
+          bloomScaleScratch[1] = fh() / canvas.height;
+          if (profiler) profiler.measure('bloom', () => bloom.apply(src, canvas.width, canvas.height, 0.7 * night, base, bloomScaleScratch, reuseBloom, bloomLbY));
+          else bloom.apply(src, canvas.width, canvas.height, 0.7 * night, base, bloomScaleScratch, reuseBloom, bloomLbY);
           bloomStillKey = bloomKeyNow;
           mergedFrame = false;
           gl.useProgram(prog);
@@ -8202,6 +8328,9 @@ export default function MistCanvas({ recipe, onFail }) {
     // (0.6.11) For scripts/screen.mjs, startup.mjs and device-profile.mjs.
     window.__debugScreen = () => ({ ready: screenReady, failed: screenFailed, live: !!screenOut, device: meadowAt?.device ?? null, redraws: screenRedraws, wpDraws: screenWpDraws, layoutReads: screenLayoutReads });
     window.__debugDesk = () => ({ loaded: !!D, loading: !!deskSubPromise && !D });
+    // (0.6.49) For `device-profile`: the adaptive motion scale (0.6.43) and the
+    // intro's GPU drain (0.6.44). Read-only.
+    window.__debugMotion = () => ({ frameScale, motionTier, introBakeMs: Math.round(introBakeMs), introTiltScale });
     window.__debugIntro = () => ({ phase: document.documentElement.dataset.intro ?? null, full: introFull, holdEma: introHoldEma, emaGap: Math.round(emaGap * 10) / 10, touchDevice, scale: peaksGeo?.scale ?? null, refining: !!peaksGeo?.refining, ready: !!peaksGeo?.ready, shown: peaksShown, bakeStep: peaksBake?.step ?? 0, outerReady: !!peaksBake?.outerReady });
     window.__warmAllProbes = () => {
       buildHouse();
@@ -8330,7 +8459,7 @@ export default function MistCanvas({ recipe, onFail }) {
       // (0.5.10) The opening's targets, textures and programs.
       if (peaksGeo) for (const t of [peaksGeo, peaksGeo.prev, peaksGeo.prevHor, peaksGeo.coarse, peaksGeo.hor]) dropTarget(t);
       if (peaksKept) dropTarget(peaksKept);
-      if (peaksBake) for (const x of [peaksBake.near, peaksBake.far, peaksBake.outer]) if (x) { gl.deleteTexture(x.t); gl.deleteFramebuffer(x.fbo); }
+      if (peaksBake) for (const x of [peaksBake.near, peaksBake.far, peaksBake.outer]) if (x) { gl.deleteTexture(x.t); if (x.fbo) gl.deleteFramebuffer(x.fbo); }
       if (peaksMoon?.tex) gl.deleteTexture(peaksMoon.tex);
       if (peaksMode) {
         if (peaksMode.flowTex) gl.deleteTexture(peaksMode.flowTex);
@@ -8349,7 +8478,7 @@ export default function MistCanvas({ recipe, onFail }) {
       }
       if (shadow) shadow.map.dispose();
       if (glass) {
-        gl.deleteTexture(glass.tex);
+        if (glass.tex) gl.deleteTexture(glass.tex);
         if (glass.waterVao) gl.deleteVertexArray(glass.waterVao);
         if (glass.waterBuf) gl.deleteBuffer(glass.waterBuf);
         if (glass.waterIbo) gl.deleteBuffer(glass.waterIbo);
@@ -8399,9 +8528,9 @@ export default function MistCanvas({ recipe, onFail }) {
         }
       }
       if (aoPass) {
-        gl.deleteTexture(aoPass.tex);
-        gl.deleteRenderbuffer(aoPass.depth);
-        gl.deleteFramebuffer(aoPass.fbo);
+        if (aoPass.tex) gl.deleteTexture(aoPass.tex);
+        if (aoPass.depth) gl.deleteRenderbuffer(aoPass.depth);
+        if (aoPass.fbo) gl.deleteFramebuffer(aoPass.fbo);
         if (aoPass.frame) {
           gl.deleteTexture(aoPass.frame.tex);
           gl.deleteFramebuffer(aoPass.frame.fbo);

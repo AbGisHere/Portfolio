@@ -27,7 +27,7 @@ import styles from './Window.module.css';
 const MIN_W = 320;
 const MIN_H = 200;
 const EDGES = ['n', 'e', 's', 'w', 'ne', 'se', 'sw', 'nw'];
-const GLASS = { refract: 0.6, body: 1, layer: -1 };
+const GLASS = { refract: 0.6, body: 1, layer: -1, fixedRadius: true };
 // The glass follows the box through the CSS transitions (open 0.26 s,
 // place and size 0.3 s, minimise 0.38 s) and a margin.
 const SETTLE_MS = 450;

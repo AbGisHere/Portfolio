@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { memo, useEffect, useRef, useState } from 'react';
 import { setControls } from './appControls';
 import styles from './MailApp.module.css';
 
@@ -23,7 +23,7 @@ const ERRORS = {
 const ADDRESS = 'hello@abgupta.me';
 const FALLBACK = 'It didn’t send. Try again in a moment.';
 
-export default function MailApp() {
+export default memo(function MailApp() {
   const opened = useRef(Date.now());
   const [state, setState] = useState('idle'); // idle | sending | sent
   const [error, setError] = useState('');
@@ -136,4 +136,4 @@ export default function MailApp() {
       </div>
     </form>
   );
-}
+});

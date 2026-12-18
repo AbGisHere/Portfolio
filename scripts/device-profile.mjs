@@ -25,6 +25,11 @@
  *       switch (sun/moon click at opening), climbAlt (C→D→C in opposite theme):
  *       FPS, target Hz, hit %, p50/p95/p99/max, budget %, late, jank50,
  *       calls/draw, blits/draw, CPU ms/frame, GPU-vs-CPU bound hint, long tasks;
+ *   - (0.6.49) the adaptive motion scale (0.6.43) on every move: its lowest
+ *     step and the share of frames below 1.0 (needs the page's
+ *     `__debugMotion`; n/a on older builds); the intro's GPU drain (0.6.44);
+ *   - (0.6.49) the OS at the screen: Control Centre opening, a window
+ *     dragged (where one isn't full-screen) and the Dynamic Island's card;
  *   - stability: WebGL context loss, renderer fallback, page errors.
  *
  *   node --import ./scripts/lib/resolve-js.mjs scripts/device-profile.mjs
@@ -40,6 +45,8 @@ import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { Builder } from 'selenium-webdriver';
 import { Local } from 'browserstack-local';
+import { glideEase, glideSeconds } from '../components/scroll/viewpoints.js';
+import { CONTACT_STOPS, DESK_STOPS } from '../components/scroll/stops.js';
 
 // A spread: budget, mid and flagship Adreno; Mali (Samsung, Tensor); PowerVR;
 // a budget tablet; Apple old and new. Names match `devices`' list.
@@ -126,7 +133,10 @@ function measure(ms, path, done) {
   const at = path ? new Function('t', `return (${path})(t);`) : null;
   const gaps = []; let last, drawn = 0, calls = 0, blits = 0, seen = p.calls, seenBlits = p.blits;
   const cpu0 = p.cpu, lt0 = p.longTasks, ltm0 = p.longTaskMs, t0 = performance.now();
+  // (0.6.49) The adaptive motion scale (0.6.43) per frame, where the page has the hook.
+  const dm = window.__debugMotion; const scales = [];
   (function step(now) {
+    if (dm) scales.push(dm().frameScale);
     if (last !== undefined) gaps.push(now - last);
     last = now;
     if (p.calls > seen) { drawn++; calls += p.calls - seen; blits += p.blits - seenBlits; seen = p.calls; seenBlits = p.blits; }
@@ -140,7 +150,52 @@ function measure(ms, path, done) {
       longTaskMs: p.longTaskMs - ltm0,
       secs: (now - t0) / 1000,
       errors: (window.__errors || []).slice(0, 5),
+      scale: scales.length ? { min: Math.min(...scales), below: Math.round((scales.filter(x => x < 1).length / scales.length) * 100) } : null,
     });
+  })(performance.now());
+}
+
+// (0.6.49) The OS, in the page (async): each of Control Centre opening, a
+// window dragged across the screen and the Dynamic Island opening on hover,
+// measured for `ms` while it happens. Synthetic pointer events (capture
+// patched for them), so the same path runs on phones and the laptop.
+function osProbe(kind, ms, done) {
+  const p = window.__prof;
+  const gaps = []; let last; const t0 = performance.now(); const cpu0 = p.cpu, lt0 = p.longTasks;
+  const fire = (el, type, x, y) => el.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, pointerId: 7, pointerType: 'mouse', isPrimary: true, button: 0, buttons: type === 'pointerup' ? 0 : 1, clientX: x, clientY: y }));
+  let tick = null; let end = () => {};
+  if (kind === 'cc') {
+    const b = document.querySelector('[aria-label^="Control Centre"]');
+    if (!b) return done({ skip: 'no Control Centre button' });
+    b.click();
+    end = () => b.click();
+  } else if (kind === 'island') {
+    const isl = document.querySelector('[data-mode]');
+    if (!isl) return done({ skip: 'no island' });
+    const r = isl.getBoundingClientRect();
+    fire(isl, 'pointerover', r.x + r.width / 2, r.y + r.height / 2);
+    end = () => fire(isl, 'pointerout', 0, 0);
+  } else if (kind === 'drag') {
+    const h = document.querySelector('[data-owns-scroll][data-focused]:not([data-max]) h2');
+    if (!h) return done({ skip: 'no movable window' });
+    const orig = Element.prototype.setPointerCapture;
+    Element.prototype.setPointerCapture = function (id) { try { orig.call(this, id); } catch { /* synthetic pointer */ } };
+    const r = h.getBoundingClientRect();
+    const x0 = r.x + r.width / 2, y0 = r.y + r.height / 2;
+    fire(h, 'pointerdown', x0, y0);
+    tick = t => fire(h, 'pointermove', x0 + Math.sin(t * Math.PI * 2) * 120, y0 + Math.sin(t * Math.PI * 4) * 40);
+    end = () => { fire(h, 'pointerup', x0, y0); Element.prototype.setPointerCapture = orig; };
+  }
+  (function step(now) {
+    if (last !== undefined) gaps.push(now - last);
+    last = now;
+    const t = Math.min(1, (now - t0) / ms);
+    if (tick) tick(t);
+    if (t < 1) requestAnimationFrame(step);
+    else {
+      end();
+      done({ gaps, drawn: gaps.length, calls: 0, blits: 0, cpu: p.cpu - cpu0, longTasks: p.longTasks - lt0, longTaskMs: 0, secs: (now - t0) / 1000, errors: [] });
+    }
   })(performance.now());
 }
 
@@ -159,24 +214,55 @@ function settle(done) {
   })(performance.now());
 }
 
-// Real 0.6.19 viewpoint stops:
-//   A = (0, 0, 0)         Opening
-//   B = (1, 0.5, 0)       Desk
-//   C = (1, 1, 0.02)      Laptop / Duo screen
-//   H = (1, 1, 0.6)       House facade / garden transition
-//   D = (1, 1, 0.96)      Pool overlook
-const PATHS = {
-  flight: 't => ({ about: Math.min(1, t * 1.5), desk: Math.max(0, (t - 1/3) * 0.75), contact: 0 })',
-  deskToScreen: 't => ({ about: 1, desk: 0.5 + 0.5 * t, contact: 0.02 * t })',
-  climb: 't => ({ about: 1, desk: 1, contact: t < 0.5 ? 0.02 + 1.88 * t : 0.96 - 1.88 * (t - 0.5) })',
-  climbHouse: 't => ({ about: 1, desk: 1, contact: t < 0.5 ? 0.35 + 0.9 * t : 0.8 - 0.9 * (t - 0.5) })',
-  whole: 't => t < 1/3 ? { about: 3 * t, desk: 0, contact: 0 } : t < 2/3 ? { about: 1, desk: 3 * t - 1, contact: 0 } : { about: 1, desk: 1, contact: 0.96 * (3 * t - 2) }',
+// (0.6.49) The moves are the site's own glides, not straight lines at a set
+// length: the four 0.6.19 viewpoints, each journey as long as the scroll
+// layer makes it (`glideSeconds`, its trapezoid `glideEase`), from the real
+// stops and track lengths, so the profile follows any change to the glide.
+//   A = (0, 0, 0)            Opening
+//   B = (1, desk end, 0)     Desk
+//   C = (1, 1, contact 1st)  Laptop / Duo screen
+//   D = (1, 1, contact end)  Pool overlook
+const LVH = Object.fromEntries(
+  [...readFileSync(new URL('../components/scroll/DescentTrack.jsx', import.meta.url), 'utf8').matchAll(/^\s{2}(about|desk|contact):\s*(\d+)/gm)].map(m => [m[1], +m[2]]),
+);
+// The glide's ramp share isn't exported; `glideEase` reads it, so the page-side copy needs it too.
+const RAMP = +readFileSync(new URL('../components/scroll/viewpoints.js', import.meta.url), 'utf8').match(/const RAMP = ([\d.]+)/)[1];
+// Spans in vh: the first track scrolls its length less a viewport; later ones their whole length.
+const SPAN = { about: LVH.about - 100, desk: LVH.desk, contact: LVH.contact };
+const Y = { A: 0, B: SPAN.about + DESK_STOPS.at(-1) * SPAN.desk, C: SPAN.about + SPAN.desk + CONTACT_STOPS[0] * SPAN.contact, D: SPAN.about + SPAN.desk + CONTACT_STOPS.at(-1) * SPAN.contact };
+// A path through viewpoints, as [the page-side `t => descent` source, ms].
+function glidePath(...stops) {
+  const segs = [];
+  for (let i = 1; i < stops.length; i++) segs.push({ a: Y[stops[i - 1]], b: Y[stops[i]], s: glideSeconds(Math.abs(Y[stops[i]] - Y[stops[i - 1]]), 100) });
+  const total = segs.reduce((n, x) => n + x.s, 0);
+  const ease = glideEase.toString();
+  const src = `t => {
+    const segs = ${JSON.stringify(segs)}, total = ${total}, span = ${JSON.stringify(SPAN)};
+    const RAMP = ${RAMP}, ease = ${ease};
+    let at = t * total, y = segs.at(-1).b;
+    for (const g of segs) { if (at <= g.s) { y = g.a + (g.b - g.a) * ease(at / g.s); break; } at -= g.s; }
+    const about = Math.min(1, y / span.about), d = y - span.about, desk = Math.min(1, Math.max(0, d / span.desk)), contact = Math.max(0, (d - span.desk) / span.contact);
+    return { about, desk, contact };
+  }`;
+  return [src, Math.round(total * 1000)];
+}
+const GLIDES = {
+  flight: glidePath('A', 'B'),
+  deskToScreen: glidePath('B', 'C'),
+  climb: glidePath('C', 'D', 'C'),
+  whole: glidePath('A', 'B', 'C', 'D'),
 };
+// Not a real journey: the house's busiest stretch at a steady pace, kept as a stress test.
+const PATHS = {
+  ...Object.fromEntries(Object.entries(GLIDES).map(([k, [src]]) => [k, src])),
+  climbHouse: 't => ({ about: 1, desk: 1, contact: t < 0.5 ? 0.35 + 0.9 * t : 0.8 - 0.9 * (t - 0.5) })',
+};
+const MS = { ...Object.fromEntries(Object.entries(GLIDES).map(([k, [, ms]]) => [k, ms])), climbHouse: 6000 };
 
 const REST = [
   ['opening', { about: 0, desk: 0, contact: 0 }],
-  ['desk', { about: 1, desk: 0.5, contact: 0 }],
-  ['screen', { about: 1, desk: 1, contact: 0.02 }],
+  ['desk', { about: 1, desk: DESK_STOPS.at(-1), contact: 0 }],
+  ['screen', { about: 1, desk: 1, contact: CONTACT_STOPS[0] }],
   ['house', { about: 1, desk: 1, contact: 0.6 }],
   ['pool', { about: 1, desk: 1, contact: 0.96 }],
 ];
@@ -192,6 +278,7 @@ const r1 = x => Math.round(x * 10) / 10;
 const pct = (n, d) => d ? Math.round((n / d) * 100) : 0;
 
 function stats(m, hz, moving = false) {
+  if (m.skip) return { skip: m.skip };
   const targetHz = hz || 60;
   const budgetMs = 1000 / targetHz;
   const s = [...m.gaps].sort((a, b) => a - b);
@@ -225,6 +312,7 @@ function stats(m, hz, moving = false) {
     ...(moving ? { bound } : {}),
     longTasks: m.longTasks || 0,
     longTaskMs: Math.round(m.longTaskMs || 0),
+    ...(m.scale ? { scaleMin: m.scale.min, scaleBelowPct: m.scale.below } : {}),
   };
 }
 
@@ -333,6 +421,7 @@ try {
           viewport: { w: innerWidth, h: innerHeight },
           canvas: c ? { w: c.width, h: c.height } : null,
           introDebug: window.__debugIntro ? window.__debugIntro() : null,
+          motion: window.__debugMotion ? window.__debugMotion() : null,
         };
       `).catch(() => ({}));
       row.gpu = hw.gpu ?? null;
@@ -344,6 +433,8 @@ try {
       row.viewport = hw.viewport ?? null;
       row.canvas = hw.canvas ?? null;
       if (hw.introDebug) row.introDebug = hw.introDebug;
+      // (0.6.49) The intro's GPU drain (0.6.44) and its tilt scale; null on a build without the hook.
+      row.introDrain = hw.motion ? { bakeMs: hw.motion.introBakeMs, tiltScale: hw.motion.introTiltScale } : null;
 
       if (row.renderer !== 'gl') throw new Error(`renderer ${row.renderer}`);
       await driver.executeScript(`return (${install.toString()})();`);
@@ -407,8 +498,22 @@ try {
               await new Promise(r => setTimeout(r, 800));
               await run(settle);
               row.rest.screenWin = stats(await run(measure, 4000, null), row.hz, false);
+              // (0.6.49) A window dragged across the screen, Finder still open.
+              row.osUi = row.osUi || {};
+              row.osUi.drag = stats(await run(osProbe, 'drag', 2500), row.hz, true);
+              await new Promise(r => setTimeout(r, 400));
               await driver.executeScript("document.querySelector('button[data-kind=\"close\"]')?.click();");
               await new Promise(r => setTimeout(r, 400));
+            });
+          }
+          // (0.6.49) Control Centre opening and the Dynamic Island's card, on
+          // every device (the Duo runs the OS too).
+          row.osUi = row.osUi || {};
+          for (const [k, ms] of [['cc', 1500], ['island', 1500]]) {
+            await step(`os ${k}`, async () => {
+              await run(settle);
+              row.osUi[k] = stats(await run(osProbe, k, ms), row.hz, true);
+              await new Promise(r => setTimeout(r, 900));
             });
           }
         }
@@ -435,11 +540,11 @@ try {
       await pin({ about: 0, desk: 0, contact: 0 });
       await run(settle);
       for (const [name, ms] of [
-        ['flight', 5000],
-        ['deskToScreen', 4000],
-        ['climb', 8000],
-        ['climbHouse', 6000],
-        ['whole', 9000],
+        ['flight', MS.flight],
+        ['deskToScreen', MS.deskToScreen],
+        ['climb', MS.climb],
+        ['climbHouse', MS.climbHouse],
+        ['whole', MS.whole],
       ]) {
         await step(`move ${name}`, async () => {
           const m = await run(measure, ms, PATHS[name]);
@@ -450,7 +555,7 @@ try {
 
       // Thermal repeat of `whole` in the SAME theme (true apples-to-apples heat test).
       await step('move wholeAgain', async () => {
-        const m = await run(measure, 9000, PATHS.whole);
+        const m = await run(measure, MS.whole, PATHS.whole);
         row.move.wholeAgain = stats(m, row.hz, true);
         if (row.move.whole?.fps) {
           row.thermalDropPct = r1((1 - row.move.wholeAgain.fps / row.move.whole.fps) * 100);
@@ -479,7 +584,7 @@ try {
       });
 
       await step(`move climb (${ALT_THEME})`, async () => {
-        const m = await run(measure, 8000, PATHS.climb);
+        const m = await run(measure, MS.climb, PATHS.climb);
         row.move.climbAlt = stats(m, row.hz, true);
       });
 
@@ -499,8 +604,8 @@ try {
     } finally {
       await driver.quit().catch(() => {});
       results.push(row);
-      const fm = s => s
-        ? `${String(s.fps).padStart(5)}fps (${String(s.hitPct).padStart(3)}%@${s.targetHz}Hz) p50 ${s.p50} p95 ${s.p95} p99 ${s.p99} max ${s.max} · bud ${s.budgetPct}% · late ${s.late} j50 ${s.jank50} · ${s.callsPerDraw}c(${s.blitsPerDraw}b) cpu ${s.cpuPerFrame}ms [${s.bound ?? ''}]`
+      const fm = s => s?.skip ? `skipped (${s.skip})` : s
+        ? `${String(s.fps).padStart(5)}fps (${String(s.hitPct).padStart(3)}%@${s.targetHz}Hz) p50 ${s.p50} p95 ${s.p95} p99 ${s.p99} max ${s.max} · bud ${s.budgetPct}% · late ${s.late} j50 ${s.jank50} · ${s.callsPerDraw}c(${s.blitsPerDraw}b) cpu ${s.cpuPerFrame}ms [${s.bound ?? ''}]${s.scaleMin != null ? ` · scale ≥${s.scaleMin} (${s.scaleBelowPct}% <1)` : ''}`
         : '—';
       const fr = s => s ? `${s.drawnPerSec}/s×${s.callsPerDraw}c(${s.blitsPerDraw}b) cpu ${s.cpuPerFrame}` : '—';
       const vp = row.viewport ? `${row.viewport.w}×${row.viewport.h}` : '?';
@@ -518,6 +623,8 @@ try {
       if (row.intro) {
         console.log(`  intro   ${row.intro.off ? 'off' : row.intro.error ? row.intro.error : row.intro.timeout ? `timed out (${row.intro.state}, hold ${row.intro.hold ?? '—'} ms)` : `hold ${row.intro.hold} ms · tilt ${row.intro.fps} fps, p50 ${row.intro.p50} p95 ${row.intro.p95} max ${row.intro.max} ms, >20 ms ${row.intro.over20}`}`);
       }
+      if (row.introDrain) console.log(`  drain   intro GPU drain ${row.introDrain.bakeMs} ms · tilt scale ${row.introDrain.tiltScale}`);
+      if (row.osUi) for (const [k, s] of Object.entries(row.osUi)) console.log(`  ${('os ' + k).padEnd(13)} ${fm(s)}`);
       if (row.rest) console.log(`  rest    ${Object.entries(row.rest).map(([k, s]) => `${k} ${fr(s)}`).join(' · ')}`);
       const sc = row.restState?.screen;
       if (sc) console.log(`  screen  ${sc.screen?.device ?? '?'} ${sc.screen?.ready ? 'drawn' : 'NOT drawn'} · ${sc.screenPerSec ?? '—'} redraws/s · desk ${sc.desk?.loaded ? 'in' : 'out'} · lamp ${sc.lamp ? 'up' : 'none'}`);
@@ -538,13 +645,14 @@ try {
 // Final compact cross-device summary table.
 console.log(`\n=== Summary (${BASE} · v${version} · ${THEME}/${ALT_THEME} · seed=${SEED} · adapt=${ADAPT}) ===`);
 const pad = (s, n) => String(s ?? '—').slice(0, n).padEnd(n);
-console.log(`${pad('Device', 26)} ${pad('Hz', 4)} ${pad('Canvas', 10)} ${pad('House', 6)} ${pad('Flight', 11)} ${pad(`Climb(${THEME[0]})`, 11)} ${pad(`Climb(${ALT_THEME[0]})`, 11)} ${pad('Whole', 11)} ${pad('Heat', 6)} ${pad('PoolR', 9)} ${pad('PoolAlt', 9)}`);
+console.log(`${pad('Device', 26)} ${pad('Hz', 4)} ${pad('Canvas', 10)} ${pad('House', 6)} ${pad('Flight', 11)} ${pad(`Climb(${THEME[0]})`, 11)} ${pad(`Climb(${ALT_THEME[0]})`, 11)} ${pad('Whole', 11)} ${pad('Heat', 6)} ${pad('PoolR', 9)} ${pad('PoolAlt', 9)} ${pad('Scale', 9)} ${pad('Drag', 9)} ${pad('CC', 9)} ${pad('Island', 9)}`);
 for (const r of results) {
   const cv = r.canvas ? `${r.canvas.w}×${r.canvas.h}` : '—';
   const hs = typeof r.load?.house === 'object' ? `${(r.load.house.ready / 1000).toFixed(1)}s` : (r.note ? 'n/a' : '—');
   const mf = s => s ? `${s.fps}/${s.p95}` : '—';
   const rf = s => s ? `${s.drawnPerSec}×${s.callsPerDraw}` : '—';
+  const of = s => s?.skip ? 'skip' : s ? `${s.fps}/${s.p95}` : '—';
   const heat = r.thermalDropPct != null ? `${r.thermalDropPct}%` : '—';
-  console.log(`${pad(r.device, 26)} ${pad(r.hz, 4)} ${pad(cv, 10)} ${pad(hs, 6)} ${pad(mf(r.move?.flight), 11)} ${pad(mf(r.move?.climb), 11)} ${pad(mf(r.move?.climbAlt), 11)} ${pad(mf(r.move?.whole), 11)} ${pad(heat, 6)} ${pad(rf(r.rest?.pool), 9)} ${pad(rf(r.rest?.poolAlt), 9)}`);
+  console.log(`${pad(r.device, 26)} ${pad(r.hz, 4)} ${pad(cv, 10)} ${pad(hs, 6)} ${pad(mf(r.move?.flight), 11)} ${pad(mf(r.move?.climb), 11)} ${pad(mf(r.move?.climbAlt), 11)} ${pad(mf(r.move?.whole), 11)} ${pad(heat, 6)} ${pad(rf(r.rest?.pool), 9)} ${pad(rf(r.rest?.poolAlt), 9)} ${pad(r.move?.climb?.scaleMin != null ? `${r.move.climb.scaleMin}/${r.move.climb.scaleBelowPct}%` : 'n/a', 9)} ${pad(of(r.osUi?.drag), 9)} ${pad(of(r.osUi?.cc), 9)} ${pad(of(r.osUi?.island), 9)}`);
 }
 console.log(`\n${results.length} devices · ${outPath}`);

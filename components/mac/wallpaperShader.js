@@ -352,10 +352,16 @@ void main() {
   vec3 glow = texture(uGlow, vUv).rgb;
   vec3 c = src + glow * mix(0.24, 0.56, uNight);
 
-  vec3 night = pow(aces(c * 1.06), vec3(1. / 2.2));
-  vec3 day   = pow(clamp(c / (1. + max(c - 0.92, 0.) * 0.65), 0., 1.), vec3(1. / 2.2));
-
-  vec3 col = mix(day, night, uNight);
+  vec3 col;
+  if (uNight >= 1.) {
+    col = pow(aces(c * 1.06), vec3(1. / 2.2));
+  } else if (uNight <= 0.) {
+    col = pow(clamp(c / (1. + max(c - 0.92, 0.) * 0.65), 0., 1.), vec3(1. / 2.2));
+  } else {
+    vec3 night = pow(aces(c * 1.06), vec3(1. / 2.2));
+    vec3 day   = pow(clamp(c / (1. + max(c - 0.92, 0.) * 0.65), 0., 1.), vec3(1. / 2.2));
+    col = mix(day, night, uNight);
+  }
   float ign = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715))));
   outColor = vec4(col + (ign - .5) / 255., 1.);
 }
@@ -614,7 +620,6 @@ export function createWallpaper(gl, invalidate = true) {
     gl.bindVertexArray(triVao);
   };
 
-  const pts = new Float32Array(12);
   // Each ribbon's key light, normalised once.
   const keyOf = r => {
     const kl = Math.hypot(r.key[0], r.key[1], r.key[2]);
@@ -622,6 +627,55 @@ export function createWallpaper(gl, invalidate = true) {
   };
   const keysWide = RIBBONS.map(keyOf);
   const keysTall = RIBBONS_TALL.map(keyOf);
+  // Pre-pack static per-set ribbon uniforms once so draw() only uploads them when `tall` changes.
+  const packStatic = set => {
+    const nR = set.length;
+    const w = new Float32Array(nR * 3);
+    const pinch = new Float32Array(nR * 2);
+    const camber = new Float32Array(nR * 2);
+    const col = new Float32Array(nR * 3);
+    const style = new Float32Array(nR * 4);
+    const edges = new Float32Array(nR * 4);
+    const cool = new Float32Array(nR);
+    for (let i = 0; i < nR; i++) {
+      const r = set[i];
+      const o3 = i * 3, o2 = i * 2, o4 = i * 4;
+      w[o3] = r.width[0]; w[o3 + 1] = r.width[1]; w[o3 + 2] = r.width[2];
+      pinch[o2] = r.pinch[0]; pinch[o2 + 1] = r.pinch[1];
+      camber[o2] = r.camber[0]; camber[o2 + 1] = r.camber[1];
+      col[o3] = r.col[0]; col[o3 + 1] = r.col[1]; col[o3 + 2] = r.col[2];
+      style[o4] = r.style[0]; style[o4 + 1] = r.style[1]; style[o4 + 2] = r.style[2]; style[o4 + 3] = r.style[3];
+      edges[o4] = r.edges[0]; edges[o4 + 1] = r.edges[1]; edges[o4 + 2] = r.edges[2]; edges[o4 + 3] = r.edges[3];
+      cool[i] = r.cool;
+    }
+    return { w, pinch, camber, col, style, edges, cool };
+  };
+  const staticWide = packStatic(RIBBONS);
+  const staticTall = packStatic(RIBBONS_TALL);
+  const nR = RIBBONS.length;
+  const allPts = new Float32Array(nR * 12);
+  const allTwist = new Float32Array(nR * 3);
+  const allL1 = new Float32Array(nR * 3);
+  const allA1 = new Float32Array(nR * 3);
+  const allB1 = new Float32Array(nR * 3);
+  const allL2 = new Float32Array(nR * 3);
+  const allA2 = new Float32Array(nR * 3);
+  const allB2 = new Float32Array(nR * 3);
+  const allHot = new Float32Array(nR);
+  let uploadedTall = null;
+  const ZERO_PTR = [0, 0];
+  const setBasis = (L, A, B, o, lx, ly, lz) => {
+    const inv = 1 / (Math.hypot(lx, ly, lz) || 1);
+    const nx = lx * inv, ny = ly * inv, nz = lz * inv;
+    L[o] = nx; L[o + 1] = ny; L[o + 2] = nz;
+    const ux = Math.abs(ny) < 0.92 ? 0 : 1;
+    const uy = Math.abs(ny) < 0.92 ? 1 : 0;
+    let ax = -nz * uy, ay = nz * ux, az = nx * uy - ny * ux;
+    const ia = 1 / (Math.hypot(ax, ay, az) || 1);
+    ax *= ia; ay *= ia; az *= ia;
+    A[o] = ax; A[o + 1] = ay; A[o + 2] = az;
+    B[o] = ay * nz - az * ny; B[o + 1] = az * nx - ax * nz; B[o + 2] = ax * ny - ay * nx;
+  };
   const discard = [gl.COLOR_ATTACHMENT0];
 
   return {
@@ -632,7 +686,7 @@ export function createWallpaper(gl, invalidate = true) {
      * Draws one frame into `target` (null = default canvas) of size outW×outH.
      * `pointer` is an optional damped [px, py] in [-1..1] for subtle studio light shift.
      */
-    draw(time, night, target, outW, outH, pointer = [0, 0]) {
+    draw(time, night, target, outW, outH, pointer = ZERO_PTR) {
       if (!res) return;
       const aspect = W / H;
       const px = pointer[0] || 0;
@@ -666,36 +720,17 @@ export function createWallpaper(gl, invalidate = true) {
       const tall = aspect < 0.9;
       const set = tall ? RIBBONS_TALL : RIBBONS;
       const keys = tall ? keysTall : keysWide;
-      const nR = set.length;
-      const allPts = res._pts || (res._pts = new Float32Array(nR * 12));
-      const allW = res._w || (res._w = new Float32Array(nR * 3));
-      const allPinch = res._pi || (res._pi = new Float32Array(nR * 2));
-      const allTwist = res._tw || (res._tw = new Float32Array(nR * 3));
-      const allCamber = res._cb || (res._cb = new Float32Array(nR * 2));
-      const allL1 = res._l1 || (res._l1 = new Float32Array(nR * 3));
-      const allA1 = res._a1 || (res._a1 = new Float32Array(nR * 3));
-      const allB1 = res._b1 || (res._b1 = new Float32Array(nR * 3));
-      const allL2 = res._l2 || (res._l2 = new Float32Array(nR * 3));
-      const allA2 = res._a2 || (res._a2 = new Float32Array(nR * 3));
-      const allB2 = res._b2 || (res._b2 = new Float32Array(nR * 3));
-      const allHot = res._hot || (res._hot = new Float32Array(nR));
-      const allCol = res._col || (res._col = new Float32Array(nR * 3));
-      const allStyle = res._st || (res._st = new Float32Array(nR * 4));
-      const allEdges = res._ed || (res._ed = new Float32Array(nR * 4));
-      const allCool = res._cl || (res._cl = new Float32Array(nR));
-
-      const setBasis = (L, A, B, o, lx, ly, lz) => {
-        const inv = 1 / (Math.hypot(lx, ly, lz) || 1);
-        const nx = lx * inv, ny = ly * inv, nz = lz * inv;
-        L[o] = nx; L[o + 1] = ny; L[o + 2] = nz;
-        const ux = Math.abs(ny) < 0.92 ? 0 : 1;
-        const uy = Math.abs(ny) < 0.92 ? 1 : 0;
-        let ax = -nz * uy, ay = nz * ux, az = nx * uy - ny * ux;
-        const ia = 1 / (Math.hypot(ax, ay, az) || 1);
-        ax *= ia; ay *= ia; az *= ia;
-        A[o] = ax; A[o + 1] = ay; A[o + 2] = az;
-        B[o] = ay * nz - az * ny; B[o + 1] = az * nx - ax * nz; B[o + 2] = ax * ny - ay * nx;
-      };
+      if (uploadedTall !== tall) {
+        const st = tall ? staticTall : staticWide;
+        gl.uniform3fv(ribbon.loc.uWidth, st.w);
+        gl.uniform2fv(ribbon.loc.uPinch, st.pinch);
+        gl.uniform2fv(ribbon.loc.uCamber, st.camber);
+        gl.uniform3fv(ribbon.loc.uKeyCol, st.col);
+        gl.uniform4fv(ribbon.loc.uStyle, st.style);
+        gl.uniform4fv(ribbon.loc.uEdges, st.edges);
+        gl.uniform1fv(ribbon.loc.uCool, st.cool);
+        uploadedTall = tall;
+      }
 
       for (let i = 0; i < nR; i++) {
         const r = set[i];
@@ -708,25 +743,15 @@ export function createWallpaper(gl, invalidate = true) {
           allPts[po + k * 3 + 1] = r.p[k][1] + pinchDy * pw + 0.022 * freeAmp * Math.cos(time * 0.08 + ph * 1.2);
           allPts[po + k * 3 + 2] = r.p[k][2] + 0.032 * Math.sin(time * 0.07 + ph * 0.8);
         }
-        const o3 = i * 3, o2 = i * 2, o4 = i * 4;
-        allW[o3] = r.width[0]; allW[o3 + 1] = r.width[1]; allW[o3 + 2] = r.width[2];
-        allPinch[o2] = r.pinch[0]; allPinch[o2 + 1] = r.pinch[1];
+        const o3 = i * 3;
         allTwist[o3] = r.twist[0] + 0.11 * Math.sin(time * 0.06 + i * 1.3); allTwist[o3 + 1] = r.twist[1]; allTwist[o3 + 2] = r.twist[2];
-        allCamber[o2] = r.camber[0]; allCamber[o2 + 1] = r.camber[1];
         const kk = keys[i];
         setBasis(allL1, allA1, allB1, o3, kk[0] + px * 0.22 + s16, kk[1] + py * 0.18 + c13, kk[2] + s11);
         setBasis(allL2, allA2, allB2, o3, -allL1[o3] * 0.70 + 0.18 + px * 0.10, -allL1[o3 + 1] * 0.45 + 0.34 - py * 0.10, 0.78);
         allHot[i] = 0.032 * Math.sin(time * 0.18 + kk[0] * 3.0) + px * 0.04;
-        allCol[o3] = r.col[0]; allCol[o3 + 1] = r.col[1]; allCol[o3 + 2] = r.col[2];
-        allStyle[o4] = r.style[0]; allStyle[o4 + 1] = r.style[1]; allStyle[o4 + 2] = r.style[2]; allStyle[o4 + 3] = r.style[3];
-        allEdges[o4] = r.edges[0]; allEdges[o4 + 1] = r.edges[1]; allEdges[o4 + 2] = r.edges[2]; allEdges[o4 + 3] = r.edges[3];
-        allCool[i] = r.cool;
       }
       gl.uniform3fv(ribbon.loc.uP, allPts);
-      gl.uniform3fv(ribbon.loc.uWidth, allW);
-      gl.uniform2fv(ribbon.loc.uPinch, allPinch);
       gl.uniform3fv(ribbon.loc.uTwist, allTwist);
-      gl.uniform2fv(ribbon.loc.uCamber, allCamber);
       gl.uniform3fv(ribbon.loc.uL1, allL1);
       gl.uniform3fv(ribbon.loc.uA1, allA1);
       gl.uniform3fv(ribbon.loc.uB1, allB1);
@@ -734,10 +759,6 @@ export function createWallpaper(gl, invalidate = true) {
       gl.uniform3fv(ribbon.loc.uA2, allA2);
       gl.uniform3fv(ribbon.loc.uB2, allB2);
       gl.uniform1fv(ribbon.loc.uHotShift, allHot);
-      gl.uniform3fv(ribbon.loc.uKeyCol, allCol);
-      gl.uniform4fv(ribbon.loc.uStyle, allStyle);
-      gl.uniform4fv(ribbon.loc.uEdges, allEdges);
-      gl.uniform1fv(ribbon.loc.uCool, allCool);
       gl.drawElementsInstanced(gl.TRIANGLES, indexCount, gl.UNSIGNED_SHORT, 0, nR);
 
       gl.disable(gl.BLEND);

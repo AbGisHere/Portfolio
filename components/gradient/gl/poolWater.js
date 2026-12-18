@@ -250,10 +250,11 @@ export function makeWater(gl, unit, pre = null, invalidate = true) {
     if (!U.has(key)) U.set(key, gl.getUniformLocation(prog, name));
     return U.get(key);
   };
+  const DISCARD_COLOR = [gl.COLOR_ATTACHMENT0];
   // One pass from the current target into the other.
   const pass = (prog, set) => {
     gl.bindFramebuffer(gl.FRAMEBUFFER, targets[1 - cur].fbo);
-    if (invalidate) gl.invalidateFramebuffer(gl.FRAMEBUFFER, [gl.COLOR_ATTACHMENT0]);
+    if (invalidate) gl.invalidateFramebuffer(gl.FRAMEBUFFER, DISCARD_COLOR);
     gl.useProgram(prog);
     gl.bindTexture(gl.TEXTURE_2D, targets[cur].tex);
     gl.uniform1i(u(prog, 'uField'), unit);
@@ -350,11 +351,15 @@ export function makeWater(gl, unit, pre = null, invalidate = true) {
       gl.viewport(0, 0, nx, nz);
       gl.bindVertexArray(vao);
       gl.activeTexture(gl.TEXTURE0 + unit);
-      for (const d of queue.splice(0)) {
-        pass(progs.drop, p => {
-          gl.uniform4f(u(p, 'uDrop'), ...d);
-          gl.uniform2f(u(p, 'uAspect'), 1, POOL.d / POOL.w);
-        });
+      if (queue.length) {
+        for (let i = 0; i < queue.length; i++) {
+          const d = queue[i];
+          pass(progs.drop, p => {
+            gl.uniform4f(u(p, 'uDrop'), d[0], d[1], d[2], d[3]);
+            gl.uniform2f(u(p, 'uAspect'), 1, POOL.d / POOL.w);
+          });
+        }
+        queue.length = 0;
       }
       while (acc >= 1 / WATER.hz) {
         acc -= 1 / WATER.hz;
@@ -382,7 +387,7 @@ export function makeWater(gl, unit, pre = null, invalidate = true) {
       gl.disable(gl.BLEND);
       // Pass 1: bake (h, gx, gy) once for every grid vertex.
       gl.bindFramebuffer(gl.FRAMEBUFFER, caus.slopeFbo);
-      if (invalidate) gl.invalidateFramebuffer(gl.FRAMEBUFFER, [gl.COLOR_ATTACHMENT0]);
+      if (invalidate) gl.invalidateFramebuffer(gl.FRAMEBUFFER, DISCARD_COLOR);
       gl.viewport(0, 0, caus.sw, caus.sh);
       gl.useProgram(caus.slopeProg);
       gl.activeTexture(gl.TEXTURE0 + unit);
@@ -403,7 +408,7 @@ export function makeWater(gl, unit, pre = null, invalidate = true) {
       }
       // Pass 2: refract R/G/B reading the baked slope via 1 texelFetch/vertex.
       gl.bindFramebuffer(gl.FRAMEBUFFER, caus.fbo);
-      if (invalidate) gl.invalidateFramebuffer(gl.FRAMEBUFFER, [gl.COLOR_ATTACHMENT0]);
+      if (invalidate) gl.invalidateFramebuffer(gl.FRAMEBUFFER, DISCARD_COLOR);
       gl.viewport(0, 0, CAUSTICS.nx, CAUSTICS.nz);
       gl.clearColor(0, 0, 0, 1);
       gl.clear(gl.COLOR_BUFFER_BIT);
@@ -415,8 +420,8 @@ export function makeWater(gl, unit, pre = null, invalidate = true) {
       gl.uniform3fv(caus.u.light, L);
       gl.uniform3f(caus.u.size, POOL.w, POOL.d, POOL.deep);
       gl.bindVertexArray(caus.vao);
-      CAUSTICS.ior.forEach((n, c) => {
-        const invN = 1 / n;
+      for (let c = 0; c < CAUSTICS.ior.length; c++) {
+        const invN = 1 / CAUSTICS.ior[c];
         // Precompute flat-water refraction offset once per pass instead of 2× per vertex.
         const ndi = -L[1];
         const k = 1 - invN * invN * (1 - ndi * ndi);
@@ -427,7 +432,7 @@ export function makeWater(gl, unit, pre = null, invalidate = true) {
         gl.uniform1f(caus.u.invIor, invN);
         gl.uniform2f(caus.u.flat0, rx * scale, ry * scale);
         gl.drawElements(gl.TRIANGLES, caus.count, caus.type, 0);
-      });
+      }
       gl.colorMask(true, true, true, true);
       gl.disable(gl.BLEND);
       gl.bindVertexArray(null);

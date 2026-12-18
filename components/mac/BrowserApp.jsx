@@ -1,8 +1,9 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { memo, useEffect, useRef, useState } from 'react';
 import { SITES } from './browserSites.mjs';
 import { setControls } from './appControls';
+import { isOsScrollLocked } from './osLive';
 import styles from './BrowserApp.module.css';
 
 /**
@@ -89,8 +90,13 @@ function Card({ site, note, href }) {
  */
 function lockPage(on) {
   const s = document.documentElement.style;
-  s.overflow = on ? 'hidden' : '';
-  s.scrollbarGutter = on ? 'stable' : '';
+  if (on) {
+    s.overflow = 'hidden';
+    s.scrollbarGutter = 'stable';
+  } else {
+    if (!isOsScrollLocked()) s.overflow = '';
+    s.scrollbarGutter = '';
+  }
 }
 
 /** A live site in a frame, with a loading veil until it has loaded. */
@@ -121,20 +127,34 @@ function Frame({ site, reloads }) {
 
 const LANG = { TypeScript: '#3178c6', JavaScript: '#e8c33a', Python: '#3d7ab0', Kotlin: '#a97bff', Shell: '#89e051', Swift: '#f05138', HTML: '#e34c26', CSS: '#663399', Java: '#b07219', Go: '#00add8', Rust: '#dea584' };
 
+let dateFmt = null;
+const formatDate = iso => {
+  dateFmt ??= new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+  return dateFmt.format(new Date(iso));
+};
+
+const GH_CACHE_MS = 5 * 60_000;
+let ghCache = null;
+
 /** GitHub, as a page of its own: the public repos, newest push first. */
-function GitHubPage({ site }) {
-  const [data, setData] = useState(null);
+function GitHubPage({ site, fresh = false }) {
+  const cached = !fresh && ghCache && Date.now() - ghCache.at < GH_CACHE_MS ? ghCache.data : null;
+  const [data, setData] = useState(cached);
   const [failed, setFailed] = useState(false);
   useEffect(() => {
-    let live = true;
-    fetch('/api/github')
+    if (cached) return undefined;
+    const ctrl = new AbortController();
+    fetch('/api/github', { signal: ctrl.signal })
       .then(r => (r.ok ? r.json() : Promise.reject()))
-      .then(d => live && setData(d))
-      .catch(() => live && setFailed(true));
-    return () => {
-      live = false;
-    };
-  }, []);
+      .then(d => {
+        ghCache = { data: d, at: Date.now() };
+        setData(d);
+      })
+      .catch(err => {
+        if (err?.name !== 'AbortError') setFailed(true);
+      });
+    return () => ctrl.abort();
+  }, [cached]);
   if (failed) return <Card site={site} note="GitHub didn’t answer. Try again in a moment." href={site.url} />;
   return (
     <div className={styles.gh}>
@@ -162,7 +182,7 @@ function GitHubPage({ site }) {
                   </span>
                 )}
                 {r.stars > 0 && <span>★ {r.stars}</span>}
-                <span>Updated {new Date(r.pushed).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })}</span>
+                <span>Updated {formatDate(r.pushed)}</span>
               </span>
             </a>
             {r.homepage && (
@@ -194,13 +214,13 @@ function View({ page, reloads, onOpen }) {
     return <Card site={{ title: page.url ? host(page.url) : 'Not a site', tint: '#5a5248' }} note="This browser only opens Abhinav’s projects." href={page.url} />;
   }
   const site = siteOf(page);
-  if (site.native === 'github') return <GitHubPage key={reloads} site={site} />;
+  if (site.native === 'github') return <GitHubPage key={reloads} site={site} fresh={reloads > 0} />;
   if (!site.url) return <Card site={site} note={`${site.blurb} Coming soon.`} />;
   if (!site.frame) return <Card site={site} note={`${site.blurb} It can’t be shown in a frame here.`} href={site.url} />;
   return <Frame site={site} reloads={reloads} />;
 }
 
-export default function BrowserApp() {
+export default memo(function BrowserApp() {
   const [tabs, setTabs] = useState(() => [newTab()]);
   const [active, setActive] = useState(() => tabs[0].id);
   const [typed, setTyped] = useState(null); // null: show the page's address
@@ -394,4 +414,4 @@ export default function BrowserApp() {
       ))}
     </div>
   );
-}
+});

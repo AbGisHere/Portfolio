@@ -161,6 +161,7 @@ function ancestorsOf(el) {
 function watch(el) {
   if (typeof ResizeObserver === 'undefined') return [];
   ro ??= new ResizeObserver(entries => {
+    if (osDragging) return;
     let moved = false;
     for (const e of entries) {
       // The first report of each element is just its size on observe.
@@ -240,6 +241,14 @@ export function easeTint(pane, dt, instant) {
 export function paneRadius(pane, w, h, now) {
   const el = pane.el;
   const cls = el.className;
+  if (pane.fixedRadius) {
+    if (pane.rCss == null || pane.rEl !== el || pane.rCls !== cls) {
+      pane.rEl = el;
+      pane.rCls = cls;
+      pane.rCss = parseFloat(getComputedStyle(el).borderTopLeftRadius) || 0;
+    }
+    return Math.min(pane.rCss, w / 2, h / 2);
+  }
   if (pane.rW !== w || pane.rH !== h || pane.rCls !== cls || pane.rEl !== el) {
     pane.rW = w;
     pane.rH = h;

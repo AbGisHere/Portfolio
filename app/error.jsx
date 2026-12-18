@@ -1,7 +1,6 @@
 'use client';
 
 import { useEffect } from 'react';
-import Link from 'next/link';
 import ErrorScreen, { actionClass } from '@/components/ErrorScreen';
 
 // Catches anything that throws while rendering a route. The root layout (fonts,
@@ -18,9 +17,9 @@ export default function RouteError({ error, retry }) {
       <button type="button" onClick={() => retry()} className={actionClass}>
         Try again
       </button>
-      <Link href="/" className={actionClass}>
+      <a href="/" className={actionClass}>
         Back to the start
-      </Link>
+      </a>
     </ErrorScreen>
   );
 }

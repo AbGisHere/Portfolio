@@ -1,6 +1,6 @@
 'use client';
 
-import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { createContext, memo, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useTheme } from '../ThemeProvider';
 import { joinFirefly, pairMug, useCtf } from './ctfStore';
 import { beginLayoutReads, endLayoutReads, glassLiveFor, layoutBoxIn, setOsDragging, useGlass } from './glassStore';
@@ -471,9 +471,23 @@ function useDuoMorph(ref, on, leaving) {
     running.current = [];
     const reads = beginLayoutReads(screen);
     const box = el => (el ? layoutBoxIn(el, reads) : null);
+    // Batch all layout & computed style reads before calling el.animate() so
+    // animations never trigger interleaved style/layout flushes.
     const pieces = [...panel.querySelectorAll('[data-m-to]')].map(el => {
+      const kind = el.dataset.mTo;
       const pinEl = el.dataset.mPin ? el.querySelector(el.dataset.mPin) : null;
-      return { el, pinEl, to: box(el), pin: box(pinEl), src: box(header.querySelector(`[data-m="${el.dataset.mTo}"]`)) };
+      let style = null;
+      if (kind === 'ring' || kind.startsWith('dot')) {
+        const cs = getComputedStyle(el);
+        style = {
+          x0: parseFloat(cs.left) || 0,
+          y0: parseFloat(cs.top) || 0,
+          borderRadius: cs.borderRadius,
+          borderTopWidth: cs.borderTopWidth,
+          borderTopColor: cs.borderTopColor,
+        };
+      }
+      return { el, kind, pinEl, style, to: box(el), pin: box(pinEl), src: box(header.querySelector(`[data-m="${kind}"]`)) };
     });
     const ringFill = header.querySelector('[data-m="ringFill"]');
     const ringColour = ringFill ? getComputedStyle(ringFill).stroke : 'currentcolor';
@@ -489,25 +503,22 @@ function useDuoMorph(ref, on, leaving) {
       });
       running.current.push(a);
     };
-    for (const { el, to, pin, pinEl, src } of pieces) {
+    for (const { el, kind, style, to, pin, pinEl, src } of pieces) {
       if (!to || !src || !to.width || !src.width) continue;
-      const kind = el.dataset.mTo;
       const delay = kind.startsWith('dot') && !leaving ? Number(kind.slice(3)) * 18 : 0;
       if (kind === 'ring' || kind.startsWith('dot')) {
         // One shape becoming another, in its own absolutely placed slot:
         // box and corners at once (a dot into a signal bar; the ring, its
         // stroke outside the geometry's box, into the battery's outline).
-        const cs = getComputedStyle(el);
-        const x0 = parseFloat(cs.left) || 0;
-        const y0 = parseFloat(cs.top) || 0;
+        const { x0, y0, borderRadius, borderTopWidth, borderTopColor } = style;
         const ring = kind === 'ring';
         const sw = ring ? (src.width / (2 * 9.4)) * 1.4 : 0;
         const d = src.width + sw;
         const from = { left: `${x0 + src.left - sw / 2 - to.left}px`, top: `${y0 + src.top - sw / 2 - to.top}px`, width: `${d}px`, height: `${d}px`, borderRadius: `${d / 2}px` };
-        const end = { left: `${x0}px`, top: `${y0}px`, width: `${to.width}px`, height: `${to.height}px`, borderRadius: cs.borderRadius };
+        const end = { left: `${x0}px`, top: `${y0}px`, width: `${to.width}px`, height: `${to.height}px`, borderRadius };
         if (ring) {
           Object.assign(from, { borderWidth: `${sw}px`, borderColor: ringColour });
-          Object.assign(end, { borderWidth: cs.borderTopWidth, borderColor: cs.borderTopColor });
+          Object.assign(end, { borderWidth: borderTopWidth, borderColor: borderTopColor });
         }
         play(el, [from, end], { delay });
         continue;
@@ -540,6 +551,51 @@ function useDuoMorph(ref, on, leaving) {
   }, [ref, on, leaving]);
   useEffect(() => () => running.current.forEach(a => a.cancel()), []);
 }
+
+const NowPlayingModule = memo(function NowPlayingModule({ over }) {
+  const music = useMusic();
+  const track = trackAt(music.index) ?? (hasMusic() ? trackAt(0) : null);
+  const playing = music.playing;
+  const progress = music.dur ? Math.max(0, Math.min(1, music.time / music.dur)) : 0;
+  return (
+    <Module over={over} wide className={styles.player}>
+      <div className={styles.art} aria-hidden="true">
+        {track?.art ? <img src={track.art} alt="" draggable={false} /> : ICONS.note}
+      </div>
+      <div className={styles.now}>
+        <p className={styles.song}>{track ? track.title : 'Not Playing'}</p>
+        <p className={styles.artist}>{track ? track.artist : 'Music soon'}</p>
+        <div className={styles.progress}>
+          <span
+            className={styles.bar}
+            onPointerDown={e => {
+              if (!music.dur) return;
+              const r = e.currentTarget.getBoundingClientRect();
+              seekMusic(((e.clientX - r.left) / r.width) * music.dur);
+            }}
+          >
+            <span style={{ transform: `scaleX(${progress})` }} />
+          </span>
+          <span className={styles.times} aria-hidden="true">
+            <span>{clock(music.time)}</span>
+            <span>{clock(music.dur)}</span>
+          </span>
+        </div>
+      </div>
+      <div className={styles.controls}>
+        <button type="button" className={styles.ctl} aria-label="Previous" disabled={!track} onClick={() => skip(-1)}>
+          {ICONS.prev}
+        </button>
+        <button type="button" className={`${styles.ctl} ${styles.playBtn}`} aria-label={playing ? 'Pause' : 'Play'} disabled={!track} onClick={toggleMusic}>
+          {playing ? ICONS.pause : ICONS.play}
+        </button>
+        <button type="button" className={styles.ctl} aria-label="Next" disabled={!track} onClick={() => skip(1)}>
+          {ICONS.next}
+        </button>
+      </div>
+    </Module>
+  );
+});
 
 export default function ControlCentre({ saver, setSaver, brightness, setBrightness, previewBrightness, duo = false, leaving = false, bat, over: overclock }) {
   const { windows } = useWindows();
@@ -605,9 +661,6 @@ export default function ControlCentre({ saver, setSaver, brightness, setBrightne
   };
   const [focus, setFocus] = useState(false);
   const [volume, setVolume] = useState(0.6);
-  const music = useMusic();
-  const track = trackAt(music.index) ?? (hasMusic() ? trackAt(0) : null);
-  const playing = music.playing;
   // Sound to 11: push the slider against its end twice and it reads 11.
   const [eleven, setEleven] = useState(false);
   const atMax = useRef(0);
@@ -807,42 +860,7 @@ export default function ControlCentre({ saver, setSaver, brightness, setBrightne
             {/* Now Playing, after iOS's player, laid across: the art, the track
             and its progress, the controls (0.6.49: musicStore, shared with
             the Dynamic Island; "Not Playing" until music.js has tracks). */}
-            <Module over={over} wide className={styles.player}>
-              <div className={styles.art} aria-hidden="true">
-                {track?.art ? <img src={track.art} alt="" draggable={false} /> : ICONS.note}
-              </div>
-              <div className={styles.now}>
-                <p className={styles.song}>{track ? track.title : 'Not Playing'}</p>
-                <p className={styles.artist}>{track ? track.artist : 'Music soon'}</p>
-                <div className={styles.progress}>
-                  <span
-                    className={styles.bar}
-                    onPointerDown={e => {
-                      if (!music.dur) return;
-                      const r = e.currentTarget.getBoundingClientRect();
-                      seekMusic(((e.clientX - r.left) / r.width) * music.dur);
-                    }}
-                  >
-                    <span style={{ width: `${music.dur ? (music.time / music.dur) * 100 : 0}%` }} />
-                  </span>
-                  <span className={styles.times} aria-hidden="true">
-                    <span>{clock(music.time)}</span>
-                    <span>{clock(music.dur)}</span>
-                  </span>
-                </div>
-              </div>
-              <div className={styles.controls}>
-                <button type="button" className={styles.ctl} aria-label="Previous" disabled={!track} onClick={() => skip(-1)}>
-                  {ICONS.prev}
-                </button>
-                <button type="button" className={`${styles.ctl} ${styles.playBtn}`} aria-label={playing ? 'Pause' : 'Play'} disabled={!track} onClick={toggleMusic}>
-                  {playing ? ICONS.pause : ICONS.play}
-                </button>
-                <button type="button" className={styles.ctl} aria-label="Next" disabled={!track} onClick={() => skip(1)}>
-                  {ICONS.next}
-                </button>
-              </div>
-            </Module>
+            <NowPlayingModule over={over} />
 
             <Slider over={over} name="Display" label="Display" value={brightness} onPreview={previewBrightness} onChange={v => {
                 setBrightness(v);

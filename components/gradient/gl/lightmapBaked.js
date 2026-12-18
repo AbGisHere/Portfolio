@@ -19,7 +19,7 @@
  * mismatch bakes on the device.
  */
 import { ATLAS_FRAGMENT, ATLAS_VERTEX, LAWN_MESH_FRAGMENT, LAWN_MESH_VERTEX } from './houseLightmap';
-import { houseLightData, LIGHTMAP_BOUNDS } from './houseShader';
+import { houseLightData, LIGHTMAP_BOUNDS } from './houseLightData';
 import { HOUSE_PVS } from './housePvs';
 import { hashParts } from './lightmapCache';
 

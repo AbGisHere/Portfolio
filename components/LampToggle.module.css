@@ -3,6 +3,8 @@
    gradient/lampSpot.js). */
 .toggle {
   position: absolute;
+  left: 0;
+  top: 0;
   z-index: 2;
   padding: 0;
   border: 0;

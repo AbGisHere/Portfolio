@@ -114,6 +114,16 @@ function batteryNote(pct, charging, over) {
   return null;
 }
 
+function BatteryCtfNotes({ over }) {
+  const ctf = useCtf();
+  return (
+    <>
+      {over && ctf.notes.battery && <CopyLine text={ctf.notes.battery} />}
+      {ctf.notes.lights && <p className={styles.panelDim}>{ctf.notes.lights.split('\n')[0]}</p>}
+    </>
+  );
+}
+
 /** (0.6.46) The CTF's battery line (ctfStore.js): selectable, with a Copy for a decoder. */
 function CopyLine({ text }) {
   const [done, setDone] = useState(false);
@@ -344,7 +354,7 @@ function GlassButton({ active, className, children, ...rest }) {
   );
 }
 
-export default function MenuBar({ embedded = false, onLaunch, duo = false }) {
+export default memo(function MenuBar({ embedded = false, onLaunch, duo = false }) {
   const { windows, focus } = useWindows();
   const bat = useBattery();
   // (0.6.49) Plugging in shows in the Dynamic Island, as on a Mac.
@@ -381,7 +391,6 @@ export default function MenuBar({ embedded = false, onLaunch, duo = false }) {
   };
   const pct = over ? 101 : Math.round((bat?.level ?? 1) * 100);
   const note = batteryNote(pct, bat?.charging, over);
-  const ctf = useCtf();
   // It really reduces motion: the wallpaper eases to a stop, the dock stops
   // magnifying, and slides and bounces become fades (motionStore.js, CSS).
   useEffect(() => {
@@ -455,10 +464,13 @@ export default function MenuBar({ embedded = false, onLaunch, duo = false }) {
 
   // (0.6.30) On the Duo, a swipe down from the top: the left half for
   // Notification Centre, the right for Control Centre.
+  const swipeEndRef = useRef(null);
+  useEffect(() => () => swipeEndRef.current?.(), []);
   const swipe = e => {
     if (!duo || e.button > 0) return;
     const bar = barRef.current;
     if (!bar) return;
+    swipeEndRef.current?.();
     const r = bar.getBoundingClientRect();
     const left = e.clientX < r.left + r.width / 2;
     const y0 = e.clientY;
@@ -472,7 +484,9 @@ export default function MenuBar({ embedded = false, onLaunch, duo = false }) {
       window.removeEventListener('pointermove', move);
       window.removeEventListener('pointerup', end);
       window.removeEventListener('pointercancel', end);
+      if (swipeEndRef.current === end) swipeEndRef.current = null;
     };
+    swipeEndRef.current = end;
     window.addEventListener('pointermove', move);
     window.addEventListener('pointerup', end);
     window.addEventListener('pointercancel', end);
@@ -669,8 +683,7 @@ export default function MenuBar({ embedded = false, onLaunch, duo = false }) {
               </p>
               <p className={styles.panelDim}>Power Source: {POWER_SOURCE}</p>
               {note && <p className={styles.panelDim}>{note}</p>}
-              {over && ctf.notes.battery && <CopyLine text={ctf.notes.battery} />}
-              {ctf.notes.lights && <p className={styles.panelDim}>{ctf.notes.lights.split('\n')[0]}</p>}
+              <BatteryCtfNotes over={over} />
               <div role="separator" className={styles.divider} />
               <p className={styles.panelHead}>Energy Mode</p>
               <button
@@ -744,4 +757,4 @@ export default function MenuBar({ embedded = false, onLaunch, duo = false }) {
       )}
     </header>
   );
-}
+});

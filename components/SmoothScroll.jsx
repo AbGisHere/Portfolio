@@ -88,7 +88,12 @@ export default function SmoothScroll() {
       setDescent(next);
     };
 
+    let measureRaf = 0;
     const measure = () => {
+      if (measureRaf) {
+        cancelAnimationFrame(measureRaf);
+        measureRaf = 0;
+      }
       const vh = probe.current?.offsetHeight || window.innerHeight;
       tracks = [...document.querySelectorAll('[data-descent]')].map((el, i) => {
         const top = el.getBoundingClientRect().top + window.scrollY;
@@ -99,6 +104,13 @@ export default function SmoothScroll() {
           : { name: el.dataset.descent, start: top - vh, span: Math.max(1, el.offsetHeight) };
       });
       publish();
+    };
+    const scheduleMeasure = () => {
+      if (measureRaf) return;
+      measureRaf = requestAnimationFrame(() => {
+        measureRaf = 0;
+        measure();
+      });
     };
     remeasure.current = measure;
 
@@ -138,22 +150,47 @@ export default function SmoothScroll() {
     const OWNS_SCROLL = 'iframe, [data-owns-scroll]';
     const ownsScroll = el => el instanceof Element && !!el.closest(OWNS_SCROLL);
 
-    // Whether a wheel over `el` belongs to a box that can still scroll that
-    // way (an app's content), not to the page.
-    const scrollsItself = (el, dy) => {
-      for (let n = el instanceof Element ? el : null; n && n !== document.body; n = n.parentElement) {
+    const canScroll = (n, dy) =>
+      !!n && n.scrollHeight > n.clientHeight + 1 && (dy > 0 ? n.scrollTop + n.clientHeight < n.scrollHeight - 1 : n.scrollTop > 0);
+
+    // Nearest scrollable ancestor inside `screen` (an app's content).
+    const findScrollable = (el, screen) => {
+      for (let n = el instanceof Element ? el : null; n && n !== screen && n !== document.body; n = n.parentElement) {
         if (n.scrollHeight <= n.clientHeight + 1) continue;
         const oy = getComputedStyle(n).overflowY;
-        if (oy !== 'auto' && oy !== 'scroll') continue;
-        if (dy > 0 ? n.scrollTop + n.clientHeight < n.scrollHeight - 1 : n.scrollTop > 0) return true;
+        if (oy === 'auto' || oy === 'scroll') return n;
       }
-      return false;
+      return null;
     };
+
+    // Whether a wheel over `el` inside `[data-screen]` belongs to a box that
+    // can still scroll that way (an app's content), not to the page. Cached
+    // briefly (~200 ms) per target so 120 Hz trackpad gestures skip walking
+    // ancestors and calling getComputedStyle on every event.
+    let wheelCacheTarget = null;
+    let wheelCacheEl = null;
+    let wheelCacheAt = 0;
+    const scrollsItself = (el, dy, screen) => {
+      const now = performance.now();
+      let scroller;
+      if (el === wheelCacheTarget && now - wheelCacheAt < 200 && (!wheelCacheEl || wheelCacheEl.isConnected)) {
+        scroller = wheelCacheEl;
+      } else {
+        scroller = findScrollable(el, screen);
+        wheelCacheTarget = el;
+        wheelCacheEl = scroller;
+        wheelCacheAt = now;
+      }
+      return canScroll(scroller, dy);
+    };
+
     // Whether a touch on `el` is handled by something itself: anything
     // with `touch-action: none` (the lamp, the OS's windows and panels).
-    const ownsTouch = el => {
-      if (ownsScroll(el)) return true;
-      for (let n = el instanceof Element ? el : null; n && n !== document.body; n = n.parentElement) {
+    const ownsTouch = (el, screen) => {
+      if (!(el instanceof Element)) return false;
+      if (ownsScroll(el) || el.closest('[data-lamp-toggle]')) return true;
+      if (!screen) return false;
+      for (let n = el; n && n !== screen && n !== document.body; n = n.parentElement) {
         if (getComputedStyle(n).touchAction === 'none') return true;
       }
       return false;
@@ -162,8 +199,15 @@ export default function SmoothScroll() {
     const onWheel = e => {
       // A pinch on a trackpad arrives as a wheel with ctrlKey: the browser's.
       if (!glides() || isIntroLocked() || e.ctrlKey) return;
-      if (scrollsItself(e.target, e.deltaY)) return;
-      if (ownsScroll(e.target)) return void e.preventDefault();
+      if (gliding) {
+        e.preventDefault();
+        if (Math.abs(e.deltaY) >= 2) lastInput = performance.now();
+        return;
+      }
+      const target = e.target;
+      const screen = target instanceof Element ? target.closest('[data-screen]') : null;
+      if (screen && scrollsItself(target, e.deltaY, screen)) return;
+      if (ownsScroll(target)) return void e.preventDefault();
       e.preventDefault();
       if (Math.abs(e.deltaY) < 2) return;
       intent(Math.sign(e.deltaY));
@@ -177,20 +221,33 @@ export default function SmoothScroll() {
     // glides the page (to the house). It scrolls the app's own box if that
     // can still scroll that way; otherwise the page holds still. Off the
     // device (the grass, the desk), swipes glide as ever.
-    const onOs = el => el instanceof Element && !!el.closest('[data-screen]');
     let touchY = null;
     let osY = null;
+    let osScrollEl = null;
     let touching = false;
     const onTouchStart = e => {
       touching = true;
       const one = e.touches.length === 1;
-      osY = one && onOs(e.target) ? e.touches[0].clientY : null;
-      touchY = one && osY == null && !ownsTouch(e.target) ? e.touches[0].clientY : null;
+      const target = e.target;
+      const screen = one && target instanceof Element ? target.closest('[data-screen]') : null;
+      if (screen) {
+        osY = e.touches[0].clientY;
+        osScrollEl = findScrollable(target, screen);
+        touchY = null;
+      } else {
+        osY = null;
+        osScrollEl = null;
+        touchY = one && !ownsTouch(target, null) ? e.touches[0].clientY : null;
+      }
     };
     const onTouchMove = e => {
       if (osY != null) {
-        if (e.touches.length > 1) return void (osY = null);
-        if (e.cancelable && !scrollsItself(e.target, osY - e.touches[0].clientY)) e.preventDefault();
+        if (e.touches.length > 1) {
+          osY = null;
+          osScrollEl = null;
+          return;
+        }
+        if (e.cancelable && !canScroll(osScrollEl, osY - e.touches[0].clientY)) e.preventDefault();
         return;
       }
       if (e.touches.length > 1) touchY = null;
@@ -207,6 +264,7 @@ export default function SmoothScroll() {
       touching = false;
       touchY = null;
       osY = null;
+      osScrollEl = null;
       schedule();
     };
 
@@ -251,7 +309,7 @@ export default function SmoothScroll() {
     };
 
     window.addEventListener('scroll', onScroll, { passive: true });
-    window.addEventListener('resize', measure);
+    window.addEventListener('resize', scheduleMeasure);
     window.addEventListener('wheel', onWheel, { passive: false });
     window.addEventListener('touchstart', onTouchStart, { passive: true });
     window.addEventListener('touchmove', onTouchMove, { passive: false });
@@ -260,7 +318,7 @@ export default function SmoothScroll() {
     window.addEventListener('keydown', onKey);
     reduce.addEventListener('change', onMotionPref);
     // Catches the track mounting or unmounting, and content changing height.
-    const ro = new ResizeObserver(measure);
+    const ro = new ResizeObserver(scheduleMeasure);
     ro.observe(document.body);
     measure();
 
@@ -306,7 +364,7 @@ export default function SmoothScroll() {
       bindIntroBlock(false);
       remeasure.current = null;
       window.removeEventListener('scroll', onScroll);
-      window.removeEventListener('resize', measure);
+      window.removeEventListener('resize', scheduleMeasure);
       window.removeEventListener('wheel', onWheel);
       window.removeEventListener('touchstart', onTouchStart);
       window.removeEventListener('touchmove', onTouchMove);
@@ -314,6 +372,7 @@ export default function SmoothScroll() {
       window.removeEventListener('touchcancel', onTouchEnd);
       window.removeEventListener('keydown', onKey);
       window.clearTimeout(snapId);
+      cancelAnimationFrame(measureRaf);
       endGlide();
       reduce.removeEventListener('change', onMotionPref);
       ro.disconnect();

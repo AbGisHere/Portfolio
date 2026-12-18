@@ -1,7 +1,7 @@
 import AtmosphereField from '@/components/AtmosphereField';
 import SmoothScroll from '@/components/SmoothScroll';
 import ThemeProvider from '@/components/ThemeProvider';
-import { Analytics } from '@vercel/analytics/next';
+import VercelAnalytics from '@/components/VercelAnalytics';
 import { fontVariables } from './fonts';
 import { PROJECTS, SITE } from './site';
 import './globals.css';
@@ -170,7 +170,7 @@ export default function RootLayout({ children }) {
           {/* Smooth scroll, and the descent's progress from it. */}
           <SmoothScroll />
         </ThemeProvider>
-        {process.env.VERCEL && <Analytics />}
+        {process.env.VERCEL && <VercelAnalytics />}
       </body>
     </html>
   );

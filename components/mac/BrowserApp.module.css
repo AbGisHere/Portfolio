@@ -132,8 +132,6 @@
     inset 0 -0.5px 0 rgb(0 0 0 / 0.08),
     inset 0 0 0 0.5px color-mix(in srgb, var(--os-ink) 14%, transparent),
     inset 0 calc(var(--mm) * 0.5) calc(var(--mm) * 1.2) rgb(0 0 0 / 0.06);
-  -webkit-backdrop-filter: blur(8px) saturate(1.4);
-  backdrop-filter: blur(8px) saturate(1.4);
 }
 
 .address input:focus {

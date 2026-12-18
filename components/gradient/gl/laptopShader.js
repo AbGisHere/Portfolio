@@ -40,9 +40,12 @@ export const LAPTOP_STRIDE = 7;
  * rounded over (`rt`, `rb`). Triangles, `LAPTOP_STRIDE` floats a vertex
  * (the tablet and its books, 0.3.10, take them too).
  */
+const SLAB_NC = 10; // segments per corner
+const SLAB_NE = 4; // per rounded edge
+
 export function slab({ h, rt, rb, part, w: W = LAPTOP.w, d: D = LAPTOP.d, rc: RCS = LAPTOP.corner }) {
-  const NC = 10; // segments per corner
-  const NE = 4; // per rounded edge
+  const NC = SLAB_NC;
+  const NE = SLAB_NE;
   // The profile, bottom to top: inset from the outline, height, normal.
   const prof = [];
   for (let i = 0; i <= NE; i++) {
@@ -90,15 +93,21 @@ export function slab({ h, rt, rb, part, w: W = LAPTOP.w, d: D = LAPTOP.d, rc: RC
 }
 
 /** The base and the lid, each in its own frame (the lid turned in the
- * vertex stage): `{ data, count }`. */
+ * vertex stage): `{ data, count, screenFirst, screenCount }`. */
 export function laptopMesh() {
-  const data = new Float32Array([
-    // (0.4.54) Off Apple's side view: the base's top edge near sharp, its
-    // underside rounded well under; the thin lid's edges just softened.
-    ...slab({ h: BASE_H, rt: 0.0006, rb: 0.0055, part: 0 }),
-    ...slab({ h: LID_H, rt: 0.0012, rb: 0.0012, part: 1 }),
-  ]);
-  return { data, count: data.length / LAPTOP_STRIDE };
+  // (0.4.54) Off Apple's side view: the base's top edge near sharp, its
+  // underside rounded well under; the thin lid's edges just softened.
+  const base = slab({ h: BASE_H, rt: 0.0006, rb: 0.0055, part: 0 });
+  const lid = slab({ h: LID_H, rt: 0.0012, rb: 0.0012, part: 1 });
+  const data = new Float32Array(base.length + lid.length);
+  data.set(base, 0);
+  data.set(lid, base.length);
+  const baseCount = base.length / LAPTOP_STRIDE;
+  const lidCount = lid.length / LAPTOP_STRIDE;
+  // The lid's flat inner face (y = 0, ny = -1) holds the entire display + bezel:
+  // emitted right before the flat outer top face at the end of slab().
+  const capCount = 4 * (SLAB_NC + 1) * 3;
+  return { data, count: baseCount + lidCount, screenFirst: baseCount + lidCount - capCount * 2, screenCount: capCount };
 }
 
 /**

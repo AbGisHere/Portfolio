@@ -1,6 +1,6 @@
 'use client';
 
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { setOsDragging } from './glassStore';
 import { closeSide, goHome, setSplitAt, togglePair } from './splitStore';
 import styles from './DuoSplit.module.css';
@@ -20,12 +20,16 @@ function scaleY(el) {
  */
 export function FoldDivider({ fold, area, height, paired }) {
   const ref = useRef(null);
+  const cleanupRef = useRef(null);
   const [drag, setDrag] = useState(null); // { over, side }: past the stops, and the side it would close
+
+  useEffect(() => () => cleanupRef.current?.(), []);
 
   const down = e => {
     if (e.button > 0) return;
     e.preventDefault();
     e.stopPropagation();
+    cleanupRef.current?.();
     const el = e.currentTarget;
     el.setPointerCapture(e.pointerId);
     const screen = el.closest('[data-screen]');
@@ -58,7 +62,7 @@ export function FoldDivider({ fold, area, height, paired }) {
       if (Math.abs(y - start) > slop) moved = true;
       if (moved && !raf) raf = requestAnimationFrame(apply);
     };
-    const up = ev => {
+    const cleanup = () => {
       if (raf) cancelAnimationFrame(raf);
       raf = 0;
       el.removeEventListener('pointermove', move);
@@ -66,6 +70,10 @@ export function FoldDivider({ fold, area, height, paired }) {
       el.removeEventListener('pointercancel', up);
       screen?.removeAttribute('data-fold-drag');
       setOsDragging(false);
+      if (cleanupRef.current === cleanup) cleanupRef.current = null;
+    };
+    const up = ev => {
+      cleanup();
       setDrag(null);
       if (ev.type === 'pointercancel') return;
       if (!moved) return void togglePair();
@@ -73,6 +81,7 @@ export function FoldDivider({ fold, area, height, paired }) {
       if (side) closeSide(side);
       else setSplitAt(Math.min(hi, Math.max(lo, y)) / height);
     };
+    cleanupRef.current = cleanup;
     el.addEventListener('pointermove', move);
     el.addEventListener('pointerup', up);
     el.addEventListener('pointercancel', up);
@@ -126,10 +135,13 @@ export function FoldDivider({ fold, area, height, paired }) {
  * home (every app put away into the dock).
  */
 export function HomeBar({ area, height }) {
+  const endRef = useRef(null);
+  useEffect(() => () => endRef.current?.(), []);
   const down = e => {
     if (e.button > 0) return;
     e.preventDefault();
     e.stopPropagation();
+    endRef.current?.();
     const el = e.currentTarget;
     el.setPointerCapture(e.pointerId);
     const sy = e.clientY;
@@ -140,6 +152,7 @@ export function HomeBar({ area, height }) {
       el.removeEventListener('pointermove', move);
       el.removeEventListener('pointerup', end);
       el.removeEventListener('pointercancel', end);
+      if (endRef.current === end) endRef.current = null;
     };
     const move = ev => {
       if (done || (sy - ev.clientY) * k < need) return;
@@ -147,6 +160,7 @@ export function HomeBar({ area, height }) {
       end();
       goHome();
     };
+    endRef.current = end;
     el.addEventListener('pointermove', move);
     el.addEventListener('pointerup', end);
     el.addEventListener('pointercancel', end);
