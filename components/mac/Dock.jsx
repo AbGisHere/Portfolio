@@ -2,7 +2,7 @@
 
 import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { APPS, AppIcon, DOCK } from "./apps";
-import { glassLiveFor, useGlass } from "./glassStore";
+import { glassLiveFor, kickGlass, useGlass } from "./glassStore";
 import { osReduceMotion } from "./motionStore";
 import { usePanel } from "./panelStore";
 import { dropProps } from "./dragStore";
@@ -101,6 +101,12 @@ export default memo(function Dock({ onLaunch, windows, autoHide = false, side = 
   const [over, setOver] = useState(false);
   // Hidden, the dock's GL glass goes too (it would stay as an empty pill).
   const glassRef = useGlass({ shadow: 1, refract: 1 }, !over && !hidden);
+  // (0.6.53) The dock slides in and out by a transform, which no
+  // ResizeObserver sees: its glass, measured mid-slide, stayed stuck part
+  // way out past the screen. Keep the glass live across the slide.
+  useEffect(() => {
+    glassLiveFor(450);
+  }, [hidden]);
 
   const dockBoxRef = useRef(null);
   const windowsRef = useRef(windows);
@@ -293,7 +299,13 @@ export default memo(function Dock({ onLaunch, windows, autoHide = false, side = 
       onBlur={autoHide ? hideSoon : undefined}
     >
       {autoHide && <div className={styles.edge} aria-hidden="true" onPointerEnter={show} />}
-      <div className={styles.shell} onPointerEnter={autoHide ? show : undefined}>
+      <div
+        className={styles.shell}
+        onPointerEnter={autoHide ? show : undefined}
+        onTransitionEnd={(e) => {
+          if (e.target === e.currentTarget && e.propertyName === "transform") kickGlass();
+        }}
+      >
         <div
           ref={glassRef}
           className={styles.glass}

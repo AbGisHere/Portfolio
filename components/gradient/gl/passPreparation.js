@@ -1,5 +1,9 @@
 /** Shader ownership and idle preparation, independent of scene detail. */
 const releaseShaders = (gl, handle) => {
+  if (handle.fence) {
+    gl.deleteSync(handle.fence);
+    handle.fence = null;
+  }
   for (const key of ['vs', 'fs']) {
     if (!handle[key]) continue;
     if (handle.prog) gl.detachShader(handle.prog, handle[key]);
@@ -38,12 +42,19 @@ export function deleteWhenLinked(gl, prog, linked = false) {
   step();
 }
 
-export function startPassProgram(gl, name, vs, fs, varyings = null) {
+const parallelExts = new WeakMap();
+const parallelExt = gl => {
+  if (!parallelExts.has(gl)) parallelExts.set(gl, gl.getExtension?.('KHR_parallel_shader_compile') || null);
+  return parallelExts.get(gl);
+};
+
+export function startPassProgram(gl, name, vs, fs, varyings = null, attrib = 'aPos') {
   const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
   const handle = { name, prog: null, vs: null, fs: null, ready: false, failed: false, startedAt: now };
   try {
     handle.prog = gl.createProgram();
     if (!handle.prog) throw new Error('program allocation failed');
+    handle.prog.__pass = name; // (0.6.53) its name, for device probes
     for (const [key, type, source] of [['vs', gl.VERTEX_SHADER, vs], ['fs', gl.FRAGMENT_SHADER, fs]]) {
       handle[key] = gl.createShader(type);
       if (!handle[key]) throw new Error(`${key} allocation failed`);
@@ -51,10 +62,17 @@ export function startPassProgram(gl, name, vs, fs, varyings = null) {
       gl.compileShader(handle[key]);
       gl.attachShader(handle.prog, handle[key]);
     }
-    gl.bindAttribLocation(handle.prog, 0, 'aPos');
+    gl.bindAttribLocation(handle.prog, 0, attrib);
     // (0.5.26) Outputs a transform feedback pass reads back (the grass's vLive).
     if (varyings) gl.transformFeedbackVaryings(handle.prog, varyings, gl.SEPARATE_ATTRIBS);
     gl.linkProgram(handle.prog);
+    // (0.6.53) Without parallel compiles, a fence behind the link: Chrome
+    // runs the link on its GPU side in order, so once the fence is through,
+    // asking for LINK_STATUS no longer waits on it (createCompilePacer).
+    if (!parallelExt(gl) && typeof gl.fenceSync === 'function') {
+      handle.fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+      gl.flush();
+    }
   } catch (err) {
     console.warn(`[atmosphere] the ${name} pass failed to start:`, err.message || 'no log');
     handle.failed = true;
@@ -129,6 +147,10 @@ export function createCompilePacer({
   let cleanStreak = 0;
   let maxGapDuringCompile = 0;
   let congested = false;
+  // (0.6.53) Whether a passed fence means the link is done on this GPU
+  // (startPassProgram): off for good after two that still blocked.
+  let fenceTrusted = true;
+  let fenceStrikes = 0;
 
   function noteFrameGap(gapMs, inFlight) {
     if (extParallel || !inFlight || !(gapMs > 0) || gapMs > 10000) return;
@@ -177,14 +199,24 @@ export function createCompilePacer({
     const throttle = !extParallel && !wait;
     const tNow = throttle ? now() : 0;
     if (throttle && tNow - lastLinkAt < cooldownMs) return null;
-    if (throttle && tNow - (handle.startedAt ?? 0) < graceMs) return null;
+    // (0.6.53) The grace is a guess at how long a link takes; the fence
+    // says when it's done. A congested start (the opening's big links)
+    // left every later pass waiting the 2.6 s grace for links of 100 ms,
+    // about one a second on Android, so the first glide met the desk's and
+    // the screen's still linking.
+    const fenced = throttle && fenceTrusted && handle.fence && gl.getSyncParameter(handle.fence, gl.SYNC_STATUS) === gl.SIGNALED;
+    if (throttle && !fenced && tNow - (handle.startedAt ?? 0) < graceMs) return null;
     const t0 = !extParallel ? now() : 0;
     const p = pollPassProgram(gl, extParallel, handle, wait, 0);
     if (!extParallel && (p || handle.failed)) {
       const t1 = now();
       const blockMs = Math.max(0, t1 - t0);
       if (throttle) lastLinkAt = t1;
-      observe(blockMs, Math.max(0, t0 - (handle.startedAt ?? t0)), throttle);
+      // Two clearly slow ones, not one at the edge (the Pixel 10's 71 ms).
+      if (fenced && blockMs >= 120 && ++fenceStrikes >= 2) fenceTrusted = false;
+      // A fenced link's short wait says nothing of the GPU's pace: only a
+      // slow one feeds the slow start.
+      if (!fenced || blockMs >= 120) observe(blockMs, Math.max(0, t0 - (handle.startedAt ?? t0)), throttle);
     }
     return p;
   }
@@ -194,6 +226,8 @@ export function createCompilePacer({
     observe,
     noteFrameGap,
     get graceMs() { return graceMs; },
+    /** (0.6.53) Links without parallel compiles polled by their fences. */
+    get fences() { return !extParallel && fenceTrusted; },
     get maxSlots() { return maxSlots; },
     get cooldownMs() { return cooldownMs; },
   };

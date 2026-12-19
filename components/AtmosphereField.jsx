@@ -6,6 +6,7 @@ import { useTheme } from './ThemeProvider';
 import SunToggle from './SunToggle';
 import { getLampSpot, subscribeLampSpot } from './gradient/lampSpot';
 import { getDescent, subscribeDescent } from './scroll/descent';
+import { isIntroLocked, subscribeIntro } from './scroll/intro';
 import themes from './gradient/themes';
 import { SKY_VARS } from './gradient/sky';
 import styles from './AtmosphereField.module.css';
@@ -110,9 +111,39 @@ export default function AtmosphereField() {
       onDescent();
       if (!descended.current) offDescent = subscribeDescent(onDescent);
     }
+    // (0.6.53) Or 3 s at rest on the opening after the intro, in idle
+    // time: the OS's code fetched and its DOM built before the first glide,
+    // not during it (the descent starting is the glide itself).
+    let restId = null;
+    let idleId = null;
+    const ric = typeof window.requestIdleCallback === 'function';
+    const introOver = () => {
+      const phase = document.documentElement.dataset.intro;
+      return !isIntroLocked() && (phase === 'done' || phase === 'off');
+    };
+    const early = () => {
+      clearTimeout(restId);
+      if (descended.current) return;
+      restId = setTimeout(() => {
+        if (!introOver()) return early();
+        idleId = (ric ? window.requestIdleCallback : setTimeout)(() => {
+          idleId = null;
+          if (descended.current) return;
+          descended.current = true;
+          offDescent?.();
+          offDescent = null;
+          pick();
+        });
+      }, 3000);
+    };
+    const offIntro = subscribeIntro(early);
+    early();
     window.addEventListener('resize', onResize);
     return () => {
       offDescent?.();
+      offIntro();
+      clearTimeout(restId);
+      if (idleId !== null) (ric ? window.cancelIdleCallback(idleId) : clearTimeout(idleId));
       window.removeEventListener('resize', onResize);
     };
   }, [renderer]);

@@ -76,8 +76,23 @@ export default function DuoScreen() {
     };
   }, []);
 
+  // (0.6.53) And mounted, paused and hidden, in idle time once it's here:
+  // built as the screen first woke, at the end of the first glide, it cost
+  // that glide a 300 ms frame (iPhone 16; the second glide was clean).
   useEffect(() => {
-    loadPhone();
+    let off = false;
+    let id = null;
+    const ric = typeof window.requestIdleCallback === 'function';
+    loadPhone()
+      .then(() => {
+        if (off) return;
+        id = ric ? window.requestIdleCallback(() => setSeen(true)) : setTimeout(() => setSeen(true), 300);
+      })
+      .catch(() => {});
+    return () => {
+      off = true;
+      if (id !== null) (ric ? window.cancelIdleCallback(id) : clearTimeout(id));
+    };
   }, []);
 
   return (

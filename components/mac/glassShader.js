@@ -189,7 +189,9 @@ void main() {
 /** (0.6.6) Its program as [name, vertex, fragment], for `npm run devices`. */
 export const GLASS_PROGRAMS = [['os-glass', VERT, FRAG]];
 
-export function createGlass(gl, invalidate = true) {
+// (0.6.53) `pre`: the program already linked in idle time (a pass handle),
+// so the screen's first wake doesn't compile it mid-glide.
+export function createGlass(gl, invalidate = true, pre = null) {
   const sh = (type, src) => {
     const s = gl.createShader(type);
     gl.shaderSource(s, src);
@@ -197,13 +199,18 @@ export function createGlass(gl, invalidate = true) {
     if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(`glass: ${gl.getShaderInfoLog(s)}`);
     return s;
   };
-  const vs = sh(gl.VERTEX_SHADER, VERT);
-  const fs = sh(gl.FRAGMENT_SHADER, FRAG);
-  const prog = gl.createProgram();
-  gl.attachShader(prog, vs);
-  gl.attachShader(prog, fs);
-  gl.bindAttribLocation(prog, 0, 'aPos');
-  gl.linkProgram(prog);
+  let vs = null;
+  let fs = null;
+  let prog = pre?.ready ? pre.prog : null;
+  if (!prog) {
+    vs = sh(gl.VERTEX_SHADER, VERT);
+    fs = sh(gl.FRAGMENT_SHADER, FRAG);
+    prog = gl.createProgram();
+    gl.attachShader(prog, vs);
+    gl.attachShader(prog, fs);
+    gl.bindAttribLocation(prog, 0, 'aPos');
+    gl.linkProgram(prog);
+  }
   if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(`glass: ${gl.getProgramInfoLog(prog)}`);
   const loc = {};
   for (const n of ['uSrc', 'uRes', 'uCount', 'uRect', 'uOpt', 'uMat', 'uNight', 'uDpr']) loc[n] = gl.getUniformLocation(prog, n);

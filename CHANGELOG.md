@@ -6,6 +6,65 @@ in `CLAUDE.md` and `docs/parts/`. Measurements are production builds on an Apple
 Chromium unless noted. "GPU ms" is `?bench` (median of interleaved runs,
 budget 8.33 ms at 120 Hz); "idle" is main-thread ms per second at rest.
 
+## 0.6.53 — 2026-12-19
+
+The first glide from the peaks to the desk, as smooth as the second. It
+wasn't on any phone: the second was clean, the first linked programs, built
+pipelines and mounted the OS on the way down. Measured on real phones
+(BrowserStack, a local production build through the tunnel, 14 s at rest
+on the peaks), worst frame of the first glide, before → after, against the
+second glide's:
+
+| Phone | First glide | Second |
+|---|---|---|
+| iPhone 16 | 455 → 28–36 ms | 24–32 ms |
+| Galaxy S25 | 333 → 33–58 ms | 57–58 ms |
+| OnePlus 13R | 189 → 100 ms | 78 ms |
+| Pixel 10 | 448 → 83 ms (25 s at rest) | 67 ms |
+| Moto G71 | 1,186 → 67 ms | 652 ms |
+
+- **Links polled by a fence, not a guessed wait** (`passPreparation.js`).
+  Without `KHR_parallel_shader_compile` (every Android phone tested) each
+  link waited out a grace before its status was asked for, and the
+  opening's big links had pushed that grace to 2.6 s: about one program a
+  second. A fence now follows each link and the pacer takes the program
+  once it's through; a GPU where that still blocks (two waits over 120 ms)
+  goes back to the grace. Programs ready before the first glide: S25 15 →
+  54, OnePlus 13R 31 → 54, Pixel 10 11 → 40–52.
+- **The first glide's programs before the house's** (`deskFirst`). The
+  house and pool took the queue's slots as soon as the house could load,
+  ahead of the lamp, the props and the screen.
+- **The device screen prepared at rest**: its wallpaper's and glass's seven
+  programs linked in idle slots (`prepareDeviceScreen`), the wallpaper drawn
+  once into a scrap target (a linked program still builds its pipeline on
+  first use: 190 ms on the iPhone 16).
+- **The OS's code and DOM ready before the glide**: fetched and mounted,
+  paused and hidden, 3 s after the intro (`AtmosphereField.jsx`,
+  `LaptopScreen.jsx`, `DuoScreen.jsx`), not as the descent began.
+- **The grass's and flowers' live pass warmed at rest.** Its transform
+  feedback built a second pipeline the first time it ran, 1.7 s into the
+  first glide (the iPhone 16's 310 ms frame, found by turning parts off).
+- **The first glide rehearsed** at rest on the peaks: six of its views
+  drawn and drawn over in the same task (the real view is the one shown),
+  and again once the house is ready (it's in view on the way down).
+  `?rehearse=0` off.
+- **The opening:** its programs start after the canvas is sized (sizing
+  waited on all eight links, the page frozen 1–4.8 s on Android before the
+  intro's hold began; the hold now starts at 0.7–1.2 s), the terrain's bake
+  program first, and without parallel compiles they're polled by their
+  fences too. The landing itself hasn't moved: the mountains' compile is
+  the cost (3.4 s of GPU time on the Pixel 10).
+- **The Duo's dock glass** kept live across the dock's slide and measured
+  again when it ends (`Dock.jsx`): measured mid-slide, it stayed part way
+  out past the screen. Not yet checked on a device.
+- **Open:** a house half-built when the glide starts (the Pixel 10 at 14 s
+  at rest, 448 ms; the Moto G71 at 25 s, 869 ms) builds its variants
+  mid-glide; next, the full house shader in their place while moving. The
+  S26's blobs and gold tint stay open.
+
+Unit tests run locally (100 passed). Pushed without `qa`, on the owner's
+call.
+
 ## 0.6.52 — 2026-12-19
 
 - **Control Centre's sliders, rounded to their ends on the Duo.** The
@@ -27,8 +86,8 @@ budget 8.33 ms at 120 Hz); "idle" is main-thread ms per second at rest.
   them showed none), `invalidateFramebuffer` (`?invalidate=0`, no change).
   Next: other phones, then passes off one at a time.
 
-Unit tests not run locally (CI runs them). Pushed without `qa`, on the
-owner's call.
+Unit tests run locally (100 passed; the 0.6.52 entry first said they
+weren't, corrected in 0.6.53). Pushed without `qa`, on the owner's call.
 
 ## 0.6.51 — 2026-12-19
 

@@ -475,7 +475,11 @@ export const WALLPAPER_PROGRAMS = [
 const SEGS_U = 140;
 const SEGS_V = 8;
 
-export function createWallpaper(gl, invalidate = true) {
+// (0.6.53) `pre`: programs already linked in idle time, by name (see
+// WALLPAPER_PROGRAMS), so the screen's first wake (mid-glide down to the
+// desk) doesn't compile five programs in one frame (a 450 ms stall on the
+// first glide, every phone). Any not ready compile here, as before.
+export function createWallpaper(gl, invalidate = true, pre = null) {
   const compile = (type, src) => {
     const s = gl.createShader(type);
     gl.shaderSource(s, src);
@@ -484,15 +488,18 @@ export function createWallpaper(gl, invalidate = true) {
     return s;
   };
   const shaders = [];
-  const program = (vs, fs, attrib) => {
-    const p = gl.createProgram();
-    const a = compile(gl.VERTEX_SHADER, vs);
-    const b = compile(gl.FRAGMENT_SHADER, fs);
-    shaders.push(a, b);
-    gl.attachShader(p, a);
-    gl.attachShader(p, b);
-    gl.bindAttribLocation(p, 0, attrib);
-    gl.linkProgram(p);
+  const program = (vs, fs, attrib, name) => {
+    let p = pre?.[name]?.ready ? pre[name].prog : null;
+    if (!p) {
+      p = gl.createProgram();
+      const a = compile(gl.VERTEX_SHADER, vs);
+      const b = compile(gl.FRAGMENT_SHADER, fs);
+      shaders.push(a, b);
+      gl.attachShader(p, a);
+      gl.attachShader(p, b);
+      gl.bindAttribLocation(p, 0, attrib);
+      gl.linkProgram(p);
+    }
     if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p) || 'wallpaper link');
     const loc = {};
     const n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS);
@@ -503,11 +510,11 @@ export function createWallpaper(gl, invalidate = true) {
     return { p, loc };
   };
 
-  const ribbon = program(VERT, RIBBON_FRAG, 'aUV');
-  const ground = program(FULL_VERT, GROUND_FRAG, 'aPos');
-  const bright = program(FULL_VERT, BRIGHT_FRAG, 'aPos');
-  const blur = program(FULL_VERT, BLUR_FRAG, 'aPos');
-  const compose = program(FULL_VERT, COMPOSE_FRAG, 'aPos');
+  const ribbon = program(VERT, RIBBON_FRAG, 'aUV', 'wallpaper-ribbon');
+  const ground = program(FULL_VERT, GROUND_FRAG, 'aPos', 'wallpaper-ground');
+  const bright = program(FULL_VERT, BRIGHT_FRAG, 'aPos', 'wallpaper-bright');
+  const blur = program(FULL_VERT, BLUR_FRAG, 'aPos', 'wallpaper-blur');
+  const compose = program(FULL_VERT, COMPOSE_FRAG, 'aPos', 'wallpaper-compose');
 
   const cols = SEGS_V + 1;
   const rows = SEGS_U + 1;

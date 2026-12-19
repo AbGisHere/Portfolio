@@ -22,5 +22,5 @@ export { BIRD_STRIDE, birdMesh } from './birdShape';
 export { BIRD_BOUNDS, BIRD_INSTANCE, birdsAt } from './birdFlight';
 export { butterfliesAt, butterflyMesh } from './butterflies';
 export { firefliesAt, fireflyMesh } from './fireflies';
-export { createWallpaper } from '../../mac/wallpaperShader';
-export { createGlass } from '../../mac/glassShader';
+export { createWallpaper, WALLPAPER_PROGRAMS } from '../../mac/wallpaperShader';
+export { createGlass, GLASS_PROGRAMS } from '../../mac/glassShader';

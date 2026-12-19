@@ -84,8 +84,23 @@ export default function LaptopScreen() {
   // itself mounts once the descent starts on a landscape viewport), so the
   // first time the screen wakes the dock and menu bar are ready with the
   // wallpaper instead of arriving a moment after it.
+  // (0.6.53) And mounted, paused and hidden, in idle time once it's here:
+  // built as the screen first woke, at the end of the first glide, it cost
+  // that glide a 300 ms frame (iPhone 16; the second glide was clean).
   useEffect(() => {
-    loadDesktop();
+    let off = false;
+    let id = null;
+    const ric = typeof window.requestIdleCallback === 'function';
+    loadDesktop()
+      .then(() => {
+        if (off) return;
+        id = ric ? window.requestIdleCallback(() => setSeen(true)) : setTimeout(() => setSeen(true), 300);
+      })
+      .catch(() => {});
+    return () => {
+      off = true;
+      if (id !== null) (ric ? window.cancelIdleCallback(id) : clearTimeout(id));
+    };
   }, []);
 
   return (
