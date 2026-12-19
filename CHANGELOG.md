@@ -6,6 +6,30 @@ in `CLAUDE.md` and `docs/parts/`. Measurements are production builds on an Apple
 Chromium unless noted. "GPU ms" is `?bench` (median of interleaved runs,
 budget 8.33 ms at 120 Hz); "idle" is main-thread ms per second at rest.
 
+## 0.6.52 — 2026-12-19
+
+- **Control Centre's sliders, rounded to their ends on the Duo.** The
+  Display and Sound fills (`.wash`, `.washEdge`) are their own GPU layers;
+  inside the Duo's matrix3d layer Chrome on Android clipped them to the
+  box, not the pill's curve, leaving square corners outside it (Galaxy
+  S26). A rounded `clip-path` on the slider is drawn as a mask and holds;
+  checked on the S26 from a lossless screenshot. Nothing changes on the
+  laptop.
+- **The glass shader, guarded.** A pane collapsed to under a pixel made its
+  bevel and blur feather zero, so `e / bev` and `-d / F` were 0/0, NaN,
+  drawn black. Such panes are skipped and both divisions guarded (no change
+  to any normal pane).
+- **Open: black blobs on the Duo at rest (Galaxy S26, Xclipse 960).** In
+  about 35–40% of frames, in two bands (the top, just below the fold).
+  Ruled out on the S26: BrowserStack's stream (a still photo of the Duo
+  under animated noise shows none), the OS's DOM (hidden, the rate holds),
+  NaN in the tablet, wallpaper and glass shaders (a debug build colouring
+  them showed none), `invalidateFramebuffer` (`?invalidate=0`, no change).
+  Next: other phones, then passes off one at a time.
+
+Unit tests not run locally (CI runs them). Pushed without `qa`, on the
+owner's call.
+
 ## 0.6.51 — 2026-12-19
 
 The laptop's Dynamic Island, closing as one piece of hardware and software.

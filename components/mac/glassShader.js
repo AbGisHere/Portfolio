@@ -71,6 +71,10 @@ void main() {
     if (amt <= .001) continue;
     vec2 c = R.xy + R.zw * .5;
     vec2 hb = R.zw * .5;
+    // (0.6.52) A pane collapsed to under a pixel (a menu or panel closed
+    // to nothing) made bev and F zero: 0/0 is NaN, drawn black on the
+    // Galaxy S26's Xclipse (specks along the Duo's menu bar at rest).
+    if (min(hb.x, hb.y) < .5) continue;
     vec2 lp = p - c;
     float pad = o.z > 0. ? 96. * uDpr : 2.;
     if (abs(lp.x) > hb.x + pad || abs(lp.y) > hb.y + pad) continue;
@@ -86,7 +90,7 @@ void main() {
     }
     // A blur alone (frost 2): soft, feathered inward from every edge.
     if (fr > 1.5) {
-      float F = min(hb.x, hb.y) * .45;
+      float F = max(min(hb.x, hb.y) * .45, 1e-3);
       float a = clamp(-d / F, 0., 1.);
       a = a * a * (3. - 2. * a);
       col = mix(col, tap(p, 2.6) * mix(1.01, .9, uNight), a * amt);
@@ -97,7 +101,7 @@ void main() {
     // The bevel: a quarter-round over the outer \`bev\` pixels.
     float bev = min(mix(r * 1.05, 3.5 * uDpr, body), min(hb.x, hb.y)); // (0.6.16) a window's rim is a hairline of glass
     float e = clamp(-d, 0., bev);
-    float t = 1. - e / bev;                       // 1 at the rim, 0 inside
+    float t = 1. - e / max(bev, 1e-3);            // 1 at the rim, 0 inside
     float slope = t / sqrt(max(1. - t * t, .02)); // circle's dz/dx
     // (0.6.16) A window: one deep-frost tap under its near-solid body
     // (a few percent shows), clearing to the crisp rim across the bevel.

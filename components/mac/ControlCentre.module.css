@@ -243,6 +243,11 @@
   height: calc(var(--mm) * 11);
   padding: 0 calc(var(--mm) * 3.6);
   overflow: hidden;
+  /* (0.6.52) The wash and its edge are their own GPU layers (will-change);
+     inside the Duo's matrix3d layer Chrome on Android clipped them to the
+     box, not the curve (square corners outside the pill, Galaxy S26). A
+     clip-path is drawn as a mask, so it holds there too. */
+  clip-path: inset(0 round calc(var(--cell) / 2));
   color: #fff;
   text-shadow: 0 1px calc(var(--mm) * 0.8) rgb(0 0 0 / 45%);
   touch-action: none;
