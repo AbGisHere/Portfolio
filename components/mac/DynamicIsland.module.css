@@ -30,10 +30,11 @@
      black until it is the hardware pill's size, then (embedded) hands over
      to the lid's own pill in the same frame. */
   transition:
-    width 0.55s cubic-bezier(0.32, 0.72, 0, 1),
-    height 0.55s cubic-bezier(0.32, 0.72, 0, 1),
-    border-radius 0.55s cubic-bezier(0.32, 0.72, 0, 1),
-    box-shadow 0.45s ease;
+    width 0.55s cubic-bezier(0.45, 0, 0.2, 1),
+    height 0.55s cubic-bezier(0.45, 0, 0.2, 1),
+    border-radius 0.55s cubic-bezier(0.45, 0, 0.2, 1),
+    box-shadow 0.45s ease,
+    background-color 0s 0.55s;
 }
 
 /* Growing: the spring, black at once. */
@@ -42,23 +43,36 @@
     width 0.5s cubic-bezier(0.3, 1.25, 0.45, 1),
     height 0.5s cubic-bezier(0.3, 1.25, 0.45, 1),
     border-radius 0.5s cubic-bezier(0.3, 1.25, 0.45, 1),
-    box-shadow 0.4s ease;
+    box-shadow 0.4s ease,
+    background-color 0s;
 }
 
 .island[data-embed][data-mode='rest'] .camera {
   transition: opacity 0s 0.55s;
 }
 
-/* Content leaving: stays while the pill closes on it, fading late. */
-.leaving {
-  animation: out 0.5s ease-in both;
+/* (0.6.51) Content leaving goes with the pill, as one piece of glass: it
+   shrinks toward the camera on the pill's own curve and is gone before
+   the edges reach it, never cut by the box nor left behind by it. */
+.island .leaving {
+  transform-origin: 50% 0;
+  animation:
+    out-fold 0.55s cubic-bezier(0.45, 0, 0.2, 1) both,
+    out-fade 0.32s cubic-bezier(0.4, 0, 0.6, 1) both;
+  pointer-events: none;
 }
 
-@keyframes out {
-  60% {
-    opacity: 0.6;
-  }
+.island .player.leaving {
+  transform-origin: 50% calc(var(--mm) * -6.4);
+}
 
+@keyframes out-fold {
+  to {
+    transform: scale(0.25);
+  }
+}
+
+@keyframes out-fade {
   to {
     opacity: 0;
   }
@@ -66,7 +80,7 @@
 
 /* Embedded on the 3D laptop: at rest, the hardware pill + camera lens + glass
    reflection in laptopShader.js IS the island (zero double-vision). */
-.island[data-embed][data-mode='rest'] {
+.island[data-embed][data-mode='rest']:not([data-glass]) {
   background: transparent;
 }
 

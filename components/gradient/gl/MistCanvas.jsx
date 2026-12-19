@@ -1,6 +1,7 @@
 'use client';
 
 import { osReduceMotion } from '../../mac/motionStore';
+import { islandPillHidden } from '../../mac/islandStore';
 import { PEAKS_ALL_FS, PEAKS_BAKE_FS, PEAKS_COARSE_FS, PEAKS_CONSTS_FS, PEAKS_FAR_VS, PEAKS_FS, PEAKS_GEO_FS, PEAKS_HOR_FS, PEAKS_LIT_FS, PEAKS_MIX_FS, PEAKS_VS, flowNoise } from './peaksShader';
 import { BAKE as PEAKS_BAKE, BEARINGS as PEAKS_BEARINGS, SHELF as PEAKS_SHELF, peaksCameraAt } from '../peaks';
 const PEAKS_BEARINGS_F32 = new Float32Array(PEAKS_BEARINGS);
@@ -6199,6 +6200,7 @@ export default function MistCanvas({ recipe, onFail }) {
       bindScreenUnit();
       gl.uniform1i(g.u('uScreenTex'), 9);
       gl.uniform1f(g.u('uScreenReady'), screenReady ? 1 : 0);
+      gl.uniform1f(g.u('uPillOff'), islandPillHidden() ? 1 : 0);
       gl.uniform1i(g.u('uGrain'), 2);
       gl.uniform1f(g.u('uGrainA'), noGrain || grainOut ? 0 : grainOpacity(recipeRef.current));
       gl.uniform1f(g.u('uCssPerPx'), w / fw());
@@ -6250,6 +6252,7 @@ export default function MistCanvas({ recipe, onFail }) {
       bindScreenUnit();
       gl.uniform1i(g.u('uScreenTex'), 9);
       gl.uniform1f(g.u('uScreenReady'), screenReady ? 1 : 0);
+      gl.uniform1f(g.u('uPillOff'), islandPillHidden() ? 1 : 0);
       gl.uniform1i(g.u('uGrain'), 2);
       gl.uniform1f(g.u('uGrainA'), noGrain || grainOut ? 0 : grainOpacity(recipeRef.current));
       gl.uniform1f(g.u('uCssPerPx'), w / fw());

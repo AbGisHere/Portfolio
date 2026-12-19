@@ -6,6 +6,37 @@ in `CLAUDE.md` and `docs/parts/`. Measurements are production builds on an Apple
 Chromium unless noted. "GPU ms" is `?bench` (median of interleaved runs,
 budget 8.33 ms at 120 Hz); "idle" is main-thread ms per second at rest.
 
+## 0.6.51 — 2026-12-19
+
+The laptop's Dynamic Island, closing as one piece of hardware and software.
+
+- **No bump over the grown card.** The lid's own pill (`laptopShader.js`)
+  and the DOM island share a top edge (1.85 mm under the screen's), but
+  never to the sub-pixel, so the pill's top peeked over the expanded card.
+  It isn't drawn while the island is grown (`uPillOff`, from
+  `islandPillHidden` in `islandStore.js`) and comes back 0.48 s into the
+  fold, when the still-black DOM pill covers it.
+- **The fold back.** The content's exit animation had never run: `.leaving`
+  lost to each block's own entry animation, declared later at the same
+  specificity, so the box closed over text at full opacity. It now shrinks
+  toward the camera on the pill's own curve (to 0.25) and fades in 0.32 s,
+  gone before the edges reach it. The island's rest style had wiped its
+  black-to-glass background the instant it closed (a see-through card
+  folding); it now stays until the fold ends, then hands over to the lid's
+  pill. The curve went from `0.32, 0.72, 0, 1` (70% of the shrink in the
+  first 150 ms) to a balanced `0.45, 0, 0.2, 1`. Checked frame by frame on a
+  production build: card, content and black fold together and land on the
+  pill with no gap or flash.
+- **Open:** one-frame black specks on the Duo's OS while it animates
+  (Control Centre, an app opening, Dark Mode) on the Galaxy S26 (Xclipse
+  960, Chrome), seen on BrowserStack. Not seen at rest. A half-size raster
+  and per-part layers were tried; the frame counter used couldn't tell the
+  specks from legitimate blur and morph frames, so neither result stands and
+  neither shipped. Next: candidates judged by eye on the S26's transition
+  frames.
+
+Unit tests 100/100. Pushed without `qa`, on the owner's call.
+
 ## 0.6.50 — 2026-12-19
 
 A speed pass, measured on ten real phones (BrowserStack, `npm run

@@ -62,3 +62,17 @@ export function islandLive(kind, { value, text, on = true } = {}, ms = 1600) {
   }, ms);
   liveEmit();
 }
+
+/**
+ * (0.6.51) While the island is out of its rest (grown, or folding back to
+ * the hardware pill's size), the lid's own pill in laptopShader.js is not
+ * drawn: the DOM island covers it, and the two never sit to the sub-pixel,
+ * so its top peeked over the grown card's edge.
+ */
+let pillHidden = false;
+export const islandPillHidden = () => pillHidden;
+export function setIslandPillHidden(on, kick) {
+  if (on === pillHidden) return;
+  pillHidden = on;
+  kick?.();
+}

@@ -438,6 +438,8 @@ uniform float uNight;   // 0 day … 1 night: how dim the scene's light is
 uniform sampler2D uDeck;
 uniform sampler2D uScreenTex;
 uniform float uScreenReady;
+// (0.6.51) 1 while the DOM island is grown over the lid's pill (islandStore.js).
+uniform float uPillOff;
 uniform sampler2D uGrain;
 uniform float uGrainA;
 uniform float uCssPerPx;
@@ -611,6 +613,7 @@ void main() {
     // 4.8 mm under the screen's top edge.
     vec2 nc = s - vec2(0.0, ${f(-SCREEN.h / 2)}) - vec2(0.0, 0.0048);
     float notch = 1.0 - smoothstep(-0.0002, 0.0002, laptopBox(nc, vec2(0.0059, 0.00295), 0.00295));
+    notch *= 1.0 - uPillOff;
     in_ *= 1.0 - notch;
     // (0.6.1) The live OS wallpaper & glass texture behind the cover glass:
     // wakes cleanly from black glass, never showing the old placeholder ramp.

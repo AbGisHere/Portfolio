@@ -3,9 +3,9 @@
 import { memo, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { AppIcon } from './apps';
 import { useArtTint } from './artTint';
-import { glassLiveFor, useGlass } from './glassStore';
+import { glassLiveFor, kickGlass, useGlass } from './glassStore';
 import { useCtf } from './ctfStore';
-import { islandLive, useIsland, useIslandLive } from './islandStore';
+import { islandLive, setIslandPillHidden, useIsland, useIslandLive } from './islandStore';
 import { hasMusic, seekMusic, setOutput, skip, stopMusic, toggleMusic, trackAt, useMusic } from './musicStore';
 import styles from './DynamicIsland.module.css';
 
@@ -73,6 +73,19 @@ export default memo(function DynamicIsland({ embedded = false, duo = false }) {
   // Hover always opens the card: Now Playing, or "Not Playing" (0.6.49).
   const mode = activity ? 'activity' : live ? 'live' : hover ? 'player' : musicOn ? 'music' : 'rest';
   if (outputs && mode !== 'player') setOutputs(false);
+  // (0.6.51) The lid's pill (laptopShader.js) steps aside while the island
+  // is grown, and through most of its 0.55 s fold back (the DOM pill, still black, already covers it at 0.48 s), so it never peeks over.
+  const grown = mode !== 'rest';
+  useEffect(() => {
+    if (!embedded || duo) return undefined;
+    if (grown) {
+      setIslandPillHidden(true, kickGlass);
+      return undefined;
+    }
+    const t = setTimeout(() => setIslandPillHidden(false, kickGlass), 480);
+    return () => clearTimeout(t);
+  }, [grown, embedded, duo]);
+  useEffect(() => () => setIslandPillHidden(false, kickGlass), []);
   const OUTPUTS = [
     { id: 'speakers', name: duo ? 'iPhone Duo Speaker' : 'MacBook Speakers', icon: duo ? CTL.phone : CTL.laptop },
     ...(ctf.notes?.mug ? [{ id: 'mug', name: 'Tea Mug', icon: CTL.mug }] : []),
