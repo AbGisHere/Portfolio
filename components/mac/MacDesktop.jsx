@@ -255,6 +255,9 @@ export default function MacDesktop({ embed = null, paused = false, duo = false }
     const warm = () => {
       if (done) return;
       done = true;
+      // (0.6.50) Control Centre's chunk (MenuBar loads it lazily), so its
+      // first open doesn't wait on the network: the S21's slower switch.
+      import('./ControlCentre').catch(() => {});
       if (!iconsWarmed) {
         iconsWarmed = true;
         for (const { icon } of SITES) {

@@ -328,6 +328,9 @@ export default function MistCanvas({ recipe, onFail }) {
     };
     const ensureMistProg = () => {
       if (prog) return prog;
+      // (0.6.50) The 2D scene is only the fallback: while the canvas waits,
+      // hidden, for its first 3D frame, don't fetch or build it.
+      if (!noPeaks && !allow2D()) return null;
       if (!mistMod) {
         loadMistMod();
         return null;
@@ -3327,6 +3330,7 @@ export default function MistCanvas({ recipe, onFail }) {
     // programs link, the frame falls back to the 2D scene, whose sky would
     // flash over the backdrop (which matches the 3D sky looking up).
     let introHidden = false;
+    const allow2D = () => !introHidden || noPeaks || peaksMode === false;
     const showCanvas = () => {
       if (!introHidden) return;
       introHidden = false;
@@ -3350,6 +3354,19 @@ export default function MistCanvas({ recipe, onFail }) {
         document.documentElement.dataset.intro = 'hold';
         introHidden = true;
         canvas.style.opacity = '0';
+      } else if (atTop && !frozen && !noPeaks) {
+        // (0.6.50) No intro, still at the opening: hidden too until the
+        // first 3D frame, over the backdrop, instead of building the 2D
+        // fallback for the frames before the peaks link. Shown after 5 s
+        // regardless, with the 2D scene, if they never do.
+        introHidden = true;
+        canvas.style.opacity = '0';
+        setTimeout(() => {
+          if (stopped || !introHidden || intro) return;
+          showCanvas();
+          dirty = true;
+          kickRef.current();
+        }, 5000);
       }
     }
     if (!intro) document.documentElement.dataset.intro = 'off';
@@ -7508,10 +7525,13 @@ export default function MistCanvas({ recipe, onFail }) {
         // (0.5.3) Over the drop the 3D opening is the whole frame.
         if (peaksNow?.a >= 1 && !peaksNow.behind) {
           if (!intro && (still || stillWorld || deskFrame)) freeStill();
-          if (!intro && !houseSeen && !lawnSeen && !meadowAt && housePipelinesWarmed) {
+          // (0.6.50) Only on touch devices (the memory-tight ones: the M32,
+          // the iPhone 13's lost context), and only after 6 s parked at rest,
+          // so a quick trip back to the house never pays the rebuild.
+          if (touchDevice && restFrame && !orbit && !intro && !houseSeen && !lawnSeen && !meadowAt && housePipelinesWarmed) {
             const nowT = performance.now();
             if (!houseOffSince) houseOffSince = nowT;
-            else if (nowT - houseOffSince > 2000) freeHouseTargets();
+            else if (nowT - houseOffSince > 6000) freeHouseTargets();
           } else {
             houseOffSince = 0;
           }
@@ -7536,10 +7556,11 @@ export default function MistCanvas({ recipe, onFail }) {
               peaksGeo.holdPrev = false;
             }
             peaksSkipSince = 0;
-          } else if (peaksNow.behind && peaksNow.skipGeo && houseSeen && poolSeen) {
+          } else if (peaksNow.behind && peaksNow.skipGeo && houseSeen && poolSeen && restFrame && !orbit) {
             const nowT = performance.now();
             if (!peaksSkipSince) peaksSkipSince = nowT;
-            else if (nowT - peaksSkipSince > 2000) {
+            else if (touchDevice && nowT - peaksSkipSince > 8000) {
+              // (0.6.50) The peaks' main targets: touch only, after 8 s at rest.
               freePeaksGeo();
             } else if (nowT - peaksSkipSince > 1500 && (peaksGeo.prev || peaksGeo.prevHor)) {
               dropTarget(peaksGeo.prev);

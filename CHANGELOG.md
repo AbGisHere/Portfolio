@@ -6,6 +6,45 @@ in `CLAUDE.md` and `docs/parts/`. Measurements are production builds on an Apple
 Chromium unless noted. "GPU ms" is `?bench` (median of interleaved runs,
 budget 8.33 ms at 120 Hz); "idle" is main-thread ms per second at rest.
 
+## 0.6.50 — 2026-12-19
+
+A speed pass, measured on ten real phones (BrowserStack, `npm run
+device-profile`, night, `adapt=0`; live 0.6.49 on abgupta.me against a
+production build through the tunnel, so downloads read slower). It folds in
+`2f77f41`, pushed without a version.
+
+- **First load:** 154.4 → 146.6 KB gz. The 2D mist scene, only a fallback
+  for the 3D opening, moved to its own chunk (`mistFallback.js`); next/link
+  and the eager analytics left the first load.
+- **No 2D fallback while 3D links:** on any load at the opening (not only
+  the intro) the canvas stays hidden over the sky backdrop until its first
+  3D frame, and `allow2D()` keeps the 2D scene from being fetched or built
+  meanwhile; it loads only with `?peaks=0`, a failed 3D, or after 5 s. The
+  first cut of this pass built it on the opening instead: iPhone 15 opening
+  rest 60.5 fps (max 36 ms) → 51.9 (330 ms) → **60.1 (40 ms)**, Pixel 10
+  58.8 (99 ms) → 44.8 (1,378 ms) → **58.2 (116 ms)**.
+- **Workers:** `houseWorker` −75.5%, `treeWorker` −73.7% (the layout in
+  `treeLayout.js`, bit-identical), the light data in `houseLightData.js`,
+  the lightmap fetched in parallel, `underIndices` precomputed at build.
+  Post-download house work −25% on the OnePlus 11R, −8% on the iPhone 13.
+- **Idle GPU memory:** the house's targets freed after 6 s resting on the
+  peaks, the peaks' after 8 s parked at the pool, on touch devices only and
+  never mid-switch. Galaxy M32: whole descent 19.2 → 32.7 fps, climb
+  15.4 (max 265 ms) → 21.5 (133 ms); iPhone 13: its lost WebGL context
+  (live, at 32 s) gone in three runs. At 2 s grace the rebuild cost the
+  OnePlus 11R's flight a 111 ms frame; at 6/8 s, 56 ms (live 44).
+- **Mirror probes** frustum-culled with their own camera (`house-parity`:
+  104/104, 0 pixels against abgupta.me). The UBO upload skipped when the
+  still world hasn't changed; glass scissor and layout-read gating
+  (layout reads −27 to −35%); Control Centre's chunk fetched in idle time.
+- **Checks:** unit 100/100, adaptive 14/14, startup, screen 4/4, intro 4/4
+  (worst tilt frame 9.4 ms), house-parity 104/104. Pushed without `qa`, on
+  the owner's call.
+- **Still open:** the Tab A9+'s opening stall (89 fps / 45 ms live → 63 /
+  613 ms; Adreno 619, another cause in this pass), the Galaxy S21's switch
+  (58 → 50 fps), the iPhone 15's whole descent (56 → 52 fps), and the
+  Adreno 619 flight (2.8–6 fps, untouched here).
+
 ## 0.6.49 — 2026-12-18
 
 The Dynamic Island grown out, on the owner's reference (Droppy).
