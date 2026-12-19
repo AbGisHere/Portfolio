@@ -6,6 +6,55 @@ in `CLAUDE.md` and `docs/parts/`. Measurements are production builds on an Apple
 Chromium unless noted. "GPU ms" is `?bench` (median of interleaved runs,
 budget 8.33 ms at 120 Hz); "idle" is main-thread ms per second at rest.
 
+## 0.6.54 — 2026-12-19
+
+The first glide for a visitor who doesn't wait. 0.6.53 measured the first
+glide after 14–25 s on the peaks; nobody waits that long. Measured again 2 s
+after the landing, the house was half-built, the device screen's programs
+linked mid-glide and the queue kept compiling while the camera moved.
+
+- **Nothing new compiled while the camera moves.** The preparation queue
+  paused only for a day/night switch; it now pauses for the scroll too
+  (`camMoving()`: a descent change in the last 160 ms).
+- **The device screen wakes late instead of stalling.** If its programs
+  aren't ready while the camera moves, the screen stays dark and its OS
+  hidden, and comes on when the camera stops. The owner's rule: only the
+  screen may arrive late, never the desk, the lamp or the device.
+- **The house's variants drawn first from a still frame.** A linked variant
+  waits (`variantsCold`) until a frame at rest with the house in view draws
+  it; until then the full house shader draws those parts, to the same pixels.
+- **A head start on GPUs with parallel compiles** (the iPhone): the desk's
+  compiles start during the intro's 2.2 s tilt, their warm-up draws still
+  after the landing (`?tiltprep=0` off). The first glide's worst frame
+  305–311 → 135–179 ms, at the cost of 40–200 ms stalls in the middle of
+  the tilt; shipped on the owner's call, to be moved out of the tilt.
+- **A shorter sky wait.** The opening's rest pair (`peaks` lights once into
+  a kept picture, `peaks-mix` moves the mist over it) compiles after the
+  landing; until then `peaks-lit` draws the rest in one pass, as it does
+  whenever anything moves (`?peaksrest=0` keeps it). The two paths differ
+  by 1 level in 255 at most for 99.98% of pixels (M4, 2880×1800), as at
+  every stop already. Pixel 10: the sky's hold 4.0 → 3.1 s, the landing
+  7.1 → 6.2 s. The compile work moves after the landing; it isn't removed.
+
+Measured on BrowserStack against a local production build, gliding 2 s
+after the landing (worst frame; no 0.6.53 baseline at this rest):
+
+| Phone | First glide | Second | Tilt (worst frame) |
+|---|---|---|---|
+| iPhone 16 | 135–179 ms | 23–25 ms | 334–415 ms (first frame), 42–198 ms mid-tilt |
+| Galaxy S25 | 367 ms | 33 ms | 33 ms |
+| OnePlus 13R | 577 ms | 100 ms | 11 ms |
+| Pixel 10 | 448 ms (666 before the sky change) | 83–332 ms | 33 ms |
+| Moto G71 | 3,059 ms | 869 ms | 267 ms |
+
+Open: the iPhone's first tilt frame (in 4 of 5 runs with or without the head
+start, so older than it; not the tilt's target, which is the screen there);
+Android's first glide soon after the landing (each program compiles on the
+frame thread, 0.1–0.7 s, about 20 for the first glide); the total compile
+time itself (fewer or faster-compiling programs). Unit tests 100/100,
+adaptive tests pass, the build passes; pushed without `qa`, on the owner's
+call.
+
 ## 0.6.53 — 2026-12-19
 
 The first glide from the peaks to the desk, as smooth as the second. It

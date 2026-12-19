@@ -2310,7 +2310,13 @@ export default function MistCanvas({ recipe, onFail }) {
       restore: cleanGL,
       canRun: () => {
         if (stopped || document.hidden) return false;
-        if (orbit || !settled() || intro || performance.now() < introCalmUntil) {
+        // (0.6.53) Nor mid-glide: a compile started there, on a GPU without
+        // parallel compiles, holds up the glide's own frames.
+        // (0.6.53) A GPU that compiles in the background starts the desk's
+        // programs during the intro's tilt (a cheap homography, 2.2 s):
+        // compiles only, the steps that draw wait for the landing (`intro`).
+        const tiltPrep = !!extParallel && intro?.phase === 'tilt' && params.get('tiltprep') !== '0';
+        if (orbit || !settled() || (intro && !tiltPrep) || (!intro && performance.now() < introCalmUntil) || (camMoving() && !isDirectHouse)) {
           setTimeout(() => preparation.resume(), 100);
           return false;
         }
@@ -2376,6 +2382,7 @@ export default function MistCanvas({ recipe, onFail }) {
     };
     const warmDeskPipelines = () => {
       if (deskPipelinesWarmed) return 'done';
+      if (intro) return 'pending'; // (0.6.53) draws: not during the tilt
       const activeDev = portraitFirst ? tablet : laptop;
       if ((!noGrass && (grass === null || flowers === null)) ||
           (!noTrees && (trees === null || trees?.opaque === undefined)) ||
@@ -2595,6 +2602,10 @@ export default function MistCanvas({ recipe, onFail }) {
       () => {
         if (!noHouse && houseMayLoad()) loadHouseSub(true);
         if (!loadDeskSub()) return 'pending';
+        if (intro) {
+          kickDeskCompiles();
+          return 'pending'; // its texture after the landing
+        }
         meadowTexture();
         kickDeskCompiles();
         return 'done';
@@ -2690,6 +2701,8 @@ export default function MistCanvas({ recipe, onFail }) {
         }
         return r;
       }),
+      // (0.6.53) The opening's rest pair, out of the sky's wait.
+      () => peaksRest(),
       // (0.5.10) Then the house, in the background, with the desk's passes
       // all ready: its build in the worker, its programs in idle slots.
       () => {
@@ -2805,7 +2818,7 @@ export default function MistCanvas({ recipe, onFail }) {
         houseVariantsAsync ??= HOUSE_VARIANTS.map(() => null);
         let left = false;
         HOUSE_VARIANTS.forEach((parts, v) => {
-          if (house.variants[v]) return;
+          if (house.variants[v] || house.variantsCold?.[v]) return;
           let h = houseVariantsAsync[v];
           if (!h) {
             if (!canStartCompile()) {
@@ -2817,9 +2830,14 @@ export default function MistCanvas({ recipe, onFail }) {
           const vp = readyProgram(h, false);
           // (0.4.61) Its vertex tables' samplers set as it's slotted in
           // (0.4.60 set them only on the variants made with the house).
+          // (0.6.53) Linked isn't built: some drivers (the Pixel 10's) build
+          // a program on its first draw, which for five variants fell in
+          // the first glide (300–365 ms frames). Held cold until a still
+          // frame with the house in view draws it first (promoteVariants);
+          // the full shader draws their runs meanwhile, to the same pixels.
           if (vp) {
             house.bindProg(vp);
-            house.variants[v] = { prog: vp, u: uniformLookup(vp) };
+            (house.variantsCold ??= [])[v] = { prog: vp, u: uniformLookup(vp) };
           }
           else if (!h.failed) left = true;
         });
@@ -3457,7 +3475,7 @@ export default function MistCanvas({ recipe, onFail }) {
         const outerDone = !!peaksBake && (!peaksBake.outer || peaksBake.outerReady);
         // Loading progress: the programs, the ground's bake (18 steps with
         // the far ranges), the first shape.
-        const pBase = !peaksMode ? (0.04 + 0.11 * (peaksReadyCount / 8)) : 0.15;
+        const pBase = !peaksMode ? (0.04 + 0.11 * (peaksReadyCount / PEAKS_KEYS.length)) : 0.15;
         const bakeFrac = peaksBake ? peaksBake.step / (peaksBake.outer ? 18 : 10) : 0;
         setIntroP(Math.min(0.9, pBase + 0.75 * bakeFrac) + (peaksShown && outerDone ? 0.1 : 0));
         if (introHoldOnly || ((!peaksShown || !outerDone) && !gone && now - intro.at < INTRO_HOLD_MS)) return false;
@@ -3942,6 +3960,10 @@ export default function MistCanvas({ recipe, onFail }) {
     // here rather than mid-glide, where it cost the iPhone 16 a 310 ms frame
     // the second glide never had. `?rehearse=0` off.
     let descentOverride = null;
+    // (0.6.53) When the scroll last moved the camera: the glide's "moving",
+    // which settled() (the day/night spring's) never meant.
+    let descentAt = 0;
+    const camMoving = () => !frozen && performance.now() - descentAt < 160;
     const noRehearse = params.get('rehearse') === '0';
     const REHEARSE = [[0.5, 0], [1, 0], [1, 0.15], [1, 0.3], [1, 0.42], [1, 0.5]].map(([about, desk]) => ({ about, desk, contact: 0 }));
     let rehearsed = 0;
@@ -3950,6 +3972,18 @@ export default function MistCanvas({ recipe, onFail }) {
     // (on the hill), and a first round before it was built drew none of it
     // (the Pixel 10's house variants built mid-glide, 300–365 ms frames).
     let rehearsedHouse = false;
+    // (0.6.53) The house's linked variants into use, on a still frame (at
+    // rest, or a rehearsal's) with the house in view, so their first draw
+    // never falls in a glide (warmVariants).
+    const promoteVariants = () => {
+      const cold = houseSeen && house?.variantsCold;
+      if (!cold) return;
+      for (let v = 0; v < cold.length; v++) {
+        if (!cold[v] || house.variants[v]) continue;
+        house.variants[v] = cold[v];
+        cold[v] = null;
+      }
+    };
     function rebuild() {
       const r = recipeRef.current;
       const { about, desk, contact = 0 } = descentOverride ?? getDescent();
@@ -4289,7 +4323,10 @@ export default function MistCanvas({ recipe, onFail }) {
       // (0.6.1) Where the laptop's screen is, for the OS laid onto it
       // (components/mac/LaptopScreen.jsx, through ../screenSpot.js).
       {
-        const onLaptop = meadowAt && deskSeen && !noLaptop && meadowAt.device !== 'tablet';
+        // (0.6.53) Its OS hidden with it while the screen stays off for
+        // want of its programs mid-glide (drawDeviceScreen).
+        const screenCan = !!screenWp || screenFailed || !camMoving();
+        const onLaptop = meadowAt && deskSeen && !noLaptop && meadowAt.device !== 'tablet' && screenCan;
         const wake = onLaptop ? laptopLight().wake : 0;
         const hit = onLaptop && wake > 0 ? laptopScreenQuad(meadowAt.pitch, meadowAt.cm, meadowAt.lid || 0, w, h) : null;
         const sm = (a, b, x) => {
@@ -4307,7 +4344,7 @@ export default function MistCanvas({ recipe, onFail }) {
         // (0.6.30) The Duo's, on portrait frames: its OS fades with the same
         // wake, in over the last of the unfolding (shut 0.06 → 0, the fold
         // under 11°), and follows it as it turns and stands up.
-        const onDuo = meadowAt && deskSeen && !noLaptop && meadowAt.device === 'tablet';
+        const onDuo = meadowAt && deskSeen && !noLaptop && meadowAt.device === 'tablet' && screenCan;
         const dWake = onDuo ? laptopLight().wake : 0;
         const dHit = onDuo && dWake > 0 ? duoScreenQuad(meadowAt.pitch, meadowAt.cm, meadowAt.lid || 0, w, h) : null;
         const dUi = dHit ? dWake * (1 - sm(0, 0.06, dHit.shut)) * sm(0.12, 0.2, dHit.facing) : 0;
@@ -5942,6 +5979,7 @@ export default function MistCanvas({ recipe, onFail }) {
         if (h.failed) return 'done'; // the first wake compiles it and reports the error
         if (!h.ready && readyProgram(h, false) === null) return 'pending';
       }
+      if (intro) return 'pending'; // its warm draw: not during the tilt
       try {
         screenWp = D.createWallpaper(gl, !noInvalidate, screenPre);
         screenGlass = D.createGlass(gl, !noInvalidate, screenPre['os-glass']);
@@ -6017,6 +6055,15 @@ export default function MistCanvas({ recipe, onFail }) {
       }
       if (!screenWp) {
         if (!loadDeskSub()) return false;
+        // (0.6.53) Not built mid-glide: its seven programs linked there cost
+        // the first glide 100–700 ms on phones that hadn't prepared them
+        // yet (prepareDeviceScreen). The screen stays off (black, as before
+        // it's ready) and comes on once the camera settles; the owner's
+        // call: the screen may wake late, never an object go missing.
+        if (camMoving()) {
+          dirty = true;
+          return false;
+        }
         try {
           screenWp = D.createWallpaper(gl, !noInvalidate);
           screenGlass = D.createGlass(gl, !noInvalidate);
@@ -6567,7 +6614,33 @@ export default function MistCanvas({ recipe, onFail }) {
     let peaksHandles = null;
     let peaksCompiling = false;
     let peaksReadyCount = 0;
-    const PEAKS_KEYS = ['geo', 'lit', 'mix', 'direct', 'coarse', 'hor', 'bake', 'consts'];
+    const PEAKS_KEYS = ['geo', 'direct', 'coarse', 'hor', 'bake', 'consts'];
+    // (0.6.53) The opening's rest pair, after the landing (peaksPrograms).
+    let peaksRestHandles = null;
+    const noPeaksRest = params.get('peaksrest') === '0'; // `peaks-lit` at rest too, for parity
+    const peaksRest = () => {
+      if (noPeaksRest) return 'done';
+      const P = peaksMode;
+      if (P === undefined && !noPeaks) return 'pending';
+      if (!P?.hor || (P.lit && P.mix)) return 'done';
+      if (!peaksRestHandles) {
+        if (!canStartCompile()) return 'pending';
+        peaksRestHandles = { lit: startProgram('peaks', PEAKS_VS, PEAKS_FS), mix: null };
+      }
+      if (!peaksRestHandles.mix) {
+        if (!canStartCompile()) return 'pending';
+        peaksRestHandles.mix = startProgram('peaks-mix', PEAKS_VS, PEAKS_MIX_FS);
+      }
+      const { lit, mix } = peaksRestHandles;
+      if (lit.failed || mix.failed) return 'done';
+      const l = readyProgram(lit, false);
+      const m = readyProgram(mix, false);
+      if (!l || !m) return 'pending';
+      P.lit = l;
+      P.mix = m;
+      dirty = true;
+      return 'done';
+    };
     function startPeaksPrograms() {
       if (peaksHandles) return peaksHandles;
       if (!extFloat) return (peaksHandles = {});
@@ -6577,8 +6650,6 @@ export default function MistCanvas({ recipe, onFail }) {
       const bake = S('peaks-bake', PEAKS_VS, PEAKS_BAKE_FS);
       peaksHandles = {
         geo: S('peaks-shape', PEAKS_VS, PEAKS_GEO_FS),
-        lit: S('peaks', PEAKS_VS, PEAKS_FS),
-        mix: S('peaks-mix', PEAKS_VS, PEAKS_MIX_FS),
         direct: S('peaks-lit', PEAKS_VS, PEAKS_LIT_FS),
         coarse: S('peaks-coarse', PEAKS_VS, PEAKS_COARSE_FS),
         hor: S('peaks-horizon', PEAKS_VS, PEAKS_HOR_FS),
@@ -6617,9 +6688,14 @@ export default function MistCanvas({ recipe, onFail }) {
       peaksCompiling = false;
       const take = k => (h[k] ? readyProgram(h[k], true) : null);
       const geo = take('geo');
-      const lit = geo && take('lit');
-      const mix = lit && take('mix');
-      const direct = mix && take('direct');
+      // (0.6.53) The rest's pair (`peaks` lights once into a kept picture,
+      // `peaks-mix` moves the mist over it) after the landing (peaksRest):
+      // until then `peaks-lit` draws it in one pass, as it does whenever
+      // anything moves, and every stop already switches between the two.
+      // Two of eight programs out of the sky's wait.
+      const lit = null;
+      const mix = null;
+      const direct = geo && take('direct');
       const coarse = direct && take('coarse');
       const hor = coarse && take('hor');
       const bake = hor && take('bake');
@@ -8334,6 +8410,7 @@ export default function MistCanvas({ recipe, onFail }) {
         descentOverride = REHEARSE[rehearsed++];
         try {
           rebuild();
+          promoteVariants();
           draw([]);
         } finally {
           descentOverride = null;
@@ -8346,6 +8423,7 @@ export default function MistCanvas({ recipe, onFail }) {
         if (peaksAlone) lastPeaksAt = now;
         lastRestDrawAt = now;
         restFrame = !busy && !frozen;
+        if (!busy) promoteVariants(); // (frozen harness draws too: they're still)
         draw(vs);
         restFrame = false;
         grabFrame?.(now);
@@ -8474,6 +8552,7 @@ export default function MistCanvas({ recipe, onFail }) {
     // The descent: a scroll frame only marks the scene for a rebuild (new
     // uniforms and one crest pass) and asks for a view.
     const unsubscribe = subscribeDescent(() => {
+      descentAt = performance.now();
       dirty = true;
       kick();
     });
