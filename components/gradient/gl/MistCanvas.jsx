@@ -2,7 +2,7 @@
 
 import { osReduceMotion } from '../../mac/motionStore';
 import { islandPillHidden } from '../../mac/islandStore';
-import { PEAKS_ALL_FS, PEAKS_BAKE_FS, PEAKS_COARSE_FS, PEAKS_CONSTS_FS, PEAKS_FAR_VS, PEAKS_FS, PEAKS_GEO_FS, PEAKS_HOR_FS, PEAKS_LIT_FS, PEAKS_MIX_FS, PEAKS_VS, flowNoise } from './peaksShader';
+import { PEAKS_ALL_FS, PEAKS_BAKE_FS, PEAKS_COARSE_FS, PEAKS_CONSTS_FS, PEAKS_GEO_FS, PEAKS_HOR_FS, PEAKS_LIT_FS, PEAKS_MIX_FS, PEAKS_VS, flowNoise } from './peaksShader';
 import { BAKE as PEAKS_BAKE, BEARINGS as PEAKS_BEARINGS, SHELF as PEAKS_SHELF, peaksCameraAt } from '../peaks';
 const PEAKS_BEARINGS_F32 = new Float32Array(PEAKS_BEARINGS);
 import { useEffect, useRef } from 'react';
@@ -563,9 +563,12 @@ export default function MistCanvas({ recipe, onFail }) {
     let lmTimes = null;
     // Whether the mesh came with a stored bake (then its programs aren't needed).
     const lmStored = () => !!houseBuilt?.lightmapData;
-    // (0.4.47) The house's shader variants (houseShape.js HOUSE_VARIANTS);
-    // `?variants=0` draws everything with the full shader.
-    const useVariants = params.get('variants') !== '0';
+    // (0.4.47) The house's shader variants (houseShape.js HOUSE_VARIANTS),
+    // off by default since 0.6.55: six more compiles of the house (Moto G71
+    // 2.1 s, Pixel 10 1.2 s) for no faster frame on any phone measured (Moto
+    // G71, Galaxy S21, Pixel 10, iPhone 13: the same or better without);
+    // `?variants=1` turns them back on. The same pixels either way.
+    const useVariants = params.get('variants') === '1';
     let houseVariantsAsync = null;
     const startLightmapAtlasAsync = () => (lightmapAtlasAsync ??= H && !noHouse && useLightmap ? startProgram('house-lightmap-atlas', H.ATLAS_VERTEX, H.ATLAS_FRAGMENT) : null);
     const startLightmapLawnAsync = () => (lightmapLawnAsync ??= H && !noHouse && useLightmap ? startProgram('house-lightmap-lawn', H.LAWN_MESH_VERTEX, H.LAWN_MESH_FRAGMENT) : null);
@@ -2423,7 +2426,7 @@ export default function MistCanvas({ recipe, onFail }) {
             gl.depthFunc(gl.LEQUAL);
             gl.depthMask(false);
             gl.useProgram(P.behind);
-            peaksLight(P.behind, peaksNow);
+            peaksLight(P.behind, peaksNow, 0, true);
             peaksFlow(P.behind);
             gl.bindVertexArray(null);
             gl.drawArrays(gl.TRIANGLES, 0, 3);
@@ -2701,8 +2704,6 @@ export default function MistCanvas({ recipe, onFail }) {
         }
         return r;
       }),
-      // (0.6.53) The opening's rest pair, out of the sky's wait.
-      () => peaksRest(),
       // (0.5.10) Then the house, in the background, with the desk's passes
       // all ready: its build in the worker, its programs in idle slots.
       () => {
@@ -2945,7 +2946,7 @@ export default function MistCanvas({ recipe, onFail }) {
                 gl.disable(gl.BLEND);
                 gl.bindVertexArray(null);
                 gl.useProgram(P.geoFar);
-                if (peaksNow) peaksView(P.geoFar, peaksNow);
+                if (peaksNow) peaksView(P.geoFar, peaksNow, true);
                 gl.drawArrays(gl.TRIANGLES, 0, 3);
                 gl.depthMask(true);
                 gl.depthFunc(gl.LESS);
@@ -6614,33 +6615,7 @@ export default function MistCanvas({ recipe, onFail }) {
     let peaksHandles = null;
     let peaksCompiling = false;
     let peaksReadyCount = 0;
-    const PEAKS_KEYS = ['geo', 'direct', 'coarse', 'hor', 'bake', 'consts'];
-    // (0.6.53) The opening's rest pair, after the landing (peaksPrograms).
-    let peaksRestHandles = null;
-    const noPeaksRest = params.get('peaksrest') === '0'; // `peaks-lit` at rest too, for parity
-    const peaksRest = () => {
-      if (noPeaksRest) return 'done';
-      const P = peaksMode;
-      if (P === undefined && !noPeaks) return 'pending';
-      if (!P?.hor || (P.lit && P.mix)) return 'done';
-      if (!peaksRestHandles) {
-        if (!canStartCompile()) return 'pending';
-        peaksRestHandles = { lit: startProgram('peaks', PEAKS_VS, PEAKS_FS), mix: null };
-      }
-      if (!peaksRestHandles.mix) {
-        if (!canStartCompile()) return 'pending';
-        peaksRestHandles.mix = startProgram('peaks-mix', PEAKS_VS, PEAKS_MIX_FS);
-      }
-      const { lit, mix } = peaksRestHandles;
-      if (lit.failed || mix.failed) return 'done';
-      const l = readyProgram(lit, false);
-      const m = readyProgram(mix, false);
-      if (!l || !m) return 'pending';
-      P.lit = l;
-      P.mix = m;
-      dirty = true;
-      return 'done';
-    };
+    const PEAKS_KEYS = ['geo', 'direct', 'mix', 'coarse', 'hor', 'bake', 'consts'];
     function startPeaksPrograms() {
       if (peaksHandles) return peaksHandles;
       if (!extFloat) return (peaksHandles = {});
@@ -6651,6 +6626,7 @@ export default function MistCanvas({ recipe, onFail }) {
       peaksHandles = {
         geo: S('peaks-shape', PEAKS_VS, PEAKS_GEO_FS),
         direct: S('peaks-lit', PEAKS_VS, PEAKS_LIT_FS),
+        mix: S('peaks-mix', PEAKS_VS, PEAKS_MIX_FS),
         coarse: S('peaks-coarse', PEAKS_VS, PEAKS_COARSE_FS),
         hor: S('peaks-horizon', PEAKS_VS, PEAKS_HOR_FS),
         bake,
@@ -6688,15 +6664,12 @@ export default function MistCanvas({ recipe, onFail }) {
       peaksCompiling = false;
       const take = k => (h[k] ? readyProgram(h[k], true) : null);
       const geo = take('geo');
-      // (0.6.53) The rest's pair (`peaks` lights once into a kept picture,
-      // `peaks-mix` moves the mist over it) after the landing (peaksRest):
-      // until then `peaks-lit` draws it in one pass, as it does whenever
-      // anything moves, and every stop already switches between the two.
-      // Two of eight programs out of the sky's wait.
-      const lit = null;
-      const mix = null;
       const direct = geo && take('direct');
-      const coarse = direct && take('coarse');
+      // (0.6.55) The rest's light (kept once, then the composite moves the
+      // mist over it) is `peaks-lit` itself, split in two (`uSplit`).
+      const lit = direct;
+      const mix = direct && take('mix');
+      const coarse = mix && take('coarse');
       const hor = coarse && take('hor');
       const bake = hor && take('bake');
       // (0.6.7) The mountains behind the desk and the house, and the shape on
@@ -6730,13 +6703,19 @@ export default function MistCanvas({ recipe, onFail }) {
     function peaksFar(wait) {
       const P = peaksMode;
       if (!P || !P.hor || (P.behind && P.geoFar)) return;
+      // (0.6.55) The near passes' own programs, on the far plane (`uDepth`).
+      if (P.direct && P.geo) {
+        P.behind = P.direct;
+        P.geoFar = P.geo;
+        return;
+      }
       peaksFarHandles ??= { behind: null, geoFar: null };
       if (!peaksFarHandles.behind && (wait || canStartCompile())) {
-        peaksFarHandles.behind = startProgram('peaks-behind', PEAKS_FAR_VS, PEAKS_LIT_FS);
+        peaksFarHandles.behind = startProgram('peaks-behind', PEAKS_VS, PEAKS_LIT_FS);
       }
       if (!P.behind && peaksFarHandles.behind) P.behind = readyProgram(peaksFarHandles.behind, wait) || null;
       if (!peaksFarHandles.geoFar && (wait || canStartCompile())) {
-        peaksFarHandles.geoFar = startProgram('peaks-shape-far', PEAKS_FAR_VS, PEAKS_GEO_FS);
+        peaksFarHandles.geoFar = startProgram('peaks-shape-far', PEAKS_VS, PEAKS_GEO_FS);
       }
       if (P.behind && !P.geoFar && peaksFarHandles.geoFar) P.geoFar = readyProgram(peaksFarHandles.geoFar, wait) || null;
     }
@@ -6749,8 +6728,9 @@ export default function MistCanvas({ recipe, onFail }) {
       gl.uniform1f(u('uLapseMix'), peaksLapse);
     }
     const peaksBearBuf = new Float32Array(8);
-    function peaksView(p, pk) {
+    function peaksView(p, pk, far = false) {
       const u = peaksU(p);
+      gl.uniform1f(u('uDepth'), far ? 1 : 0);
       gl.uniform2f(u('uRes'), fw(), fh());
       gl.uniform1i(u('uLoop4'), 4);
       gl.uniform3fv(u('uCam'), pk.cam.pos);
@@ -6864,9 +6844,10 @@ export default function MistCanvas({ recipe, onFail }) {
       gl.viewport(0, 0, fw(), fh());
       return peaksBake.ready;
     }
-    function peaksLight(p, pk, tiltRad = 0) {
+    function peaksLight(p, pk, tiltRad = 0, far = false, split = false) {
       const u = peaksU(p);
-      peaksView(p, pk);
+      peaksView(p, pk, far);
+      gl.uniform1f(u('uSplit'), split ? 1 : 0);
       gl.uniform2f(u('uGeoTilt'), Math.cos(tiltRad), Math.sin(tiltRad));
       gl.uniform3fv(u('uSunDir'), pk.sun);
       gl.uniform3fv(u('uMoonDir'), pk.moon);
@@ -7387,7 +7368,7 @@ export default function MistCanvas({ recipe, onFail }) {
                 gl.depthMask(false);
               }
               gl.useProgram(G);
-              peaksView(G, geoPk);
+              peaksView(G, geoPk, cull);
               gl.uniform2f(peaksU(G)('uRes'), GW, GH);
               gl.uniform1f(peaksU(G)('uMotion'), peaksGeo.scale < 1 ? 1 : 0);
               gl.uniform1i(peaksU(G)('uCoarse'), PEAKS_G2);
@@ -7569,7 +7550,7 @@ export default function MistCanvas({ recipe, onFail }) {
         gl.enable(gl.DEPTH_TEST);
         gl.depthFunc(gl.LEQUAL);
         gl.depthMask(false);
-        peaksLight(P.behind, pk);
+        peaksLight(P.behind, pk, 0, true);
         peaksFlow(P.behind);
         timed('peaks-behind', () => gl.drawArrays(gl.TRIANGLES, 0, 3));
         if (lbB > 0) gl.disable(gl.SCISSOR_TEST);
@@ -7654,7 +7635,7 @@ export default function MistCanvas({ recipe, onFail }) {
         drop(gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1);
         gl.viewport(0, 0, W, H);
         gl.useProgram(P.lit);
-        peaksLight(P.lit, pk);
+        peaksLight(P.lit, pk, 0, false, true);
         timed('peaks-kept', () => gl.drawArrays(gl.TRIANGLES, 0, 3));
         peaksKept.key = key;
       }

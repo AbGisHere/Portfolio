@@ -37,7 +37,7 @@ function buildHome() {
     `  ${ed.degree}\n  ${ed.school} · graduating ${ed.graduates}`,
     '',
     'MORE WORK',
-    ...SITE.work.map(w => `  ${w.name}\n  ${w.what}`),
+    ...SITE.work.map(w => `  ${w.name}${w.url ? ` (${w.url})` : ''}\n  ${w.what}`),
     '',
     'AWARDS',
     ...SITE.awards.map(a => `  · ${a}`),

@@ -83,6 +83,14 @@ whole site) draws far more than the 2D scene below:
   them, so a switch only relights. While the camera moves the march may run
   at a lower resolution and reproject the last frame (`?reproj=0` off); the
   frame it stops on is full size, refined in bands on slow GPUs.
+  Its programs are compiled for phones that build them one at a time on
+  the frame's own thread (Android has no parallel compiles), so each one
+  counts (`0.6.55`): one shape pass (`peaks-shape`) and one light
+  (`peaks-lit`) serve the near and the far plane (`uDepth`) and the rest's
+  two parts as well as the one-pass composite (`uSplit`); the heavy
+  functions sit at one call site each (`terrain()`'s noise layers in
+  loops a never-set uniform keeps rolled, the march's one height call,
+  `ground()` once), because GPU compilers inline every call.
 - **The meadow, desk, house and pool** are meshes built in code, drawn in
   passes: the sun's shadow map, a depth and AO pass the frame reuses
   (`aoPass`), the frame itself, glass and water, the night's bloom. The
@@ -898,8 +906,10 @@ house) and `x` (metres across).
   `?housecache=0` (0.4.44) builds the house afresh instead of reading the
   copy the worker keeps in IndexedDB after the first visit (keyed by the
   worker's content-hashed URL, so any change to the house rebuilds it).
-  `?variants=0` (0.4.47) draws the whole house with its full shader
-  instead of the lawn's and leaves' variants (`HOUSE_VARIANTS`).
+  The house draws everything with its full shader; `?variants=1` turns
+  on 0.4.47's variants (`HOUSE_VARIANTS`, the full shader compiled again
+  per group of materials), off since 0.6.55: six more compiles for no
+  faster frame on the phones measured.
   `?lightmap=0` (0.4.45) lights the lawn and the roof's deck live instead
   of from the lightmap (shipped baked since 0.5.16, `?lmbaked=0` bakes it on
   the device; `houseLightmap.js`). Later flags are in the hooks table under

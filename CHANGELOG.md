@@ -6,6 +6,65 @@ in `CLAUDE.md` and `docs/parts/`. Measurements are production builds on an Apple
 Chromium unless noted. "GPU ms" is `?bench` (median of interleaved runs,
 budget 8.33 ms at 120 Hz); "idle" is main-thread ms per second at rest.
 
+## 0.6.55 — 2026-12-19
+
+Less to compile, the same pictures. Android phones build each program one
+at a time on the frame's own thread, so their compile time is what the sky
+wait and the first glide wait on. Timed per program, cold, on BrowserStack
+(a page of its own compiling each one in turn), the work wasn't moved
+anywhere: it's gone.
+
+- **Three mountain programs gone.** The far-plane passes were the near ones'
+  shaders with a vertex shader that wrote depth 1; the depth is a uniform
+  now (`uDepth`), so `peaks-behind` is `peaks-lit` and `peaks-shape-far` is
+  `peaks-shape` (Adreno links each program whole: the Moto G71 paid 1.2 and
+  1.8 s for the copies). The rest's light (`peaks`, 0.5.13's PEAKS_FS) is
+  `peaks-lit` with `uSplit`, writing the two parts the composite moves the
+  mist over; the 0.6.54 deferral of the rest pair is gone with it.
+- **Heavy functions at one call site.** GPU compilers inline every call:
+  - `terrain()` called ridged noise five times, fbm three and noise six,
+    each octave unrolled; now one call of each in a loop whose bound adds a
+    never-set uniform (`uTerrZ`), so it stays a loop. In four programs
+    (shape, coarse, horizon, bake).
+  - The march's step and its binary search each inlined the terrain; one
+    loop with one height call (`marchH`) now takes the same samples in the
+    same order.
+  - `ground()` was inlined twice in `lightParts`; once now.
+- **The house's six variants off** (`?variants=1` on). 0.4.47 compiled the
+  house's shader again per group of materials, for fewer registers; on the
+  Moto G71, Galaxy S21, Pixel 10 and iPhone 13 (`device-profile --query
+  variants=0`, one run each) frames were the same or better without them
+  (climb to the house, fps: 13.8 → 14.0, 38.9 → 42.6, 56.6 → 58.7, 28.4 →
+  30.0), and the house was ready as soon or sooner.
+- `device-profile` takes `--query` for an A/B with URL flags.
+- VIT Innovations (innovations.vit.ac.in, designed and built by the owner)
+  heads More work, linked, in the page's HTML, llms.txt and the OS's home
+  folder.
+
+Compile time, cold, per phone (ms):
+
+| | Moto G71 | Pixel 10 | Galaxy S25 |
+|---|---|---|---|
+| The mountains, all | 7,805 → 2,578 | 3,483 → 1,993 | 1,673 → 636 |
+| of which the sky's wait | 3,884 → 2,578 | 2,540 → 1,993 | 838 → 636 |
+| The house's variants | 2,089 → 0 | 1,200 → 0 | 483 → 0 |
+| **In all** | **−7.3 s** | **−2.7 s** | **−1.5 s** |
+
+Pixels against 0.6.54 (`parity`, M4): the phone's views the same; the
+desktop opening within 1 level of 255 (mean 0.2), the driver rounding the
+merged programs a little differently; the desk's last stop differs as much
+between two loads of 0.6.54 as against it (the device screen). One more
+thing turned up: in headless Chromium the opening sometimes hasn't drawn its
+mountains after parity's 6 s (both builds, at random). The house without
+its variants is 0.4.47's own full shader (24/24 path views equal then; not
+rerun here).
+
+Open: `peaks-shape` on the Pixel 10 is still 850 ms (`rimD()` is most of
+it); the house's full shader (Moto G71 2.9 s, mostly its link); grass and
+flowers (Moto 0.5–0.6 s each); the in-site sky wait and first glide not yet
+re-measured with these. Unit tests 100/100, the build passes; pushed
+without `qa`, on the owner's call.
+
 ## 0.6.54 — 2026-12-19
 
 The first glide for a visitor who doesn't wait. 0.6.53 measured the first

@@ -19,7 +19,7 @@ import { LIGHTMAP_PROGRAMS } from '../../components/gradient/gl/houseLightmap.js
 import { GLASS_PANE_FRAGMENT, GLASS_PANE_VERTEX, GLASS_WATER_FRAGMENT, GLASS_WATER_VERTEX } from '../../components/gradient/gl/houseGlass.js';
 import { PROBE_BACKDROP_FRAGMENT, PROBE_BACKDROP_VERTEX } from '../../components/gradient/gl/mirrorProbe.js';
 import { PROPS_FRAGMENT, PROPS_VERTEX, STEAM_FRAGMENT, STEAM_VERTEX } from '../../components/gradient/gl/propsShader.js';
-import { PEAKS_ALL_FS, PEAKS_BAKE_FS, PEAKS_COARSE_FS, PEAKS_CONSTS_FS, PEAKS_FAR_VS, PEAKS_FS, PEAKS_GEO_FS, PEAKS_HOR_FS, PEAKS_LIT_FS, PEAKS_MIX_FS, PEAKS_VS } from '../../components/gradient/gl/peaksShader.js';
+import { PEAKS_ALL_FS, PEAKS_BAKE_FS, PEAKS_COARSE_FS, PEAKS_CONSTS_FS, PEAKS_GEO_FS, PEAKS_HOR_FS, PEAKS_LIT_FS, PEAKS_MIX_FS, PEAKS_VS } from '../../components/gradient/gl/peaksShader.js';
 import { WALLPAPER_PROGRAMS } from '../../components/mac/wallpaperShader.js';
 import { GLASS_PROGRAMS } from '../../components/mac/glassShader.js';
 import { MEADOW_FLOWERS, MEADOW_FLOWERS_FLAT, MEADOW_FOOT, MEADOW_LAWN_FLOWERS, MEADOW_LAWN_FRAGMENT, MEADOW_LAWN_VERTEX, MEADOW_PAINT, MEADOW_PAINT_FLAT, MEADOW_VERTEX } from '../../components/gradient/gl/meadowShader.js';
@@ -27,15 +27,12 @@ import { MEADOW_FLOWERS, MEADOW_FLOWERS_FLAT, MEADOW_FOOT, MEADOW_LAWN_FLOWERS, 
 export const PROGRAMS = [
   ['scene', VERTEX, FRAGMENT],
   ['peaks-shape', PEAKS_VS, PEAKS_GEO_FS],
-  ['peaks', PEAKS_VS, PEAKS_FS],
   ['peaks-coarse', PEAKS_VS, PEAKS_COARSE_FS],
   ['peaks-horizon', PEAKS_VS, PEAKS_HOR_FS],
   ['peaks-mix', PEAKS_VS, PEAKS_MIX_FS],
   ['peaks-lit', PEAKS_VS, PEAKS_LIT_FS],
   ['peaks-all', PEAKS_VS, PEAKS_ALL_FS],
   ['peaks-bake', PEAKS_VS, PEAKS_BAKE_FS],
-  ['peaks-behind', PEAKS_FAR_VS, PEAKS_LIT_FS],
-  ['peaks-shape-far', PEAKS_FAR_VS, PEAKS_GEO_FS],
   ['peaks-consts', PEAKS_VS, PEAKS_CONSTS_FS],
   ['crest', CREST_VERTEX, CREST_FRAGMENT],
   // (0.5.26, 0.5.28) Linked as the site does: vLive read back by transform feedback.

@@ -51,6 +51,10 @@ export const SITE = {
     },
   ],
   work: [
+    // (0.6.55) Live on VIT's own domain (not a Browser project: those are
+    // on abgupta.me's subdomains); its footer, humans.txt, JSON-LD and
+    // llms.txt credit the owner and link back here.
+    { name: 'VIT Innovations', url: 'https://innovations.vit.ac.in/', what: "The official site of VIT's Office of Innovation, Startup and Technology Transfer (IIC, EDC and the IPR and Technology Transfer Cell): its cells, events, the VINNER Makerspace and policies. Designed and built it. HTML, CSS, JavaScript." },
     { name: 'DSA Learning Platform (ACM-VIT)', what: 'A data structures and algorithms learning platform with a skill tree ranked by Bayesian Knowledge Tracing through a Qdrant vector-search recommendation service. Next.js, TypeScript, PostgreSQL.' },
     { name: 'Hackathon Management Portal (Innohack 2.0, VIT)', what: 'Participant and admin apps for a live hackathon of 1,000+ people. React, TypeScript, Firebase.' },
     { name: 'CashFlow 5.0 (Bulls & Bears, VIT)', what: 'A live finance board-game platform for 300+ players across 30+ tables on one real-time market, built on an append-only ledger. Next.js, TypeScript, MongoDB, Redis.' },

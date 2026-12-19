@@ -25,7 +25,7 @@ ${PROJECTS.map(p => `- [${p.name}](${p.url}): ${p.description}`).join('\n')}
 
 ## More work
 
-${SITE.work.map(w => `- ${w.name}: ${w.what}`).join('\n')}
+${SITE.work.map(w => `- ${w.url ? `[${w.name}](${w.url})` : w.name}: ${w.what}`).join('\n')}
 
 ## Hackathons and awards
 

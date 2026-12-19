@@ -35,6 +35,7 @@
  *   node --import ./scripts/lib/resolve-js.mjs scripts/device-profile.mjs
  *        [--base URL] [--only <name,…>] [--theme night|day]
  *        [--seed 42] [--adapt 0|1] [--skip-shots] [--out file.json]
+ *        [--query k=v&k=v] (extra URL flags, for an A/B)
  *
  * Mobile browsers generally omit EXT_disjoint_timer_query_webgl2, so GPU
  * saturation is inferred from frame gaps (p50/p95/p99/budgetPct) vs main-thread
@@ -76,6 +77,8 @@ const THEME = args.theme === 'day' ? 'day' : 'night';
 const ALT_THEME = THEME === 'day' ? 'night' : 'day';
 const SEED = String(args.seed ?? '42');
 const ADAPT = args.adapt === '1' ? '1' : '0';
+// (0.6.55) Extra URL flags for an A/B on the phones (`--query variants=0`).
+const EXTRA_QS = args.query ? `&${String(args.query).replace(/^[?&]/, '')}` : '';
 const SKIP_SHOTS = Boolean(args['skip-shots']);
 const OUT = join('scripts', 'out', 'device-profile');
 const OUT_FILE = args.out ? String(args.out) : null;
@@ -368,7 +371,7 @@ try {
           if (now - t0 < 1500) requestAnimationFrame(s); else { gaps.sort((a, b) => a - b); done(Math.round(1000 / gaps[Math.floor(gaps.length / 2)])); } })(performance.now());`);
 
       // First-visit intro: sky hold + tilt frames to landing.
-      await driver.get(`${BASE}/?theme=${THEME}&adapt=${ADAPT}&seed=${SEED}`);
+      await driver.get(`${BASE}/?theme=${THEME}&adapt=${ADAPT}&seed=${SEED}${EXTRA_QS}`);
       row.intro = await driver.executeAsyncScript(`const done = arguments[arguments.length - 1];
         const t0 = 0; const gaps = []; let last; let hold = null;
         const end = r => done(r);
@@ -399,7 +402,7 @@ try {
 
       // Main session load (intro skipped, deterministic trees).
       const t0 = Date.now();
-      await driver.get(`${BASE}/?theme=${THEME}&adapt=${ADAPT}&intro=0&seed=${SEED}`);
+      await driver.get(`${BASE}/?theme=${THEME}&adapt=${ADAPT}&intro=0&seed=${SEED}${EXTRA_QS}`);
       const nav = Date.now() - t0;
       await driver.wait(async () => driver.executeScript("const h = document.querySelector('[data-renderer]'); if (!h) return false; const r = h.getAttribute('data-renderer'); return !!r && (r !== 'gl' || !!h.querySelector('canvas'));").catch(() => false), 120000).catch(() => false);
       row.renderer = await driver.executeScript("return document.querySelector('[data-renderer]')?.getAttribute('data-renderer') ?? null;");

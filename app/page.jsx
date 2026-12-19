@@ -57,7 +57,7 @@ export default function Home() {
           <ul>
             {SITE.work.map(w => (
               <li key={w.name}>
-                {w.name}: {w.what}
+                {w.url ? <a href={w.url}>{w.name}</a> : w.name}: {w.what}
               </li>
             ))}
           </ul>

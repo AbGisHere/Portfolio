@@ -23,14 +23,15 @@ import { BAKE, CLOUD, PEAKS, RIM_GLSL, SHELF, VALLEY } from '../peaks';
 const f = x => (Number.isInteger(x) ? `${x}.` : `${x}`);
 const peaks = PEAKS.map(([x, z, ht, r]) => `vec4(${f(x)}, ${f(z)}, ${f(ht)}, ${f(r)})`).join(', ');
 
+// (0.6.55) The depth a uniform: 1 puts a pass on the far plane, behind the
+// meadow, the desk and the house, drawn only where none of them stands (as
+// the 2D scene was; 0.5.3's own vertex shader). So the far passes are the
+// near ones' own programs, not copies a GPU compiles again (Adreno links
+// each program whole: the Moto G71 1.2 + 1.8 s).
 export const PEAKS_VS = `#version 300 es
 in vec2 aPos;
-void main() { gl_Position = vec4(aPos, 0., 1.); }`;
-// (0.5.3) On the far plane: behind the meadow, the desk and the house,
-// drawn only where none of them stands (as the 2D scene was).
-export const PEAKS_FAR_VS = `#version 300 es
-in vec2 aPos;
-void main() { gl_Position = vec4(aPos, 1., 1.); }`;
+uniform float uDepth;
+void main() { gl_Position = vec4(aPos, uDepth, 1.); }`;
 
 const COMMON_CAM = `
 precision highp float;
@@ -169,14 +170,47 @@ float valleyLen(vec2 p) {
   return smoothstep(${f(VALLEY.head + 900)}, ${f(VALLEY.head)}, p.y)
     * smoothstep(${f(SHELF.z - 1500)}, ${f(SHELF.z - 650)}, p.y);
 }
+// (0.6.55) Never set, so 0, but the compiler can't know it: the layer loops
+// below stay loops, one inlined copy of ridged(), fbm() and noise() each
+// instead of one per layer, every octave unrolled (five ridged chains, three
+// fbm and six noises in every program with the terrain: most of their
+// compile). The same layers, the same maths.
+uniform int uTerrZ;
 float terrain(vec2 p, int oct) {
+  float rl[5], fl[3], nl[6];
+  for (int L = 0; L < 5 + uTerrZ; L++) {
+    vec2 q; int o;
+    if (L == 0) { q = p / 2800.; o = oct; }
+    else if (L == 1) { q = p / 560. + vec2(5.3, 2.1); o = min(oct, 9); }
+    else if (L == 2) { q = p / 1700. + 5.3; o = min(oct, 6); }
+    else if (L == 3) { q = p / 420. + 7.7; o = min(oct, 7); }
+    else { q = p / 130. + 3.1; o = min(oct, 6); }
+    rl[L] = ridged(q, o);
+  }
+  for (int L = 0; L < 3 + uTerrZ; L++) {
+    vec2 q; int o;
+    if (L == 0) { q = p / 1500.; o = 3; }
+    else if (L == 1) { q = p / 2600.; o = min(oct, 5); }
+    else { q = p / 60. + 2.3; o = min(oct, 5); }
+    fl[L] = fbm(q, o);
+  }
+  for (int L = 0; L < 6 + uTerrZ; L++) {
+    vec2 q;
+    if (L == 0) q = p / 3800. + vec2(3.1, 1.7);
+    else if (L == 1) q = p / 2300. + 2.;
+    else if (L == 2) q = p / 1300.;
+    else if (L == 3) q = p / 95. + 9.1;
+    else if (L == 4) q = p / 28. + 3.3;
+    else q = p / 230. + 2.9;
+    nl[L] = noise(q);
+  }
   float d = length(p), ring = smoothstep(1100., 3400., d);
-  float mask = .45 + .55 * noise(p / 3800. + vec2(3.1, 1.7));
-  float valley = 380. + fbm(p / 1500., 3) * 420.;
-  float range = .78 * ridged(p / 2800., oct) + .22 * fbm(p / 2600., min(oct, 5));
+  float mask = .45 + .55 * nl[0];
+  float valley = 380. + fl[0] * 420.;
+  float range = .78 * rl[0] + .22 * fl[1];
   float h = mix(valley, range * 3200. * mask + 450., ring);
   // Erosion: gullies and spurs down every face, finer as they go.
-  float det = .8 + .36 * ridged(p / 560. + vec2(5.3, 2.1), min(oct, 9));
+  float det = .8 + .36 * rl[1];
   for (int i = 0; i < ${PEAKS.length}; i++) h = max(h, peak(p, PEAK[i], i == 0 || i > 2 ? 1. : .62, det));
   // (0.5.3) Wide alpine valley trough between the meadow plateau and the
   // hero range: low enough for luminous valley mist to pool at the peaks'
@@ -184,21 +218,21 @@ float terrain(vec2 p, int oct) {
   float vd = valleyDist(p);
   // (0.5.5) No floor to see: the trough is all mountains, their spurs and
   // lesser peaks rising into the mist from deep below it.
-  float vfloor = 650. + 1250. * ridged(p / 1700. + 5.3, min(oct, 6)) * (.45 + .55 * noise(p / 2300. + 2.)) * det;
+  float vfloor = 650. + 1250. * rl[2] * (.45 + .55 * nl[1]) * det;
   float wall = pow(smoothstep(${f(VALLEY.half)}, ${f(VALLEY.half + VALLEY.wall)}, vd), 1.35);
-  float walls = max(h - vfloor, 0.) + 480. * (.6 + .4 * noise(p / 1300.)) * det;
+  float walls = max(h - vfloor, 0.) + 480. * (.6 + .4 * nl[2]) * det;
   h = mix(h, vfloor + walls * wall, valleyLen(p));
   // The sunlit alpine meadow plateau where the desk and house stand.
   // Past the plateau's lip our own mountain rolls over (a grass shoulder,
   // ~7° at first) and steepens into cliffs down to the trough.
   float sx = max(shelfD(p) - ${f(SHELF.r)}, 0.);
   float spur = ${f(SHELF.y)} - (.12 * sx + .0009 * sx * sx)
-    - 160. * det * smoothstep(25., 500., sx) * ridged(p / 420. + 7.7, min(oct, 7))
-    - 55. * smoothstep(0., 90., sx) * ridged(p / 130. + 3.1, min(oct, 6))
-    - 22. * smoothstep(0., 60., sx) * fbm(p / 60. + 2.3, min(oct, 5));
+    - 160. * det * smoothstep(25., 500., sx) * rl[3]
+    - 55. * smoothstep(0., 90., sx) * rl[4]
+    - 22. * smoothstep(0., 60., sx) * fl[2];
   // Hummocks and knolls on the shoulder, standing above the rim's line.
   spur += smoothstep(0., 60., sx) * (1. - smoothstep(250., 600., sx))
-    * (22. * smoothstep(.45, .8, noise(p / 95. + 9.1)) + 7. * noise(p / 28. + 3.3));
+    * (22. * smoothstep(.45, .8, nl[3]) + 7. * nl[4]);
   // (0.5.6) Never above the rim's line: from the plateau the edge is an
   // edge, not a ring of hills.
   spur = min(spur, ${f(SHELF.y)} - .06 * sx);
@@ -206,7 +240,7 @@ float terrain(vec2 p, int oct) {
   // the plateau (it never sits in a bowl); past it the range rises again,
   // close, behind the house and to the sides.
   float cap = ${f(SHELF.y)} - 520. * smoothstep(0., 380., sx) + 2600. * smoothstep(520., 1500., sx);
-  h = min(h, cap + 60. * det * (noise(p / 230. + 2.9) - .5));
+  h = min(h, cap + 60. * det * (nl[5] - .5));
   h = max(h, spur);
   h = mix(h, ${f(SHELF.y)}, shelfMask(p));
   return h;
@@ -385,34 +419,61 @@ float horizon(vec3 p, vec2 dir) {
 // Full shape pass: ONLY included in PEAKS_GEO_FS & PEAKS_ALL_FS.
 const TERRAIN_GEO = `
 uniform float uMotion;
+// (0.6.55) Hm(p, t) for a step (t >= 0), H(p.xz, 5) for the binary search
+// (t < 0): the march's one call to the terrain.
+float marchH(vec3 p, float t) {
+  if (uBaked > .5) {
+    vec4 b = bakedAt(p.xz);
+    if (b.x > -1e4) return b.x + b.y;
+    if (t >= 0. && uOuter > .5) {
+      vec2 uo = (p.xz - BOX_O.xy) / BOX_O.z;
+      if (all(greaterThan(uo, vec2(.001))) && all(lessThan(uo, vec2(.999)))) {
+        vec2 c = textureLod(uHO, uo, 0.).rg;
+        float hb = c.x + c.y;
+        if (p.y - hb > 60. + t * .004) return hb;
+      }
+    }
+  }
+  return terrain(p.xz, 5);
+}
 float march(vec3 ro, vec3 rd, float tmax, float t0) {
   float t = max(t0, 1.), tp = t, hp = 1.;
   bool gone = false;
   int maxSteps = uMotion > .5 ? 128 : 190;
   int binSteps = uMotion > .5 ? 3 : 5;
-  for (int i = 0; i < 190; i++) {
-    if (i >= maxSteps) break;
-    vec3 p = ro + rd * t;
+  // (0.6.55) The march and its binary search as one loop with one height
+  // call (marchH): GPU compilers inline every call, and the terrain's copies
+  // in the step and the search (unrolled) were most of this pass's compile
+  // (Pixel 10 ~0.7 s, Moto G71 ~1 s). The same samples, in the same order.
+  int steps = 0, bin = -1;
+  float lo = 0., hi = 0., mid = 0.;
+  for (int i = 0; i < 195; i++) {
+    if (bin < 0 && steps >= maxSteps) break;
+    if (bin >= 0) mid = .5 * (lo + hi);
+    vec3 p = ro + rd * (bin < 0 ? t : mid);
     // Static baked heightfield (1 texture read/step): blazing fast and
     // completely rigid across scroll frames, with conservative Lipschitz
     // stepping so thin peaks never clip or morph.
-    float h = p.y - Hm(p, t);
-    if (h < .0012 * t) {
+    float hg = marchH(p, bin < 0 ? t : -1.);
+    if (bin >= 0) {
       // Binary search refinement for rock-solid silhouettes.
-      float lo = tp, hi = t;
-      for (int j = 0; j < 5; j++) {
-        if (j >= binSteps) break;
-        float mid = .5 * (lo + hi);
-        vec3 pm = ro + rd * mid;
-        if (pm.y - H(pm.xz, 5) < 0.) hi = mid;
-        else lo = mid;
-      }
-      return .5 * (lo + hi);
+      if (p.y - hg < 0.) hi = mid;
+      else lo = mid;
+      if (++bin >= binSteps) return .5 * (lo + hi);
+      continue;
+    }
+    float h = p.y - hg;
+    if (h < .0012 * t) {
+      lo = tp; hi = t;
+      if (binSteps <= 0) return .5 * (lo + hi);
+      bin = 0;
+      continue;
     }
     if (t > tmax || (rd.y > 0. && p.y > CEILING)) { gone = true; break; }
     tp = t; hp = h;
     float kStep = (t < 2600. && p.z < ${f(SHELF.z - 200)}) ? .24 : .42;
     t += max(h * kStep, uMotion > .5 ? (1. + t * .0024) : (.5 + t * .0014));
+    steps++;
   }
   // Out of steps while still skimming the ground: only downward rays can
   // count as ground (an upward ray over the shelf must never fake a hit).
@@ -1154,13 +1215,16 @@ void lightParts(G g, vec3 rd, vec2 uv, vec3 f, vec3 r, vec3 u, float lens, out v
       CLD_ZEN = texelFetch(uConsts, ivec2(19, 0), 0).rgb;
     }
   } else frameConsts();
-  if (g.hit >= .999) base = ground(g, rd);
+  // (0.6.55) ground() at one call site: GPU compilers inline every call,
+  // and its two copies were most of this pass's compile (Pixel 10 ~0.6 s).
+  vec3 gc = g.hit > 0. ? ground(g, rd) : vec3(0.);
+  if (g.hit >= .999) base = gc;
   else {
     vec3 skyC = sky(rd);
     if (uNight > .65) skyC += stars(rd) * smoothstep(.65, 1., uNight);
     skyC = drawSun(skyC, uv, f, r, u, lens);
     skyC = drawMoon(skyC, uv, f, r, u, lens);
-    base = g.hit > 0. ? mix(skyC, ground(g, rd), smoothstep(.12, .88, g.hit)) : skyC;
+    base = g.hit > 0. ? mix(skyC, gc, smoothstep(.12, .88, g.hit)) : skyC;
   }
   mist = g.T < .9999 ? mistLit(g, rd) : vec3(0.);
 }
@@ -1497,22 +1561,6 @@ vec3 compose(vec3 base, vec3 mist, float T0, vec3 rd) {
 
 // The light pass: both parts into two targets (the mist's transmittance,
 // square-rooted for its precision, in the second's alpha).
-export const PEAKS_FS = `#version 300 es
-${COMMON_CAM}
-${SHADE}
-${READ_G}
-layout(location = 0) out vec4 o0;
-layout(location = 1) out vec4 o1;
-void main() {
-  vec3 f, r, u; float lens; vec2 uv;
-  vec3 rd = viewRay(f, r, u, lens, uv);
-  G g = readG(rd, f, r, u, lens);
-  vec3 base, mist;
-  lightParts(g, rd, uv, f, r, u, lens, base, mist);
-  o0 = vec4(pow(base, vec3(1. / 2.2)), 1.);
-  o1 = vec4(pow(mist, vec3(1. / 2.2)), sqrt(g.T));
-}`;
-
 // The composite, every frame: the two parts and the mist's motion.
 export const PEAKS_MIX_FS = `#version 300 es
 ${COMMON_CAM}
@@ -1536,18 +1584,28 @@ void main() {
 }`;
 
 // The light and the composite in one, for the drop (the camera moving).
+// (0.6.55) With uSplit, the light's two parts instead, kept at rest for the
+// composite (PEAKS_MIX_FS; 0.5.13's PEAKS_FS, its own program until now):
+// one compile of the light, not two.
 export const PEAKS_LIT_FS = `#version 300 es
 ${COMMON_CAM}
 ${SHADE}
 ${READ_G}
 ${FLOW}
-out vec4 o;
+uniform float uSplit;
+layout(location = 0) out vec4 o;
+layout(location = 1) out vec4 o1;
 void main() {
   vec3 f, r, u; float lens; vec2 uv;
   vec3 rd = viewRay(f, r, u, lens, uv);
   G g = readG(rd, f, r, u, lens);
   vec3 base, mist;
   lightParts(g, rd, uv, f, r, u, lens, base, mist);
+  if (uSplit > .5) {
+    o = vec4(pow(base, vec3(1. / 2.2)), 1.);
+    o1 = vec4(pow(mist, vec3(1. / 2.2)), sqrt(g.T));
+    return;
+  }
   // (0.5.6) From the plateau, the gorge's mist seen edge-on past the rim
   // is in the far ranges' shade, not a white line along the horizon.
   if (uNear > 0. && g.t > 250.) mist = mix(mist, mist * .55, smoothstep(-.06, -.004, rd.y));
