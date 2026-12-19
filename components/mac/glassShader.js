@@ -191,6 +191,8 @@ export const GLASS_PROGRAMS = [['os-glass', VERT, FRAG]];
 
 // (0.6.53) `pre`: the program already linked in idle time (a pass handle),
 // so the screen's first wake doesn't compile it mid-glide.
+const CLEAR = new Float32Array(4);
+
 export function createGlass(gl, invalidate = true, pre = null) {
   const sh = (type, src) => {
     const s = gl.createShader(type);
@@ -268,6 +270,26 @@ export function createGlass(gl, invalidate = true, pre = null) {
         gl.bindFramebuffer(gl.FRAMEBUFFER, null);
       }
       return fb;
+    },
+    /**
+     * (0.6.57) Its target made at this size ahead of time, at rest (written
+     * once and mipmapped, so the driver has it in memory): made on the
+     * first frame the OS's glass showed, it cost the first glide to the
+     * screen a 100–300 ms frame on phones; the second glide reused it.
+     * Contents don't matter: the first draw through it redraws them.
+     */
+    prime(w, h) {
+      // Only a missing target: one in use holds the wallpaper its
+      // glass-only updates reuse.
+      if (tex && w === W && h === H) return;
+      this.target(w, h);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
+      gl.clearBufferfv(gl.COLOR, 0, CLEAR);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      gl.activeTexture(gl.TEXTURE0);
+      gl.bindTexture(gl.TEXTURE_2D, tex);
+      gl.generateMipmap(gl.TEXTURE_2D);
+      mipped = false;
     },
     /**
      * Draws the composed wallpaper to `target` (null = default canvas) through the panes:

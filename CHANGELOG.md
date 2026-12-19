@@ -6,6 +6,59 @@ in `CLAUDE.md` and `docs/parts/`. Measurements are production builds on an Apple
 Chromium unless noted. "GPU ms" is `?bench` (median of interleaved runs,
 budget 8.33 ms at 120 Hz); "idle" is main-thread ms per second at rest.
 
+## 0.6.57 — 2026-12-19
+
+The first glide from the desk to the device's screen as smooth as the
+second. BrowserStack, a cold load, a rest on the peaks, the glide to the
+desk, 2 s at rest, then the glide to the screen; the worst frame of that
+glide:
+
+| Device | 0.6.56 first | 0.6.57 first | 0.6.57 second |
+|---|---|---|---|
+| Galaxy S25 (Duo) | 233 ms | 33 ms | 33 ms |
+| Pixel 10 (Duo) | 323–349 ms | 83 ms | 100 ms |
+| OnePlus 11R (Duo) | 167–456 ms | 78 ms | 33 ms |
+| iPhone 16 (Duo) | 90 ms | 75 ms | 40 ms |
+| Moto G71 (Duo) | 434–618 ms | 301 ms | 184 ms |
+| iPad Air 13 (laptop) | 56 ms | 50 ms | 34 ms |
+| Galaxy Tab A9+ (laptop) | 457 ms | 223–490 ms | 278–512 ms |
+
+The Moto and the Tab are slow on every frame of this glide (GPU-bound),
+the second time too; the rest now open the first time as they did the
+second.
+
+- **The glass's first draw at rest.** The OS's glass (`glassShader.js`)
+  was first drawn mid-glide, in both its paths (one big pane; small panes
+  through a blit and scissored draws). `prepareDeviceScreen` now draws
+  both once into a 64×64 target, and the full-size glass target and its
+  mipmaps are made at rest (`prime()`, only when the target is missing or
+  the size changed, so a target in use keeps its wallpaper); on the
+  Pixel 10 the first glass frame had cost ~780 ms.
+- **The OS's DOM painted once at rest.** Chrome rasters a layer's tiles
+  the first time it shows, and the OS's first raster on Android cost
+  167–456 ms mid-glide. The last of the desk's preparation steps
+  (`prepaintDeviceOs`, after the screen's programs, so it never delays
+  them: the Tab A9+'s screen had come only after the glide) samples the
+  screen's quad along the glide (`sceneAt`, five of 33) and the OS
+  (`LaptopScreen`, `DuoScreen`, through `requestOsPrepaint` in
+  `screenSpot.js`) steps through them at opacity 0.001, inert, 150 ms
+  each; then once at opacity 1 inside a wrapper at 0.001, for Chrome's
+  other path (a layer at full opacity draws its tiles straight through
+  the perspective, a fading one through a surface; the S25 stalled on the
+  first). Opacity 0 isn't rastered; 0.001 is, and changes no pixel: the
+  frozen frame during both steps, 390×844 and 1440×900, 0 pixels changed.
+  Local trace, the first glide's longest GPU task: Duo 40 → 17 ms,
+  laptop 69 → 18 ms. Main thread, 4× CPU throttle: one 63 ms task.
+- **Checks.** `screen` passes on the laptop and the Duo, day and night.
+  Parity against 0.6.56 (393×852@2, 320×568@1, 1440×900@2, day and night,
+  the descent's end and the desk's stops): 0 pixels changed, except the
+  night peaks on the phone sizes now and then, on both builds alike (the
+  3D peaks come between 2.5 and 4 s on every load of either build, and
+  parity captures at 2.5 s).
+- Open: the Moto's glide from the peaks to the desk still links programs
+  mid-glide; the Tab A9+'s desk preparation not done by ~23 s.
+- Pushed without `qa`, on the owner's call.
+
 ## 0.6.56 — 2026-12-19
 
 Less to compile, round two. The same method as 0.6.55 (each program

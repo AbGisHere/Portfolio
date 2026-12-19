@@ -46,6 +46,22 @@ export function subscribeScreenSpot(fn) {
   return () => listeners.delete(fn);
 }
 
+/**
+ * (0.6.57) A request to paint the OS once, unseen, where it will sit at the
+ * screen viewpoint: `{ device: 'laptop' | 'duo', q }`. The browser's first
+ * paint of the OS (its programs for the OS's gradients, corners, text and
+ * icons) cost the first glide to the screen a 170–460 ms frame on phones;
+ * painted once at rest, the glide finds it done, as the second glide did.
+ */
+const prepaintListeners = new Set();
+export function requestOsPrepaint(req) {
+  for (const fn of prepaintListeners) fn(req);
+}
+export function subscribeOsPrepaint(fn) {
+  prepaintListeners.add(fn);
+  return () => prepaintListeners.delete(fn);
+}
+
 const { w: W, d: D, base: BASE_H, gap: GAP, hingeIn: HINGE_IN, screen: S } = LAPTOP;
 const HINGE_Z = D / 2 - HINGE_IN;
 // The panel in the lid's own frame (laptopShader.js: its face at y = 0, the

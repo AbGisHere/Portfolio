@@ -68,10 +68,11 @@ import { getDescent, isPinned, pinDescent, subscribeDescent } from '../../scroll
 import { letterboxShare } from '../../scroll/letterbox';
 import { getHouseTimes, setHouseReadiness } from '../../scroll/houseReadiness';
 import { setIntroLock } from '../../scroll/intro';
+import { CONTACT_STOPS } from '../../scroll/stops';
 import { getFreeCam, setFreeCam, subscribeFreeCam } from '../freeCam';
 import { publishSunSpot } from '../sunSpot';
 import { publishLampSpot } from '../lampSpot';
-import { duoScreenQuad, getEmbedScreenEl, getScreenPointer, laptopScreenQuad, publishDuoSpot, publishScreenSpot } from '../screenSpot';
+import { duoScreenQuad, getEmbedScreenEl, getScreenPointer, laptopScreenQuad, publishDuoSpot, publishScreenSpot, requestOsPrepaint } from '../screenSpot';
 import { glassPanes, subscribeGlassKick, easeTint, paneRadius, glassLive, beginLayoutReads, layoutBoxIn, endLayoutReads, isOsDragging } from '../../mac/glassStore';
 import { getLampPose, subscribeLampPose } from '../lampPose';
 import { treeSeed } from '../treeSeed';
@@ -2717,6 +2718,7 @@ export default function MistCanvas({ recipe, onFail }) {
       // to the desk (up to 460 ms, every phone; the second glide was clean).
       () => prepareDeviceScreen(),
       warmDeskPipelines,
+      prepaintDeviceOs,
     ];
     deskStepsLeft = deskSteps.length;
     const settledStep = r => r === 'done' || r === 'disabled' || r === 'failed' || r === true;
@@ -2752,6 +2754,69 @@ export default function MistCanvas({ recipe, onFail }) {
       probeFence = null;
     };
     let cachedHouseLight = null;
+    // (0.6.57) The OS painted once at rest, unseen, where the screen
+    // viewpoint will put it (../screenSpot.js requestOsPrepaint): the
+    // browser's first paint of it cost the first glide to the screen a
+    // 170–460 ms frame on phones as it faded in; the second glide had none.
+    let osPrepainted = false;
+    function prepaintDeviceOs() {
+      if (osPrepainted || noLaptop) return 'done';
+      if (screenUi > 0) {
+        osPrepainted = true; // already up: painted by now
+        return 'done';
+      }
+      // The OS mounted (paused and hidden: MacDesktop registers its screen
+      // element only while live, so ask the page).
+      if (intro || !w || !h || !document.querySelector('[data-embed-screen]')) return 'pending';
+      // Last of the desk's steps (the queue moves a waiting step to the
+      // back): its paint is heavy on a slow GPU, and ahead of the screen's
+      // own programs it held them back past the glide (Galaxy Tab A9+).
+      if (deskStepsLeft > 1) return 'pending';
+      // The quads along the glide from the desk (desk .5 → 1, contact 0 →
+      // the screen's stop) wherever the screen's face is in view: the
+      // browser paints text and shadows per size, so each size the glide
+      // shows it at is painted once.
+      const r = recipeRef.current;
+      const mist = { ...mistOf(r.mist), haze: value[2], height: value[3], sharp: value[4], sun: value[5], seed: value[6] };
+      const qs = [];
+      let device = null;
+      for (let k = 0; k <= 32; k++) {
+        const t = k / 32;
+        const desk = t < 0.5 ? 0.5 + t : 1;
+        const contact = t < 0.5 ? 0 : (t - 0.5) * 2 * CONTACT_STOPS[0];
+        const f = sceneAt({
+          recipe: r,
+          orbit: null,
+          e: 1,
+          turning: false,
+          base: toHexStops(value),
+          haze: value[2],
+          about: 1,
+          desk,
+          contact,
+          free: null,
+          reduced: motion.matches,
+          w,
+          h,
+          layoutAt: ranges => layout(w, h, { size: value[0], horizon: value[1], mist, aspect: r.aspect, crests: false, ranges }),
+          restCol: rgbToHex(value.slice(7, 10)),
+          maxRidges: MAX_RIDGES,
+          peaksOff: noPeaks,
+        });
+        if (!f.pitch) continue;
+        const cm = cameraMetres(f.cam);
+        const duo = f.device === 'tablet';
+        device = duo ? 'duo' : 'laptop';
+        const hit = duo ? duoScreenQuad(f.pitch, cm, f.lid || 0, w, h) : laptopScreenQuad(f.pitch, cm, f.lid || 0, w, h);
+        if (hit && (duo || hit.facing > 0.12)) qs.push(hit.q);
+      }
+      osPrepainted = true;
+      // The glass's full-size target too (glassShader.js prime): the
+      // laptop's screen is off at the desk, so its first frame would make it.
+      if (device && screenGlass) screenGlass.prime(...deviceScreenSize(device === 'duo'));
+      if (device && qs.length) requestOsPrepaint({ device, qs: qs.length > 5 ? [0, 0.25, 0.5, 0.75, 1].map(a => qs[Math.round(a * (qs.length - 1))]) : qs });
+      return 'done';
+    }
     let cachedHouseLightKey = '';
     const houseLighting = () => {
       if (meadowAt?.colours) return { colours: meadowAt.colours, mist: meadowAt.mist };
@@ -6021,6 +6086,16 @@ export default function MistCanvas({ recipe, onFail }) {
         gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
         screenWp.resize(64, 64);
         screenWp.draw(0, 0, fb, 64, 64);
+        // (0.6.57) The glass's too, as the screen draws it (the wallpaper
+        // into its mipmapped target, a pane through it): first used as the
+        // OS faded in on the first glide to the screen, it cost a frame of
+        // up to 430 ms there on phones; the second glide had none.
+        screenWp.draw(0, 0, screenGlass.target(64, 64), 64, 64);
+        screenGlass.draw([{ x: 8, y: 8, w: 48, h: 48, radius: 12, amt: 1, shadow: 1, refract: 1, frost: 1, tint: 1, body: 1 }], 0, 1, fb, true);
+        // And small panes (a menu bar, a dock): the wallpaper copied by a
+        // blit, the glass drawn in scissored boxes, as at full size.
+        screenGlass.draw([{ x: 4, y: 4, w: 8, h: 8, radius: 4, amt: 1, shadow: 0, refract: 1, frost: 1, tint: 1, body: 1 }], 0, 1, fb, false);
+        screenGlass.release();
         screenWp.release();
         gl.bindFramebuffer(gl.FRAMEBUFFER, null);
         gl.deleteFramebuffer(fb);
@@ -6031,6 +6106,16 @@ export default function MistCanvas({ recipe, onFail }) {
         screenGlass = null;
       }
       return 'done';
+    }
+    // The screen's texture size, from the canvas's.
+    function deviceScreenSize(isTablet) {
+      const sw = isTablet
+        ? Math.max(1, Math.round((Math.min(1280, Math.max(640, Math.round(canvas.height * 0.65))) * TABLET.screen.w) / TABLET.screen.h))
+        : Math.min(1512, Math.max(768, Math.round(canvas.width * 0.65)));
+      const sh = isTablet
+        ? Math.min(1280, Math.max(640, Math.round(canvas.height * 0.65)))
+        : Math.max(1, Math.round((sw * LAPTOP.screen.h) / LAPTOP.screen.w));
+      return [sw, sh];
     }
     // (0.6.11) Redraws of its texture (not the unchanged frames), for the harnesses.
     let screenRedraws = 0;
@@ -6101,12 +6186,7 @@ export default function MistCanvas({ recipe, onFail }) {
         }
       }
       const isTablet = meadowAt.device === 'tablet';
-      const sw = isTablet
-        ? Math.max(1, Math.round((Math.min(1280, Math.max(640, Math.round(canvas.height * 0.65))) * TABLET.screen.w) / TABLET.screen.h))
-        : Math.min(1512, Math.max(768, Math.round(canvas.width * 0.65)));
-      const sh = isTablet
-        ? Math.min(1280, Math.max(640, Math.round(canvas.height * 0.65)))
-        : Math.max(1, Math.round((sw * LAPTOP.screen.h) / LAPTOP.screen.w));
+      const [sw, sh] = deviceScreenSize(isTablet);
       if (!screenOut || screenOut.w !== sw || screenOut.h !== sh) {
         if (screenOut) {
           gl.deleteFramebuffer(screenOut.fb);
@@ -6130,6 +6210,8 @@ export default function MistCanvas({ recipe, onFail }) {
         screenOut = { fb, tex, w: sw, h: sh };
         screenWp.resize(sw, sh);
       }
+      // (0.6.57) The glass's own target at this size, at rest (glassShader.js prime).
+      if (!camMoving()) screenGlass?.prime(sw, sh);
       const dt = screenLastAt ? Math.min((nowMs - screenLastAt) / 1000, 0.1) : 0;
       screenLastAt = nowMs;
       const instant = motion.matches || frozen;
@@ -8574,7 +8656,7 @@ export default function MistCanvas({ recipe, onFail }) {
     window.__debugHouse = () => ({ houseBuilt: !!houseBuilt, house: !!house, lightmap: !!house?.lightmap, lightmapCache: lmTimes, meadowAt: !!meadowAt, ready: houseComplete, probesStale: !!probesStale(), times: getHouseTimes(), verticesReleased: !!houseBuilt && !houseBuilt.house.vertices && !houseBuilt.house.indices });
     window.__debugRest = () => restDebug;
     // (0.6.11) For scripts/screen.mjs, startup.mjs and device-profile.mjs.
-    window.__debugScreen = () => ({ ready: screenReady, failed: screenFailed, live: !!screenOut, device: meadowAt?.device ?? null, redraws: screenRedraws, wpDraws: screenWpDraws, layoutReads: screenLayoutReads });
+    window.__debugScreen = () => ({ ready: screenReady, failed: screenFailed, prepared: !!screenWp, prepaint: osPrepainted, live: !!screenOut, device: meadowAt?.device ?? null, redraws: screenRedraws, wpDraws: screenWpDraws, layoutReads: screenLayoutReads });
     window.__debugDesk = () => ({ loaded: !!D, loading: !!deskSubPromise && !D });
     // (0.6.49) For `device-profile`: the adaptive motion scale (0.6.43) and the
     // intro's GPU drain (0.6.44). Read-only.

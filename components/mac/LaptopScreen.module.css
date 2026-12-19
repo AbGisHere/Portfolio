@@ -3,6 +3,15 @@
  * matrix3d from the top-left (LaptopScreen.jsx). Above the scene, under
  * page content, like the lamp's and sun's hit targets.
  */
+/* (0.6.57) Holds .screen at the same place; its opacity is used only
+   while the OS is painted unseen at rest (LaptopScreen.jsx, DuoScreen.jsx). */
+.wrap {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 2;
+}
+
 .screen {
   position: absolute;
   top: 0;
