@@ -621,10 +621,16 @@ it while there's grass, so `0.2` frames are untouched).
   it fades in with the paint (`uMeadowA`). The paint's pattern thins out
   toward the foot too (`footQ`, the ground's depth over the foot's), so the
   far meadow lies smooth into the mist.
-- **Phones' GPUs** (`0.3.4`): Adreno's linker (a 730, Chrome on Android)
-  fails, with an empty log, on any vertex-shader loop whose result moves
-  the vertex, so the grass's footprints are written out print by print
-  (`printPush`, × `MAX_PRINTS`, each behind `uPrintN`), not looped. Each
+- **Phones' GPUs** (`0.3.4`): Adreno's linker under ANGLE (a 619, a 730,
+  Chrome on Android) fails, with an empty log, on a vertex-shader loop
+  over uniform arrays whose result moves the vertex, so until `0.6.55` the
+  grass's footprints were written out print by print (`printPush` ×
+  `MAX_PRINTS`, the Moto G71's link 0.5 s for each of the grass and the
+  flowers). From `0.6.56` the prints are a 24×2 float texture on unit 30
+  (`PRINT_UNIT` in `MistCanvas.jsx`, uploaded only while prints are live)
+  and `PUSH_SUM` loops over it with `texelFetch`, which links everywhere
+  (Moto 1.36 → 0.34 s for the two). The meadow's paint keeps its uniform
+  arrays (fragment-shader loops never failed). Each
   extra pass (grass, flowers, trees, meadow paint, painted flowers, foot
   mist) is built through
   `passProgram`: a GPU that can't build one leaves that pass out with a

@@ -23,7 +23,7 @@ import { houseLightData, LIGHTMAP_BOUNDS } from './houseLightData';
 import { HOUSE_PVS } from './housePvs';
 import { hashParts } from './lightmapCache';
 
-export const LIGHTMAP_BAKED = { hash: 'a7b7ff097211b0a5' };
+export const LIGHTMAP_BAKED = { hash: '4b662b0899a9aa87' };
 
 /** GLSL as the key reads it: no comments, no whitespace (GLSL has no strings). */
 export function glslKey(src) {

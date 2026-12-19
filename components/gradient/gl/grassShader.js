@@ -23,7 +23,6 @@
  *   hazed with distance into the painted meadow, grain on top.
  */
 
-import { MAX_PRINTS } from './footsteps';
 import { BOOT_GLSL } from './bootPrint';
 import { TREE_SHADE_GLSL } from './treeShader';
 import { DESK_SHADE_GLSL } from './deskShader';
@@ -176,8 +175,9 @@ export const grassRanges = (cam, seen, cull = false, rim = false) => ringRanges(
  * from 0.3.5 the flowers): the prints' uniforms, the boot (bootPrint.js),
  * and `printPush`, one print's push on a stem rooted at `pos`.
  */
-export const PRINTS_GLSL = `uniform vec4 uPrints[${MAX_PRINTS}]; // x, z (metres), heading, age (s)
-uniform float uFoot[${MAX_PRINTS}];  // 1: a right boot, -1: a left (bootPrint.js)
+export const PRINTS_GLSL = `// (0.6.56) The live prints, one a texel (MistCanvas.jsx, PRINT_UNIT): row 0
+// x, z (metres), heading, age (s); row 1's x 1 for a right boot, -1 a left.
+uniform highp sampler2D uPrintTex;
 uniform int uPrintN;
 uniform float uRebound; // 1: prints spring back past upright; 0: they just ease back
 
@@ -210,14 +210,16 @@ vec4 printPush(vec4 pr, float foot, vec2 pos, vec2 face) {
 
 /**
  * Every live print's push summed into \`vec4 push\` (bend xy, press, squash),
- * for a stem at \`pos\` facing \`face\`. Written out print by print, not
- * looped: Adreno's linker (seen on a 730) fails, with no log, on any loop
- * whose result moves the vertex.
+ * for a stem at \`pos\` facing \`face\`, in the prints' order. (0.6.56) A
+ * loop over a texture: Adreno's linker under ANGLE (a 619, a 730) fails,
+ * with no log, on a loop indexing uniform arrays here, so until 0.6.55 it
+ * was written out print by print, 24 copies of printPush (0.5 s of the
+ * Moto G71's link for each of the grass and the flowers).
  */
 export const PUSH_SUM = `  vec4 push = vec4(0.0); // bend (xy), press, squash
-  if (uPrintN > 0) {
-    vec4 e;
-${Array.from({ length: MAX_PRINTS }, (_, i) => `    if (uPrintN > ${i}) { e = printPush(uPrints[${i}], uFoot[${i}], pos, face); push = vec4(push.xy + e.xy, max(push.zw, e.zw)); }`).join('\n')}
+  for (int i = 0; i < uPrintN; i++) {
+    vec4 e = printPush(texelFetch(uPrintTex, ivec2(i, 0), 0), texelFetch(uPrintTex, ivec2(i, 1), 0).x, pos, face);
+    push = vec4(push.xy + e.xy, max(push.zw, e.zw));
   }`;
 
 export const GRASS_VERTEX = `#version 300 es
@@ -388,7 +390,7 @@ void main() {
   // The footprints: a boot's sole (bootPrint.js) laid on the grass. Blades
   // rooted under it are squashed flat into it, so the tread pressed into
   // the ground shows (mistShader.js); those just round it lean away. All
-  // spring back as the print ages (PUSH_SUM: print by print, never a loop).
+  // spring back as the print ages (PUSH_SUM).
 ${PUSH_SUM}
   bend += push.xy;
   float press = push.z;

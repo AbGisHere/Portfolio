@@ -6,6 +6,56 @@ in `CLAUDE.md` and `docs/parts/`. Measurements are production builds on an Apple
 Chromium unless noted. "GPU ms" is `?bench` (median of interleaved runs,
 budget 8.33 ms at 120 Hz); "idle" is main-thread ms per second at rest.
 
+## 0.6.56 — 2026-12-19
+
+Less to compile, round two. The same method as 0.6.55 (each program
+compiled cold on its own page on BrowserStack phones, then the piece the
+compiler copies most found by stubbing functions out one at a time); the
+pictures are the same.
+
+- **The footprints in one loop.** The grass and the flowers summed every
+  print's push written out 24 times (`printPush` × `MAX_PRINTS`), because
+  Adreno's linker under ANGLE fails, with an empty log, on a vertex-shader
+  loop over the prints' uniform arrays. It links when the loop reads the
+  prints from a texture instead: a 24×2 `RGBA32F` texture on unit 30
+  (`PRINT_UNIT`, nothing else uses it), uploaded only while prints are
+  live, read with `texelFetch` (`PUSH_SUM`). The meadow's paint keeps its
+  uniform arrays.
+
+  | Grass + flowers | Before | After |
+  |---|---|---|
+  | Moto G71 (Adreno 619) | 1,357 ms | 340 ms |
+  | OnePlus 11R (Adreno 730) | 451 ms | 132 ms |
+  | Pixel 10 (PowerVR) | 534 ms | 140 ms |
+
+  The push against 0.6.55's, through transform feedback on 2.56 M cases
+  (0 to 24 prints, both rebounds): at most 2.4 × 10⁻⁶ apart (float
+  rounding, a fraction of a micrometre of bend). A pointer walked over
+  the meadow presses the grass on both builds, console clean.
+- **The house's lights in one loop.** `lampsAt` ran the room's own lights,
+  then (outside, by night) the front rooms' through their glass, in two
+  loops, each with its own copy of `lampAt`. One loop now, in two passes,
+  the same lights in the same order, so the same sum. Moto G71 house
+  2,820 → 2,407 ms, house-mirror 736 → 624 ms; the Pixel 10 and the S25
+  unchanged. house-parity: every room, day and night, 0 pixels changed.
+- **Tried and dropped:** the normals' four heights and the coarse height
+  in one loop in `peaks-shape` (Pixel 10 1,065 → 648 ms). With it, on the
+  Mac, the night mountains at the end of the descent weren't drawn by 6 s
+  in three runs of three (without it, one in five, the headless fluke
+  0.6.55 shows too), and 0.03% of pixels flipped at the snow's edge. Also tried: `fbm5()` kept rolled in the house (slower on the
+  Moto, failed on the Pixel); the 57 `noise2()` calls in the house's
+  materials, 1.1 s of the Moto's link, sit in some 40 separate branches,
+  left as they are.
+- **Pixels** against 0.6.55 (`parity`, 393×852@2 and 1440×900@2, day and
+  night, the descent's ends and the desk's stops): 0 or within 1 level;
+  the phone's night desk differs only on the device screen, as before.
+- **The lightmap rebaked** (its key covers the house shader's text). The
+  rebake against 0.6.55 is byte for byte the new one, so the lights are
+  unchanged; against the file baked on 14 December, 0.5% of texels differ
+  by one step of R11G11B10 (at most 0.008 of 1), today's browser rounding
+  the bake a little differently.
+- Pushed without `qa`, on the owner's call.
+
 ## 0.6.55 — 2026-12-19
 
 Less to compile, the same pictures. Android phones build each program one

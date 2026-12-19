@@ -443,51 +443,46 @@ ${useFrame ? `  vec4 cell = cellOf(p);
   // (0.5.13) Where the room's own lights end in the list: outside (room 0,
   // whose lights come first), the front rooms' are all past it.
   int jb = cn;
-  for (int j = 0; j < cn; j++) {
+  // (0.6.56) Both passes through one loop, so lampAt is compiled once, not
+  // twice (GPU compilers inline every call; the house's link on Adreno 619
+  // was most of its 2.8 s). Pass 0 the room's own lights, pass 1 (outside,
+  // by night, in front) the front rooms' through their glass: the same
+  // lights in the same order as the two loops before it, so the same sum.
+  bool front = room == 0 && uNight > 0.0 && p.z <= ${f(FRONT_LAMPS_MAX_Z + 0.01)};
+  int ph = 0;
+  int j = -1;
+  for (int it = 0; it <= 2 * cn + 2; it++) {
+    j++;
+    if (j >= cn) {
+      if (ph == 1 || !front) break;
+      ph = 1;
+      j = (lr.x == 0 ? jb : 0) - 1;
+      continue;
+    }
     if (((c0 + j) >> 2) != lq) { lq = (c0 + j) >> 2; lt = ldAt(${LIST_ROW}, lq); }
     int i = listPick(lt, (c0 + j) & 3);
-    if (i >= lr.y) { jb = j; break; }
-    if (i < lr.x) continue;
+    if (ph == 0) {
+      if (i >= lr.y) { jb = j; j = cn - 1; continue; }
+      if (i < lr.x) continue;
+    } else if (LD(3, i).w < 0.5) continue;
 ${useFrame ? `    vec4 lp = L_P(i);
     vec3 d = lp.xyz - p;
     float r2 = dot(d, d);
     if (r2 > lp.w * lp.w) continue;
-    vec4 lk = L_K(i);
-    if (lk.x <= 0.0) continue;
-    vec4 lw = L_W(i);
-    float w = lw.x * nightOn(lw.y) + lk.w * dayOn;
-    if (w > 0.0) sum += lampAt(i, p, N, V, a, room, w, true, lp, lk, lw, d, r2);` : `    vec4 lk = L_K(i);
-    if (lk.x <= 0.0) continue;
-    vec4 lw = L_W(i);
-    float w = lw.x * nightOn(lw.y) + lk.w * dayOn;
-    if (w > 0.0) sum += lampAt(i, p, N, V, a, room, w, true, L_P(i), lk, lw);`}
-  }
-  if (room == 0 && uNight > 0.0 && p.z <= ${f(FRONT_LAMPS_MAX_Z + 0.01)}) {
-    for (int j = lr.x == 0 ? jb : 0; j < cn; j++) {
-      if (((c0 + j) >> 2) != lq) { lq = (c0 + j) >> 2; lt = ldAt(${LIST_ROW}, lq); }
-      int i = listPick(lt, (c0 + j) & 3);
-${useFrame ? `      if (LD(3, i).w < 0.5) continue;
-      vec4 lp = L_P(i);
-      vec3 d = lp.xyz - p;
-      float r2 = dot(d, d);
-      if (r2 > lp.w * lp.w) continue;
+    if (ph == 1) {
       bool up = lp.y > ${f(TERRACE)};
       vec4 o = up ? ${opening(1)} : ${opening(0)};
       float gz = up ? ${f(ROOMS[1][2][4])} : ${f(ROOMS[0][2][4])};
       if (p.z <= gz) continue;
       vec3 c = mix(lp.xyz, p, (gz - lp.z) / (p.z - lp.z));
       if (c.x <= o.x || c.x >= o.y || c.y <= o.z || c.y >= o.w) continue;
-      vec4 lk = L_K(i);
-      if (lk.x <= 0.0) continue;
-      vec4 lw = L_W(i);
-      float w = lw.x * nightOn(lw.y);
-      if (w > 0.0) sum += lampAt(i, p, N, V, a, room, w, false, lp, lk, lw, d, r2);` : `      if (LD(3, i).w < 0.5) continue;
-      vec4 lk = L_K(i);
-      if (lk.x <= 0.0) continue;
-      vec4 lw = L_W(i);
-      float w = lw.x * nightOn(lw.y);
-      if (w > 0.0) sum += lampAt(i, p, N, V, a, room, w, false, L_P(i), lk, lw);`}
-    }
+    }` : `    vec4 lp = L_P(i);`}
+    vec4 lk = L_K(i);
+    if (lk.x <= 0.0) continue;
+    vec4 lw = L_W(i);
+    float w = lw.x * nightOn(lw.y);
+    if (ph == 0) w += lk.w * dayOn;
+    if (w > 0.0) sum += lampAt(i, p, N, V, a, room, w, ph == 0, lp, lk, lw${useFrame ? ', d, r2' : ''});
   }
   ${useFrame ? 'if (cell.w > 0.5) sum += stripsAt(p, N, room, dayOn, cell);' : 'sum += stripsAt(p, N, room, dayOn, cell);'}
   // (0.4.28) A fifth down, by night most (overexposed: the owner).

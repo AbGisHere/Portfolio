@@ -2201,6 +2201,30 @@ export default function MistCanvas({ recipe, onFail }) {
     const printPos = new Float32Array(MAX_PRINTS * 4);
     const printFoot = new Float32Array(MAX_PRINTS);
     const printOut = { pos: printPos, foot: printFoot, n: 0 };
+    // (0.6.56) The grass and the flowers read the prints from a texture
+    // (grassShader.js PUSH_SUM, a loop: one copy of printPush, not 24), on
+    // a unit nothing else uses, bound for good once made.
+    const PRINT_UNIT = 30;
+    const printTexBuf = new Float32Array(MAX_PRINTS * 8);
+    let printTex = null;
+    const uploadPrints = n => {
+      printTexBuf.set(printPos.subarray(0, n * 4));
+      for (let i = 0; i < n; i++) printTexBuf[MAX_PRINTS * 4 + i * 4] = printFoot[i];
+      gl.activeTexture(gl.TEXTURE0 + PRINT_UNIT);
+      if (!printTex) {
+        printTex = gl.createTexture();
+        gl.bindTexture(gl.TEXTURE_2D, printTex);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, MAX_PRINTS, 2, 0, gl.RGBA, gl.FLOAT, printTexBuf);
+      } else {
+        gl.bindTexture(gl.TEXTURE_2D, printTex);
+        gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, MAX_PRINTS, 2, gl.RGBA, gl.FLOAT, printTexBuf);
+      }
+      gl.activeTexture(gl.TEXTURE0);
+    };
     // The live prints as uniforms, for the ground and the grass alike.
     const printsNow = () => {
       const now = performance.now() / 1000;
@@ -2216,6 +2240,7 @@ export default function MistCanvas({ recipe, onFail }) {
           printPos[o + 3] = now - q.t;
           printFoot[i] = q.foot;
         }
+        uploadPrints(n);
       }
       printOut.n = n;
       return printOut;
@@ -2226,6 +2251,7 @@ export default function MistCanvas({ recipe, onFail }) {
         gl.uniform1fv(u('uFoot'), p.foot);
       }
       gl.uniform1i(u('uPrintN'), p.n);
+      gl.uniform1i(u('uPrintTex'), PRINT_UNIT);
       gl.uniform4fv(u('uBoot'), boot);
     };
     let footCam = null;
