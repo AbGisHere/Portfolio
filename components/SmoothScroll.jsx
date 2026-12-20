@@ -2,7 +2,7 @@
 
 import { useEffect, useRef } from 'react';
 import { usePathname } from 'next/navigation';
-import { isPinned, setDescent } from './scroll/descent';
+import { isPinned, setDescent, setGliding } from './scroll/descent';
 import { glideEase, glideSeconds, nearestViewpoint, nextViewpoint, viewpointYs } from './scroll/viewpoints';
 import { getHouseHold, getHouseReadiness, subscribeHouseReadiness } from './scroll/houseReadiness';
 import { isIntroLocked, subscribeIntro } from './scroll/intro';
@@ -58,6 +58,7 @@ export default function SmoothScroll() {
     const GESTURE_GAP = 200;
     const endGlide = () => {
       gliding = false;
+      setGliding(false);
       cancelAnimationFrame(glideRaf);
       glideRaf = 0;
     };
@@ -120,6 +121,7 @@ export default function SmoothScroll() {
       const seconds = glideSeconds(Math.abs(target - from), vh);
       endGlide();
       gliding = true;
+      setGliding(true);
       const t0 = performance.now();
       const step = now => {
         glideRaf = 0;
@@ -362,6 +364,7 @@ export default function SmoothScroll() {
       unsubscribeHouse();
       unsubscribeIntro();
       bindIntroBlock(false);
+      setGliding(false);
       remeasure.current = null;
       window.removeEventListener('scroll', onScroll);
       window.removeEventListener('resize', scheduleMeasure);

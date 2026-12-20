@@ -140,7 +140,7 @@ export default function Notifications({ onOpenApp, onClose }) {
   );
 
   return (
-    <section ref={ref} className={styles.panel} aria-label="Notification Centre">
+    <section ref={ref} className={styles.panel} aria-label="Notification Centre" data-owns-scroll>
       <div ref={blurRef} className={styles.blur} data-over={over || undefined} aria-hidden="true" />
       <div className={styles.head}>
         <h2 className={styles.heading}>Notification Centre</h2>

@@ -535,6 +535,18 @@ export function lidAt(desk) {
   return LID.open * (1 - (1 - t) ** 2.4) * Math.min(1, t * 6);
 }
 
+/**
+ * (0.6.58) The Duo's own "lid" on portrait frames, degrees (its pose reads
+ * it as the laptop's, duoPose): straight along the desk from just after the
+ * top-down hold to the reading position, so its unfold, turn and stand-up
+ * (each eased in duoPose) take most of the glide, landing as the camera
+ * settles. The laptop's lid leads the camera and is done halfway.
+ */
+export const DUO_SPAN = [0.58, 0.99];
+export function duoLidAt(desk) {
+  return LID.open * Math.min(1, Math.max(0, (desk - DUO_SPAN[0]) / (DUO_SPAN[1] - DUO_SPAN[0])));
+}
+
 /** How dark the scene is: 1 for a moon recipe. */
 const nightOf = r => (r?.body === 'moon' ? 1 : 0);
 

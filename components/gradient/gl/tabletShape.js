@@ -52,12 +52,18 @@ const smooth = (a, b, x) => {
   const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
   return t * t * (3 - 2 * t);
 };
-const OPEN_TO = 0.45;
-const STAND = [0.5, 0.85];
+// (0.6.58) Three movements, each long enough to feel (the owner, after the
+// real Duo's unfold): it opens as a book does, then turns its quarter, then
+// stands up against the books, each eased and overlapping the next a little.
+// Unfolding and turning had run together over the first 22% of the lid's
+// quick-lift curve, 160 ms of the glide; `p` now follows the camera
+// (duoLidAt in deskCamera.js).
+const UNFOLD = [0, 0.5];
+const TURN = [0.3, 0.7];
+const STAND = [0.6, 1];
 export function duoPose(lidDeg) {
   const p = Math.min(1, Math.max(0, (lidDeg * Math.PI) / 180 / TABLET.open));
-  const open = 1 - smooth(0, OPEN_TO, p);
-  return { turn: open, shut: open, lie: 1 - smooth(STAND[0], STAND[1], p) };
+  return { turn: 1 - smooth(TURN[0], TURN[1], p), shut: 1 - smooth(UNFOLD[0], UNFOLD[1], p), lie: 1 - smooth(STAND[0], STAND[1], p) };
 }
 
 const COS = Math.cos(LEAN);
@@ -161,7 +167,8 @@ export const TABLET_SHADE_GLSL = `${BOOKS.map(
 // (0.6.5) The Duo's pose from the lid (uLid), as duoPose.
 ${DUO_POSE_GLSL}
 float duoP() { return clamp(atan(uLid.y, uLid.x) / ${f(TABLET.open)}, 0.0, 1.0); }
-float duoShutAt(float p) { return 1.0 - smoothstep(0.0, ${f(OPEN_TO)}, p); }
+float duoShutAt(float p) { return 1.0 - smoothstep(${f(UNFOLD[0])}, ${f(UNFOLD[1])}, p); }
+float duoTurnAt(float p) { return 1.0 - smoothstep(${f(TURN[0])}, ${f(TURN[1])}, p); }
 float duoLieAt(float p) { return 1.0 - smoothstep(${f(STAND[0])}, ${f(STAND[1])}, p); }
 float tabletAlongPose(vec3 q, vec3 L, float far, float lie, float turn, float shut) {
   // Into the Duo's own frame, as it leans now: its plane, its box.
@@ -182,8 +189,7 @@ float tabletAlongPose(vec3 q, vec3 L, float far, float lie, float turn, float sh
 }
 float tabletAlong(vec3 q, vec3 L, float far) {
   float p = duoP();
-  float shut = duoShutAt(p);
-  return tabletAlongPose(q, L, far, duoLieAt(p), shut, shut);
+  return tabletAlongPose(q, L, far, duoLieAt(p), duoTurnAt(p), duoShutAt(p));
 }
 float tabletShade(vec3 q) {
   vec3 L = laptopLight();
@@ -209,10 +215,11 @@ float tabletShade(vec3 q) {
   float p = duoP();
   float lie = duoLieAt(p);
   float dshut = duoShutAt(p);
-  sh = max(sh, tabletAlongPose(q, L, 1e9, lie, dshut, dshut));
+  float dturn = duoTurnAt(p);
+  sh = max(sh, tabletAlongPose(q, L, 1e9, lie, dturn, dshut));
   // Where its foot stands, a thin dark line; lying, the dark all round
   // where it meets the desk.
-  vec3 pf = duoUnplace(q, lie, dshut, dshut);
+  vec3 pf = duoUnplace(q, lie, dturn, dshut);
   float dlen = duoLen(dshut);
   float foot = laptopBox(vec2(pf.x, pf.z + ${f(TT * SIN / 2)}), vec2(${f(TW / 2 - 0.004)}, ${f(TT * SIN / 2)}), 0.002);
   halo = max(halo, exp(-max(foot, 0.0) / 0.004) * 0.75 * (1.0 - lie));
@@ -230,8 +237,9 @@ float tabletGlow(vec3 q, vec3 N) {
   // (0.6.5) Carried with the Duo as it turns, unfolds and stands, so the
   // light stays on it rather than reaching from where it will be propped.
   float lie = duoLieAt(p);
-  c = duoPlace(c, 1.0, lie, shut, shut);
-  ns = duoPlace(ns, 0.0, lie, shut, shut);
+  float turn = duoTurnAt(p);
+  c = duoPlace(c, 1.0, lie, turn, shut);
+  ns = duoPlace(ns, 0.0, lie, turn, shut);
   vec3 d = c - q;
   float r2 = dot(d, d);
   vec3 dn = d * inversesqrt(r2);

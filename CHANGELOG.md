@@ -6,6 +6,69 @@ in `CLAUDE.md` and `docs/parts/`. Measurements are production builds on an Apple
 Chromium unless noted. "GPU ms" is `?bench` (median of interleaved runs,
 budget 8.33 ms at 120 Hz); "idle" is main-thread ms per second at rest.
 
+## 0.6.58 — 2026-12-20
+
+The Duo opens as one piece, and the glide to the screen no longer waits on
+the house. BrowserStack, a cold load, 1 s at rest after the landing, the
+glide to the desk, 1 s at rest, the glide to the screen; worst frame (old =
+0.6.57 in the same run, through the same tunnel):
+
+| Device | To the desk, old | new | To the screen, old | new |
+|---|---|---|---|---|
+| Pixel 10 | 714 ms | 383–781 ms | 282–1,312 ms | 83 ms |
+| Moto G71 | 1,621 ms | 1,888–1,988 ms | 2,272–2,439 ms | 317 ms |
+| Galaxy S25 | 500 ms | 467 ms | 33 ms | 67 ms |
+| iPhone 16 | 297 ms | 198 ms | 74 ms | 72 ms |
+
+The Duo's screen is ready before its unfold on every phone (the Pixel's had
+stayed black through it). Landing times through the tunnel aren't
+comparable (the HTML alone took up to 60 s on some sessions).
+
+- **The Duo's unfold, lit.** Its inner screen shows from the first degree,
+  blurred and dimmed by the fold (`uShut`), sharpening as it opens, after
+  the real Duo's reveal; it had been black from shut to 20° and only fully
+  lit at 80° (the laptop's wake curve, while the Duo is flat at 48.6°).
+- **Slower, and three movements.** The Duo's lid runs on its own stretch of
+  the glide (`duoLidAt`, `DUO_SPAN` 0.58–0.99 of the desk track), and its
+  pose overlaps an unfold (`UNFOLD`), a turn (`TURN`) and a stand (`STAND`)
+  in `tabletShape.js`: about 1.1 s of the glide instead of 0.4 s.
+- **The cover's camera** a round punch-hole in the top right corner, as the
+  real one's; the Dynamic Island at its foot is gone.
+- **The house waits for rest.** On GPUs without parallel compiles its code
+  (`houseSubsystem`) is set up, and its programs started, only once the
+  camera stops (`isGliding()` from `SmoothScroll.jsx`, so a phone drawing a
+  frame every 600 ms isn't taken for at rest). Its 47 KB shader had linked
+  mid-glide to the screen (Pixel 10 960 ms, Moto G71 2.3 s); its box comes
+  into the frame there, the house itself only as a sliver near the end of
+  that glide (69 px on the Duo), never at the stop.
+- **The screen's programs beside the device's** (`startScreenCompiles`,
+  from `kickDeskCompiles`), and their step straight after the device's.
+- **No calm after the landing.** The 0.9 s pause in the preparation queue
+  after the intro (`INTRO_CALM_MS`) is gone: with parallel compiles it
+  kept the laptop's screen dark through a glide begun at once (now ready
+  42 ms after the landing on the M4), and without them the desk's programs
+  compiled mid-glide instead (Pixel 10 814 → 117 ms in an A/B). The cost:
+  the first second at rest takes that work (worst frame 95 → 299 ms on the
+  iPhone 16, 33 → 166 ms on the Pixel 10).
+- **Notification and Control Centres own their wheel** (`data-owns-scroll`):
+  a scroll on them on the Duo had glided the page to the house.
+- **A window's body after its open animation.** The glass cached the
+  window's box mid-animation, icon-sized, so the Browser on the Duo showed
+  the wallpaper through it; `Window.jsx` keeps the glass live through the
+  animation and re-measures at its end.
+- **VIT Innovations in the Browser, first** (`browserSites.mjs`), with its
+  own icon; on VIT's own domain, the one exception to the `abgupta.me`
+  rule, and moved out of More work in `app/site.js` (the page's HTML, the
+  JSON-LD and `llms.txt` follow from `PROJECTS`).
+- **A loading bar** in the Browser's address field while a framed site
+  loads (`Progress` in `BrowserApp.jsx`).
+
+Parity 47/47 against 0.6.57 (42 known gaps, the 2D fallback vs the 3D
+opening), `screen` 4/4, `intro` 4/4, unit and adaptive tests passed. Open:
+the first glide to the desk on Android, where the props, the lamp and the
+trees compile as the desk comes into view. Pushed without `qa`, on the
+owner's call.
+
 ## 0.6.57 — 2026-12-19
 
 The first glide from the desk to the device's screen as smooth as the

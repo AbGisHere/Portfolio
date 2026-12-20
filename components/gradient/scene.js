@@ -20,7 +20,7 @@ import { deskPeaksCamera, peaksAt } from './peaks';
 
 // (0.5.3) Where the flight starts easing into the desk path's camera.
 const FLIGHT_JOIN = 0.85;
-import { cameraMetres, contactCameraAt, deskCameraAt, freeCameraAt, deskFrameAt, deviceFor, deskSkyAt, grassLit, grassOf, lidAt, pitchOf, skyLifeAt, toScreen } from './deskCamera';
+import { cameraMetres, contactCameraAt, deskCameraAt, freeCameraAt, deskFrameAt, deviceFor, deskSkyAt, duoLidAt, grassLit, grassOf, lidAt, pitchOf, skyLifeAt, toScreen } from './deskCamera';
 
 /**
  * One frame of the scene, as both renderers paint it: the descent's camera
@@ -183,7 +183,8 @@ export function sceneAt({
     // (0.3.1) The grass's colours under the desk camera (null: none).
     grass: onDesk ? grassObj : null,
     // (0.3.8) The laptop's lid, degrees open (0: shut, or no desk).
-    lid: onDesk ? lidAt(desk) : 0,
+    // (0.6.58) The Duo's, on portrait frames, its own (duoLidAt).
+    lid: onDesk ? (deviceFor(w, h) === 'tablet' ? duoLidAt(desk) : lidAt(desk)) : 0,
     // (0.3.10) The device on the desk: the tablet on a portrait frame.
     device: deviceFor(w, h),
     // The air band's opacity, thinned under the camera.

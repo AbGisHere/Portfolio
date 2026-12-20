@@ -64,7 +64,7 @@ import {
   driftGains,
   veilAt,
 } from '../camera';
-import { getDescent, isPinned, pinDescent, subscribeDescent } from '../../scroll/descent';
+import { getDescent, isGliding, isPinned, pinDescent, subscribeDescent } from '../../scroll/descent';
 import { letterboxShare } from '../../scroll/letterbox';
 import { getHouseTimes, setHouseReadiness } from '../../scroll/houseReadiness';
 import { setIntroLock } from '../../scroll/intro';
@@ -109,9 +109,6 @@ const INTRO_LIFT = 52;
 // near/far/outer heightmaps, so capping at 4 s caused them to tilt mid-bake
 // onto unready mountains. Fast devices exit hold in ~1–3 s as soon as ready.
 const INTRO_HOLD_MS = 12000;
-// After the landing the background loading waits this long, so its first
-// compiles don't land on the first frames at rest.
-const INTRO_CALM_MS = 900;
 const INTRO_TILT_MS = 2200;
 const INTRO_TILT_AGAIN_MS = 900;
 const INTRO_SEEN = 'abg-intro-seen';
@@ -504,7 +501,15 @@ export default function MistCanvas({ recipe, onFail }) {
       }
       if (startWorker && buildHouse) buildHouse();
       if (!houseSubPromise) {
-        houseSubPromise = import('./houseSubsystem').then(mod => {
+        // (0.6.58) Its arrival handled at rest where compiles block the frame:
+        // arriving mid-glide, its setup (the house's buffers, its compiles)
+        // cost the Pixel 10 a 988 ms frame. Until then the house isn't drawn,
+        // as before its code had loaded.
+        const atRest = mod => new Promise(res => {
+          const go = () => (!stopped && !isDirectHouse && !extParallel && camMoving() ? setTimeout(go, 100) : res(mod));
+          go();
+        });
+        houseSubPromise = import('./houseSubsystem').then(atRest).then(mod => {
           if (stopped) return mod;
           H = mod;
           if (houseBuilt) {
@@ -628,6 +633,12 @@ export default function MistCanvas({ recipe, onFail }) {
       if (houseWarmed) return;
       // (0.6.53) Its programs wait for the first glide's (deskFirst).
       if (!priority && deskFirst()) return;
+      // (0.6.58) Nor started mid-glide where compiles block the frame: its
+      // box comes into the frame (not the house itself) partway down the
+      // first glide and on the way to the screen, and its 47 KB shader then
+      // held those glides up (Pixel 10 1.3 s, Moto G71 2.3 s). It starts
+      // once the camera is at rest.
+      if (!priority && !isDirectHouse && !extParallel && camMoving()) return;
       houseWarmed = true;
       if (!houseComplete) setHouseReadiness(houseBuilt ? 'mesh-ready' : 'loading');
       if (canvas.parentElement) canvas.parentElement.dataset.houseReady = String(houseComplete);
@@ -2346,7 +2357,13 @@ export default function MistCanvas({ recipe, onFail }) {
         // programs during the intro's tilt (a cheap homography, 2.2 s):
         // compiles only, the steps that draw wait for the landing (`intro`).
         const tiltPrep = !!extParallel && intro?.phase === 'tilt' && params.get('tiltprep') !== '0';
-        if (orbit || !settled() || (intro && !tiltPrep) || (!intro && performance.now() < introCalmUntil) || (camMoving() && !isDirectHouse)) {
+        // (0.6.58) No calm after the landing any more (it held the queue
+        // 0.9 s): a visitor who glided on at once then met the desk's
+        // programs compiled mid-glide (Pixel 10 814 → 117 ms worst frame) and
+        // the laptop's screen black for the whole glide (Mac, iPhone). The
+        // work lands on the rest at the landing instead, where it fell 0.9 s
+        // later anyway for a visitor who waited.
+        if (orbit || !settled() || (intro && !tiltPrep) || (camMoving() && !isDirectHouse)) {
           setTimeout(() => preparation.resume(), 100);
           return false;
         }
@@ -2612,6 +2629,7 @@ export default function MistCanvas({ recipe, onFail }) {
         if (portraitFirst) startTabletAsync();
         else startLaptopAsync();
       }
+      if (allowDesk && (portraitFirst ? tabletAsync : laptopAsync)) startScreenCompiles();
       if (allowDesk && !noLamp && !lampAsync && canStartCompile()) startLampAsync();
       if (allowDesk && !noProps && !propsAsync && canStartCompile()) startPropsAsync();
       if (!meadowFlowersAsync && canStartCompile()) startMeadowFlowersAsync();
@@ -2680,6 +2698,12 @@ export default function MistCanvas({ recipe, onFail }) {
         const dev = devProg(false);
         return dev === null ? 'pending' : 'done';
       },
+      // (0.6.53) The device screen's programs, before the house: built
+      // synchronously on its first wake, they stalled the first glide down
+      // to the desk (up to 460 ms, every phone; the second glide was clean).
+      // (0.6.58) Right after the device's own: the Duo's outer screen shows
+      // from the desk's first stop.
+      () => prepareDeviceScreen(),
       () => {
         if (noLamp) return 'disabled';
         if (isDirectHouse && !houseComplete && !deskSeen) return 'pending';
@@ -2713,10 +2737,6 @@ export default function MistCanvas({ recipe, onFail }) {
         if (!birdAsync) return 'pending';
         return birdProgram(false) === null ? 'pending' : 'done';
       },
-      // (0.6.53) The device screen's programs, before the house: built
-      // synchronously on its first wake, they stalled the first glide down
-      // to the desk (up to 460 ms, every phone; the second glide was clean).
-      () => prepareDeviceScreen(),
       warmDeskPipelines,
       prepaintDeviceOs,
     ];
@@ -3477,7 +3497,6 @@ export default function MistCanvas({ recipe, onFail }) {
     let introLand = false;
     let introFull = null;
     let introHoldEma = null;
-    let introCalmUntil = 0;
     // `?introhold=1` holds in the sky for good (scripts/intro-backdrop.mjs
     // renders the backdrop's stills from it).
     const introHoldOnly = params.get('introhold') === '1';
@@ -3554,8 +3573,7 @@ export default function MistCanvas({ recipe, onFail }) {
       introLift = 0;
       setIntroLock(false);
       document.documentElement.dataset.intro = 'done';
-      introCalmUntil = performance.now() + INTRO_CALM_MS;
-      setTimeout(() => preparation.resume(), INTRO_CALM_MS);
+      preparation.resume();
     };
     // One step of the intro on GL's frame loop (no loop of its own): true
     // when the view moved. The hold ends once the mountains (and outer bake)
@@ -4055,7 +4073,7 @@ export default function MistCanvas({ recipe, onFail }) {
     // (0.6.53) When the scroll last moved the camera: the glide's "moving",
     // which settled() (the day/night spring's) never meant.
     let descentAt = 0;
-    const camMoving = () => !frozen && performance.now() - descentAt < 160;
+    const camMoving = () => !frozen && (isGliding() || performance.now() - descentAt < 160);
     const noRehearse = params.get('rehearse') === '0';
     const REHEARSE = [[0.5, 0], [1, 0], [1, 0.15], [1, 0.3], [1, 0.42], [1, 0.5]].map(([about, desk]) => ({ about, desk, contact: 0 }));
     let rehearsed = 0;
@@ -4437,7 +4455,7 @@ export default function MistCanvas({ recipe, onFail }) {
         // wake, in over the last of the unfolding (shut 0.06 → 0, the fold
         // under 11°), and follows it as it turns and stands up.
         const onDuo = meadowAt && deskSeen && !noLaptop && meadowAt.device === 'tablet' && screenCan;
-        const dWake = onDuo ? laptopLight().wake : 0;
+        const dWake = onDuo ? 1 : 0; // (0.6.58) lit through the unfold; its OS still waits for the fold (dUi)
         const dHit = onDuo && dWake > 0 ? duoScreenQuad(meadowAt.pitch, meadowAt.cm, meadowAt.lid || 0, w, h) : null;
         const dUi = dHit ? dWake * (1 - sm(0, 0.06, dHit.shut)) * sm(0.12, 0.2, dHit.facing) : 0;
         if (onDuo) screenUi = dUi;
@@ -6056,17 +6074,26 @@ export default function MistCanvas({ recipe, onFail }) {
     // every other pass, then its wallpaper and glass built from them, so its
     // first wake mid-glide compiles nothing.
     let screenPre = null;
-    function prepareDeviceScreen() {
-      if (screenWp || screenFailed || noLaptop) return 'done';
-      if (!loadDeskSub()) return 'pending';
+    // (0.6.58) The screen's six small programs started with the device's own
+    // (kickDeskCompiles): last in line, behind the steam's and the birds',
+    // a visitor who glided on soon after the landing reached the screen
+    // before they'd linked, and the Duo's unfold stayed black (Pixel 10).
+    function startScreenCompiles() {
+      if (screenWp || screenFailed || noLaptop || !D) return true;
       screenPre ||= {};
       for (const [name, vs, fs] of [...D.WALLPAPER_PROGRAMS, ...D.GLASS_PROGRAMS]) {
         if (screenPre[name]) continue;
-        if (!canStartCompile()) return 'pending';
+        if (!canStartCompile()) return false;
         const h = startPassProgram(gl, name, vs, fs, null, name === 'wallpaper-ribbon' ? 'aUV' : 'aPos');
         asyncPrograms.add(h);
         screenPre[name] = h;
       }
+      return true;
+    }
+    function prepareDeviceScreen() {
+      if (screenWp || screenFailed || noLaptop) return 'done';
+      if (!loadDeskSub()) return 'pending';
+      if (!startScreenCompiles()) return 'pending';
       for (const h of Object.values(screenPre)) {
         if (h.failed) return 'done'; // the first wake compiles it and reports the error
         if (!h.ready && readyProgram(h, false) === null) return 'pending';
@@ -6511,9 +6538,11 @@ export default function MistCanvas({ recipe, onFail }) {
       gl.uniform3fv(g.u('uWood'), rgb01(colours.wood));
       gl.uniform3fv(g.u('uScreenTop'), rgb01(colours.screenTop));
       gl.uniform3fv(g.u('uScreenFoot'), rgb01(colours.screenFoot));
-      // Its screen wakes when the laptop's would, as the camera comes round.
+      // (0.6.58) Its inner screen lit from the moment it starts to open (the
+      // shader blurs and dims it by the fold): it had woken on the laptop's
+      // lid curve (20° → 80°), black between the outer screen and itself.
       const shine = laptopLight();
-      gl.uniform1f(g.u('uWake'), shine.wake);
+      gl.uniform1f(g.u('uWake'), 1);
       gl.uniform1f(g.u('uOuter'), 1);
       gl.uniform1f(g.u('uNight'), shine.night);
       lampUniforms(g);
@@ -8656,7 +8685,7 @@ export default function MistCanvas({ recipe, onFail }) {
     window.__debugHouse = () => ({ houseBuilt: !!houseBuilt, house: !!house, lightmap: !!house?.lightmap, lightmapCache: lmTimes, meadowAt: !!meadowAt, ready: houseComplete, probesStale: !!probesStale(), times: getHouseTimes(), verticesReleased: !!houseBuilt && !houseBuilt.house.vertices && !houseBuilt.house.indices });
     window.__debugRest = () => restDebug;
     // (0.6.11) For scripts/screen.mjs, startup.mjs and device-profile.mjs.
-    window.__debugScreen = () => ({ ready: screenReady, failed: screenFailed, prepared: !!screenWp, prepaint: osPrepainted, live: !!screenOut, device: meadowAt?.device ?? null, redraws: screenRedraws, wpDraws: screenWpDraws, layoutReads: screenLayoutReads });
+    window.__debugScreen = () => ({ ready: screenReady, failed: screenFailed, prepared: !!screenWp, prepaint: osPrepainted, live: !!screenOut, device: meadowAt?.device ?? null, lid: meadowAt?.lid ?? 0, redraws: screenRedraws, wpDraws: screenWpDraws, layoutReads: screenLayoutReads });
     window.__debugDesk = () => ({ loaded: !!D, loading: !!deskSubPromise && !D });
     // (0.6.49) For `device-profile`: the adaptive motion scale (0.6.43) and the
     // intro's GPU drain (0.6.44). Read-only.

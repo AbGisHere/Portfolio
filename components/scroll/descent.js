@@ -46,6 +46,17 @@ export function pinDescent(next) {
 
 export const getDescent = () => state;
 
+// (0.6.58) Whether a glide is under way (SmoothScroll.jsx), for the
+// renderer's "is the camera moving" (MistCanvas camMoving): judged only by
+// the progress changing in the last 160 ms, a phone drawing a frame every
+// 600 ms (Moto G71) looked at rest mid-glide, and the background preparation
+// ran there (an 1.9 s frame).
+let gliding = false;
+export const isGliding = () => gliding;
+export function setGliding(on) {
+  gliding = on;
+}
+
 export function setDescent(next) {
   if (pinned != null) return;
   let changed = false;

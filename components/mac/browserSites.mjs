@@ -14,6 +14,11 @@
  * GridCalc sends X-Frame-Options: DENY, so it opens as a card.
  */
 export const SITES = [
+  // (0.6.58) First, on the owner's call: live on VIT's own domain (not an
+  // abgupta.me subdomain, the one exception). Its footer, humans.txt,
+  // JSON-LD and llms.txt credit the owner and link back here; it sends no
+  // frame headers.
+  { id: 'vitinnovations', icon: '/browser/vitinnovations.png', title: 'VIT Innovations', url: 'https://innovations.vit.ac.in', blurb: "The official site of VIT's Office of Innovation, Startup and Technology Transfer: its cells, events, the VINNER Makerspace and policies. Designed and built it in HTML, CSS and JavaScript.", tint: '#33409a', frame: true },
   { id: 'gullak', icon: '/browser/gullak.svg', title: 'Gullak', url: 'https://gullak.abgupta.me', blurb: 'Learn money: practise with play money on real markets.', tint: '#c9974a', frame: true },
   { id: 'pro', icon: '/browser/pro.svg', title: 'PRO', url: 'https://pro.abgupta.me/login', blurb: 'Project Online Repository: the department record of student projects, teams, guides and evaluations.', tint: '#7a8fb0', frame: true },
   { id: 'gridcalc', icon: '/browser/gridcalc.svg', title: 'GridCalc', url: 'https://gridcalc.abgupta.me', blurb: 'A virtualized spreadsheet with its own formula parser, evaluator and dependency-aware recalculation.', tint: '#6f9a7a', frame: true },

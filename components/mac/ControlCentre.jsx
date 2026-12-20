@@ -722,7 +722,7 @@ export default function ControlCentre({ saver, setSaver, brightness, setBrightne
   }, [windows]);
 
   return (
-    <section ref={ref} className={styles.panel} data-leaving={leaving || undefined} aria-label="Control Centre">
+    <section ref={ref} className={styles.panel} data-leaving={leaving || undefined} aria-label="Control Centre" data-owns-scroll>
       {duo && (
         // (0.6.31) As a phone's: the network and the battery, which the
         // status ring opens into (useDuoMorph).

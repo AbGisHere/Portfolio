@@ -285,12 +285,13 @@ void main() {
       float oDist = laptopBox(o, vec2(${f(OUTER.w / 2)}, ${f(OUTER.h / 2)}), ${f(OUTER.r)});
       float oIn = 1.0 - smoothstep(-0.0003, 0.0003, oDist);
       vec2 ouv = clamp(vec2(0.5 + o.x / ${f(OUTER.w)}, 0.5 + (o.y / ${f(OUTER.h)}) * ${f((SCREEN.w / SCREEN.h) / (OUTER.w / OUTER.h))}), vec2(0.001), vec2(0.999));
-      vec3 panel = uScreenReady > 0.5 ? texture(uScreenTex, ouv).rgb : vec3(0.0);
+      // (0.6.58) Soft as it starts to open, as the real one's cover does.
+      vec3 panel = uScreenReady > 0.5 ? texture(uScreenTex, ouv, 4.0 * smoothstep(1.0, 0.6, uShut)).rgb : vec3(0.0);
       panel *= mix(0.86, 1.0, smoothstep(0.0, 0.0022, -oDist));
       panel *= mix(0.78, 1.0, smoothstep(0.12, 0.65, max(dot(N, V), 0.0)));
-      // Its Dynamic Island, at the phone's top: here, the side away from
-      // the camera bar.
-      float isl = 1.0 - smoothstep(-0.0002, 0.0002, laptopBox(o - vec2(${f(-(OUTER.w / 2 - 0.0062))}, 0.0), vec2(0.0018, 0.0058), 0.0018));
+      // (0.6.58) Its camera, as the real one's cover screen has: a round
+      // hole in the top right corner (it had a Dynamic Island at the foot).
+      float isl = 1.0 - smoothstep(-0.0002, 0.0002, length(o - vec2(${f(OUTER.w / 2 - 0.0052)}, ${f(-(OUTER.h / 2 - 0.0052))})) - 0.0019);
       // (0.6.30) Lit while shut (uOuter): the wallpaper, nothing on it, as
       // the owner asked; drawDeviceScreen keeps the picture drawn on the Duo.
       float on = uOuter * oIn * (1.0 - isl);
@@ -316,7 +317,12 @@ void main() {
       float sDist = laptopBox(s, vec2(${f(SCREEN.w / 2)}, ${f(SCREEN.h / 2)}), ${f(SCREEN.r)});
       float in_ = 1.0 - smoothstep(-0.0003, 0.0003, sDist);
       vec2 suv = clamp(vec2(0.5 + s.x / ${f(SCREEN.w)}, 0.5 + s.y / ${f(SCREEN.h)}), vec2(0.001), vec2(0.999));
-      vec3 panel = uScreenReady > 0.5 ? texture(uScreenTex, suv).rgb : vec3(0.0);
+      // (0.6.58) One picture through the unfold, as the real Duo's: lit from
+      // the moment it opens (no black between the outer screen and this),
+      // blurred while folded and sharp as it lands, the folding half dimmed
+      // the more it's closed.
+      vec3 panel = uScreenReady > 0.5 ? texture(uScreenTex, suv, 4.0 * smoothstep(0.0, 0.6, uShut)).rgb : vec3(0.0);
+      if (vPart == ${UP}) panel *= mix(1.0, 0.3, smoothstep(0.0, 0.9, uShut));
       vec2 ed = abs(s) / vec2(${f(SCREEN.w / 2)}, ${f(SCREEN.h / 2)});
       panel *= 1.0 - 0.07 * smoothstep(0.72, 1.0, max(ed.x, ed.y));
       panel *= mix(0.86, 1.0, smoothstep(0.0, 0.0022, -sDist));

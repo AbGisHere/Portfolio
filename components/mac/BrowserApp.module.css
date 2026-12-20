@@ -59,6 +59,55 @@
   min-width: 0;
 }
 
+/* (0.6.58) Loading progress along the field's foot, clipped to its pill,
+   as Safari's: quick at first, slowing toward 90% while the site loads,
+   then filled and faded once it has (BrowserApp.jsx Progress). */
+.progress {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: 999px;
+  pointer-events: none;
+}
+
+.progress > span {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: calc(var(--mm) * 0.45);
+  background: var(--os-gold);
+  transform: scaleX(0);
+  transform-origin: left center;
+  opacity: 0;
+}
+
+.progress[data-state='start'] > span {
+  opacity: 1;
+  transform: scaleX(0.04);
+}
+
+.progress[data-state='loading'] > span {
+  opacity: 1;
+  transform: scaleX(0.9);
+  transition: transform 9s cubic-bezier(0.08, 0.7, 0.15, 1);
+}
+
+.progress[data-state='done'] > span {
+  opacity: 0;
+  transform: scaleX(1);
+  transition:
+    transform 0.22s ease-out,
+    opacity 0.28s ease 0.22s;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .progress[data-state='loading'] > span {
+    transition: none;
+    transform: scaleX(0.5);
+  }
+}
+
 /* The site's icon at the field's left, and reload at its right. */
 .addressIcon {
   position: absolute;

@@ -99,10 +99,40 @@ function lockPage(on) {
   }
 }
 
+/**
+ * (0.6.58) Loading progress along the address field's foot, as Safari's:
+ * a framed site from another origin tells us only when it starts and when
+ * it's done, so the bar runs quickly, slows toward 90%, then fills and
+ * fades once the site has loaded.
+ */
+function Progress({ loading }) {
+  const [state, setState] = useState('idle');
+  useEffect(() => {
+    if (loading) {
+      setState('start');
+      const id = requestAnimationFrame(() => requestAnimationFrame(() => setState('loading')));
+      return () => cancelAnimationFrame(id);
+    }
+    setState(s => (s === 'idle' ? s : 'done'));
+    const t = setTimeout(() => setState('idle'), 600);
+    return () => clearTimeout(t);
+  }, [loading]);
+  return (
+    <span className={styles.progress} data-state={state} aria-hidden="true">
+      <span />
+    </span>
+  );
+}
+
 /** A live site in a frame, with a loading veil until it has loaded. */
-function Frame({ site, reloads }) {
+function Frame({ site, reloads, onLoading }) {
   const [loaded, setLoaded] = useState(false);
   useEffect(() => setLoaded(false), [site.id, reloads]);
+  // (0.6.58) The address field's progress bar (Progress) follows it.
+  useEffect(() => {
+    onLoading?.(!loaded);
+  }, [loaded, onLoading]);
+  useEffect(() => () => onLoading?.(false), [onLoading]);
   useEffect(() => () => lockPage(false), []);
   return (
     <div className={styles.frameBox} onPointerEnter={() => lockPage(true)} onPointerLeave={() => lockPage(false)}>
@@ -197,7 +227,7 @@ function GitHubPage({ site, fresh = false }) {
   );
 }
 
-function View({ page, reloads, onOpen }) {
+function View({ page, reloads, onOpen, onLoading }) {
   if (page.kind === 'start') {
     return (
       <div className={styles.start}>
@@ -217,7 +247,7 @@ function View({ page, reloads, onOpen }) {
   if (site.native === 'github') return <GitHubPage key={reloads} site={site} fresh={reloads > 0} />;
   if (!site.url) return <Card site={site} note={`${site.blurb} Coming soon.`} />;
   if (!site.frame) return <Card site={site} note={`${site.blurb} It can’t be shown in a frame here.`} href={site.url} />;
-  return <Frame site={site} reloads={reloads} />;
+  return <Frame site={site} reloads={reloads} onLoading={onLoading} />;
 }
 
 export default memo(function BrowserApp() {
@@ -228,6 +258,18 @@ export default memo(function BrowserApp() {
   // and whether the favourites bar shows.
   const [history, setHistory] = useState([]);
   const [showBar, setShowBar] = useState(true);
+  // (0.6.58) Which tabs' framed sites are still loading (Progress), with a
+  // stable callback per tab so the frames don't re-run their effects.
+  const [loading, setLoading] = useState({});
+  const loadingFns = useRef(new Map());
+  const loadingFor = id => {
+    let fn = loadingFns.current.get(id);
+    if (!fn) {
+      fn = on => setLoading(l => (!!l[id] === on ? l : { ...l, [id]: on }));
+      loadingFns.current.set(id, fn);
+    }
+    return fn;
+  };
   const address = useRef(null);
   const tab = tabs.find(t => t.id === active) || tabs[0];
   const page = tab.stack[tab.at];
@@ -359,6 +401,7 @@ export default memo(function BrowserApp() {
                       onBlur={() => setTyped(null)}
                       onChange={e => setTyped(e.target.value)}
                     />
+                    <Progress loading={!!loading[t.id]} />
                     <button type="button" className={styles.reload} aria-label="Reload" disabled={!site?.url} onClick={() => update(t => ({ ...t, reloads: t.reloads + 1 }))}>
                       <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M13 8a5 5 0 1 1-1.5-3.6M13 2.5v2.8h-2.8" /></svg>
                     </button>
@@ -409,7 +452,7 @@ export default memo(function BrowserApp() {
       )}
       {tabs.map(t => (
         <div key={t.id} className={styles.view} hidden={t.id !== tab.id} data-owns-scroll>
-          <View page={t.stack[t.at]} reloads={t.reloads} onOpen={open} />
+          <View page={t.stack[t.at]} reloads={t.reloads} onOpen={open} onLoading={loadingFor(t.id)} />
         </div>
       ))}
     </div>

@@ -6,7 +6,7 @@ import MailApp from './MailApp';
 import BrowserApp from './BrowserApp';
 import TerminalApp from './TerminalApp';
 import FinderApp from './FinderApp';
-import { clearGlassLive, glassLiveFor, setGlassDragOffset, setGlassLiveBox, setOsDragging, useGlass } from './glassStore';
+import { clearGlassLive, glassLiveFor, kickGlass, setGlassDragOffset, setGlassLiveBox, setOsDragging, useGlass } from './glassStore';
 import { closeApp, focusApp, minimiseApp, moveApp, resizeApp, toggleZoom, boxIn } from './windowStore';
 import { useAppZoom } from './zoomStore';
 import styles from './Window.module.css';
@@ -271,13 +271,20 @@ export default memo(function Window({ win, focused, area, over, slot = null, cov
     if (!el || !toIcon || opened.current) return;
     opened.current = true;
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    // (0.6.58) The glass under it read again once it's grown: its box was
+    // cached mid-animation, so the window's body (the GL pane) could stay
+    // the size of the icon, the wallpaper showing through the window.
+    glassLiveFor(480);
     el.animate(
       [
         { transform: toIcon, opacity: 0 },
         { transform: 'none', opacity: 1 },
       ],
       { duration: 380, easing: 'cubic-bezier(0.2, 0.9, 0.3, 1)' },
-    );
+    ).onfinish = () => {
+      glassLiveFor(120);
+      kickGlass();
+    };
   }, [toIcon]);
   useLayoutEffect(() => {
     const el = ref.current;
