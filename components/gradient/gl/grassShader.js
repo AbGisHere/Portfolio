@@ -275,11 +275,16 @@ float rnd(inout uint s) {
   return float(s) / 4294967295.0;
 }
 float h2(vec2 c) { return float(pcg(uint(int(c.x)) * 1973u ^ pcg(uint(int(c.y)) + 40503u))) / 4294967295.0; }
+// (0.6.58) Never set, so 0: vnoise's corners stay a loop, one inlined hash
+// (two pcg) instead of four (peaksShader's uTerrZ, 0.6.55). The same maths.
+uniform int uGrassZ;
 float vnoise(vec2 x) {
   vec2 i = floor(x);
   vec2 f = x - i;
   f = f * f * (3.0 - 2.0 * f);
-  return mix(mix(h2(i), h2(i + vec2(1.0, 0.0)), f.x), mix(h2(i + vec2(0.0, 1.0)), h2(i + vec2(1.0, 1.0)), f.x), f.y);
+  float h[4];
+  for (int k = 0; k < 4 + uGrassZ; k++) h[k] = h2(i + vec2(float(k & 1), float(k >> 1)));
+  return mix(mix(h[0], h[1], f.x), mix(h[2], h[3], f.x), f.y);
 }
 
 ${PRINTS_GLSL}

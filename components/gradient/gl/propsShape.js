@@ -90,14 +90,18 @@ const v2 = (a, b) => `vec2(${f(a)}, ${f(b)})`;
  * LAMP_SHADE_GLSL (`lampCast`) and LAPTOP_SHADE_GLSL (`laptopLight`).
  */
 export const PROPS_SHADE_GLSL = (() => {
+  // Each flat thing's outline, into its own frame: the inverse of
+  // meshKit.js `place`.
   const rect = k => {
     const [x, z, hx, hz, yaw, h] = FOOT[k];
-    // Into its own frame: the inverse of meshKit.js `place`.
-    return `propRect(p, run, ${v2(x, z)}, ${v2(hx, hz)}, ${v2(Math.cos(yaw), Math.sin(yaw))}, ${f(h)})`;
+    return [v2(x, z), v2(hx, hz), v2(Math.cos(yaw), Math.sin(yaw)), f(h)];
   };
   const [gx, gz, ghx, ghz, gyaw] = FOOT.glasses;
   const back = [gx + Math.sin(gyaw) * ghz, gz + Math.cos(gyaw) * ghz];
-  return `float propBox(vec2 p, vec2 c, vec2 hs, vec2 cs) {
+  const rects = [rect('notebook'), rect('pad'), rect('note'), [v2(...back), v2(ghx, ghz), v2(Math.cos(gyaw), Math.sin(gyaw)), f(GLASSES_H)]];
+  return `// (0.6.58) Never set, so 0: propsShade's loop stays a loop (uTerrZ, 0.6.55).
+uniform int uPropZ;
+float propBox(vec2 p, vec2 c, vec2 hs, vec2 cs) {
   vec2 d = p - c;
   vec2 q = vec2(cs.x * d.x - cs.y * d.y, cs.y * d.x + cs.x * d.y);
   vec2 e = abs(q) - hs;
@@ -125,11 +129,16 @@ float propsShade(vec3 w) {
   float sh = lampCast(p, run, vec3(${f(M.at[0])}, ${f(H)}, ${f(M.at[2])}), vec3(${f(M.at[0])}, ${f(H + M.h - M.r * 0.6)}, ${f(M.at[2])}), ${f(M.r)});
   float out_ = max(length(p - ${v2(M.at[0], M.at[2])}) - ${f(M.r)}, 0.0);
   sh = max(sh, exp(-out_ / 0.006) * 0.75 + exp(-out_ / 0.03) * 0.2);
-  sh = max(sh, ${rect('notebook')});
-  sh = max(sh, ${rect('pad')});
-  sh = max(sh, ${rect('note')} * 0.6);
-  // The glasses: a light shade under the leaning front, through its lenses.
-  sh = max(sh, propRect(p, run, ${v2(...back)}, ${v2(ghx, ghz)}, ${v2(Math.cos(gyaw), Math.sin(gyaw))}, ${f(GLASSES_H)}) * 0.45);
+  // (0.6.58) The four flat things in a loop uPropZ keeps rolled: one
+  // inlined propRect (its six boxes), not four. The same outlines, the same
+  // maths; the glasses a light shade under the leaning front, through its
+  // lenses.
+  const vec2 RC[4] = vec2[4](${rects.map(r => r[0]).join(', ')});
+  const vec2 RH[4] = vec2[4](${rects.map(r => r[1]).join(', ')});
+  const vec2 RS[4] = vec2[4](${rects.map(r => r[2]).join(', ')});
+  const float RY[4] = float[4](${rects.map(r => r[3]).join(', ')});
+  const float RK[4] = float[4](1.0, 1.0, 0.6, 0.45);
+  for (int k = 0; k < 4 + uPropZ; k++) sh = max(sh, propRect(p, run, RC[k], RH[k], RS[k], RY[k]) * RK[k]);
   return sh;
 }
 `;

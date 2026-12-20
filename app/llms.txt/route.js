@@ -41,6 +41,10 @@ ${SITE.skills.join(', ')}
 - [GitHub](${SITE.github}): code and projects
 - [LinkedIn](${SITE.linkedin})
 - [Email](mailto:${SITE.email}): ${SITE.email}
+
+## Rights
+
+${SITE.copyright} The site's code, design, artwork and writing may be read, summarised and quoted with a link back, but not copied, reused or adapted.
 `;
   return new Response(body, {
     headers: { 'Content-Type': 'text/markdown; charset=utf-8' },

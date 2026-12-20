@@ -368,7 +368,6 @@ vec3 shine(vec3 N, vec3 V, vec3 L, float a, float f0) {
   env = mix(vec3(dot(env, vec3(0.299, 0.587, 0.114))), env, gSat);
   return uSun * min(spec, 24.0) * gSpec + env * fv;
 }
-
 // A soft value noise over the finish's plan: the bead blast's faint mottle.
 float hash2(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float noise2(vec2 p) {
@@ -376,6 +375,28 @@ float noise2(vec2 p) {
   vec2 f = p - i;
   f = f * f * (3.0 - 2.0 * f);
   return mix(mix(hash2(i), hash2(i + vec2(1.0, 0.0)), f.x), mix(hash2(i + vec2(0.0, 1.0)), hash2(i + vec2(1.0, 1.0)), f.x), f.y);
+}
+`;
+
+
+// (0.6.58) shine() with the sky along R passed in (envR =
+// envAt(reflect(-V, N))): a shader calling it at many places on one normal
+// works the sky out once, as each call is inlined whole (envAt was most of
+// the device's and the laptop's compile time on phones). Kept out of
+// METAL_GLSL so the house's text, and its baked lightmap's key, stay put.
+export const SHINE_ONCE_GLSL = `vec3 shineE(vec3 envR, vec3 N, vec3 V, vec3 L, float a, float f0) {
+  vec3 H = normalize(L + V);
+  float nl = max(dot(N, L), 0.0);
+  float nv = max(dot(N, V), 0.0);
+  float lh = max(dot(L, H), 0.0);
+  float u1 = 1.0 - lh; float u12 = u1 * u1;
+  float fl = f0 + (1.0 - f0) * (u12 * u12 * u1);
+  float spec = ggx(max(dot(N, H), 0.0), a) * fl * 0.25 / max(lh * lh, 0.1) * nl;
+  float u2 = 1.0 - nv; float u22 = u2 * u2;
+  float fv = f0 + (1.0 - f0) * (u22 * u22 * u2) * (1.0 - 0.7 * a);
+  vec3 env = mix(envR, (uEnvTop + uEnvLow) * 0.5, a * 0.8);
+  env = mix(vec3(dot(env, vec3(0.299, 0.587, 0.114))), env, gSat);
+  return uSun * min(spec, 24.0) * gSpec + env * fv;
 }
 `;
 
@@ -454,6 +475,7 @@ out vec4 outColor;
 
 ${LAPTOP_SHADE_GLSL}
 ${METAL_GLSL}
+${SHINE_ONCE_GLSL}
 ${LAMP_LIGHT_GLSL}
 // The lid's frame turned to the world's, as the vertex stage turns it.
 vec3 lidToWorld(vec3 n) { return vec3(n.x, n.y * uLid.x - n.z * uLid.y, n.y * uLid.y + n.z * uLid.x); }
@@ -495,6 +517,7 @@ void main() {
     N = normalize(N + lidToWorld(vec3(gr.x, 0.0, gr.y)) * bev * bev * 0.6);
   }
   lam = dot(N, L);
+  vec3 envR = envAt(reflect(-V, N)); // (0.6.58) for shineE, once
   // Space black stays neutral: the sky tints it only a little.
   // By night the moon's light is weaker and bluer; the finish stays the
   // same black, only lit less.
@@ -523,7 +546,7 @@ void main() {
     vec3 tint = mix(vec3(1.0), uMetal / max(max(uMetal.r, uMetal.g), max(uMetal.b, 1e-3)), 0.5);
     gSat = 0.5;
     gSpec = 0.3;
-    col = uMetal * (lit * (0.5 + 0.06 * mot) + spill * 5.0) + tint * shine(N, V, L, rough, mix(0.22, 0.55, edge));
+    col = uMetal * (lit * (0.5 + 0.06 * mot) + spill * 5.0) + tint * shineE(envR, N, V, L, rough, mix(0.22, 0.55, edge));
     gSat = 1.0;
     gSpec = 0.12;
     if (vPart < 0.5 && uWake > 0.0 && uScreenReady > 0.5) {
@@ -560,7 +583,7 @@ void main() {
     float cap = smoothstep(0.0, 0.4, t.r);
     float wellW = t.g * (1.0 - cap);
     if (wellW > 0.0) {
-      vec3 well = vec3(0.012) * (lit + spill * 4.0) + shine(N, V, L, 0.6, 0.03) * 0.25;
+      vec3 well = vec3(0.012) * (lit + spill * 4.0) + shineE(envR, N, V, L, 0.6, 0.03) * 0.25;
       col = mix(col, well, wellW);
     }
     if (cap > 0.0) {
@@ -581,7 +604,7 @@ void main() {
     // The trackpad's glass: smoother than the deck round it.
     float tpW = t.b * (1.0 - cap);
     if (tpW > 0.0) {
-      col = mix(col, uMetal * (lit * 0.75 + spill * 3.0) + shine(N, V, L, 0.24, 0.05), tpW);
+      col = mix(col, uMetal * (lit * 0.75 + spill * 3.0) + shineE(envR, N, V, L, 0.24, 0.05), tpW);
     }
     if (uBacklight.b > 0.0 && wellW > 0.0) {
       float leak = textureLod(uDeck, uv, 2.2).r * wellW;
@@ -597,7 +620,7 @@ void main() {
     // a little lighter than the black round it, the body's light crisp.
     if (a > 0.0) {
       gSat = 0.15;
-      col = mix(col, uMetal * 0.9 * lit + shine(N, V, L, 0.08, 0.45) * 1.15, a);
+      col = mix(col, uMetal * 0.9 * lit + shineE(envR, N, V, L, 0.08, 0.45) * 1.15, a);
       gSat = 1.0;
     }
   } else if (isScreen) {
@@ -632,9 +655,9 @@ void main() {
     float glint = (1.0 - smoothstep(0.0, 0.00025, length(cm - vec2(0.0002, 0.0002)))) * lens;
     vec3 glass = vec3(0.008) + panel * uWake * in_;
     glass = mix(glass, vec3(0.02), lens) + vec3(0.12, 0.2, 0.35) * glint;
-    vec3 glassRefl = shine(N, V, L, 0.045, 0.038);
+    vec3 glassRefl = shineE(envR, N, V, L, 0.045, 0.038);
     col = glass + glassRefl * mix(1.0, 0.72, in_ * uWake);
-    if (rim > 0.0) col = mix(col, vec3(0.012) + shine(N, V, L, 0.6, 0.04) * 0.3, rim);
+    if (rim > 0.0) col = mix(col, vec3(0.012) + shineE(envR, N, V, L, 0.6, 0.04) * 0.3, rim);
   }
   // (0.3.11) The lamp's light: on the black finish, and the bulb caught
   // as a highlight; the open lid shades what's behind it.

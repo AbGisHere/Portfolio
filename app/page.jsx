@@ -94,6 +94,8 @@ export default function Home() {
             </li>
           </ul>
         </section>
+        {/* (0.6.58) The rights, as LICENSE states them (site.js). */}
+        <p>{SITE.copyright}</p>
       </div>
       <DescentTrack name="about" />
       <DescentTrack name="desk" />

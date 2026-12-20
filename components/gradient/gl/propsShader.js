@@ -315,6 +315,12 @@ void main() {
   }
   vec3 col;
   float tag = 0.0;
+  // (0.6.58) Each part's polish (roughness, F0, weight), and shine() called
+  // once below: inlined at its eight call sites, it was half this
+  // program's compile time on phones (Moto G71 222 → ~100 ms).
+  float sA = 0.0;
+  float sF = 0.0;
+  vec3 sK = vec3(0.0);
   if (vPart == 3 || vPart == 4) {
     // Paper: ruled across, the left page written on; dark into the gutter.
     vec3 paper = ${vec3(NB.paper)};
@@ -343,17 +349,19 @@ void main() {
   } else if (vPart == 5) {
     // The cover: book cloth, a fine weave.
     vec3 c = ${vec3(NB.cover)} * (0.9 + 0.2 * noise2(vWorld.xz * 900.0));
-    col = c * lit * ao + c * ll + shine(N, V, L, 0.5, 0.03) * 0.4;
+    col = c * lit * ao + c * ll;
+    sA = 0.5; sF = 0.03; sK = vec3(0.4);
   } else if (vPart == 6) {
     // The pen: black resin, polished.
     vec3 c = ${vec3(PROPS.pen.body)};
-    col = c * lit + c * ll + shine(N, V, L, 0.1, 0.05) * 0.9;
+    col = c * lit + c * ll;
+    sA = 0.1; sF = 0.05; sK = vec3(0.9);
   } else if (vPart == 7) {
     // Brass.
     vec3 c = ${vec3(PROPS.pen.brass)};
     gSat = 0.5;
-    col = c * (lit * 0.35 + ll * 0.8) + c * shine(N, V, L, 0.22, 0.85) * 1.1;
-    gSat = 1.0;
+    col = c * (lit * 0.35 + ll * 0.8);
+    sA = 0.22; sF = 0.85; sK = c * 1.1;
   } else if (vPart <= 2) {
     float rad = length(vWorld.xz - vec2(${f(M.at[0])}, ${f(M.at[2])}));
     if (vPart == 0) {
@@ -361,19 +369,22 @@ void main() {
       // darker toward the foot.
       vec3 c = ${vec3(M.glaze)} * (0.92 + 0.12 * noise2(vWorld.xz * 2400.0 + vWorld.y * 1300.0));
       c *= mix(0.78, 1.0, smoothstep(${f(H)}, ${f(H + 0.03)}, vWorld.y));
-      col = c * lit * ao + c * ll + shine(N, V, L, 0.08, 0.045);
+      col = c * lit * ao + c * ll;
+      sA = 0.08; sF = 0.045; sK = vec3(1.0);
     } else if (vPart == 1) {
       // Cream inside, darker down the well.
       vec3 c = ${vec3(M.inside)};
       float well = rad < ${f(M.r - 0.0034)} ? mix(0.35, 1.0, smoothstep(${f(H + M.fill)}, ${f(H + M.h)}, vWorld.y)) : 1.0;
-      col = (c * lit + c * ll) * well + shine(N, V, L, 0.08, 0.04) * well;
+      col = (c * lit + c * ll) * well;
+      sA = 0.08; sF = 0.04; sK = vec3(well);
     } else {
       // The drink: coffee with a ring of crema, or tea; a dark mirror of
       // the sky, the rim's shadow round its edge.
       float q = rad / ${f(M.r - 0.0035)};
       vec3 coffee = mix(${vec3(M.coffee)}, ${vec3(M.crema)}, smoothstep(0.62, 0.97, q) * (0.75 + 0.25 * noise2(vWorld.xz * 3000.0)));
       vec3 c = mix(coffee, ${vec3(M.tea)}, uTea);
-      col = c * (lit * 0.7 + ll) * mix(1.0, 0.6, smoothstep(0.75, 1.0, q)) + shine(N, V, L, 0.03, 0.025) * 0.55;
+      col = c * (lit * 0.7 + ll) * mix(1.0, 0.6, smoothstep(0.75, 1.0, q));
+      sA = 0.03; sF = 0.025; sK = vec3(0.55);
     }
   } else if (vPart == 8 || vPart == 13 || vPart == 9) {
     // Sticky notes: a few lines in pencil-dark ink; the pad's sides
@@ -399,12 +410,14 @@ void main() {
     float m = noise2(vST * vec2(260.0, 4.0) + vWorld.xz * 500.0);
     vec3 c = mix(${vec3(GL.rim)}, vec3(0.62, 0.36, 0.14), smoothstep(0.45, 0.85, m));
     c = mix(c, vec3(0.08, 0.04, 0.02), smoothstep(0.55, 0.15, m) * 0.6);
-    col = c * lit * ao + c * ll + shine(N, V, L, 0.1, 0.045);
+    col = c * lit * ao + c * ll;
+    sA = 0.1; sF = 0.045; sK = vec3(1.0);
   } else if (vPart == 11) {
     // A lens: the desk under it, dimmed, and the sky mirrored.
     if (dot(N, V) < 0.0) N = -N;
     vec3 under = uWood * lit * 0.85 + uWood * ll;
-    col = under + shine(N, V, L, 0.03, 0.04) * 1.2 + vec3(0.02, 0.05, 0.04) * pow(1.0 - max(dot(N, V), 0.0), 3.0);
+    col = under + vec3(0.02, 0.05, 0.04) * pow(1.0 - max(dot(N, V), 0.0), 3.0);
+    sA = 0.03; sF = 0.04; sK = vec3(1.2);
   } else {
     // The tea's tag and string, there only with the tea: they dissolve
     // in and out with the switch, speckled, not faded.
@@ -415,6 +428,8 @@ void main() {
     c = mix(c, vec3(0.55, 0.2, 0.12), step(0.7, vST.y) * step(vST.y, 0.86) * step(0.02, vST.x) * step(vST.x, 0.98));
     col = c * lit + c * ll;
   }
+  if (sK.r > 0.0) col += shine(N, V, L, sA, sF) * sK;
+  gSat = 1.0;
   if (uGrainA > 0.0) {
     ivec2 g = ivec2(mod(floor(vec2(gl_FragCoord.x, uResY - gl_FragCoord.y) * uCssPerPx), 256.0));
     float gn = texelFetch(uGrain, g, 0).r;

@@ -10,7 +10,7 @@
  *   opal glass, glowing when the lamp's on (`uLamp`).
  */
 import { LAMP, LAMP_POSE, lampAt } from './lampShape';
-import { METAL_GLSL } from './laptopShader';
+import { METAL_GLSL, SHINE_ONCE_GLSL } from './laptopShader';
 import { CAMERA_GLSL, PROJECT_GLSL } from './deskShader';
 import { KIT_STRIDE, add, lathe, tube, unit } from './meshKit';
 
@@ -151,6 +151,7 @@ flat in int vPart;
 out vec4 outColor;
 
 ${METAL_GLSL}
+${SHINE_ONCE_GLSL}
 
 void main() {
   vec3 N = normalize(vNorm);
@@ -161,11 +162,12 @@ void main() {
   // The pool on the desk, thrown back up onto what faces down.
   vec3 bounce = uLamp * 0.06 * max(-N.y, 0.0) * smoothstep(${f(LAMP.at[1] + 0.25)}, ${f(LAMP.at[1])}, vWorld.y);
   vec3 col;
+  vec3 envR = envAt(reflect(-V, N)); // (0.6.58) for shineE, once
   if (vPart == 0 || vPart == 5) {
     // Enamel: the paint lit by the scene, under a glossy coat.
     gSat = 0.6;
     gSpec = 0.2;
-    col = uPaint * (lit * 0.92 + bounce) + shine(N, V, L, 0.22, 0.045) * 0.9;
+    col = uPaint * (lit * 0.92 + bounce) + shineE(envR, N, V, L, 0.22, 0.045) * 0.9;
     gSat = 1.0;
     gSpec = 0.12;
     // In against the desk.
@@ -181,11 +183,11 @@ void main() {
     // Steel: brushed, bright; a spring's coils, dark between the turns.
     gSat = 0.4;
     float coil = vPart == 4 ? smoothstep(-0.4, 0.8, sin(vAlong * 6.28318 / 0.0022)) : 1.0;
-    col = (vec3(0.5, 0.5, 0.52) * (lit * 0.35 + bounce) + shine(N, V, L, 0.18, 0.6)) * mix(0.6, 1.0, coil);
+    col = (vec3(0.5, 0.5, 0.52) * (lit * 0.35 + bounce) + shineE(envR, N, V, L, 0.18, 0.6)) * mix(0.6, 1.0, coil);
     gSat = 1.0;
   } else {
     // The bulb: opal glass, its light when on.
-    col = vec3(0.85, 0.83, 0.8) * lit * 0.6 + shine(N, V, L, 0.1, 0.05) * 0.5 + uLamp * 2.4;
+    col = vec3(0.85, 0.83, 0.8) * lit * 0.6 + shineE(envR, N, V, L, 0.1, 0.05) * 0.5 + uLamp * 2.4;
   }
   if (uGrainA > 0.0) {
     ivec2 g = ivec2(mod(floor(vec2(gl_FragCoord.x, uResY - gl_FragCoord.y) * uCssPerPx), 256.0));

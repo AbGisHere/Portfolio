@@ -19,3 +19,6 @@ scripts/out/
 
 # The CTF's plaintext answers (npm run ctf-seal): never committed, the repo is public
 scripts/ctf/plain.json
+
+# BrowserStack Local tunnel log
+local.log

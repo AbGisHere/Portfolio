@@ -233,14 +233,20 @@ uint pcg(uint v) {
   uint w = ((s >> ((s >> 28u) + 4u)) ^ s) * 277803737u;
   return (w >> 22u) ^ w;
 }
+// (0.6.58) Never set, so 0, but the compiler can't know it: the loops over
+// noise3's corners and the grain's two noises stay loops (peaksShader's
+// uTerrZ, 0.6.55): one inlined hash, not sixteen. The same maths.
+uniform int uDeskZ;
 float h3(ivec3 c) { return float(pcg(uint(c.x) * 73856093u ^ uint(c.y) * 19349663u ^ uint(c.z) * 83492791u)) / 4294967295.0; }
 float noise3(vec3 x) {
   vec3 i = floor(x);
   vec3 f = x - i;
   f = f * f * (3.0 - 2.0 * f);
   ivec3 c = ivec3(i);
-  float a = mix(mix(h3(c), h3(c + ivec3(1, 0, 0)), f.x), mix(h3(c + ivec3(0, 1, 0)), h3(c + ivec3(1, 1, 0)), f.x), f.y);
-  float b = mix(mix(h3(c + ivec3(0, 0, 1)), h3(c + ivec3(1, 0, 1)), f.x), mix(h3(c + ivec3(0, 1, 1)), h3(c + ivec3(1, 1, 1)), f.x), f.y);
+  float h[8];
+  for (int k = 0; k < 8 + uDeskZ; k++) h[k] = h3(c + ivec3(k & 1, (k >> 1) & 1, k >> 2));
+  float a = mix(mix(h[0], h[1], f.x), mix(h[2], h[3], f.x), f.y);
+  float b = mix(mix(h[4], h[5], f.x), mix(h[6], h[7], f.x), f.y);
   return mix(a, b, f.z);
 }
 
@@ -260,11 +266,13 @@ void main() {
   // The log tapers and bends, so its rings drift across the board along
   // it: cut flat, they show as arches (cathedral grain), not stripes.
   pith += vec2(0.0, along * (0.06 + 0.05 * fract(vSeed * 13.0)) + 0.025 * sin(along * 3.1 + vSeed * 20.0));
-  float wob = noise3(vec3(along * 2.2, across * 9.0 + vSeed * 50.0)) * 0.012 + sin(along * 1.9 + vSeed * 20.0) * sin(along * 0.7 + vSeed * 9.0) * 0.01;
+  float nz[2];
+  for (int k = 0; k < 2 + uDeskZ; k++) nz[k] = noise3(k == 0 ? vec3(along * 2.2, across * 9.0 + vSeed * 50.0) : vec3(along * 4.0 + vSeed * 9.0, across * 140.0));
+  float wob = nz[0] * 0.012 + sin(along * 1.9 + vSeed * 20.0) * sin(along * 0.7 + vSeed * 9.0) * 0.01;
   float r = length(across - pith) + wob;
   float ring = fract(r * 70.0);
   float lines = smoothstep(0.55, 0.95, ring) * (1.0 - smoothstep(0.95, 1.0, ring));
-  float streak = noise3(vec3(along * 4.0 + vSeed * 9.0, across * 140.0));
+  float streak = nz[1];
   float tone = 0.95 + 0.09 * sin(along * 2.3 + across.x * 11.0 + vSeed * 30.0) * sin(along * 0.9 + across.y * 7.0 + vSeed * 12.0);
   // Each board its own: some paler, some darker, a little warmer or not.
   vec3 board = vec3(0.86 + 0.26 * fract(vSeed * 17.0)) * vec3(1.0, 0.97 + 0.06 * fract(vSeed * 29.0), 0.94 + 0.1 * fract(vSeed * 37.0));

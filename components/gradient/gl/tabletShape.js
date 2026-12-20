@@ -158,7 +158,10 @@ const STACK_C = [BOOKS.reduce((a, b) => a + b.x, 0) / BOOKS.length, BOOKS.reduce
 // sit off their middle.
 const STACK_R = Math.max(...BOOKS.map(b => Math.hypot(b.w, b.d) / 2 + Math.hypot(b.x - STACK_C[0], b.z - STACK_C[1])));
 
-export const TABLET_SHADE_GLSL = `${BOOKS.map(
+export const TABLET_SHADE_GLSL = `// (0.6.58) Never set, so 0, but the compiler can't know it: tabletShade's
+// loop over the books stays a loop (peaksShader's uTerrZ, 0.6.55).
+uniform int uDuoZ;
+${BOOKS.map(
   (b, i) => `float book${i}(vec2 p) {
   p -= vec2(${f(b.x)}, ${f(b.z)});
   return laptopBox(vec2(p.x * ${f(Math.cos(b.yaw))} + p.y * ${f(Math.sin(b.yaw))}, p.y * ${f(Math.cos(b.yaw))} - p.x * ${f(Math.sin(b.yaw))}), vec2(${f(b.w / 2)}, ${f(b.d / 2)}), 0.002);
@@ -203,10 +206,18 @@ float tabletShade(vec3 q) {
   vec2 ba = -run * ${f(STACK_H)};
   float near = length(pa - ba * clamp(dot(pa, ba) / max(dot(ba, ba), 1e-6), 0.0, 1.0));
   if (near < ${f(STACK_R + 0.002 + STACK_H * 0.35)}) {
-    float up;
-    ${BOOKS.flatMap((b, i) =>
-      [0, 1, 2].map(k => `up = ${f(b.y + b.h - (k * b.h) / 2)} - q.y; sh = max(sh, 1.0 - smoothstep(-0.002 - up * 0.35, 0.002 + up * 0.35, book${i}(q.xz + run * up)));`),
-    ).join('\n    ')}
+    // (0.6.58) The nine casts (three books, three heights) in a loop uDuoZ
+    // keeps rolled: one inlined box, not nine. The same books, the same maths.
+    const vec2 BC[9] = vec2[9](${BOOKS.flatMap(b => [0, 1, 2].map(() => `vec2(${f(b.x)}, ${f(b.z)})`)).join(', ')});
+    const vec2 BR[9] = vec2[9](${BOOKS.flatMap(b => [0, 1, 2].map(() => `vec2(${f(Math.cos(b.yaw))}, ${f(Math.sin(b.yaw))})`)).join(', ')});
+    const vec2 BH[9] = vec2[9](${BOOKS.flatMap(b => [0, 1, 2].map(() => `vec2(${f(b.w / 2)}, ${f(b.d / 2)})`)).join(', ')});
+    const float BY[9] = float[9](${BOOKS.flatMap(b => [0, 1, 2].map(k => f(b.y + b.h - (k * b.h) / 2))).join(', ')});
+    for (int j = 0; j < 9 + uDuoZ; j++) {
+      float up = BY[j] - q.y;
+      vec2 bp = q.xz + run * up - BC[j];
+      float d = laptopBox(vec2(bp.x * BR[j].x + bp.y * BR[j].y, bp.y * BR[j].x - bp.x * BR[j].y), BH[j], 0.002);
+      sh = max(sh, 1.0 - smoothstep(-0.002 - up * 0.35, 0.002 + up * 0.35, d));
+    }
   }
   // And the dark round the bottom one, where it meets the desk.
   float out_ = max(book0(q.xz), 0.0);

@@ -427,11 +427,11 @@ export default function MistCanvas({ recipe, onFail }) {
     let grassAsync = null;
     let flowerAsync = null;
     let treeAsync = null;
-    let deskAsync = null;
+    const deskAsyncBy = {}; // (0.6.58) by device: deskDev()
     let laptopAsync = null;
     let tabletAsync = null;
     let lampAsync = null;
-    let propsAsync = null;
+    const propsAsyncBy = {};
     let steamAsync = null;
     let birdAsync = null;
     let treeOpaqueAsync = null;
@@ -469,11 +469,18 @@ export default function MistCanvas({ recipe, onFail }) {
       if (!noTrees) treeOpaqueAsync ??= deskSubProgram('trees-opaque', 'TREE_VERTEX', 'TREE_OPAQUE_FRAGMENT');
       return (treeAsync ??= !noTrees ? deskSubProgram('trees', 'TREE_VERTEX', 'TREE_FRAGMENT') : null);
     };
-    const startDeskAsync = () => (deskAsync ??= !noDesk ? deskSubProgram('desk', 'DESK_VERTEX', 'DESK_FRAGMENT') : null);
+    // (0.6.58) The desk and the props built for the device on the desk (the
+    // laptop or the Duo): `uTablet` a constant, so the other's shadows fold
+    // away (less to compile on phones); the other device's after the house,
+    // at rest, for a phone turned round.
+    const deskDev = () => ((meadowAt ? meadowAt.device === 'tablet' : portraitFirst) && !noLaptop ? 'tablet' : 'laptop');
+    const forDev = (src, dev) => src.replace('uniform float uTablet;', `const float uTablet = ${dev === 'tablet' ? '1.0' : '0.0'};`);
+    const devSubProgram = (name, vs, fs, dev) => (D ? startProgram(`${name}-${dev}`, D[vs], forDev(D[fs], dev)) : loadDeskSub());
+    const startDeskAsync = (dev = deskDev()) => (deskAsyncBy[dev] ??= !noDesk ? devSubProgram('desk', 'DESK_VERTEX', 'DESK_FRAGMENT', dev) : null);
     const startLaptopAsync = () => (laptopAsync ??= !noLaptop ? deskSubProgram('laptop', 'LAPTOP_VERTEX', 'LAPTOP_FRAGMENT') : null);
     const startTabletAsync = () => (tabletAsync ??= !noLaptop ? deskSubProgram('tablet', 'TABLET_VERTEX', 'TABLET_FRAGMENT') : null);
     const startLampAsync = () => (lampAsync ??= !noLamp ? deskSubProgram('lamp', 'LAMP_VERTEX', 'LAMP_FRAGMENT') : null);
-    const startPropsAsync = () => (propsAsync ??= !noProps ? deskSubProgram('props', 'PROPS_VERTEX', 'PROPS_FRAGMENT') : null);
+    const startPropsAsync = (dev = deskDev()) => (propsAsyncBy[dev] ??= !noProps ? devSubProgram('props', 'PROPS_VERTEX', 'PROPS_FRAGMENT', dev) : null);
     const startSteamAsync = () => (steamAsync ??= !noProps ? deskSubProgram('steam', 'STEAM_VERTEX', 'STEAM_FRAGMENT') : null);
     const startBirdAsync = () => (birdAsync ??= deskSubProgram('birds', 'BIRD_VERTEX', 'BIRD_FRAGMENT'));
     const startMeadowPaintAsync = () => {
@@ -889,13 +896,12 @@ export default function MistCanvas({ recipe, onFail }) {
     };
     // (0.3.6) The desk (deskShader.js): fixed too, up once, the planks then
     // its shadow, as the trees are.
-    let desk = null;
-    const deskProgram = (wait = requiredPass) => {
-      if (desk !== null) return desk;
-      if (noDesk) return (desk = false);
-      const h = startDeskAsync();
-      const dp = readyProgram(h, wait);
-      if (!dp) return h?.failed ? (desk = false) : null;
+    // (0.6.58) Each desk thing's buffers (and textures) made apart from its
+    // program, at rest before it's ready (deskSteps): they had been made in
+    // the frame that first drew the desk, mid-glide on a phone.
+    let deskGeo = null;
+    const deskGeometry = () => {
+      if (deskGeo || !D) return deskGeo;
       const { data, wood } = D.deskLayout();
       const db = gl.createBuffer();
       gl.bindBuffer(gl.ARRAY_BUFFER, db);
@@ -915,18 +921,23 @@ export default function MistCanvas({ recipe, onFail }) {
       const shadowVao = arrayFrom(wood);
       gl.bindBuffer(gl.ARRAY_BUFFER, buf);
 
-      desk = { prog: dp, vao, shadowVao, buf: db, wood, u: uniformLookup(dp) };
-      return desk;
+      deskGeo = { vao, shadowVao, buf: db, wood };
+      return deskGeo;
+    };
+    const deskBy = {};
+    const deskProgram = (wait = requiredPass, dev = deskDev()) => {
+      if (deskBy[dev] != null) return deskBy[dev];
+      if (noDesk) return (deskBy[dev] = false);
+      const h = startDeskAsync(dev);
+      const dp = readyProgram(h, wait);
+      if (!dp) return h?.failed ? (deskBy[dev] = false) : null;
+      return (deskBy[dev] = { prog: dp, ...deskGeometry(), u: uniformLookup(dp) });
     };
     // (0.3.8) The laptop (laptopShader.js): its mesh up once, and its
     // texture (the keys, the trackpad, the logo) drawn once, on unit 6.
-    let laptop = null;
-    const laptopProgram = (wait = requiredPass) => {
-      if (laptop !== null) return laptop;
-      if (noLaptop) return (laptop = false);
-      const h = startLaptopAsync();
-      const lp = readyProgram(h, wait);
-      if (!lp) return h?.failed ? (laptop = false) : null;
+    let laptopGeo = null;
+    const laptopGeometry = () => {
+      if (laptopGeo || !D) return laptopGeo;
       const { data, count, screenFirst, screenCount } = D.laptopMesh();
       const lb = gl.createBuffer();
       const vao = gl.createVertexArray();
@@ -947,18 +958,24 @@ export default function MistCanvas({ recipe, onFail }) {
       if (extAniso) gl.texParameterf(gl.TEXTURE_2D, extAniso.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(8, maxAniso));
       gl.activeTexture(gl.TEXTURE0);
 
-      laptop = { prog: lp, vao, buf: lb, tex, count, screenFirst, screenCount, u: uniformLookup(lp) };
+      laptopGeo = { vao, buf: lb, tex, count, screenFirst, screenCount };
+      return laptopGeo;
+    };
+    let laptop = null;
+    const laptopProgram = (wait = requiredPass) => {
+      if (laptop !== null) return laptop;
+      if (noLaptop) return (laptop = false);
+      const h = startLaptopAsync();
+      const lp = readyProgram(h, wait);
+      if (!lp) return h?.failed ? (laptop = false) : null;
+      laptop = { prog: lp, ...laptopGeometry(), u: uniformLookup(lp) };
       return laptop;
     };
     // (0.3.10) The tablet and its books (tabletShader.js), on portrait
     // frames: placed once, the back's texture on unit 7.
-    let tablet = null;
-    const tabletProgram = (wait = requiredPass) => {
-      if (tablet !== null) return tablet;
-      if (noLaptop) return (tablet = false);
-      const h = startTabletAsync();
-      const tp = readyProgram(h, wait);
-      if (!tp) return h?.failed ? (tablet = false) : null;
+    let tabletGeo = null;
+    const tabletGeometry = () => {
+      if (tabletGeo || !D) return tabletGeo;
       const { data, count, duoCount } = D.tabletMesh();
       const tb = gl.createBuffer();
       const vao = gl.createVertexArray();
@@ -978,18 +995,24 @@ export default function MistCanvas({ recipe, onFail }) {
       gl.generateMipmap(gl.TEXTURE_2D);
       gl.activeTexture(gl.TEXTURE0);
 
-      tablet = { prog: tp, vao, buf: tb, tex, count, duoCount, u: uniformLookup(tp) };
+      tabletGeo = { vao, buf: tb, tex, count, duoCount };
+      return tabletGeo;
+    };
+    let tablet = null;
+    const tabletProgram = (wait = requiredPass) => {
+      if (tablet !== null) return tablet;
+      if (noLaptop) return (tablet = false);
+      const h = startTabletAsync();
+      const tp = readyProgram(h, wait);
+      if (!tp) return h?.failed ? (tablet = false) : null;
+      tablet = { prog: tp, ...tabletGeometry(), u: uniformLookup(tp) };
       return tablet;
     };
     // (0.3.11) The desk lamp (lampShader.js): no texture; its mesh rebuilt
     // whenever its top half is dragged to a new pose (../lampPose.js).
-    let lamp = null;
-    const lampProgram = (wait = requiredPass) => {
-      if (lamp !== null) return lamp;
-      if (noLamp) return (lamp = false);
-      const h = startLampAsync();
-      const mp = readyProgram(h, wait);
-      if (!mp) return h?.failed ? (lamp = false) : null;
+    let lampGeo = null;
+    const lampGeometry = () => {
+      if (lampGeo || !D) return lampGeo;
       const pose = getLampPose();
       const { data, count } = D.lampMesh(pose);
       const mb = gl.createBuffer();
@@ -1004,20 +1027,26 @@ export default function MistCanvas({ recipe, onFail }) {
       gl.bindVertexArray(null);
       gl.bindBuffer(gl.ARRAY_BUFFER, buf);
 
-      lamp = { prog: mp, vao, buf: mb, count, pose, u: uniformLookup(mp) };
+      lampGeo = { vao, buf: mb, count, pose };
+      return lampGeo;
+    };
+    let lamp = null;
+    const lampProgram = (wait = requiredPass) => {
+      if (lamp !== null) return lamp;
+      if (noLamp) return (lamp = false);
+      const h = startLampAsync();
+      const mp = readyProgram(h, wait);
+      if (!mp) return h?.failed ? (lamp = false) : null;
+      lamp = { prog: mp, ...lampGeometry(), u: uniformLookup(mp) };
       dirty = true;
       kickRef.current();
       return lamp;
     };
     // (0.3.12) The things on the desk (propsShader.js): one mesh, built once;
     // and the steam off the mug, a small pass of its own (no buffer).
-    let props = null;
-    const propsProgram = (wait = requiredPass) => {
-      if (props !== null) return props;
-      if (noProps) return (props = false);
-      const h = startPropsAsync();
-      const pp = readyProgram(h, wait);
-      if (!pp) return h?.failed ? (props = false) : null;
+    let propsGeo = null;
+    const propsGeometry = () => {
+      if (propsGeo || !D) return propsGeo;
       const { data, count } = D.propsMesh();
       const pb = gl.createBuffer();
       const vao = gl.createVertexArray();
@@ -1031,8 +1060,17 @@ export default function MistCanvas({ recipe, onFail }) {
       gl.bindVertexArray(null);
       gl.bindBuffer(gl.ARRAY_BUFFER, buf);
 
-      props = { prog: pp, vao, buf: pb, count, u: uniformLookup(pp) };
-      return props;
+      propsGeo = { vao, buf: pb, count };
+      return propsGeo;
+    };
+    const propsBy = {};
+    const propsProgram = (wait = requiredPass, dev = deskDev()) => {
+      if (propsBy[dev] != null) return propsBy[dev];
+      if (noProps) return (propsBy[dev] = false);
+      const h = startPropsAsync(dev);
+      const pp = readyProgram(h, wait);
+      if (!pp) return h?.failed ? (propsBy[dev] = false) : null;
+      return (propsBy[dev] = { prog: pp, ...propsGeometry(), u: uniformLookup(pp) });
     };
     // (0.4.0) The house on the hill and its pool (houseShader.js; in 3D
     // from 0.4.1): one mesh, built once. Built in a worker
@@ -2433,10 +2471,10 @@ export default function MistCanvas({ recipe, onFail }) {
       const activeDev = portraitFirst ? tablet : laptop;
       if ((!noGrass && (grass === null || flowers === null)) ||
           (!noTrees && (trees === null || trees?.opaque === undefined)) ||
-          (!noDesk && desk === null) ||
+          (!noDesk && deskBy[deskDev()] == null) ||
           (!noLaptop && activeDev === null) ||
           (!noLamp && lamp === null) ||
-          (!noProps && (props === null || steam === null)) ||
+          (!noProps && (propsBy[deskDev()] == null || steam === null)) ||
           meadowPaint === null || meadowPaintFlat === null || meadowFlowers === null || meadowFlowersFlat === null || meadowFoot === null ||
           birdPass === null) {
         return 'pending';
@@ -2519,6 +2557,8 @@ export default function MistCanvas({ recipe, onFail }) {
             });
           }
         }
+        const desk = deskBy[deskDev()];
+        const props = propsBy[deskDev()];
         if (desk?.prog) {
           deskWarmTasks.push(() => {
             gl.enable(gl.DEPTH_TEST);
@@ -2624,14 +2664,14 @@ export default function MistCanvas({ recipe, onFail }) {
       if (!noGrass && !grassAsync && canStartCompile()) startGrassAsync();
       if (!noGrass && !flowerAsync && canStartCompile()) startFlowerAsync();
       if (!noTrees && !treeAsync && canStartCompile()) startTreeAsync();
-      if (allowDesk && !noDesk && !deskAsync && canStartCompile()) startDeskAsync();
+      if (allowDesk && !noDesk && !deskAsyncBy[deskDev()] && canStartCompile()) startDeskAsync();
       if (allowDesk && !noLaptop && !(portraitFirst ? tabletAsync : laptopAsync) && canStartCompile()) {
         if (portraitFirst) startTabletAsync();
         else startLaptopAsync();
       }
       if (allowDesk && (portraitFirst ? tabletAsync : laptopAsync)) startScreenCompiles();
       if (allowDesk && !noLamp && !lampAsync && canStartCompile()) startLampAsync();
-      if (allowDesk && !noProps && !propsAsync && canStartCompile()) startPropsAsync();
+      if (allowDesk && !noProps && !propsAsyncBy[deskDev()] && canStartCompile()) startPropsAsync();
       if (!meadowFlowersAsync && canStartCompile()) startMeadowFlowersAsync();
       if (!meadowFootAsync && canStartCompile()) startMeadowFootAsync();
       if (!noProps && !steamAsync && canStartCompile()) startSteamAsync();
@@ -2656,6 +2696,24 @@ export default function MistCanvas({ recipe, onFail }) {
         }
         meadowTexture();
         kickDeskCompiles();
+        return 'done';
+      },
+      // (0.6.58) The desk's things' buffers and textures, one a turn, at
+      // rest, before their programs (deskGeometry): the Duo's and the
+      // props' meshes alone took 12–13 ms each on an M4.
+      () => {
+        if (!loadDeskSub()) return 'pending';
+        if (isDirectHouse && !houseComplete && !deskSeen) return 'pending';
+        for (const [made, make] of [
+          [noDesk || deskGeo, deskGeometry],
+          [noLaptop || (portraitFirst ? tabletGeo : laptopGeo), portraitFirst ? tabletGeometry : laptopGeometry],
+          [noLamp || lampGeo, lampGeometry],
+          [noProps || propsGeo, propsGeometry],
+        ]) {
+          if (made) continue;
+          make();
+          return 'pending';
+        }
         return 'done';
       },
       () => {
@@ -2685,7 +2743,7 @@ export default function MistCanvas({ recipe, onFail }) {
         if (noDesk) return 'disabled';
         if (isDirectHouse && !houseComplete && !deskSeen) return 'pending';
         kickDeskCompiles();
-        if (!deskAsync) return 'pending';
+        if (!deskAsyncBy[deskDev()]) return 'pending';
         const d = deskProgram(false);
         return d === null ? 'pending' : 'done';
       },
@@ -2716,7 +2774,7 @@ export default function MistCanvas({ recipe, onFail }) {
         if (noProps) return 'disabled';
         if (isDirectHouse && !houseComplete && !deskSeen) return 'pending';
         kickDeskCompiles();
-        if (!propsAsync) return 'pending';
+        if (!propsAsyncBy[deskDev()]) return 'pending';
         const p = propsProgram(false);
         return p === null ? 'pending' : 'done';
       },
@@ -2758,6 +2816,21 @@ export default function MistCanvas({ recipe, onFail }) {
         if (!houseMayLoad() || deskFirst()) return 'pending';
         ensureWarmHouse();
         return 'done';
+      },
+      // (0.6.58) The desk's and the props' programs for the other device (a
+      // phone turned round), last: after the house, at rest.
+      () => {
+        if (noLaptop) return 'done';
+        if (!noHouse && !houseComplete) return 'pending';
+        const other = deskDev() === 'tablet' ? 'laptop' : 'tablet';
+        for (const [off, by, start] of [[noDesk, deskAsyncBy, startDeskAsync], [noProps, propsAsyncBy, startPropsAsync]]) {
+          if (off || by[other]) continue;
+          if (!canStartCompile()) return 'pending';
+          start(other);
+        }
+        const d = noDesk || deskProgram(false, other);
+        const p = noProps || propsProgram(false, other);
+        return d === null || p === null ? 'pending' : 'done';
       },
     ]);
 
@@ -8911,7 +8984,7 @@ export default function MistCanvas({ recipe, onFail }) {
       if (backdrop) {
         gl.deleteVertexArray(backdrop.vao);
       }
-      for (const p of [grass, flowers, trees, desk, laptop, tablet, lamp, props, house, glass, steam]) {
+      for (const p of [grass, flowers, trees, deskGeo, laptopGeo, tabletGeo, lampGeo, propsGeo, house, glass, steam]) {
         if (!p) continue;
         if (p.vaos) {
           for (const v of p.vaos.values()) gl.deleteVertexArray(v);

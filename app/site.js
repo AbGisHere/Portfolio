@@ -22,6 +22,10 @@ export const SITE = {
   givenName: 'Abhinav',
   familyName: 'Gupta',
   alternateName: 'AbG',
+  // (0.6.58) The rights line on every surface that carries the site's facts
+  // (the page's HTML, the JSON-LD, the copyright meta tag, llms.txt,
+  // robots.txt), as LICENSE states it.
+  copyright: 'Copyright © 2026 Abhinav Gupta. All rights reserved.',
   role: 'Software engineer',
   // (0.6.37) What the title adds after the role: the stack people search.
   focus: 'Next.js, React & WebGL',

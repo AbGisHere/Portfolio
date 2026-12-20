@@ -16,7 +16,7 @@
  *   the laptop's lid would open (`uWake`).
  * - **The books:** cloth over board, cream page edges, foil on the spines.
  */
-import { appleLogo, METAL_GLSL, LAPTOP_STRIDE, slab } from './laptopShader';
+import { appleLogo, METAL_GLSL, LAPTOP_STRIDE, SHINE_ONCE_GLSL, slab } from './laptopShader';
 import { BOOKS, DUO_POSE_GLSL, REST_AT, TABLET, TABLET_N, TABLET_SHADE_GLSL, TABLET_U } from './tabletShape';
 
 /** The Duo's top half's part (the bottom half is 0, the books 1 …). */
@@ -238,6 +238,7 @@ const float SPINE[${BOOKS.length}] = float[](${BOOKS.map(b => f(b.spine)).join('
 ${LAPTOP_SHADE_GLSL}
 ${TABLET_SHADE_GLSL}
 ${METAL_GLSL}
+${SHINE_ONCE_GLSL}
 ${LAMP_LIGHT_GLSL}
 ${LAMP_BLOCK_GLSL}
 
@@ -252,6 +253,7 @@ void main() {
   float low = vWorld.y - uAt.y;
   vec3 col;
   vec3 kd = uMetal; // what the lamp's light shows (0.3.11)
+  vec3 envR = envAt(reflect(-V, N)); // (0.6.58) for shineE, once
   bool duo = vPart == 0 || vPart == ${UP};
   if (duo) {
     // The Duo: Night Sky titanium, lit as the laptop's metal (0.3.9), off
@@ -269,7 +271,7 @@ void main() {
       vec3 tint = mix(vec3(1.0), uMetal / max(max(uMetal.r, uMetal.g), max(uMetal.b, 1e-3)), 0.5);
       gSat = 0.5;
       gSpec = 0.3;
-      col = uMetal * lit * (0.5 + 0.06 * mot) + tint * shine(N, V, L, rough, mix(0.22, 0.55, edge));
+      col = uMetal * lit * (0.5 + 0.06 * mot) + tint * shineE(envR, N, V, L, rough, mix(0.22, 0.55, edge));
       gSat = 1.0;
       gSpec = 0.12;
       vec3 Hs = normalize(L + V);
@@ -296,18 +298,18 @@ void main() {
       // the owner asked; drawDeviceScreen keeps the picture drawn on the Duo.
       float on = uOuter * oIn * (1.0 - isl);
       float rim = smoothstep(-0.0006, -0.0002, laptopBox(vLocal.xz, vec2(${f(W / 2)}, ${f(D / 4)}), 0.004));
-      col = mix(vec3(0.008) + panel * on + shine(N, V, L, 0.045, 0.038) * mix(1.0, 0.72, on), uMetal * lit * 0.6, rim);
+      col = mix(vec3(0.008) + panel * on + shineE(envR, N, V, L, 0.045, 0.038) * mix(1.0, 0.72, on), uMetal * lit * 0.6, rim);
     } else if (vLocalN.y < -0.9) {
       // The bottom half's back: the logo, polished; the camera bar, its
       // lenses dark glass; a shade where it rests on the books.
       vec4 t = texture(uBack, uv);
       if (t.a > 0.0 || t.r > 0.0) {
         gSat = 0.15;
-        if (t.a > 0.0) col = mix(col, uMetal * 0.9 * lit + shine(N, V, L, 0.08, 0.45) * 1.15, t.a);
-        if (t.r > 0.0) col = mix(col, uMetal * 0.8 * lit + shine(N, V, L, 0.18, 0.3), t.r);
+        if (t.a > 0.0) col = mix(col, uMetal * 0.9 * lit + shineE(envR, N, V, L, 0.08, 0.45) * 1.15, t.a);
+        if (t.r > 0.0) col = mix(col, uMetal * 0.8 * lit + shineE(envR, N, V, L, 0.18, 0.3), t.r);
         gSat = 1.0;
       }
-      if (t.g > 0.0) col = mix(col, vec3(0.01) + shine(N, V, L, 0.04, 0.06), t.g);
+      if (t.g > 0.0) col = mix(col, vec3(0.01) + shineE(envR, N, V, L, 0.04, 0.06), t.g);
       col = mix(col, vec3(0.55, 0.5, 0.4) * lit * 0.4, t.b);
       col *= 1.0 - 0.45 * exp(-abs(vLocal.z - ${f(REST_AT - D / 4)}) / 0.012);
     } else if (face) {
@@ -333,7 +335,7 @@ void main() {
       // Where the glass meets the titanium, a hairline (not at the fold).
       float rim = smoothstep(-0.0006, -0.0002, laptopBox(s, vec2(${f(W / 2)}, ${f(D / 2)}), ${f(RC)}));
       vec3 glass = vec3(0.008) + panel * uWake * in_;
-      vec3 glassRefl = shine(N, V, L, 0.045, 0.038) * (1.0 + 0.25 * crease);
+      vec3 glassRefl = shineE(envR, N, V, L, 0.045, 0.038) * (1.0 + 0.25 * crease);
       col = mix(glass + glassRefl * mix(1.0, 0.72, in_ * uWake), uMetal * lit * 0.6, rim);
     }
     // Its foot, in against the desk.
@@ -344,7 +346,7 @@ void main() {
     vec3 b = BOOK[i];
     vec3 cloth = CLOTH[i];
     float weave = 0.92 + 0.08 * noise2(vLocal.xz * 900.0 + vLocal.y * 700.0);
-    vec3 clothCol = cloth * lit * weave + shine(N, V, L, 0.75, 0.04) * 0.35;
+    vec3 clothCol = cloth * lit * weave + shineE(envR, N, V, L, 0.75, 0.04) * 0.35;
     kd = cloth * weave;
     float spine = step(0.5, vLocalN.z * SPINE[i]) * step(abs(vLocalN.y), 0.5);
     float side = step(abs(vLocalN.y), 0.5) * (1.0 - spine);
@@ -373,7 +375,7 @@ void main() {
       float mark = max(band, title);
       if (mark > 0.0) {
         float light = step(0.5, dot(cloth, vec3(0.299, 0.587, 0.114)));
-        vec3 foil = light > 0.5 ? vec3(0.12, 0.1, 0.08) * lit : vec3(0.62, 0.48, 0.22) * lit * 0.6 + shine(N, V, L, 0.25, 0.6) * vec3(1.0, 0.8, 0.45);
+        vec3 foil = light > 0.5 ? vec3(0.12, 0.1, 0.08) * lit : vec3(0.62, 0.48, 0.22) * lit * 0.6 + shineE(envR, N, V, L, 0.25, 0.6) * vec3(1.0, 0.8, 0.45);
         col = mix(col, foil, mark);
       }
     }

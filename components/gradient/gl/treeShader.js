@@ -237,14 +237,22 @@ uint pcg(uint v) {
   uint w = ((s >> ((s >> 28u) + 4u)) ^ s) * 277803737u;
   return (w >> 22u) ^ w;
 }
+// (0.6.58) Never set, so 0, but the compiler can't know it: the loops over
+// noise3's corners and the bark's two noises stay loops (peaksShader's
+// uTerrZ, 0.6.55): about half the trees' compile on phones.
+uniform int uTreeZ;
 float h3(ivec3 c) { return float(pcg(uint(c.x) * 73856093u ^ uint(c.y) * 19349663u ^ uint(c.z) * 83492791u)) / 4294967295.0; }
 float noise3(vec3 x) {
   vec3 i = floor(x);
   vec3 f = x - i;
   f = f * f * (3.0 - 2.0 * f);
   ivec3 c = ivec3(i);
-  float a = mix(mix(h3(c), h3(c + ivec3(1, 0, 0)), f.x), mix(h3(c + ivec3(0, 1, 0)), h3(c + ivec3(1, 1, 0)), f.x), f.y);
-  float b = mix(mix(h3(c + ivec3(0, 0, 1)), h3(c + ivec3(1, 0, 1)), f.x), mix(h3(c + ivec3(0, 1, 1)), h3(c + ivec3(1, 1, 1)), f.x), f.y);
+  // (0.6.58) The eight corners' hashes in a loop uTreeZ keeps rolled: one
+  // inlined hash, not eight. The same corners, the same mixes.
+  float h[8];
+  for (int k = 0; k < 8 + uTreeZ; k++) h[k] = h3(c + ivec3(k & 1, (k >> 1) & 1, k >> 2));
+  float a = mix(mix(h[0], h[1], f.x), mix(h[2], h[3], f.x), f.y);
+  float b = mix(mix(h[4], h[5], f.x), mix(h[6], h[7], f.x), f.y);
   return mix(a, b, f.z);
 }
 
@@ -311,8 +319,11 @@ void main() {
     float lam = dot(bn, L);
     col = uBark * mix(0.5, 1.15, smoothstep(-0.45, 0.65, lam));
     vec2 ring = vec2(cos(vUV.x), sin(vUV.x));
-    float ridge = noise3(vec3(ring * 1.3 + vSeed * 40.0, vWy * 0.9));
-    float fine = noise3(vec3(ring * 3.4 + vSeed * 17.0, vWy * 3.5));
+    // (0.6.58) The two noises in a loop uTreeZ keeps rolled: one inlined noise3.
+    float nz[2];
+    for (int k = 0; k < 2 + uTreeZ; k++) nz[k] = noise3(k == 0 ? vec3(ring * 1.3 + vSeed * 40.0, vWy * 0.9) : vec3(ring * 3.4 + vSeed * 17.0, vWy * 3.5));
+    float ridge = nz[0];
+    float fine = nz[1];
     col *= 0.82 + 0.3 * smoothstep(0.35, 0.7, ridge * 0.7 + fine * 0.3);
     col *= 1.0 - 0.35 * smoothstep(0.62, 0.75, fine);
     col = mix(col, uShadeC * 1.15, (1.0 - smoothstep(0.0, 0.6, vWy)) * 0.45);
@@ -355,6 +366,7 @@ in vec2 vUV;
 in vec3 vNorm;
 out vec4 outColor;
 
+uniform int uTreeZ; // (0.6.58) never set: see TREE_FRAGMENT
 float h3(ivec3 p) {
   uint n = uint(p.x) * 374761393u + uint(p.y) * 668265263u + uint(p.z) * 2147483647u;
   n = (n ^ (n >> 13u)) * 1274126177u;
@@ -364,8 +376,12 @@ float noise3(vec3 p) {
   ivec3 c = ivec3(floor(p));
   vec3 f = fract(p);
   f = f * f * (3.0 - 2.0 * f);
-  float a = mix(mix(h3(c), h3(c + ivec3(1, 0, 0)), f.x), mix(h3(c + ivec3(0, 1, 0)), h3(c + ivec3(1, 1, 0)), f.x), f.y);
-  float b = mix(mix(h3(c + ivec3(0, 0, 1)), h3(c + ivec3(1, 0, 1)), f.x), mix(h3(c + ivec3(0, 1, 1)), h3(c + ivec3(1, 1, 1)), f.x), f.y);
+  // (0.6.58) The eight corners' hashes in a loop uTreeZ keeps rolled: one
+  // inlined hash, not eight. The same corners, the same mixes.
+  float h[8];
+  for (int k = 0; k < 8 + uTreeZ; k++) h[k] = h3(c + ivec3(k & 1, (k >> 1) & 1, k >> 2));
+  float a = mix(mix(h[0], h[1], f.x), mix(h[2], h[3], f.x), f.y);
+  float b = mix(mix(h[4], h[5], f.x), mix(h[6], h[7], f.x), f.y);
   return mix(a, b, f.z);
 }
 
@@ -382,8 +398,11 @@ void main() {
   float lam = dot(bn, L);
   vec3 col = uBark * mix(0.5, 1.15, smoothstep(-0.45, 0.65, lam));
   vec2 ring = vec2(cos(vUV.x), sin(vUV.x));
-  float ridge = noise3(vec3(ring * 1.3 + vSeed * 40.0, vWy * 0.9));
-  float fine = noise3(vec3(ring * 3.4 + vSeed * 17.0, vWy * 3.5));
+  // (0.6.58) The two noises in a loop uTreeZ keeps rolled: one inlined noise3.
+  float nz[2];
+  for (int k = 0; k < 2 + uTreeZ; k++) nz[k] = noise3(k == 0 ? vec3(ring * 1.3 + vSeed * 40.0, vWy * 0.9) : vec3(ring * 3.4 + vSeed * 17.0, vWy * 3.5));
+  float ridge = nz[0];
+  float fine = nz[1];
   col *= 0.82 + 0.3 * smoothstep(0.35, 0.7, ridge * 0.7 + fine * 0.3);
   col *= 1.0 - 0.35 * smoothstep(0.62, 0.75, fine);
   col = mix(col, uShadeC * 1.15, (1.0 - smoothstep(0.0, 0.6, vWy)) * 0.45);

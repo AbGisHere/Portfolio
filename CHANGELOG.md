@@ -6,6 +6,72 @@ in `CLAUDE.md` and `docs/parts/`. Measurements are production builds on an Apple
 Chromium unless noted. "GPU ms" is `?bench` (median of interleaved runs,
 budget 8.33 ms at 120 Hz); "idle" is main-thread ms per second at rest.
 
+## 0.6.59 — 2026-12-20
+
+Less to compile for the first glide down to the desk, the same pictures.
+Cold compile per program on two phones (BrowserStack), 0.6.58 → 0.6.59:
+
+| Program | Moto G71 | Pixel 10 |
+|---|---|---|
+| The Duo | 247 → 147 ms | 120 → 104 ms |
+| Props | 222 → 105 ms | 93 → 74 ms |
+| Desk | 205 → 166 ms | 143 → 114 ms |
+| Trees (both) | 165 → 143 ms | 152 → 110 ms |
+| Flowers | ~145 → 126 ms | 101 → 91 ms |
+
+The first glide to the desk, worst frame (a cold load, 1 s at rest after
+the landing, through a tunnel; one run each):
+
+| Phone | 0.6.58 | 0.6.59 |
+|---|---|---|
+| OnePlus 11R | 555 ms | 211 ms |
+| Moto G71 | 1,570 ms | 1,337 ms |
+| Pixel 10 | 448 ms | 415 ms |
+| Galaxy S25 | 238 ms | 267 ms |
+| iPhone 16 | 211 ms | 250 ms |
+
+The S25, Pixel and iPhone within their run-to-run noise.
+
+- **The metal's sky once a pixel.** `shine()` (`METAL_GLSL`) is inlined
+  whole at each call, and its mirrored sky (`envAt`: a value noise, an
+  `atan`, the sun's power chain) was most of it: the Duo called it 8
+  times, the laptop 7, the lamp 3. `shineE` (`SHINE_ONCE_GLSL`) takes the
+  sky along R from one `envAt(reflect(-V, N))` per pixel (the keycaps,
+  with their own normal, keep `shine`); kept out of `METAL_GLSL` so the
+  house's text, and its baked lightmap's key, are unchanged. The props set
+  each part's roughness, F0 and weight and call `shine` once.
+- **Loops kept rolled.** As the mountains' `uTerrZ` (0.6.55): a never-set
+  uniform in the bound keeps a loop a loop, one inlined body instead of
+  one per pass: noise3's eight corners and the bark's two noises
+  (`uTreeZ`), the desk grain's (`uDeskZ`), the nine book casts in
+  `tabletShade` (`uDuoZ`), the four flat things in `propsShade` (`uPropZ`,
+  each `propRect` its six boxes), `vnoise`'s four corners in the grass and
+  flowers (`uGrassZ`, `uFlowerZ`).
+- **The desk and the props for the device on the desk.** `uTablet` is a
+  constant in each (`forDev`), so the other device's shadows fold away;
+  the other device's pair is compiled last, after the house, at rest, for a
+  phone turned round (checked: portrait, then landscape, no errors).
+- **The desk's things made at rest.** Their buffers, vertex arrays and
+  textures (the Duo's and the props' meshes 12–13 ms each on an M4) had
+  been made with their programs, in the frame that first drew the desk
+  mid-glide; a step before the grass now makes them, one a turn.
+- **The copyright line everywhere.** `SITE.copyright` in `llms.txt` (a
+  Rights section), `robots.txt` (now `app/robots.txt/route.js`, the same
+  rules), the JSON-LD (`copyrightHolder`, `copyrightYear`,
+  `copyrightNotice`), a `copyright` meta tag and the page's HTML.
+  `ROADMAP.md`'s "Before 1.0.0" gains the repo going private and the
+  shaders' own names shortened at build time.
+
+Stills against 0.6.58 (the laptop and the Duo at the desk, both its stops,
+the screen and the house, day and night): within 1/255 (up to 2/255 on 61
+pixels at the house by night), the rest the OS's clock and a view that
+differs between two loads of the same build. Unit tests and hygiene passed.
+The house linked during the glide to the screen in one tunnel run: the
+scroll held at the desk for its mesh (slow through the tunnel), not a
+compile mid-glide; on the live site the five phones never hit it. Open: the
+Moto G71's 1.3 s first desk frame, the mountains' compiles (the sky wait),
+the house's. Pushed without `qa`, on the owner's call.
+
 ## 0.6.58 — 2026-12-20
 
 The Duo opens as one piece, and the glide to the screen no longer waits on

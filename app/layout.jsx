@@ -21,6 +21,7 @@ export const metadata = {
   applicationName: SITE.name,
   authors: [{ name: SITE.name, url: SITE.url }],
   creator: SITE.name,
+  other: { copyright: SITE.copyright }, // (0.6.58) <meta name="copyright">
   alternates: { canonical: '/' },
   robots: {
     index: true,
@@ -117,6 +118,10 @@ const jsonLd = {
       description: SITE.description,
       inLanguage: 'en',
       publisher: person,
+      // (0.6.58) The rights, as LICENSE states them.
+      copyrightHolder: person,
+      copyrightYear: 2026,
+      copyrightNotice: SITE.copyright,
     },
     {
       '@type': 'ProfilePage',
