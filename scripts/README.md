@@ -2,7 +2,7 @@
 
 The harness checks the scene's renderers: WebGL (`gl`) and the layered
 DOM fallback (`layers`). By default parity and perf run `layers` against
-`gl`. They run before every push (`npm run qa`). Parity proves the
+`gl`. The owner decides before each push whether they run (`npm run qa`). Parity proves the
 look didn't move (and that no page logs an error or scrolls sideways),
 `regress` that no part broke against the last release, perf that the frames
 hold 120 fps, switch that a day/night switch has no cut, intro that the

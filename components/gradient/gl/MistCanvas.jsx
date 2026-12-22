@@ -3686,7 +3686,10 @@ export default function MistCanvas({ recipe, onFail }) {
         // `moveScale` (0.5×) + banded settle holds locked 60 fps on phones.
         introFull = intro.full;
         introHoldEma = Math.round(emaGap * 10) / 10;
-        introTiltScale = !intro.full && !noMotionRes && !frozen && (introBakeMs > 2500 || emaGap > 45) ? 0.5 : 1;
+        // (0.6.60) Overlapped, the time counts the compiles too: 1.6 s on the
+        // Pixel 10 (full size), 2 s on the Moto G71 (which fell to half a few
+        // frames in, after a 0.2–0.3 s one; starting there it has none).
+        introTiltScale = !intro.full && !noMotionRes && !frozen && (introBakeMs > (peaksStaged ? 1900 : 2500) || emaGap > 45) ? 0.5 : 1;
         document.documentElement.dataset.intro = 'tilt';
         // Mark seen once the tilt actually starts (not during mount setup) so
         // React StrictMode's dev double-mount doesn't shorten fresh loads to 900 ms.
@@ -6826,21 +6829,32 @@ export default function MistCanvas({ recipe, onFail }) {
     let peaksCompiling = false;
     let peaksReadyCount = 0;
     const PEAKS_KEYS = ['geo', 'direct', 'mix', 'coarse', 'hor', 'bake', 'consts'];
+    // (0.6.60) The terrain's bake laid over the compiles. Without parallel
+    // compiles Chrome runs draws and compiles in the order they were asked
+    // for: with all seven programs started first, the bake waited behind
+    // every one, the GPU idle meanwhile. Now it's sent right behind its own
+    // program and drawn while the rest compile. (Sending the shape ahead of
+    // the light's programs too was tried: 0.2 s faster on the Moto G71,
+    // 0.3 s slower on the Pixel 10.) A GPU with parallel compiles starts all
+    // seven at once, as before. `?overlap=0` off.
+    const noOverlap = params.get('overlap') === '0';
+    const overlapping = () => !noOverlap && !introHoldOnly && !frozen && !benchN && intro?.phase === 'hold';
+    let peaksStaged = false;
     function startPeaksPrograms() {
       if (peaksHandles) return peaksHandles;
       if (!extFloat) return (peaksHandles = {});
-      const S = (name, vs, fs) => startProgram(name, vs, fs);
-      // (0.6.53) The bake's first: the terrain's bake starts as soon as it
-      // links, while the rest still build (a GPU links them in order).
-      const bake = S('peaks-bake', PEAKS_VS, PEAKS_BAKE_FS);
+      const S = (name, fs) => startProgram(name, PEAKS_VS, fs);
+      const bake = S('peaks-bake', PEAKS_BAKE_FS);
+      peaksStaged = !extParallel && overlapping();
+      if (peaksStaged && readyProgram(bake, true)) peaksBakeStep({ bake: bake.prog });
       peaksHandles = {
-        geo: S('peaks-shape', PEAKS_VS, PEAKS_GEO_FS),
-        direct: S('peaks-lit', PEAKS_VS, PEAKS_LIT_FS),
-        mix: S('peaks-mix', PEAKS_VS, PEAKS_MIX_FS),
-        coarse: S('peaks-coarse', PEAKS_VS, PEAKS_COARSE_FS),
-        hor: S('peaks-horizon', PEAKS_VS, PEAKS_HOR_FS),
         bake,
-        consts: noPeaksConsts ? null : S('peaks-consts', PEAKS_VS, PEAKS_CONSTS_FS),
+        coarse: S('peaks-coarse', PEAKS_COARSE_FS),
+        geo: S('peaks-shape', PEAKS_GEO_FS),
+        hor: S('peaks-horizon', PEAKS_HOR_FS),
+        direct: S('peaks-lit', PEAKS_LIT_FS),
+        consts: noPeaksConsts ? null : S('peaks-consts', PEAKS_CONSTS_FS),
+        mix: S('peaks-mix', PEAKS_MIX_FS),
       };
       return peaksHandles;
     }
@@ -6866,8 +6880,8 @@ export default function MistCanvas({ recipe, onFail }) {
         }
         peaksReadyCount = ready;
         if (pending > 0) {
-          if (h.bake?.ready && h.bake.prog) peaksBakeStep({ bake: h.bake.prog });
           peaksCompiling = true;
+          if (h.bake?.ready && h.bake.prog) peaksBakeStep({ bake: h.bake.prog });
           return null;
         }
       }
@@ -7005,8 +7019,11 @@ export default function MistCanvas({ recipe, onFail }) {
       // bands within a tight budget instead of waiting 18 sequential rAF frames
       // (desktop: up to 18 bands / 8 ms; touch: 3 near/far bands when fast, 1
       // band/frame for outer or slow GPUs so Adreno never queues multi-second backlogs).
+      // (0.6.60) Overlapped, all of them, each its own flush: the GPU draws
+      // them under the compiles, and the tilt waits on the fence.
       const batch = intro?.phase === 'hold';
-      const maxBands = !batch ? 1 : !touchDevice ? 18 : (peaksBake.step >= 10 || lastGap > 50) ? 1 : 3;
+      const burst = overlapping();
+      const maxBands = !batch ? 1 : burst || !touchDevice ? 18 : (peaksBake.step >= 10 || lastGap > 50) ? 1 : 3;
       const budgetMs = touchDevice ? 6 : 8;
       const t0 = batch ? performance.now() : 0;
       const uBox = peaksU(P.bake)('uBox');
@@ -7024,6 +7041,7 @@ export default function MistCanvas({ recipe, onFail }) {
         gl.scissor(0, y0, box.N, Math.floor(((b + 1) * box.N) / bands) - y0);
         gl.uniform4f(uBox, x0, z0, box === peaksBake.outer ? 1 : 0, size / box.N);
         gl.drawArrays(gl.TRIANGLES, 0, 3);
+        if (burst) gl.flush();
         peaksBake.step++;
         if (peaksBake.step >= 18 && peaksBake.outer) {
           peaksBake.outerReady = true;
@@ -7048,7 +7066,7 @@ export default function MistCanvas({ recipe, onFail }) {
             }
           }
         }
-        if (batch && performance.now() - t0 > budgetMs) break;
+        if (batch && !burst && performance.now() - t0 > budgetMs) break;
       }
       gl.disable(gl.SCISSOR_TEST);
       gl.viewport(0, 0, fw(), fh());
@@ -7516,6 +7534,8 @@ export default function MistCanvas({ recipe, onFail }) {
         const all = (peaksShown || (!touchDevice && intro?.phase === 'hold')) && (!peaksGeo.refining || frozen);
         // The bake first, a band a frame; the sky shows meanwhile.
         const baked = peaksBakeStep(P);
+        // (0.6.60) Overlapped, every band in one frame, a flush each.
+        const burst = !all && overlapping();
         while (baked && !peaksGeo.ready) {
           for (const unit of [PEAKS_G0, PEAKS_G1, PEAKS_G2, PEAKS_BASE, PEAKS_MIST]) {
             gl.activeTexture(gl.TEXTURE0 + unit);
@@ -7675,7 +7695,8 @@ export default function MistCanvas({ recipe, onFail }) {
               if (!intro) preparation.resume();
             }
           }
-          if (!all) break;
+          if (burst) gl.flush();
+          else if (!all) break;
         }
         // (0.5.13) For the harness: the shape's scale (½ while the flight
         // moves, 1 once the 1.0× settle completes; parity checks it after a scroll).

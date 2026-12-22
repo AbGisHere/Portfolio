@@ -5,7 +5,7 @@ page of stacked sections.
 
 **Live:** [abgupta.me](https://abgupta.me)
 
-![Version 0.6.59](https://img.shields.io/badge/version-0.6.59-informational)
+![Version 0.6.60](https://img.shields.io/badge/version-0.6.60-informational)
 ![Next.js 16](https://img.shields.io/badge/Next.js-16-black?logo=next.js)
 ![License: all rights reserved](https://img.shields.io/badge/license-all%20rights%20reserved-lightgrey)
 
@@ -17,7 +17,7 @@ beat of that scene instead of paging through sections: down a valley onto a
 desk in a meadow, to a laptop running an OS of the site's own, then round to
 a house on a hill and its pool.
 
-**Where it stands (0.6.59):** the atmosphere, the camera pull-back, the desk,
+**Where it stands (0.6.60):** the atmosphere, the camera pull-back, the desk,
 the house with its pool, and the 3D opening peaks (`0.5.x`) are built. `0.6.x`
 (the device screen) is underway: the laptop on the desk runs an OS of the
 site's own (live wallpaper, real glass, menu bar, dock, windows, Notification
@@ -162,7 +162,7 @@ Chromium isn't installed yet, run `npx playwright install chromium` first.
 | `npm run dev` | Starts the Next.js dev server |
 | `npm run build` | Builds for production |
 | `npm run start` | Serves the production build |
-| `npm run qa` | Runs the checks below against a running production server, one line each, before every push: a quick tier for docs-only changes (parity at the top of the page), the full set otherwise (parity at every scroll, `regress`, perf with its gate, switch, intro, startup, screen) |
+| `npm run qa` | Runs the checks below against a running production server, one line each, when chosen before a push: a quick tier for docs-only changes (parity at the top of the page), the full set otherwise (parity at every scroll, `regress`, perf with its gate, switch, intro, startup, screen) |
 | `npm run parity` | Compares the layered renderer against WebGL, pixel by pixel, across viewports, both themes and scroll positions (`--scrolls`). Fails above a mean difference of 2/255 or a p99 of 24. `qa`'s `regress` runs it GL against a saved GL baseline (`npm run baseline`). |
 | `npm run perf` | Measures frame timing and main-thread time during sky switches, at rest and through scroll sweeps; with `--gate`, fails under 118 fps or on tiles dropping out; `-- --house` sweeps the house alone |
 | `npm run switch` | Steps each day/night switch frame by frame on a fake clock, per renderer and scroll position, and fails on a cut: a frame step over 3× the steps around it |

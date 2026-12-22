@@ -419,12 +419,13 @@ float horizon(vec3 p, vec2 dir) {
 // Full shape pass: ONLY included in PEAKS_GEO_FS & PEAKS_ALL_FS.
 const TERRAIN_GEO = `
 uniform float uMotion;
-// (0.6.55) Hm(p, t) for a step (t >= 0), H(p.xz, 5) for the binary search
-// (t < 0): the march's one call to the terrain.
-float marchH(vec3 p, float t) {
+// (0.6.55, 0.6.60) The march's one call to the terrain: Hm(p, t) for a step
+// (t >= 0), H(p.xz, oct) for the binary search and the normal's samples
+// (t < 0), Hcoarse(p.xz) for the shading's occlusion (coarse).
+float marchH(vec3 p, float t, int oct, bool coarse) {
   if (uBaked > .5) {
     vec4 b = bakedAt(p.xz);
-    if (b.x > -1e4) return b.x + b.y;
+    if (b.x > -1e4) return coarse ? b.a * 1000. : b.x + b.y;
     if (t >= 0. && uOuter > .5) {
       vec2 uo = (p.xz - BOX_O.xy) / BOX_O.z;
       if (all(greaterThan(uo, vec2(.001))) && all(lessThan(uo, vec2(.999)))) {
@@ -434,67 +435,81 @@ float marchH(vec3 p, float t) {
       }
     }
   }
-  return terrain(p.xz, 5);
+  return terrain(p.xz, oct);
 }
-float march(vec3 ro, vec3 rd, float tmax, float t0) {
+// (0.6.60) A hit's five heights (the normal's four, the coarse one) come
+// from the march's own loop, after its last step: GPU compilers inline every
+// call, and the normal's and the occlusion's copies of the terrain were half
+// of this pass's compile (Pixel 10 ~0.4 s). The same samples, the same sums.
+// \`check\`: no march, only the ground's height at \`at\` (in hc), for the
+// reprojection's test: its own copy of the terrain otherwise.
+float march(vec3 ro, vec3 rd, float tmax, float t0, bool check, vec3 at, out vec4 hn, out float hc) {
   float t = max(t0, 1.), tp = t, hp = 1.;
-  bool gone = false;
   int maxSteps = uMotion > .5 ? 128 : 190;
   int binSteps = uMotion > .5 ? 3 : 5;
   // (0.6.55) The march and its binary search as one loop with one height
   // call (marchH): GPU compilers inline every call, and the terrain's copies
   // in the step and the search (unrolled) were most of this pass's compile
   // (Pixel 10 ~0.7 s, Moto G71 ~1 s). The same samples, in the same order.
-  int steps = 0, bin = -1;
-  float lo = 0., hi = 0., mid = 0.;
-  for (int i = 0; i < 195; i++) {
-    if (bin < 0 && steps >= maxSteps) break;
-    if (bin >= 0) mid = .5 * (lo + hi);
-    vec3 p = ro + rd * (bin < 0 ? t : mid);
+  int steps = 0, bin = -1, k = -1, oc = 0;
+  float lo = 0., hi = 0., mid = 0., res = -1., e = 0.;
+  vec3 ph = vec3(0);
+  hn = vec4(0); hc = 0.;
+  for (int i = 0; i < 200; i++) {
+    // The march's end (its old loop ran 195 times): a hit, the heights next.
+    if (!check && k < 0 && (i >= 195 || (bin < 0 && steps >= maxSteps))) {
+      // Out of steps while still skimming the ground: only downward rays can
+      // count as ground (an upward ray over the shelf must never fake a hit).
+      if (rd.y >= 0. || hp > 40. + t * .02) return -1.;
+      res = t; k = 0;
+    }
+    if (k == 0 && e == 0.) {
+      // Match central-difference step to the active bake box's texel spacing so
+      // bilinear normals stay silky-smooth with zero square facets.
+      ph = ro + rd * max(res, 0.);
+      vec2 un = (ph.xz - BOX_N.xy) / BOX_N.z;
+      bool inNear = all(greaterThan(un, vec2(.003))) && all(lessThan(un, vec2(.997)));
+      e = inNear ? max(8.0, res * .0016) : max(64.0, res * .004);
+      oc = res < 5000. ? 8 : 6;
+    }
+    vec3 p;
+    if (check) p = at;
+    else if (k >= 0) p = ph + (k == 0 ? vec3(-e, 0, 0) : k == 1 ? vec3(e, 0, 0) : k == 2 ? vec3(0, 0, -e) : k == 3 ? vec3(0, 0, e) : vec3(0));
+    else {
+      if (bin >= 0) mid = .5 * (lo + hi);
+      p = ro + rd * (bin < 0 ? t : mid);
+    }
     // Static baked heightfield (1 texture read/step): blazing fast and
     // completely rigid across scroll frames, with conservative Lipschitz
     // stepping so thin peaks never clip or morph.
-    float hg = marchH(p, bin < 0 ? t : -1.);
+    float hg = marchH(p, !check && k < 0 && bin < 0 ? t : -1., k < 0 ? 5 : k < 4 ? oc : 3, k == 4);
+    if (check) { hc = hg; return -1.; }
+    if (k >= 0) {
+      if (k < 4) hn[k] = hg;
+      else { hc = hg; return res; }
+      k++;
+      continue;
+    }
     if (bin >= 0) {
       // Binary search refinement for rock-solid silhouettes.
       if (p.y - hg < 0.) hi = mid;
       else lo = mid;
-      if (++bin >= binSteps) return .5 * (lo + hi);
+      if (++bin >= binSteps) { res = .5 * (lo + hi); bin = -1; k = 0; }
       continue;
     }
     float h = p.y - hg;
     if (h < .0012 * t) {
       lo = tp; hi = t;
-      if (binSteps <= 0) return .5 * (lo + hi);
       bin = 0;
       continue;
     }
-    if (t > tmax || (rd.y > 0. && p.y > CEILING)) { gone = true; break; }
+    if (t > tmax || (rd.y > 0. && p.y > CEILING)) return -1.;
     tp = t; hp = h;
     float kStep = (t < 2600. && p.z < ${f(SHELF.z - 200)}) ? .24 : .42;
     t += max(h * kStep, uMotion > .5 ? (1. + t * .0024) : (.5 + t * .0014));
     steps++;
   }
-  // Out of steps while still skimming the ground: only downward rays can
-  // count as ground (an upward ray over the shelf must never fake a hit).
-  return gone || rd.y >= 0. || hp > 40. + t * .02 ? -1. : t;
-}
-vec3 nrm(vec3 p, float t) {
-  // Match central-difference step to the active bake box's texel spacing so
-  // bilinear normals stay silky-smooth with zero square facets.
-  vec2 un = (p.xz - BOX_N.xy) / BOX_N.z;
-  bool inNear = all(greaterThan(un, vec2(.003))) && all(lessThan(un, vec2(.997)));
-  float e = inNear ? max(8.0, t * .0016) : max(64.0, t * .004);
-  int oc = t < 5000. ? 8 : 6;
-  // (0.5.13) The four heights in a loop the compiler can't unroll (uLoop4
-  // is 4): one copy of the terrain in the shader, not four (old Mali
-  // compilers gave up on the shape pass). The same sums.
-  float hs[4];
-  for (int k = 0; k < uLoop4; k++) {
-    vec2 o = k == 0 ? vec2(-e, 0) : k == 1 ? vec2(e, 0) : k == 2 ? vec2(0, -e) : vec2(0, e);
-    hs[k] = H(p.xz + o, oc);
-  }
-  return normalize(vec3(hs[0] - hs[1], 2. * e, hs[2] - hs[3]));
+  return res;
 }
 
 // ---- the mist: soft banks pooled low in the alpine valley trough
@@ -515,7 +530,9 @@ float mistAt(vec3 p) {
   return body * (.55 + .45 * bill) * .0016;
 }
 
-G geo(vec3 rd, float tStart) {
+// \`cand\`: last frame's hit may do (tryReproj): if the ground is within
+// \`lim\` of it, g.hit is -2 and nothing is marched.
+G geo(vec3 rd, float tStart, bool cand, vec3 w1, float lim) {
   G g;
   g.n = vec3(0, 1, 0); g.snow = 0.; g.ao = 1.; g.strata = .5; g.hor = vec4(-1); g.T = 1.; g.mh = 0.;
   // (0.5.3) Fast analytic hit on the level sunlit meadow plateau around the
@@ -529,29 +546,39 @@ G geo(vec3 rd, float tStart) {
       return g;
     }
   }
-  float tn = nearFor(rd);
   // (0.5.10) The coarse pass saw only sky round this block (its cone
   // covers the block three times over): nothing to march.
   if (tStart >= 70000.) { g.t = -1.; g.hit = 0.; return g; }
   // The coarse start can't be trusted on a miss (a grazing ray, a thin
   // crest between its corners): look again from the eye. (0.5.13) Both
-  // marches through one call in a loop (one copy of the march compiled).
-  int tries = tStart > max(tn, 1.) ? 2 : 1;
+  // marches through one call in a loop (one copy of the march compiled),
+  // (0.6.60) and the reprojection's test before them (k < 0).
   g.t = -1.;
-  for (int k = 0; k < tries; k++) {
-    g.t = march(uCam, rd, 80000., k == 0 ? max(tStart, tn) : max(tn, 1.));
+  float tn = 0.;
+  vec4 hn; float hc;
+  for (int k = cand ? -1 : 0; k < 2; k++) {
+    if (k == 0) tn = nearFor(rd);
+    if (k == 1 && tStart <= max(tn, 1.)) break;
+    g.t = march(uCam, rd, 80000., k == 0 ? max(tStart, tn) : max(tn, 1.), k < 0, w1, hn, hc);
+    if (k < 0) {
+      if (abs(w1.y - hc) >= lim) continue;
+      g.hit = -2.;
+      return g;
+    }
     if (g.t >= 0.) break;
   }
   g.hit = g.t > 0. ? 1. : 0.;
   vec3 p = uCam + rd * max(g.t, 0.);
   if (g.hit > 0.) {
-    g.n = nrm(p, g.t);
+    vec2 un = (p.xz - BOX_N.xy) / BOX_N.z;
+    float e = all(greaterThan(un, vec2(.003))) && all(lessThan(un, vec2(.997))) ? max(8.0, g.t * .0016) : max(64.0, g.t * .004);
+    g.n = normalize(vec3(hn.x - hn.y, 2. * e, hn.z - hn.w));
     vec3 n0 = g.n;
     float alt = p.y;
     float shf = shelfMask(p.xz);
     // Compute curvature/occlusion first: concave gullies (ao < 0.62) collect
     // snow and dark rock crevices; convex ribs (ao > 0.68) shear snow off.
-    g.ao = mix(clamp(.62 + (alt - Hcoarse(p.xz)) / 320., .35, 1.), 1., shf);
+    g.ao = mix(clamp(.62 + (alt - hc) / 320., .35, 1.), 1., shf);
     vec2 fu = faceUV(p, n0);
     // (0.5.29) Aperiodic alpine granite geology: broad fault-warped bedding
     // shifts, vertical couloir/buttress ribs, and diagonal fracture joints
@@ -894,23 +921,32 @@ vec3 stars(vec3 rd) {
 
 // The haze between the eye and the far ranges: the horizon's colours, the
 // way the 2D ridges fade layer by layer.
-vec3 haze(vec3 c, vec3 rd, float t) {
+// (0.6.60) In two parts, how much and what colour: the colour hangs on the
+// ray alone, so ground() works it out once (GPU compilers inline every call,
+// and each haze carried the whole sky with it).
+float hazeSun(vec3 rd) {
+  // Toward a low sun the veil is lit gold.
+  return pow(max(dot(normalize(rd.xz), normalize(uSunDir.xz)), 0.), 6.) * smoothstep(.25, .02, uSunDir.y) * smoothstep(-.06, .01, uSunDir.y);
+}
+float hazeAmt(vec3 rd, float t) {
   // (0.5.7) By day, aerial perspective, not fog: a thinner, bluer veil, so
   // far ranges go blue, not white.
   float k = 1. - exp(-max(t - 2500., 0.) / mix(30000., 46000., uGrade));
-  // Toward a low sun the veil is lit gold.
-  float sunward = pow(max(dot(normalize(rd.xz), normalize(uSunDir.xz)), 0.), 6.) * smoothstep(.25, .02, uSunDir.y) * smoothstep(-.06, .01, uSunDir.y);
-  float amt = clamp(k + .1 * sunward, 0., mix(.85, .5, 1. - uNight));
-  if (amt <= 1e-4) return c;
+  return clamp(k + .1 * hazeSun(rd), 0., mix(.85, .5, 1. - uNight));
+}
+vec3 hazeTo(vec3 rd) {
   vec3 to = toScreen(skyRaw(normalize(vec3(rd.x, max(rd.y, mix(.02, .16, 1. - uNight)), rd.z))));
-  to = mix(to, to * vec3(1.04, 1.02, 1.), sunward);
-  return mix(c, to, amt);
+  return mix(to, to * vec3(1.04, 1.02, 1.), hazeSun(rd));
+}
+vec3 haze(vec3 c, vec3 rd, float t, vec3 to) {
+  float amt = hazeAmt(rd, t);
+  return amt <= 1e-4 ? c : mix(c, to, amt);
 }
 
 // Exact meadow palette matching mistShader.js & grassShader.js (in linear light),
 // with soft sunlit rolling pasture variation matching MEADOW_PAINT's mean tone
 // so there is zero shade shift when MEADOW_PAINT adds fine grass detail.
-vec3 shelfMeadow(vec2 xz, float dist, vec3 rd) {
+vec3 shelfMeadow(vec2 xz, float dist, vec3 rd, vec3 to) {
   vec3 srgb = mix(uGrassGround, uGrassFar, smoothstep(4., 24., dist)) * mix(vec3(1.), uGrassSky, .25);
   // Subtle broad sunlit/dappled meadow variation matched to MEADOW_PAINT's average brightness.
   float broad = tn(xz / 340.) * .6 + tn(xz / 110. + .31) * .4;
@@ -932,7 +968,7 @@ vec3 shelfMeadow(vec2 xz, float dist, vec3 rd) {
   srgb = mix(srgb, srgb * vec3(1.08, 1.03, .78), smoothstep(.6, .85, mid) * .35 * (1. - smoothstep(500., 1400., dist)));
   vec3 lin = pow(max(srgb, vec3(0.)), vec3(2.2));
   // Subtle alpine horizon haze far off (never muddy, never dark).
-  return haze(lin, rd, dist);
+  return haze(lin, rd, dist, to);
 }
 
 vec3 ground(G g, vec3 rd) {
@@ -943,122 +979,129 @@ vec3 ground(G g, vec3 rd) {
   // On the flat sunlit meadow plateau around the desk (or when looking
   // straight down / away toward the house), match mistShader.js cleanly so
   // grass blades, trees, and MEADOW_PAINT stitch with zero seam.
-  if (uSkipGeo > .5 || (shf > .98 && p.y <= ${f(SHELF.y + 3)})) {
-    return shelfMeadow(p.xz, g.t, rd);
-  }
-  vec3 n = g.n;
-  float alt = p.y;
-  vec2 fu = faceUV(p, n);
-  float strata = g.strata;
-  float sdShelf = shelfD(p.xz);
-  // (0.5.29) Layered alpine granite & dark slate: cool dark gneiss in deep
-  // clefts, crisp grey-granite bands, subtle warm mineral veins on sunlit faces,
-  // and fine-grained talus/scree on moderate lower aprons.
-  vec3 rock = vec3(0.);
-  if (g.snow < .9999) {
-    float bandVar = noise(fu / 135. + vec2(1.4, 3.7));
-    float vein = noise(vec2(fu.x / 68., fu.y / 38. + strata * 2.2));
-    vec3 darkSlate = vec3(.095, .10, .118);
-    vec3 midGranite = vec3(.25, .245, .24);
-    vec3 paleGranite = vec3(.41, .395, .375);
-    rock = mix(darkSlate, midGranite, smoothstep(.18, .62, strata));
-    rock = mix(rock, paleGranite, smoothstep(.58, .88, strata) * (.45 + .55 * bandVar));
-    // Subtle warm mineral ochre/iron strata streaks & darker vertical fracture clefts.
-    rock *= mix(vec3(.92, .94, .98), vec3(1.06, 1.01, .94), smoothstep(.42, .78, vein));
-    float cleft = smoothstep(.62, .38, g.ao) * smoothstep(.55, .22, strata);
-    rock *= 1. - .34 * cleft;
-    // Scree/talus apron where steep cliffs shed loose grey rock onto moderate slopes.
-    float scree = smoothstep(2350., 1650., alt) * smoothstep(.46, .68, n.y) * smoothstep(.86, .66, n.y) * (1. - g.snow);
-    rock = mix(rock, vec3(.23, .225, .22) * (.88 + .24 * bandVar), scree * .5);
-    // Alpine evergreen foothills on gentler lower slopes.
-    if (alt < 1900. && n.y > .52) {
-      float pine = smoothstep(1900., 1450., alt + noise(p.xz / 90.) * 220.) * smoothstep(.52, .76, n.y);
-      rock = mix(rock, vec3(.042, .088, .058), pine);
+  // (0.6.60) One call to shelfMeadow, at the end, for this and the rim's
+  // blend; the haze's colour once, and only where there is any (its amount
+  // grows with distance, and nothing here is hazed further than g.t).
+  bool meadow = uSkipGeo > .5 || (shf > .98 && p.y <= ${f(SHELF.y + 3)});
+  vec3 to = hazeAmt(rd, g.t) > 1e-4 ? hazeTo(rd) : vec3(0.);
+  vec3 c = vec3(0.);
+  float gw = 1.;
+  if (!meadow) {
+    vec3 n = g.n;
+    float alt = p.y;
+    vec2 fu = faceUV(p, n);
+    float strata = g.strata;
+    float sdShelf = shelfD(p.xz);
+    // (0.5.29) Layered alpine granite & dark slate: cool dark gneiss in deep
+    // clefts, crisp grey-granite bands, subtle warm mineral veins on sunlit faces,
+    // and fine-grained talus/scree on moderate lower aprons.
+    vec3 rock = vec3(0.);
+    if (g.snow < .9999) {
+      float bandVar = noise(fu / 135. + vec2(1.4, 3.7));
+      float vein = noise(vec2(fu.x / 68., fu.y / 38. + strata * 2.2));
+      vec3 darkSlate = vec3(.095, .10, .118);
+      vec3 midGranite = vec3(.25, .245, .24);
+      vec3 paleGranite = vec3(.41, .395, .375);
+      rock = mix(darkSlate, midGranite, smoothstep(.18, .62, strata));
+      rock = mix(rock, paleGranite, smoothstep(.58, .88, strata) * (.45 + .55 * bandVar));
+      // Subtle warm mineral ochre/iron strata streaks & darker vertical fracture clefts.
+      rock *= mix(vec3(.92, .94, .98), vec3(1.06, 1.01, .94), smoothstep(.42, .78, vein));
+      float cleft = smoothstep(.62, .38, g.ao) * smoothstep(.55, .22, strata);
+      rock *= 1. - .34 * cleft;
+      // Scree/talus apron where steep cliffs shed loose grey rock onto moderate slopes.
+      float scree = smoothstep(2350., 1650., alt) * smoothstep(.46, .68, n.y) * smoothstep(.86, .66, n.y) * (1. - g.snow);
+      rock = mix(rock, vec3(.23, .225, .22) * (.88 + .24 * bandVar), scree * .5);
+      // Alpine evergreen foothills on gentler lower slopes.
+      if (alt < 1900. && n.y > .52) {
+        float pine = smoothstep(1900., 1450., alt + noise(p.xz / 90.) * 220.) * smoothstep(.52, .76, n.y);
+        rock = mix(rock, vec3(.042, .088, .058), pine);
+      }
+      // Sunlit alpine pasture on low valley floors & plateau shoulders.
+      float lawn = shf;
+      if (sdShelf < ${f(SHELF.r * 2.2)} && n.y > .62) {
+        float ln = smoothstep(${f(SHELF.y - 520)}, ${f(SHELF.y - 260)}, alt + noise(p.xz / 140.) * 120.)
+          * smoothstep(${f(SHELF.r * 2.2)}, ${f(SHELF.r * 1.4)}, sdShelf) * smoothstep(.62, .85, n.y);
+        lawn = max(lawn, ln);
+      }
+      float gwLawn = lawn * (1. - shf);
+      if (gwLawn > 0.) {
+        vec3 grass = mix(vec3(.11, .19, .065), vec3(.16, .25, .08), noise(p.xz / 120.) * .6 + noise(p.xz / 420.) * .4);
+        rock = mix(rock, grass, gwLawn);
+      }
     }
-    // Sunlit alpine pasture on low valley floors & plateau shoulders.
-    float lawn = shf;
-    if (sdShelf < ${f(SHELF.r * 2.2)} && n.y > .62) {
-      float ln = smoothstep(${f(SHELF.y - 520)}, ${f(SHELF.y - 260)}, alt + noise(p.xz / 140.) * 120.)
-        * smoothstep(${f(SHELF.r * 2.2)}, ${f(SHELF.r * 1.4)}, sdShelf) * smoothstep(.62, .85, n.y);
-      lawn = max(lawn, ln);
+    // Snow keeps subtle cool shadow-subsurface tone so sunlit faces never blow flat white.
+    vec3 snowAlb = vec3(0.);
+    if (g.snow > 0.) {
+      snowAlb = mix(vec3(.86, .88, .92), vec3(.93, .945, .965), 1. - uNight);
+      snowAlb *= .96 + .04 * noise(fu / 85.);
     }
-    float gwLawn = lawn * (1. - shf);
-    if (gwLawn > 0.) {
-      vec3 grass = mix(vec3(.11, .19, .065), vec3(.16, .25, .08), noise(p.xz / 120.) * .6 + noise(p.xz / 420.) * .4);
-      rock = mix(rock, grass, gwLawn);
+    vec3 alb = mix(rock, snowAlb, g.snow);
+    float dif = max(dot(n, uLightDir), 0.);
+    float sh = dif > 0. ? shadow(g) : 0.;
+    // Snow scatters light internally in crevices so shaded flutes stay cool glacier-blue
+    // rather than harsh dark ink lines.
+    float effAO = mix(g.ao, sqrt(g.ao), g.snow * .52);
+    // Shaded snow takes the sky's light paler than rock does (it scatters
+    // inside itself): a soft grey-blue, not a saturated blue.
+    vec3 sk = SKYL;
+    vec3 skSnow = mix(vec3(dot(sk, vec3(.2126, .7152, .0722))), sk, .58) * 1.28;
+    // (0.5.7) By day the sun carries the scene: stronger direct light against
+    // a cooler, lower sky fill, so lit faces glow warm and shade goes blue.
+    // (0.5.29) Directional sky-hemisphere gradient (sun-side sky slightly warmer
+    // & brighter than anti-solar blue sky) gives backlit granite ribs & shaded
+    // snow flutes genuine warm-vs-cool 3D modeling even in full shadow.
+    float skySide = dot(n.xz, normalize(uLightDir.xz + 1e-4));
+    vec3 skyDir = mix(vec3(.88, .94, 1.08), vec3(1.12, 1.04, .92), .5 + .5 * skySide);
+    vec3 amb = mix(sk, skSnow, g.snow) * (.50 + .50 * n.y) * effAO
+      * mix(vec3(1.), vec3(.52, .67, 1.) * skyDir * (1. + .22 * skySide), 1. - uNight);
+    // (0.5.8) By night the hero peak alone stays legible (text will sit by
+    // it): a cool moonlit fill on its faces, the snow catching most; the
+    // rest of the range keeps the night.
+    float hero = smoothstep(2200., 780., length(p.xz - HERO_XZ));
+    amb += uNight * hero * vec3(.07, .09, .14) * (.6 + .4 * g.snow) * (.5 + .5 * n.y) * effAO;
+    c = alb * (SUNL * dif * sh * mix(1., 1.92, 1. - uNight) + amb);
+    // (0.5.9) By day too the hero stands apart: a touch more light on it.
+    c += (1. - uNight) * hero * alb * SKYL * vec3(.85, .9, 1.) * .55 * (.5 + .5 * n.y) * effAO;
+    c *= 1. + .12 * hero * (1. - uNight);
+    // Bounce: with the body ahead, faces toward the viewer are backlit, so
+    // sunlit mist and snowfields throw warm luminous light back onto them,
+    // giving sculpted 3D relief even when viewed from the meadow below.
+    vec2 back = normalize(-rd.xz + 1e-4);
+    float facing = max(dot(normalize(n.xz + 1e-4), back), 0.) * (1. - n.y * .45);
+    float lowness = smoothstep(MIST_BASE + MIST_RISE * 7., MIST_BASE, alt);
+    vec3 bounce = BODYL * mix(vec3(1.), vec3(1., .92, .82), .45) * (.22 + .28 * lowness);
+    c += alb * bounce * facing * (1. - dif * sh * .85) * effAO;
+    // Snow is matte: no sheen, only a faint glitter of crystals in the light.
+    c += g.snow * BODYL * dif * sh * step(.997, hash(floor(p.xz * 1.7 + p.y * .9))) * .4;
+    // (0.5.29) Soft highlight shoulder on sunlit peaks so front-lit snow behind
+    // the house stays bright crisp alpine white while preserving 3D ridge/flute relief.
+    vec3 over = max(c - vec3(.74), vec3(0.));
+    c = min(c, vec3(.74)) + over / (1. + over * 1.15);
+    // (0.5.9) ... and clear of the haze the rest of the range sits back in.
+    c = haze(c, rd, g.t * (1. - .7 * hero), to);
+    // Below the mist's floor the ground fades into it: never a seen valley floor.
+    // (0.5.6) In drifts, never a level grey sheet: its depth wanders and it
+    // thickens and thins across the trough.
+    if (alt < MIST_BASE + 50.) {
+      float sink = smoothstep(MIST_BASE - 60., MIST_BASE - 480., alt + 220. * (noise(p.xz / 380. + 6.2) - .5));
+      if (sink > 0.) c = mix(c, SKYL * 1.35 + BODYL * .12, (.45 + .4 * noise(p.xz / 900. + 1.7)) * sink);
     }
+    // Smoothly transition into exact shelf meadow palette as we approach the plateau.
+    // (0.5.6) And its grass carries on over the rim, down the shoulder's
+    // gentle top, shaded by its slope, before the rock breaks through.
+    // Rock breaks through it in outcrops and along the steeper breaks.
+    float edge = 0.;
+    if (sdShelf < ${f(SHELF.r * 1.6)} && n.y > .62 && alt > ${f(SHELF.y - 140)}) {
+      float crop = smoothstep(.42, .62, noise(p.xz / 22. + 3.7) * .65 + noise(p.xz / 7. + 1.1) * .35 + (.9 - n.y) * 1.6);
+      edge = smoothstep(${f(SHELF.r * 1.6)}, ${f(SHELF.r * 1.02)}, sdShelf) * smoothstep(.62, .86, n.y)
+        * smoothstep(${f(SHELF.y - 110)}, ${f(SHELF.y - 30)}, alt + noise(p.xz / 40.) * 30.) * (1. - crop);
+    }
+    gw = max(shf, edge);
   }
-  // Snow keeps subtle cool shadow-subsurface tone so sunlit faces never blow flat white.
-  vec3 snowAlb = vec3(0.);
-  if (g.snow > 0.) {
-    snowAlb = mix(vec3(.86, .88, .92), vec3(.93, .945, .965), 1. - uNight);
-    snowAlb *= .96 + .04 * noise(fu / 85.);
-  }
-  vec3 alb = mix(rock, snowAlb, g.snow);
-  float dif = max(dot(n, uLightDir), 0.);
-  float sh = dif > 0. ? shadow(g) : 0.;
-  // Snow scatters light internally in crevices so shaded flutes stay cool glacier-blue
-  // rather than harsh dark ink lines.
-  float effAO = mix(g.ao, sqrt(g.ao), g.snow * .52);
-  // Shaded snow takes the sky's light paler than rock does (it scatters
-  // inside itself): a soft grey-blue, not a saturated blue.
-  vec3 sk = SKYL;
-  vec3 skSnow = mix(vec3(dot(sk, vec3(.2126, .7152, .0722))), sk, .58) * 1.28;
-  // (0.5.7) By day the sun carries the scene: stronger direct light against
-  // a cooler, lower sky fill, so lit faces glow warm and shade goes blue.
-  // (0.5.29) Directional sky-hemisphere gradient (sun-side sky slightly warmer
-  // & brighter than anti-solar blue sky) gives backlit granite ribs & shaded
-  // snow flutes genuine warm-vs-cool 3D modeling even in full shadow.
-  float skySide = dot(n.xz, normalize(uLightDir.xz + 1e-4));
-  vec3 skyDir = mix(vec3(.88, .94, 1.08), vec3(1.12, 1.04, .92), .5 + .5 * skySide);
-  vec3 amb = mix(sk, skSnow, g.snow) * (.50 + .50 * n.y) * effAO
-    * mix(vec3(1.), vec3(.52, .67, 1.) * skyDir * (1. + .22 * skySide), 1. - uNight);
-  // (0.5.8) By night the hero peak alone stays legible (text will sit by
-  // it): a cool moonlit fill on its faces, the snow catching most; the
-  // rest of the range keeps the night.
-  float hero = smoothstep(2200., 780., length(p.xz - HERO_XZ));
-  amb += uNight * hero * vec3(.07, .09, .14) * (.6 + .4 * g.snow) * (.5 + .5 * n.y) * effAO;
-  vec3 c = alb * (SUNL * dif * sh * mix(1., 1.92, 1. - uNight) + amb);
-  // (0.5.9) By day too the hero stands apart: a touch more light on it.
-  c += (1. - uNight) * hero * alb * SKYL * vec3(.85, .9, 1.) * .55 * (.5 + .5 * n.y) * effAO;
-  c *= 1. + .12 * hero * (1. - uNight);
-  // Bounce: with the body ahead, faces toward the viewer are backlit, so
-  // sunlit mist and snowfields throw warm luminous light back onto them,
-  // giving sculpted 3D relief even when viewed from the meadow below.
-  vec2 back = normalize(-rd.xz + 1e-4);
-  float facing = max(dot(normalize(n.xz + 1e-4), back), 0.) * (1. - n.y * .45);
-  float lowness = smoothstep(MIST_BASE + MIST_RISE * 7., MIST_BASE, alt);
-  vec3 bounce = BODYL * mix(vec3(1.), vec3(1., .92, .82), .45) * (.22 + .28 * lowness);
-  c += alb * bounce * facing * (1. - dif * sh * .85) * effAO;
-  // Snow is matte: no sheen, only a faint glitter of crystals in the light.
-  c += g.snow * BODYL * dif * sh * step(.997, hash(floor(p.xz * 1.7 + p.y * .9))) * .4;
-  // (0.5.29) Soft highlight shoulder on sunlit peaks so front-lit snow behind
-  // the house stays bright crisp alpine white while preserving 3D ridge/flute relief.
-  vec3 over = max(c - vec3(.74), vec3(0.));
-  c = min(c, vec3(.74)) + over / (1. + over * 1.15);
-  // (0.5.9) ... and clear of the haze the rest of the range sits back in.
-  c = haze(c, rd, g.t * (1. - .7 * hero));
-  // Below the mist's floor the ground fades into it: never a seen valley floor.
-  // (0.5.6) In drifts, never a level grey sheet: its depth wanders and it
-  // thickens and thins across the trough.
-  if (alt < MIST_BASE + 50.) {
-    float sink = smoothstep(MIST_BASE - 60., MIST_BASE - 480., alt + 220. * (noise(p.xz / 380. + 6.2) - .5));
-    if (sink > 0.) c = mix(c, SKYL * 1.35 + BODYL * .12, (.45 + .4 * noise(p.xz / 900. + 1.7)) * sink);
-  }
-  // Smoothly transition into exact shelf meadow palette as we approach the plateau.
-  // (0.5.6) And its grass carries on over the rim, down the shoulder's
-  // gentle top, shaded by its slope, before the rock breaks through.
-  // Rock breaks through it in outcrops and along the steeper breaks.
-  float edge = 0.;
-  if (sdShelf < ${f(SHELF.r * 1.6)} && n.y > .62 && alt > ${f(SHELF.y - 140)}) {
-    float crop = smoothstep(.42, .62, noise(p.xz / 22. + 3.7) * .65 + noise(p.xz / 7. + 1.1) * .35 + (.9 - n.y) * 1.6);
-    edge = smoothstep(${f(SHELF.r * 1.6)}, ${f(SHELF.r * 1.02)}, sdShelf) * smoothstep(.62, .86, n.y)
-      * smoothstep(${f(SHELF.y - 110)}, ${f(SHELF.y - 30)}, alt + noise(p.xz / 40.) * 30.) * (1. - crop);
-  }
-  float gw = max(shf, edge);
   if (gw > .001) {
-    vec3 sm = shelfMeadow(p.xz, g.t, rd);
-    float slope = clamp(.55 + .45 * dot(n, uLightDir) / max(uLightDir.y, .25), .55, 1.1);
+    vec3 sm = shelfMeadow(p.xz, g.t, rd, to);
+    if (meadow) return sm;
+    float slope = clamp(.55 + .45 * dot(g.n, uLightDir) / max(uLightDir.y, .25), .55, 1.1);
     c = mix(c, sm * mix(slope, 1., shf), gw);
   }
   return c;
@@ -1198,6 +1241,10 @@ vec3 drawMoon(vec3 c, vec2 uv, vec3 f, vec3 r, vec3 u, float lens) {
 // 16-texel float target (PEAKS_CONSTS_FS; 0.5.17: 16) and read back here, where there.
 uniform sampler2D uConsts;
 uniform float uHaveConsts;
+// (0.6.60) The sky behind solid ground, when the caller asks for it (the
+// first load's fade): the same call as the open sky's.
+bool WANT_SKY = false;
+vec3 SKY_BACK = vec3(0.);
 void lightParts(G g, vec3 rd, vec2 uv, vec3 f, vec3 r, vec3 u, float lens, out vec3 base, out vec3 mist) {
   if (uHaveConsts > .5) {
     EXPO = texelFetch(uConsts, ivec2(7, 0), 0).r;
@@ -1218,9 +1265,10 @@ void lightParts(G g, vec3 rd, vec2 uv, vec3 f, vec3 r, vec3 u, float lens, out v
   // (0.6.55) ground() at one call site: GPU compilers inline every call,
   // and its two copies were most of this pass's compile (Pixel 10 ~0.6 s).
   vec3 gc = g.hit > 0. ? ground(g, rd) : vec3(0.);
+  vec3 skyC = g.hit < .999 || WANT_SKY ? sky(rd) : vec3(0.);
+  SKY_BACK = skyC;
   if (g.hit >= .999) base = gc;
   else {
-    vec3 skyC = sky(rd);
     if (uNight > .65) skyC += stars(rd) * smoothstep(.65, 1., uNight);
     skyC = drawSun(skyC, uv, f, r, u, lens);
     skyC = drawMoon(skyC, uv, f, r, u, lens);
@@ -1321,7 +1369,8 @@ uniform vec2 uPrevShift, uPrevRes;
 // (0.5.30, 0.5.33) Temporal reprojection helper kept in its own function scope
 // so its registers do not overlap with geo() on small-register mobile GPUs
 // (e.g. Adreno 619).
-bool tryReproj(vec3 rd, float lens, float coarseT, out vec4 out0, out vec4 out1) {
+// (0.6.60) Its last test, the ground's height at w1 (within lim), is geo()'s.
+bool tryReproj(vec3 rd, float lens, float coarseT, out vec4 out0, out vec4 out1, out vec3 w1, out float lim) {
   float z0 = dot(rd, uPrevF);
   if (z0 <= 1e-4) return false;
   vec2 pUv0 = vec2(dot(rd, uPrevR), dot(rd, uPrevU)) * (uPrevLens / z0);
@@ -1347,14 +1396,14 @@ bool tryReproj(vec3 rd, float lens, float coarseT, out vec4 out0, out vec4 out1)
   if (minN <= .35 || (maxN - minN) >= pA.x * .09) return false;
   vec2 qUv = ((vec2(px1) + .5) * 2. - uPrevRes) / uPrevRes.y - uPrevShift;
   vec3 pRd = normalize(uPrevF * uPrevLens + qUv.x * uPrevR + qUv.y * uPrevU);
-  vec3 w1 = uPrevCam + pRd * t1;
+  w1 = uPrevCam + pRd * t1;
   vec3 toW = w1 - uCam;
   float tNew = length(toW);
   float pxAng = 2.8 / max(uRes.y * lens, 200.);
   vec3 dDir = toW / tNew - rd;
   if (tNew <= 350. || tNew >= coarseT * 1.35 || abs(tNew - t1) >= tNew * .05
-      || dot(dDir, dDir) >= pxAng * pxAng
-      || abs(w1.y - H(w1.xz, 5)) >= max(16., tNew * .006)) return false;
+      || dot(dDir, dDir) >= pxAng * pxAng) return false;
+  lim = max(16., tNew * .006);
   out0 = vec4(tNew * .001, pA.y, pA.z, pA.w);
   out1 = texelFetch(uPrevG1, px1, 0);
   return true;
@@ -1388,15 +1437,14 @@ void main() {
     }
   }
   float coarseT = texelFetch(uCoarse, ivec2(gl_FragCoord.xy) / 4, 0).x * 1000.;
-  if (uReprojOn > .5 && coarseT > 300. && coarseT < 70000.) {
-    vec4 r0, r1;
-    if (tryReproj(rd, lens, coarseT, r0, r1)) {
-      o0 = r0;
-      o1 = r1;
-      return;
-    }
+  vec4 r0, r1; vec3 w1 = vec3(0.); float lim = 0.;
+  bool cand = uReprojOn > .5 && coarseT > 300. && coarseT < 70000. && tryReproj(rd, lens, coarseT, r0, r1, w1, lim);
+  G g = geo(rd, coarseT, cand, w1, lim);
+  if (g.hit < -1.) {
+    o0 = r0;
+    o1 = r1;
+    return;
   }
-  G g = geo(rd, coarseT);
   o0 = vec4(g.t * .001, g.n.x, g.n.z, g.snow);
   o1 = vec4(g.T, g.mh, g.ao, g.strata);
 }`;
@@ -1600,6 +1648,8 @@ void main() {
   vec3 rd = viewRay(f, r, u, lens, uv);
   G g = readG(rd, f, r, u, lens);
   vec3 base, mist;
+  // The first load: the mountains fade in over the sky that was there.
+  WANT_SKY = uSplit <= .5 && g.hit > 0. && uReveal < 1. && uSkipGeo < .5 && uNear <= 0.;
   lightParts(g, rd, uv, f, r, u, lens, base, mist);
   if (uSplit > .5) {
     o = vec4(pow(base, vec3(1. / 2.2)), 1.);
@@ -1612,9 +1662,9 @@ void main() {
   // (0.5.33) Match PEAKS_FS's RGBA8 [0, 1] range before compose() at the
   // opening (uNear <= 0) so switching between peaksKept and P.direct never
   // introduces a 1-frame highlight seam on bright day frames.
-  vec3 lin = uNear <= 0. ? compose(clamp(base, 0., 1.), clamp(mist, 0., 1.), g.T, rd) : compose(base, mist, g.T, rd);
-  // The first load: the mountains fade in over the sky that was there.
-  if (g.hit > 0. && uReveal < 1. && uSkipGeo < .5 && uNear <= 0.) lin = mix(sky(rd), lin, uReveal);
+  if (uNear <= 0.) { base = clamp(base, 0., 1.); mist = clamp(mist, 0., 1.); }
+  vec3 lin = compose(base, mist, g.T, rd);
+  if (WANT_SKY) lin = mix(SKY_BACK, lin, uReveal);
   vec3 c = pow(lin, vec3(1. / 2.2)) + (hash(gl_FragCoord.xy) - .5) / 255.;
   o = vec4(dayGrade(c) * uA, uA);
 }`;
@@ -1640,7 +1690,7 @@ out vec4 o;
 void main() {
   vec3 f, r, u; float lens; vec2 uv;
   vec3 rd = viewRay(f, r, u, lens, uv);
-  G g = geo(rd, 1.);
+  G g = geo(rd, 1., false, vec3(0.), 0.);
   vec3 p0 = uCam + rd * max(g.t, 0.) + g.n * 3.;
   g.hor = g.hit > 0. ? vec4(horizon(p0, uBear[0]), horizon(p0, uBear[1]), horizon(p0, uBear[2]), horizon(p0, uBear[3])) : vec4(-1);
   vec3 base, mist;

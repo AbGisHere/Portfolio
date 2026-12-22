@@ -1,7 +1,7 @@
 'use client';
 
 import dynamic from 'next/dynamic';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { useTheme } from './ThemeProvider';
 import SunToggle from './SunToggle';
 import { getLampSpot, subscribeLampSpot } from './gradient/lampSpot';
@@ -15,6 +15,10 @@ import styles from './AtmosphereField.module.css';
 // initial bundle: WebGL (default) and the layered DOM fallback.
 const loadMistCanvas = () => import('./gradient/gl/MistCanvas');
 const MistCanvas = dynamic(loadMistCanvas, { ssr: false });
+// (0.6.60) The renderer's files named in the page's HTML, so they download
+// beside the first scripts instead of after they've run: rendered on the
+// server only for the preloads next/dynamic writes; it draws nothing.
+const RendererPreload = dynamic(() => import('./gradient/gl/MistCanvas').then(() => () => null));
 const LayeredScene = dynamic(() => import('./gradient/layers/LayeredScene'), { ssr: false });
 // (0.6.1) The OS on the laptop's screen: its own chunk, the OS itself loaded
 // only once the laptop wakes (LaptopScreen.jsx).
@@ -175,6 +179,9 @@ export default function AtmosphereField() {
     // before its chunk arrives, and in any frame it drops, instead of the
     // page's near-black.
     <aside className={styles.field} style={SKY_VARS} aria-label="Time of day">
+      <Suspense fallback={null}>
+        <RendererPreload />
+      </Suspense>
       <div className={styles.scene} aria-hidden="true" data-renderer={renderer ?? undefined}>
         {renderer === 'gl' && <MistCanvas recipe={recipe} onFail={fallBack} />}
         {renderer === 'layers' && <LayeredScene recipe={recipe} />}

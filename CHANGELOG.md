@@ -6,6 +6,52 @@ in `CLAUDE.md` and `docs/parts/`. Measurements are production builds on an Apple
 Chromium unless noted. "GPU ms" is `?bench` (median of interleaved runs,
 budget 8.33 ms at 120 Hz); "idle" is main-thread ms per second at rest.
 
+## 0.6.60 — 2026-12-22
+
+A shorter wait on the sky before the mountains, the same pictures. From the
+first program's start to the tilt (BrowserStack, cold loads through a
+tunnel, download left out; medians of 2–5 visits of 0.6.59 and 2–8 of this):
+
+| Device | 0.6.59 | 0.6.60 |
+|---|---|---|
+| Galaxy Tab A9+ | 4.5 s | 2.5 s |
+| Moto G71 | 3.9 s | 2.2 s |
+| Pixel 10 | 2.4 s | 1.8 s |
+| OnePlus 11R | 1.4 s | 0.93 s |
+| Galaxy S25 | 1.3 s | 0.68 s |
+| iPhone 16 | 1.15 s | 1.1–1.2 s |
+
+- **Less to compile for the mountains** (`peaksShader.js`): the march, its
+  binary search and the hit's heights are one loop with one terrain call;
+  the haze, the meadow's shelf, the composite and the sky are each called
+  from one place. Cold, per program: the shape 765–847 → 525 ms on the
+  Pixel 10 and 1,051–1,072 → 542 ms on the Moto G71; the light
+  728–847 → 671 and 747–831 → 603 ms.
+- **The terrain drawn under the compiles.** Without parallel compiles
+  Chrome runs draws and compiles in the order they're asked for, so the
+  terrain's bake had waited behind all seven programs with the GPU idle. It
+  is now sent right behind its own program, all 18 bands, and the shape's
+  bands go in one frame instead of 13. `?overlap=0` turns it off.
+- **The renderer's files named in the page's HTML** (`RendererPreload`), so
+  they download beside the first scripts, not after they've run. First-load
+  JS is unchanged by it (146.9 KB gz).
+- **The tilt's half size on slow phones** is picked at 1.9 s where the
+  terrain is overlapped (that time now counts the compiles). The Moto G71
+  starts its tilt at half instead of falling to it a few frames in: 20 → 27
+  fps, worst frame 201 → 84–100 ms. The others tilt at full size.
+- Tried and dropped: the shape sent ahead of the light's programs as well
+  (Moto 0.2 s faster, Pixel 10 0.3 s slower), and the hold polled instead
+  of waited on (Pixel 0.25 s slower, the iPhone's tilt at half size).
+- **Docs:** `CLAUDE.md` cut from 59 to 35 KB (the release history is here),
+  and `qa` before a push is now the owner's call each time.
+
+Stills against 0.6.59: within 5/255, on 22–267 pixels of the mountains'
+views; the desk and the house within 1/255. Unit tests, hygiene, `intro`
+and `startup` passed. Open: a 40–160 ms stall about 1.1 s into the iPhone's
+tilt on some loads, where the desk's programs are prepared (`0.6.54`); the
+house's compile; the Moto G71's 1.3 s first desk frame. Pushed without
+`qa`, on the owner's call.
+
 ## 0.6.59 — 2026-12-20
 
 Less to compile for the first glide down to the desk, the same pictures.
