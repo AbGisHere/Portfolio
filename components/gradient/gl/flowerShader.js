@@ -56,7 +56,7 @@ export const FLOWER_VERTS = STEM_SEGS * 6 + 6;
 // most 0.56 m tall, with a head and a bend.
 export const flowerRanges = (cam, seen, cull = false) => ringRanges(FLOWERS, FLOWERS.slots, 0.8, cam, seen, cull, FLOWERS.fade[1]);
 
-export const FLOWER_VERTEX = `#version 300 es
+const flowerVertex = live => `#version 300 es
 precision highp float;
 precision highp int;
 
@@ -75,13 +75,12 @@ uniform sampler2D uMeadow;
 // (0.5.28) At rest, a transform-feedback live list skips the ~85-90% dead
 // flower slots and splits far head-only flowers (vLive 1: 6 verts) from
 // near stem+head flowers (vLive 2: 24 verts).
-uniform int uLive;
-uniform int uList;
+${live ? 'const int uList = 0;' : 'uniform int uList;'}
 // (0.6.23) Static per-vertex flower geometry (divisor=0) for indexed
 // drawElementsInstanced: 8 stem verts (t, sd, 0) + 4 head verts (cn.x, cn.y, 1).
 layout(location = 0) in vec3 aVtx;
 layout(location = 1) in uint aId;
-flat out uint vLive;
+${live ? 'flat out uint vLive;' : ''}
 
 // (0.4.0) A world offset in the camera's frame before its pitch: turned
 // back by the yaw (uYaw: cos, sin; 0 faces the mountains, +z).
@@ -151,7 +150,7 @@ void main() {
   vec2 pos = (vec2(at) + vec2(rnd(s), rnd(s))) * c;
   // (0.4.12) Up the hill too (it's meadow), none under the house's stone.
   if (uList == 0 && underHouse(pos)) {
-    vLive = 0u;
+    ${live ? 'vLive = 0u;' : ''}
     gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
     return;
   }
@@ -177,7 +176,7 @@ void main() {
   // A device pixel at the root, in metres.
   float pxM = z0 > 0.0 ? uPxCss * z0 / fz : 1.0;
   if (grow <= 0.0 || z0 <= 0.0 || pxM > 0.12) {
-    vLive = 0u;
+    ${live ? 'vLive = 0u;' : ''}
     gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
     return;
   }
@@ -185,12 +184,9 @@ void main() {
   // that would have to widen past three times its own is left out (far off
   // it's thinner than a pixel and only the head reads).
   float sw = max(0.0035, pxM * 0.9);
-  vLive = sw > 0.0105 ? 1u : 2u;
-  if (uLive == 1) {
-    gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
-    return;
-  }
-
+${live ? `  vLive = sw > 0.0105 ? 1u : 2u;
+  gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+` : `
   // The kind: buttercups and daisies each in patches of their own, the
   // taller pom-poms scattered through both.
   float patchK = vnoise(pos * 0.45 + 31.0);
@@ -285,8 +281,13 @@ ${PUSH_SUM}
   vInfo = vec4(outKind, var, outFront, outLit);
   vPost = vec4(postMul, smoothstep(uHazeAt.x, uHazeAt.y, d));
   vExtra = vec2((0.15 + 0.4 * backDot) * (1.0 - pressC), spin);
-}
+`}}
 `;
+export const FLOWER_VERTEX = flowerVertex(false);
+/** (0.6.63) Which of them grow, alone (vLive, by transform feedback at rest):
+ * the same text up to the culls. As a switch in the whole program, its first
+ * run made an iPhone build all of that a second time (135 ms; 45–75 now). */
+export const FLOWER_LIVE_VERTEX = flowerVertex(true);
 
 export const FLOWER_FRAGMENT = `#version 300 es
 precision highp float;

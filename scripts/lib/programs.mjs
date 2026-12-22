@@ -3,8 +3,8 @@
 // here in the same push (the unit test fails on any shader left out).
 import { FRAGMENT, VERTEX } from '../../components/gradient/gl/mistShader.js';
 import { CREST_FRAGMENT, CREST_VERTEX } from '../../components/gradient/gl/crestShader.js';
-import { GRASS_FRAGMENT, GRASS_VERTEX } from '../../components/gradient/gl/grassShader.js';
-import { FLOWER_FRAGMENT, FLOWER_VERTEX } from '../../components/gradient/gl/flowerShader.js';
+import { GRASS_FRAGMENT, GRASS_LIVE_VERTEX, GRASS_VERTEX, LIVE_FRAGMENT } from '../../components/gradient/gl/grassShader.js';
+import { FLOWER_FRAGMENT, FLOWER_LIVE_VERTEX, FLOWER_VERTEX } from '../../components/gradient/gl/flowerShader.js';
 import { TREE_FRAGMENT, TREE_OPAQUE_FRAGMENT, TREE_VERTEX } from '../../components/gradient/gl/treeShader.js';
 import { DESK_FRAGMENT, DESK_VERTEX } from '../../components/gradient/gl/deskShader.js';
 import { LAPTOP_FRAGMENT, LAPTOP_VERTEX } from '../../components/gradient/gl/laptopShader.js';
@@ -36,8 +36,10 @@ export const PROGRAMS = [
   ['peaks-consts', PEAKS_VS, PEAKS_CONSTS_FS],
   ['crest', CREST_VERTEX, CREST_FRAGMENT],
   // (0.5.26, 0.5.28) Linked as the site does: vLive read back by transform feedback.
-  ['grass', GRASS_VERTEX, GRASS_FRAGMENT, ['vLive']],
-  ['flowers', FLOWER_VERTEX, FLOWER_FRAGMENT, ['vLive']],
+  ['grass', GRASS_VERTEX, GRASS_FRAGMENT],
+  ['flowers', FLOWER_VERTEX, FLOWER_FRAGMENT],
+  ['grass live', GRASS_LIVE_VERTEX, LIVE_FRAGMENT, ['vLive']],
+  ['flowers live', FLOWER_LIVE_VERTEX, LIVE_FRAGMENT, ['vLive']],
   ['trees', TREE_VERTEX, TREE_FRAGMENT],
   ['trees-opaque', TREE_VERTEX, TREE_OPAQUE_FRAGMENT],
   ['desk', DESK_VERTEX, DESK_FRAGMENT],

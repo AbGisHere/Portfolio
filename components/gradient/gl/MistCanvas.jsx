@@ -485,8 +485,22 @@ export default function MistCanvas({ recipe, onFail }) {
       return null;
     };
     const deskSubProgram = (name, vs, fs, tf) => (D ? startProgram(name, D[vs], D[fs], tf) : loadDeskSub());
-    const startGrassAsync = () => (grassAsync ??= !noGrass ? deskSubProgram('grass', 'GRASS_VERTEX', 'GRASS_FRAGMENT', ['vLive']) : null);
-    const startFlowerAsync = () => (flowerAsync ??= !noGrass ? deskSubProgram('flowers', 'FLOWER_VERTEX', 'FLOWER_FRAGMENT', ['vLive']) : null);
+    const startGrassAsync = () => (grassAsync ??= !noGrass ? deskSubProgram('grass', 'GRASS_VERTEX', 'GRASS_FRAGMENT') : null);
+    const startFlowerAsync = () => (flowerAsync ??= !noGrass ? deskSubProgram('flowers', 'FLOWER_VERTEX', 'FLOWER_FRAGMENT') : null);
+    // (0.6.63) Which blades and flowers grow, for the lists drawn at rest on
+    // the desk: programs of their own, the last of the desk's to start. Until
+    // one is in, every blade is drawn (the same picture).
+    const liveAsync = {};
+    const startLiveAsync = kind => (liveAsync[kind] ??= !noGrass ? deskSubProgram(`${kind} live`, `${kind === 'grass' ? 'GRASS' : 'FLOWER'}_LIVE_VERTEX`, 'LIVE_FRAGMENT', ['vLive']) : null);
+    const liveBy = {};
+    const liveProgram = kind => {
+      if (liveBy[kind] !== undefined) return liveBy[kind];
+      if (noGrass) return (liveBy[kind] = false);
+      const h = startLiveAsync(kind);
+      const p = readyProgram(h, false);
+      if (!p) return h?.failed ? (liveBy[kind] = false) : null;
+      return (liveBy[kind] = { prog: p, u: uniformLookup(p) });
+    };
     const startTreeAsync = () => {
       if (!noTrees) treeOpaqueAsync ??= deskSubProgram('trees-opaque', 'TREE_VERTEX', 'TREE_OPAQUE_FRAGMENT');
       return (treeAsync ??= !noTrees ? deskSubProgram('trees', 'TREE_VERTEX', 'TREE_FRAGMENT') : null);
@@ -2471,15 +2485,14 @@ export default function MistCanvas({ recipe, onFail }) {
     let deskWarmIdx = 0;
     let deskWarmTgt = null;
     // (0.6.53) The grass's and flowers' live pass (transform feedback) once
-    // too, before the glide (it first runs about 1.7 s in): a program's first draw with transform feedback builds
-    // a second pipeline on some GPUs (Metal), whenever it first runs.
+    // too, at rest: its first run builds its pipeline (Metal). It first runs
+    // as the glide lands on the desk, so (0.6.63) after all the glide shows.
     const warmLivePass = p => {
       const tf = gl.createTransformFeedback();
       const buf = gl.createBuffer();
       gl.bindBuffer(gl.TRANSFORM_FEEDBACK_BUFFER, buf);
       gl.bufferData(gl.TRANSFORM_FEEDBACK_BUFFER, 16, gl.STREAM_READ);
       gl.bindBuffer(gl.TRANSFORM_FEEDBACK_BUFFER, null);
-      gl.uniform1i(p.u('uLive'), 1);
       gl.uniform1i(p.u('uFirst'), 0);
       gl.enable(gl.RASTERIZER_DISCARD);
       gl.bindTransformFeedback(gl.TRANSFORM_FEEDBACK, tf);
@@ -2490,7 +2503,6 @@ export default function MistCanvas({ recipe, onFail }) {
       gl.bindBufferBase(gl.TRANSFORM_FEEDBACK_BUFFER, 0, null);
       gl.bindTransformFeedback(gl.TRANSFORM_FEEDBACK, null);
       gl.disable(gl.RASTERIZER_DISCARD);
-      gl.uniform1i(p.u('uLive'), 0);
       gl.deleteTransformFeedback(tf);
       gl.deleteBuffer(buf);
     };
@@ -2659,18 +2671,6 @@ export default function MistCanvas({ recipe, onFail }) {
           gl.drawArrays(gl.TRIANGLES, 0, 3);
         });
       }
-      // The live passes (0.6.53): 110–180 ms each on a cold iPhone, first run
-      // about 1.7 s into the glide. They draw nothing, so once is enough for
-      // both surfaces.
-      for (const g of [grass, flowers]) {
-        if (!g?.prog || g.liveWarmed) continue;
-        add(6, () => {
-          initCameraU(g.prog, g.u);
-          gl.bindVertexArray(g.vao);
-          warmLivePass(g);
-          g.liveWarmed = true;
-        });
-      }
       return list.sort((a, b) => a.rank - b.rank).map(t => t.run);
     };
     const endWarmDraw = () => {
@@ -2750,6 +2750,23 @@ export default function MistCanvas({ recipe, onFail }) {
       deskPipelinesWarmed = true;
       return 'done';
     };
+    const warmLivePasses = () => {
+      if (noGrass) return 'disabled';
+      if (intro) return 'pending';
+      for (const kind of ['grass', 'flowers']) {
+        const p = liveProgram(kind);
+        if (p === null) return 'pending';
+        if (!p || p.warmed) continue;
+        p.warmed = true;
+        meadowTexture();
+        initCameraU(p.prog, p.u);
+        gl.bindVertexArray((kind === 'grass' ? grass : flowers)?.vao ?? null);
+        warmLivePass(p);
+        cleanGL();
+        return 'again';
+      }
+      return 'done';
+    };
     // Fill available parallel shader compile slots (2 mobile / 3 desktop) ahead
     // in scroll approach order so idle steps don't serialize 1-at-a-time.
     const kickDeskCompiles = () => {
@@ -2774,6 +2791,7 @@ export default function MistCanvas({ recipe, onFail }) {
       if (allowDesk && (portraitFirst ? tabletAsync : laptopAsync)) startScreenCompiles();
       if (!noProps && !steamAsync && canStartCompile()) startSteamAsync();
       if (!birdAsync && canStartCompile()) startBirdAsync();
+      for (const kind of ['grass', 'flowers']) if (!noGrass && !liveAsync[kind] && canStartCompile()) startLiveAsync(kind);
     };
     const deskSteps = [
       // (0.6.7) The far-plane peaks programs first: the desk is next.
@@ -2894,6 +2912,7 @@ export default function MistCanvas({ recipe, onFail }) {
         return birdProgram(false) === null ? 'pending' : 'done';
       },
       warmDeskPipelines,
+      warmLivePasses,
       prepaintDeviceOs,
     ];
     deskStepsLeft = deskSteps.length;
@@ -4767,7 +4786,6 @@ export default function MistCanvas({ recipe, onFail }) {
       gl.uniform1f(g.u('uGrainA'), noGrain || grainOut ? 0 : grainOpacity(recipeRef.current));
       gl.uniform1f(g.u('uCssPerPx'), w / fw());
       gl.uniform1f(g.u('uResY'), fh());
-      gl.uniform1i(g.u('uLive'), 0);
       if (list) {
         gl.uniform1i(g.u('uList'), 1);
         gl.bindVertexArray(list.vao);
@@ -4778,14 +4796,23 @@ export default function MistCanvas({ recipe, onFail }) {
           gl.uniform1i(g.u('uFirst'), first);
           gl.drawElementsInstanced(gl.TRIANGLES, g.idxCount, gl.UNSIGNED_SHORT, 0, count);
         }
-        if (key && restFrame && grassListPending?.key !== key) grassLivePass(g, key, runs);
+        if (key && restFrame && grassListPending?.key !== key) grassLivePass(key, runs);
       }
       gl.bindVertexArray(null);
       gl.useProgram(prog);
     }
 
+    // The view, for the live passes' programs: what their culls read.
+    function liveCamera(g) {
+      const { pitch: P, cam: c } = grassAt;
+      gl.uniform4f(g.u('uPitch'), P.cos, P.sin, P.f, P.zoom);
+      gl.uniform2f(g.u('uYaw'), P.yc, P.ys);
+      gl.uniform4f(g.u('uScreen'), P.sx, P.sy, w, h);
+      gl.uniform3f(g.u('uCam'), c.x, c.y, c.z);
+      gl.uniform1f(g.u('uPxCss'), w / fw());
+    }
     // (0.5.26) The blades that grow, while the camera holds: one pass of the
-    // grass's own program (its uniforms as set, uLive 1) writes vLive per
+    // grass's culls (GRASS_LIVE_VERTEX) writes vLive per
     // blade by transform feedback, read back once a fence says the GPU is
     // done (no stall); drawGrass then draws just those, by number (aId), in
     // the runs' order. A new view (key) makes a new list.
@@ -4793,7 +4820,9 @@ export default function MistCanvas({ recipe, onFail }) {
     let grassListPending = null;
     let grassTf = null;
     let grassRangeCache = null;
-    function grassLivePass(g, key, runs) {
+    function grassLivePass(key, runs) {
+      const g = liveProgram('grass');
+      if (!g) return;
       let total = 0;
       for (const [, count] of runs) total += count;
       if (!total) return;
@@ -4813,7 +4842,8 @@ export default function MistCanvas({ recipe, onFail }) {
         gl.bufferData(gl.TRANSFORM_FEEDBACK_BUFFER, grassTf.size * 4, gl.STREAM_READ);
         gl.bindBuffer(gl.TRANSFORM_FEEDBACK_BUFFER, null);
       }
-      gl.uniform1i(g.u('uLive'), 1);
+      gl.useProgram(g.prog);
+      liveCamera(g);
       gl.enable(gl.RASTERIZER_DISCARD);
       gl.bindTransformFeedback(gl.TRANSFORM_FEEDBACK, grassTf.tf);
       gl.bindBufferBase(gl.TRANSFORM_FEEDBACK_BUFFER, 0, grassTf.buf);
@@ -4826,7 +4856,6 @@ export default function MistCanvas({ recipe, onFail }) {
       gl.bindBufferBase(gl.TRANSFORM_FEEDBACK_BUFFER, 0, null);
       gl.bindTransformFeedback(gl.TRANSFORM_FEEDBACK, null);
       gl.disable(gl.RASTERIZER_DISCARD);
-      gl.uniform1i(g.u('uLive'), 0);
       const fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
       gl.flush();
       grassListPending = { key, runs: runs.map(r => [r[0], r[1]]), total, fence };
@@ -4879,7 +4908,9 @@ export default function MistCanvas({ recipe, onFail }) {
     let flowerListPending = null;
     let flowerTf = null;
     let flowerRangeCache = null;
-    function flowerLivePass(g, key, runs) {
+    function flowerLivePass(key, runs) {
+      const g = liveProgram('flowers');
+      if (!g) return;
       let total = 0;
       for (const [, count] of runs) total += count;
       if (!total) return;
@@ -4899,7 +4930,9 @@ export default function MistCanvas({ recipe, onFail }) {
         gl.bufferData(gl.TRANSFORM_FEEDBACK_BUFFER, flowerTf.size * 4, gl.STREAM_READ);
         gl.bindBuffer(gl.TRANSFORM_FEEDBACK_BUFFER, null);
       }
-      gl.uniform1i(g.u('uLive'), 1);
+      gl.useProgram(g.prog);
+      liveCamera(g);
+      gl.uniform1i(g.u('uMeadow'), 5);
       gl.enable(gl.RASTERIZER_DISCARD);
       gl.bindTransformFeedback(gl.TRANSFORM_FEEDBACK, flowerTf.tf);
       gl.bindBufferBase(gl.TRANSFORM_FEEDBACK_BUFFER, 0, flowerTf.buf);
@@ -4912,7 +4945,6 @@ export default function MistCanvas({ recipe, onFail }) {
       gl.bindBufferBase(gl.TRANSFORM_FEEDBACK_BUFFER, 0, null);
       gl.bindTransformFeedback(gl.TRANSFORM_FEEDBACK, null);
       gl.disable(gl.RASTERIZER_DISCARD);
-      gl.uniform1i(g.u('uLive'), 0);
       const fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
       gl.flush();
       flowerListPending = { key, runs: runs.map(r => [r[0], r[1]]), total, fence };
@@ -5015,7 +5047,6 @@ export default function MistCanvas({ recipe, onFail }) {
       gl.uniform1f(g.u('uGrainA'), noGrain || grainOut ? 0 : grainOpacity(recipeRef.current));
       gl.uniform1f(g.u('uCssPerPx'), w / fw());
       gl.uniform1f(g.u('uResY'), fh());
-      gl.uniform1i(g.u('uLive'), 0);
       if (list) {
         gl.uniform1i(g.u('uList'), 1);
         if (list.nearN) {
@@ -5032,7 +5063,7 @@ export default function MistCanvas({ recipe, onFail }) {
           gl.uniform1i(g.u('uFirst'), first);
           gl.drawElementsInstanced(gl.TRIANGLES, g.idxCount, gl.UNSIGNED_SHORT, 0, count);
         }
-        if (listKey && restFrame && flowerListPending?.key !== listKey) flowerLivePass(g, listKey, runs);
+        if (listKey && restFrame && flowerListPending?.key !== listKey) flowerLivePass(listKey, runs);
       }
       gl.bindVertexArray(null);
       gl.useProgram(prog);

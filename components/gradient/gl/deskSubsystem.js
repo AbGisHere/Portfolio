@@ -7,8 +7,8 @@
  * pass that needs it waits (null) until it's in. Small constants stay
  * imported where they're used.
  */
-export { GRASS_FRAGMENT, GRASS_VERTEX, GRASS_VERTS, grassRanges } from './grassShader';
-export { FLOWER_FRAGMENT, FLOWER_VERTEX, FLOWER_VERTS, flowerRanges } from './flowerShader';
+export { GRASS_FRAGMENT, GRASS_LIVE_VERTEX, GRASS_VERTEX, GRASS_VERTS, grassRanges, LIVE_FRAGMENT } from './grassShader';
+export { FLOWER_FRAGMENT, FLOWER_LIVE_VERTEX, FLOWER_VERTEX, FLOWER_VERTS, flowerRanges } from './flowerShader';
 export { LONE_SHADOW, TREE_FRAGMENT, TREE_OPAQUE_FRAGMENT, TREE_STRIDE, TREE_VERTEX, treeLayout, treeRanges } from './treeShader';
 export { DESK_FRAGMENT, DESK_STRIDE, DESK_VERTEX, deskLayout } from './deskShader';
 export { LAPTOP_FRAGMENT, LAPTOP_STRIDE, LAPTOP_TEX, LAPTOP_VERTEX, laptopMesh, laptopTexels } from './laptopShader';

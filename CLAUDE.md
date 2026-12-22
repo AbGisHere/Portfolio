@@ -24,10 +24,10 @@ dropped). `CHANGELOG.md` holds what each release changed and measured.
 
 ## Current release and follow-up
 
-**0.6.62** (2026-12-22) is current: the iPhone's first glide to the desk on
-a first visit, its programs built for the canvas before the glide instead of
-in it, and no 1 s freeze in the tilt on iOS 16. Still open from recent
-releases: the Moto G71, over 7 s to ready the desk and a first desk frame of
+**0.6.63** (2026-12-22) is current: the desk ready sooner on an iPhone's
+first visit (the grass's and flowers' live pass in small programs of its
+own, warmed last), so a glide 1.2 s after the landing no longer meets a
+200–290 ms frame (68–96 ms). Still open from recent releases: the Moto G71, over 7 s to ready the desk and a first desk frame of
 about 1 s; a 130–420 ms frame on most phones when a first-time visitor glides
 within a second or so of landing; the house's compile;
 black blobs on the Duo at rest on the Galaxy S26, and one-frame black
@@ -86,7 +86,7 @@ Things the code relies on that are easy to break:
 - **The résumé's facts in `app/site.js` are the public ones only**: never
   the phone number or the personal address (`0.6.37`).
 - **Pushes without `qa`** have been the owner's call release by release
-  (`0.6.12`–`0.6.62`); ask before each one ("Pre-push checks").
+  (`0.6.12`–`0.6.63`); ask before each one ("Pre-push checks").
 
 **Next:** the `0.6.x` device screen goes on (`ROADMAP.md`, "The device
 screen"): the next apps (About, Spotlight and Settings). Still open from

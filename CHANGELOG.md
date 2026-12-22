@@ -6,6 +6,42 @@ in `CLAUDE.md` and `docs/parts/`. Measurements are production builds on an Apple
 Chromium unless noted. "GPU ms" is `?bench` (median of interleaved runs,
 budget 8.33 ms at 120 Hz); "idle" is main-thread ms per second at rest.
 
+## 0.6.63 — 2026-12-22
+
+The desk ready sooner on an iPhone's first visit, so a quicker first glide
+freezes far less. Real iPhones with a cold graphics cache (BrowserStack,
+through a tunnel, 0.6.62 and this side by side; 13, 14, 15, 16 Pro, 17):
+
+| First glide, worst frame | 0.6.62 | 0.6.63 |
+|---|---|---|
+| 1.2–1.4 s after the landing | 217–288 ms (3 visits) | 68–96 ms (4 visits) |
+| 1.4–1.7 s after it | 41–86 ms (3 visits) | 34–102 ms (3 visits) |
+
+- **The grass's and the flowers' live pass, programs of their own**
+  (`GRASS_LIVE_VERTEX`, `FLOWER_LIVE_VERTEX`). At rest on the desk one pass
+  finds which blades and flowers grow, so only those are drawn. It was a
+  switch inside the whole program, and its first run made the iPhone build
+  all of that again. Cut off after the culls, from the same text, first run
+  on programs never built before:
+
+  | | iPhone 13 | iPhone 16 | iPhone 17 |
+  |---|---|---|---|
+  | Grass | 114 → 46 ms | 147 → 48 ms | 134 → 45 ms |
+  | Flowers | 109 → 49 ms | 151 → 79 ms | 135 → 73 ms |
+
+- **Warmed last.** That pass first runs as the glide lands on the desk, not
+  in it. 0.6.62 warmed it before the desk's own programs and held them back
+  about 340 ms. Until its programs are in, every blade is drawn: the same
+  picture.
+
+The lists are identical to 0.6.61's, blade by blade and flower by flower
+(phone and laptop, the desk; phone, the hill). Unit, adaptive and
+preparation tests, hygiene, `intro`, `startup` and `screen` passed; stills
+of the desk, hill and house against 0.6.62 differ as two loads of 0.6.62 do.
+Open: a glide within about a second of landing; the Moto G71, where this
+pass was never the cost (2–3 ms) but the grass's and the flowers' programs
+take 140–150 ms each to link. Pushed without `qa`, on the owner's call.
+
 ## 0.6.62 — 2026-12-22
 
 The iPhone's first glide to the desk, on a first visit. Worst frame of the
@@ -42,7 +78,9 @@ are in. With the cache warm, 25–37 ms (iPhone 15, 16 and 16 Pro).
   but asking whether a program has linked waits for it: 18 ran in one frame.
   The iPhone 13's worst tilt frame 936–1016 → 143–178 ms, on every visit.
   One answer over 40 ms and the tilt starts no more programs. Its desk is
-  ready later for it: a glide 0.7 s after the landing, 135 → 336 ms.
+  ready later for it: a glide 0.7 s after the landing, 135 → 336 ms (cache
+  warm), and on a first visit one about 2 s after it is worse too, 151 ms at
+  1.7 s before, 394 ms at 2.0 s on the live site (one visit each).
 
 The cost: the programs are built at rest on the mountains, in frames of
 70–280 ms (0.6.61 had them too, to about 250 ms, but fewer). Android, one
@@ -53,7 +91,9 @@ Unit, adaptive and preparation tests, hygiene, `intro`, `startup` and
 `screen` passed. Stills of the opening, hill, desk, house and pool against
 0.6.61 differ as two loads of 0.6.61 do; in 2 of 13 phone stills of the desk
 about 0.01% of the values differed more, not seen again in eight runs (cause
-not found). Open: quick glides; the Moto G71, not tested on this. Pushed
+not found). Open: quick glides; the iPhone 13's
+first glide; the Moto G71, no better on the live site (1.2–1.3 s, 0.6–1.3 s
+before). Pushed
 without `qa`, on the owner's call.
 
 ## 0.6.61 — 2026-12-22

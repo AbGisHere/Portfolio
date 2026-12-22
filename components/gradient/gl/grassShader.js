@@ -222,7 +222,7 @@ export const PUSH_SUM = `  vec4 push = vec4(0.0); // bend (xy), press, squash
     push = vec4(push.xy + e.xy, max(push.zw, e.zw));
   }`;
 
-export const GRASS_VERTEX = `#version 300 es
+const grassVertex = live => `#version 300 es
 precision highp float;
 precision highp int;
 
@@ -239,16 +239,15 @@ uniform float uPxCss;   // one device pixel, CSS px
 uniform float uRim;     // (0.5.6) 1: on the plateau under the 3D mountains, grown to its rim
 uniform vec4 uTreeShadow; // the lone tree's shadow (treeShader.js)
 // (0.5.26) At rest the camera holds, so which blades grow holds too: one
-// pass (uLive 1, transform feedback, the rasterizer off) writes vLive per
-// blade from the very culls below; then each frame draws only the blades
+// pass (GRASS_LIVE_VERTEX, transform feedback, the rasterizer off) writes
+// vLive per blade from the very culls below; then each frame draws only the blades
 // that grow, by number (uList 1: aId), in the same order.
-uniform int uLive;
-uniform int uList;
+${live ? 'const int uList = 0;' : 'uniform int uList;'}
 // (0.6.23) Static per-vertex ribbon coords (t, side) at location 0 (divisor=0)
 // for indexed drawElementsInstanced(TRIANGLES) instead of attributeless TRIANGLE_STRIP.
 layout(location = 0) in vec2 aVtx;
 layout(location = 1) in uint aId;
-flat out uint vLive;
+${live ? 'flat out uint vLive;' : ''}
 
 // (0.4.0) A world offset in the camera's frame before its pitch: turned
 // back by the yaw (uYaw: cos, sin; 0 faces the mountains, +z).
@@ -305,7 +304,7 @@ void main() {
   // (0.4.2) The ground rises under the house's lawn (none grows under its
   // stone base).
   if (uList == 0 && underHouse(pos)) {
-    vLive = 0u;
+    ${live ? 'vLive = 0u;' : ''}
     gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
     return;
   }
@@ -328,7 +327,7 @@ void main() {
   float p = own * want * c * c / ${f(GRASS.blades)};
   float grow = clamp((p - rnd(s)) / 0.08, 0.0, 1.0);
   if (grow <= 0.0) {
-    vLive = 0u;
+    ${live ? 'vLive = 0u;' : ''}
     gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
     return;
   }
@@ -340,30 +339,27 @@ void main() {
     float z0 = -q0.y * uPitch.y + q0.z * uPitch.x;
     // (0.4.64) And one wholly behind the eye (a blade is at most 0.42 m).
     if (z0 < -0.5 || (z0 > 0.0 && 0.16 * uPitch.w * uPitch.z / z0 < uPxCss)) {
-      vLive = 0u;
+      ${live ? 'vLive = 0u;' : ''}
       gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
       return;
     }
-    if (uLive == 1 && z0 > 0.5) {
+    if (${live} && z0 > 0.5) {
       float fz0 = uPitch.w * uPitch.z;
       float vp0 = -q0.y * uPitch.x - q0.z * uPitch.y;
       float cx0 = (uScreen.x / uScreen.z * 2.0 - 1.0) * z0 + 2.0 * fz0 * q0.x / uScreen.z;
       float cy0 = (1.0 - uScreen.y / uScreen.w * 2.0) * z0 - 2.0 * fz0 * vp0 / uScreen.w;
       float pad = 0.5 * fz0 * 2.0 / min(uScreen.z, uScreen.w) + z0 * 1.05;
       if (abs(cx0) > pad || abs(cy0) > pad) {
-        vLive = 0u;
+        ${live ? 'vLive = 0u;' : ''}
         gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
         return;
       }
     }
   }
 
-  vLive = 1u;
-  if (uLive == 1) {
-    gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
-    return;
-  }
-  // The blade: height in tufts, its own lean and facing.
+${live ? `  vLive = 1u;
+  gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+` : `  // The blade: height in tufts, its own lean and facing.
   // Short, even grass (a gentle swell in height across the meadow only),
   // every blade its own: a kind (mostly ordinary blades, some broad leaves,
   // some tall thin wisps), then its own height, width, taper (pointed to
@@ -447,8 +443,13 @@ ${PUSH_SUM}
   vBase = vec4(baseMul, oneMinusPress);
   vPost = vec4(postMul, smoothstep(uHazeAt.x, uHazeAt.y, d));
   vTipK = vec2((0.25 + 0.45 * backDot) * oneMinusPress, sheen * uWindA * 0.4);
-}
+`}}
 `;
+export const GRASS_VERTEX = grassVertex(false);
+/** (0.6.63) Which of them grow, alone (vLive, by transform feedback at rest):
+ * the same text up to the culls. As a switch in the whole program, its first
+ * run made an iPhone build all of that a second time (135 ms; 45–75 now). */
+export const GRASS_LIVE_VERTEX = grassVertex(true);
 
 export const GRASS_FRAGMENT = `#version 300 es
 precision highp float;
@@ -501,3 +502,10 @@ void main() {
  * is (the camera starts the descent ~64 m up). */
 export const GRASS_HAZE = [8, 58];
 
+/** The live passes' fragment stage: never run (the rasterizer is off). */
+export const LIVE_FRAGMENT = `#version 300 es
+precision highp float;
+precision highp int;
+out vec4 outColor;
+void main() { outColor = vec4(0.0); }
+`;
