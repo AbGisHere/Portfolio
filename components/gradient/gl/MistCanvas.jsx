@@ -419,7 +419,29 @@ export default function MistCanvas({ recipe, onFail }) {
     const compilePacer = createCompilePacer({ extParallel, touchDevice });
     const readyProgram = (handle, wait = requiredPass) => compilePacer.poll(gl, handle, wait);
     const compilesInFlight = () => countInFlight(gl, extParallel, asyncPrograms, (_gl, _ext, h, w) => readyProgram(h, w));
-    const canStartCompile = () => compilesInFlight() < compilePacer.maxSlots;
+    // (0.6.62) Safari on iOS 16 has the extension, but asking whether a
+    // program has linked waits for it (30–87 ms each): every answer freed a
+    // slot, and 18 programs ran in one frame of the tilt (the iPhone 13,
+    // 950 ms). One slow answer there and the tilt starts no more; the rest
+    // start after the landing, one a turn. (40 ms: the iPhone 13's first
+    // answer took 53–61 ms; the iPhone 14 on iOS 18, which does link in the
+    // background, had odd ones up to 28.)
+    let tiltBlocked = false;
+    let compileNotBefore = 0;
+    const canStartCompile = () => {
+      const t0 = performance.now();
+      if (t0 < compileNotBefore) return false;
+      const free = compilesInFlight() < compilePacer.maxSlots;
+      const t1 = performance.now();
+      if (extParallel && t1 - t0 > (tiltBlocked ? 12 : 40)) {
+        if (intro?.phase === 'tilt') tiltBlocked = true;
+        if (tiltBlocked) {
+          compileNotBefore = t1 + 10;
+          return false;
+        }
+      }
+      return free;
+    };
 
     // (0.4.33) Staggered non-blocking parallel compiles: secondary pass shaders
     // are started lazily 1–2 per idle slot in scroll approach order (or on demand
@@ -2395,7 +2417,7 @@ export default function MistCanvas({ recipe, onFail }) {
         // (0.6.53) A GPU that compiles in the background starts the desk's
         // programs during the intro's tilt (a cheap homography, 2.2 s):
         // compiles only, the steps that draw wait for the landing (`intro`).
-        const tiltPrep = !!extParallel && intro?.phase === 'tilt' && params.get('tiltprep') !== '0';
+        const tiltPrep = !!extParallel && !tiltBlocked && intro?.phase === 'tilt' && params.get('tiltprep') !== '0';
         // (0.6.58) No calm after the landing any more (it held the queue
         // 0.9 s): a visitor who glided on at once then met the desk's
         // programs compiled mid-glide (Pixel 10 814 → 117 ms worst frame) and
@@ -2440,10 +2462,16 @@ export default function MistCanvas({ recipe, onFail }) {
     // Android ANGLE/Vulkan never blocks the main thread compiling 5–6 shader
     // pipelines in a single idle callback at opening rest.
     let deskWarmTasks = null;
+    let rehearsalFrom = 0;
+    // (0.6.62) Whether the desk may be drawn in the frame target (a glide at
+    // a lower scale, the still at rest): where programs link in parallel
+    // (iPhones), only once its pipelines are warmed for it. Metal builds one
+    // per target format, all of them in the first frame that switches.
+    const deskTargetOk = () => deskPipelinesWarmed || !extParallel;
     let deskWarmIdx = 0;
     let deskWarmTgt = null;
-    // (0.6.53) The grass's and flowers' live pass (transform feedback, at
-    // rest) once too: a program's first draw with transform feedback builds
+    // (0.6.53) The grass's and flowers' live pass (transform feedback) once
+    // too, before the glide (it first runs about 1.7 s in): a program's first draw with transform feedback builds
     // a second pipeline on some GPUs (Metal), whenever it first runs.
     const warmLivePass = p => {
       const tf = gl.createTransformFeedback();
@@ -2466,19 +2494,227 @@ export default function MistCanvas({ recipe, onFail }) {
       gl.deleteTransformFeedback(tf);
       gl.deleteBuffer(buf);
     };
-    const warmDeskPipelines = () => {
-      if (deskPipelinesWarmed) return 'done';
-      if (intro) return 'pending'; // (0.6.53) draws: not during the tilt
+    // Every desk program linked, its mesh and textures made.
+    const deskReady = () => {
       const activeDev = portraitFirst ? tablet : laptop;
-      if ((!noGrass && (grass === null || flowers === null)) ||
+      return !((!noGrass && (grass === null || flowers === null)) ||
           (!noTrees && (trees === null || trees?.opaque === undefined)) ||
           (!noDesk && deskBy[deskDev()] == null) ||
           (!noLaptop && activeDev === null) ||
           (!noLamp && lamp === null) ||
           (!noProps && (propsBy[deskDev()] == null || steam === null)) ||
           meadowPaint === null || meadowPaintFlat === null || meadowFlowers === null || meadowFlowersFlat === null || meadowFoot === null ||
-          birdPass === null) {
-        return 'pending';
+          birdPass === null);
+    };
+    // The desk's warm-up draws, a triangle each, in the order the glide
+    // first shows them (by rank).
+    const deskWarmList = () => {
+      const list = [];
+      const add = (rank, run) => list.push({ rank, run });
+      const P = peaksPrograms();
+      if (P?.direct && peaksNow) {
+        add(9, () => {
+          gl.disable(gl.DEPTH_TEST);
+          gl.useProgram(P.direct);
+          peaksLight(P.direct, peaksNow);
+          peaksFlow(P.direct);
+          gl.bindVertexArray(null);
+          gl.drawArrays(gl.TRIANGLES, 0, 3);
+        });
+      }
+      if (P?.behind && peaksNow) {
+        add(1, () => {
+          gl.enable(gl.DEPTH_TEST);
+          gl.depthFunc(gl.LEQUAL);
+          gl.depthMask(false);
+          gl.useProgram(P.behind);
+          peaksLight(P.behind, peaksNow, 0, true);
+          peaksFlow(P.behind);
+          gl.bindVertexArray(null);
+          gl.drawArrays(gl.TRIANGLES, 0, 3);
+        });
+      }
+      if (grass?.prog) {
+        add(5, () => {
+          gl.enable(gl.DEPTH_TEST);
+          gl.depthFunc(gl.LESS);
+          gl.depthMask(true);
+          initCameraU(grass.prog, grass.u);
+          gl.bindVertexArray(grass.vao);
+          gl.drawElementsInstanced(gl.TRIANGLES, 3, gl.UNSIGNED_SHORT, 0, 1);
+        });
+      }
+      if (flowers?.prog) {
+        add(5, () => {
+          gl.enable(gl.DEPTH_TEST);
+          gl.depthFunc(gl.LESS);
+          gl.depthMask(true);
+          meadowTexture();
+          initCameraU(flowers.prog, flowers.u);
+          gl.bindVertexArray(flowers.vao);
+          gl.drawElementsInstanced(gl.TRIANGLES, 3, gl.UNSIGNED_SHORT, 0, 1);
+        });
+      }
+      if (trees?.prog) {
+        add(4, () => {
+          gl.enable(gl.DEPTH_TEST);
+          gl.depthFunc(gl.LESS);
+          gl.depthMask(true);
+          initCameraU(trees.prog, trees.u);
+          gl.bindVertexArray(trees.vao);
+          gl.drawElementsInstanced(gl.TRIANGLES, 3, gl.UNSIGNED_SHORT, 0, 1);
+        });
+        if (trees.opaque?.prog) {
+          add(4, () => {
+            gl.enable(gl.DEPTH_TEST);
+            gl.depthFunc(gl.LESS);
+            gl.depthMask(true);
+            initCameraU(trees.opaque.prog, trees.opaque.u);
+            gl.bindVertexArray(trees.vao);
+            gl.drawElementsInstanced(gl.TRIANGLES, 3, gl.UNSIGNED_SHORT, 0, 1);
+          });
+          add(4, () => {
+            gl.enable(gl.DEPTH_TEST);
+            initCameraU(trees.opaque.prog, trees.opaque.u);
+            gl.bindVertexArray(trees.vao);
+            shadeInto(() => gl.drawElementsInstanced(gl.TRIANGLES, 3, gl.UNSIGNED_SHORT, 0, 1));
+          });
+        }
+      }
+      const desk = deskBy[deskDev()];
+      const props = propsBy[deskDev()];
+      if (desk?.prog) {
+        add(7, () => {
+          gl.enable(gl.DEPTH_TEST);
+          gl.depthFunc(gl.LESS);
+          gl.depthMask(true);
+          initCameraU(desk.prog, desk.u);
+          gl.bindVertexArray(desk.vao);
+          gl.drawArraysInstanced(gl.TRIANGLES, 0, 3, 1);
+        });
+        add(7, () => {
+          gl.enable(gl.DEPTH_TEST);
+          initCameraU(desk.prog, desk.u);
+          gl.bindVertexArray(desk.shadowVao);
+          shadeInto(() => gl.drawArraysInstanced(gl.TRIANGLES, 0, 3, 1));
+        });
+      }
+      for (const dev of [laptop, tablet, lamp, props]) {
+        if (dev?.prog && dev.vao) {
+          const screened = dev === laptop || dev === tablet;
+          add(2, () => {
+            gl.enable(gl.DEPTH_TEST);
+            gl.depthFunc(gl.LESS);
+            gl.depthMask(true);
+            initCameraU(dev.prog, dev.u);
+            gl.bindVertexArray(dev.vao);
+            if (screened) bindScreenUnit();
+            gl.drawArrays(gl.TRIANGLES, 0, 3);
+            if (screened) restoreShadowUnit();
+          });
+        }
+      }
+      if (birdPass?.prog && birdPass.kinds?.[0]?.vao) {
+        add(9, () => {
+          gl.enable(gl.DEPTH_TEST);
+          gl.depthFunc(gl.LESS);
+          gl.depthMask(true);
+          initCameraU(birdPass.prog, birdPass.u);
+          gl.bindVertexArray(birdPass.kinds[0].vao);
+          gl.drawArraysInstanced(gl.TRIANGLES, 0, 3, 1);
+        });
+      }
+      if (meadowVao) {
+        for (const [rank, mp, src, dst] of [
+          [3, meadowPaint, gl.DST_COLOR, gl.SRC_COLOR],
+          [3, meadowPaintFlat, gl.DST_COLOR, gl.SRC_COLOR],
+          [8, meadowFlowers, gl.ONE, gl.ONE],
+          [8, meadowFlowersFlat, gl.ONE, gl.ONE],
+          [8, meadowFoot, gl.ONE, gl.ONE_MINUS_SRC_ALPHA],
+        ]) {
+          if (mp?.prog) {
+            add(rank, () => {
+              meadowTexture();
+              gl.enable(gl.DEPTH_TEST);
+              gl.depthFunc(gl.LESS);
+              gl.depthMask(false);
+              gl.enable(gl.BLEND);
+              gl.blendFunc(src, dst);
+              gl.bindVertexArray(meadowVao);
+              initCameraU(mp.prog, mp.u);
+              gl.drawArrays(gl.TRIANGLES, 0, 3);
+            });
+          }
+        }
+      }
+      if (steam?.prog) {
+        add(8, () => {
+          gl.enable(gl.DEPTH_TEST);
+          gl.depthFunc(gl.LESS);
+          gl.depthMask(false);
+          gl.enable(gl.BLEND);
+          gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+          initCameraU(steam.prog, steam.u);
+          gl.bindVertexArray(steam.vao);
+          gl.drawArrays(gl.TRIANGLES, 0, 3);
+        });
+      }
+      // The live passes (0.6.53): 110–180 ms each on a cold iPhone, first run
+      // about 1.7 s into the glide. They draw nothing, so once is enough for
+      // both surfaces.
+      for (const g of [grass, flowers]) {
+        if (!g?.prog || g.liveWarmed) continue;
+        add(6, () => {
+          initCameraU(g.prog, g.u);
+          gl.bindVertexArray(g.vao);
+          warmLivePass(g);
+          g.liveWarmed = true;
+        });
+      }
+      return list.sort((a, b) => a.rank - b.rank).map(t => t.run);
+    };
+    const endWarmDraw = () => {
+      gl.disable(gl.SCISSOR_TEST);
+      gl.disable(gl.BLEND);
+      gl.disable(gl.DEPTH_TEST);
+      gl.depthMask(true);
+      gl.depthFunc(gl.LESS);
+      cleanGL();
+    };
+    // (0.6.62) The same draws on the canvas, before the rehearsal's views: as
+    // many as fit in 10 ms a frame, so a cold iPhone builds one program a
+    // frame where the third view built them all at once (370–440 ms). The
+    // caller draws the real view over them in the same task.
+    let canvasWarm = null;
+    const warmCanvas = () => {
+      canvasWarm ??= deskWarmList();
+      if (!canvasWarm.length) return false;
+      const t0 = performance.now();
+      do {
+        gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+        gl.viewport(0, 0, 1, 1);
+        gl.enable(gl.SCISSOR_TEST);
+        gl.scissor(0, 0, 1, 1);
+        gl.disable(gl.BLEND);
+        canvasWarm.shift()();
+        endWarmDraw();
+      } while (canvasWarm.length && performance.now() - t0 < 10);
+      return true;
+    };
+    const warmDeskPipelines = () => {
+      if (deskPipelinesWarmed) return 'done';
+      if (intro) return 'pending'; // (0.6.53) draws: not during the tilt
+      if (!deskReady()) return 'pending';
+      // (0.6.62) After the rehearsal: this warms the frame target's pipelines
+      // (a rest on the desk, a glide at a lower scale), the rehearsal the
+      // canvas's, which the glide draws first. Metal builds one for each.
+      // At most 1.5 s, where no frame rehearses it (the 2D scene).
+      if (rehearsalNow()) {
+        rehearsalFrom ||= performance.now();
+        if (performance.now() - rehearsalFrom < 1500) {
+          kickRef.current();
+          return 'pending';
+        }
       }
       if (!deskWarmTgt) {
         peaksMoonFace();
@@ -2490,147 +2726,7 @@ export default function MistCanvas({ recipe, onFail }) {
           return 'done';
         }
       }
-      if (!deskWarmTasks) {
-        deskWarmTasks = [];
-        const P = peaksPrograms();
-        if (P?.direct && peaksNow) {
-          deskWarmTasks.push(() => {
-            gl.disable(gl.DEPTH_TEST);
-            gl.useProgram(P.direct);
-            peaksLight(P.direct, peaksNow);
-            peaksFlow(P.direct);
-            gl.bindVertexArray(null);
-            gl.drawArrays(gl.TRIANGLES, 0, 3);
-          });
-        }
-        if (P?.behind && peaksNow) {
-          deskWarmTasks.push(() => {
-            gl.enable(gl.DEPTH_TEST);
-            gl.depthFunc(gl.LEQUAL);
-            gl.depthMask(false);
-            gl.useProgram(P.behind);
-            peaksLight(P.behind, peaksNow, 0, true);
-            peaksFlow(P.behind);
-            gl.bindVertexArray(null);
-            gl.drawArrays(gl.TRIANGLES, 0, 3);
-          });
-        }
-        if (grass?.prog) {
-          deskWarmTasks.push(() => {
-            gl.enable(gl.DEPTH_TEST);
-            gl.depthFunc(gl.LESS);
-            gl.depthMask(true);
-            initCameraU(grass.prog, grass.u);
-            gl.bindVertexArray(grass.vao);
-            gl.drawElementsInstanced(gl.TRIANGLES, 3, gl.UNSIGNED_SHORT, 0, 1);
-            warmLivePass(grass);
-          });
-        }
-        if (flowers?.prog) {
-          deskWarmTasks.push(() => {
-            gl.enable(gl.DEPTH_TEST);
-            gl.depthFunc(gl.LESS);
-            gl.depthMask(true);
-            meadowTexture();
-            initCameraU(flowers.prog, flowers.u);
-            gl.bindVertexArray(flowers.vao);
-            gl.drawElementsInstanced(gl.TRIANGLES, 3, gl.UNSIGNED_SHORT, 0, 1);
-            warmLivePass(flowers);
-          });
-        }
-        if (trees?.prog) {
-          deskWarmTasks.push(() => {
-            gl.enable(gl.DEPTH_TEST);
-            gl.depthFunc(gl.LESS);
-            gl.depthMask(true);
-            initCameraU(trees.prog, trees.u);
-            gl.bindVertexArray(trees.vao);
-            gl.drawElementsInstanced(gl.TRIANGLES, 3, gl.UNSIGNED_SHORT, 0, 1);
-          });
-          if (trees.opaque?.prog) {
-            deskWarmTasks.push(() => {
-              gl.enable(gl.DEPTH_TEST);
-              gl.depthFunc(gl.LESS);
-              gl.depthMask(true);
-              initCameraU(trees.opaque.prog, trees.opaque.u);
-              gl.bindVertexArray(trees.vao);
-              gl.drawElementsInstanced(gl.TRIANGLES, 3, gl.UNSIGNED_SHORT, 0, 1);
-            });
-          }
-        }
-        const desk = deskBy[deskDev()];
-        const props = propsBy[deskDev()];
-        if (desk?.prog) {
-          deskWarmTasks.push(() => {
-            gl.enable(gl.DEPTH_TEST);
-            gl.depthFunc(gl.LESS);
-            gl.depthMask(true);
-            initCameraU(desk.prog, desk.u);
-            gl.bindVertexArray(desk.vao);
-            gl.drawArraysInstanced(gl.TRIANGLES, 0, 3, 1);
-          });
-        }
-        for (const dev of [laptop, tablet, lamp, props]) {
-          if (dev?.prog && dev.vao) {
-            const screened = dev === laptop || dev === tablet;
-            deskWarmTasks.push(() => {
-              gl.enable(gl.DEPTH_TEST);
-              gl.depthFunc(gl.LESS);
-              gl.depthMask(true);
-              initCameraU(dev.prog, dev.u);
-              gl.bindVertexArray(dev.vao);
-              if (screened) bindScreenUnit();
-              gl.drawArrays(gl.TRIANGLES, 0, 3);
-              if (screened) restoreShadowUnit();
-            });
-          }
-        }
-        if (birdPass?.prog && birdPass.kinds?.[0]?.vao) {
-          deskWarmTasks.push(() => {
-            gl.enable(gl.DEPTH_TEST);
-            gl.depthFunc(gl.LESS);
-            gl.depthMask(true);
-            initCameraU(birdPass.prog, birdPass.u);
-            gl.bindVertexArray(birdPass.kinds[0].vao);
-            gl.drawArraysInstanced(gl.TRIANGLES, 0, 3, 1);
-          });
-        }
-        if (meadowVao) {
-          for (const [mp, src, dst] of [
-            [meadowPaint, gl.DST_COLOR, gl.SRC_COLOR],
-            [meadowPaintFlat, gl.DST_COLOR, gl.SRC_COLOR],
-            [meadowFlowers, gl.ONE, gl.ONE],
-            [meadowFlowersFlat, gl.ONE, gl.ONE],
-            [meadowFoot, gl.ONE, gl.ONE_MINUS_SRC_ALPHA],
-          ]) {
-            if (mp?.prog) {
-              deskWarmTasks.push(() => {
-                meadowTexture();
-                gl.enable(gl.DEPTH_TEST);
-                gl.depthFunc(gl.LESS);
-                gl.depthMask(false);
-                gl.enable(gl.BLEND);
-                gl.blendFunc(src, dst);
-                gl.bindVertexArray(meadowVao);
-                initCameraU(mp.prog, mp.u);
-                gl.drawArrays(gl.TRIANGLES, 0, 3);
-              });
-            }
-          }
-        }
-        if (steam?.prog) {
-          deskWarmTasks.push(() => {
-            gl.enable(gl.DEPTH_TEST);
-            gl.depthFunc(gl.LESS);
-            gl.depthMask(false);
-            gl.enable(gl.BLEND);
-            gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-            initCameraU(steam.prog, steam.u);
-            gl.bindVertexArray(steam.vao);
-            gl.drawArrays(gl.TRIANGLES, 0, 3);
-          });
-        }
-      }
+      deskWarmTasks ??= deskWarmList();
       gl.bindFramebuffer(gl.FRAMEBUFFER, deskWarmTgt.fbo);
       gl.viewport(0, 0, 1, 1);
       gl.enable(gl.SCISSOR_TEST);
@@ -2640,12 +2736,7 @@ export default function MistCanvas({ recipe, onFail }) {
         deskWarmTasks[deskWarmIdx++]();
       }
       drop(gl.COLOR_ATTACHMENT0, gl.DEPTH_ATTACHMENT);
-      gl.disable(gl.SCISSOR_TEST);
-      gl.disable(gl.BLEND);
-      gl.disable(gl.DEPTH_TEST);
-      gl.depthMask(true);
-      gl.depthFunc(gl.LESS);
-      cleanGL();
+      endWarmDraw();
       if (deskWarmIdx < deskWarmTasks.length) {
         gl.flush();
         // (0.6.61) One a turn, the next at the next idle slot: sent to the
@@ -3518,7 +3609,11 @@ export default function MistCanvas({ recipe, onFail }) {
           kickRef.current();
         } else if (res === false) meadowFlowersFlat = false;
       }
-      if (meadowLawn === null && !noMeadowMesh && (lawnSeen || houseBuilt)) {
+      // (0.6.62) Never started or asked after mid-glide: they only paint the
+      // lawn faster than `paint` does (the same picture), and the first glide
+      // to the desk, the hill in view, waited 60–130 ms on them.
+      const lawnDue = !noMeadowMesh && (lawnSeen || houseBuilt) && !camMoving();
+      if (meadowLawn === null && lawnDue) {
         const res = make(startMeadowLawnAsync, optWait && lawnSeen);
         if (res) {
           meadowLawn = res;
@@ -3526,7 +3621,7 @@ export default function MistCanvas({ recipe, onFail }) {
           kickRef.current();
         } else if (res === false) meadowLawn = false;
       }
-      if (meadowLawnFlowers === null && !noMeadowMesh && (lawnSeen || houseBuilt)) {
+      if (meadowLawnFlowers === null && lawnDue) {
         const res = make(startMeadowLawnFlowersAsync, optWait && lawnSeen);
         if (res) {
           meadowLawnFlowers = res;
@@ -4172,6 +4267,8 @@ export default function MistCanvas({ recipe, onFail }) {
     // (on the hill), and a first round before it was built drew none of it
     // (the Pixel 10's house variants built mid-glide, 300–365 ms frames).
     let rehearsedHouse = false;
+    const rehearsalDue = () => !noRehearse && rehearsed < REHEARSE.length && !intro && !frozen && !orbit && settled() && !getDescent().about && !isDirectHouse;
+    const rehearsalNow = () => rehearsalDue() && !rehearsedHouse && deskReady();
     // (0.6.53) The house's linked variants into use, on a still frame (at
     // rest, or a rehearsal's) with the house in view, so their first draw
     // never falls in a glide (warmVariants).
@@ -7926,7 +8023,7 @@ export default function MistCanvas({ recipe, onFail }) {
         && !!aoPass?.frameOk && aoPass.size[0] === canvas.width && aoPass.size[1] === canvas.height) {
         return 0.5;
       }
-      if (motionTier > 0 && (houseSeen || deskSeen || !!grassAt || meadowShown)) {
+      if (motionTier > 0 && deskTargetOk() && (houseSeen || deskSeen || !!grassAt || meadowShown)) {
         return MOTION_SCALES[motionTier];
       }
       return 1;
@@ -8113,7 +8210,7 @@ export default function MistCanvas({ recipe, onFail }) {
         // lawn, the solid part and the leaves: what the colour pass's own
         // depth pass drew again), where the frame target is there.
         houseDepthIn = !!(aoReady && deskOn && !noHouse && houseSeen && aoPass?.frameOk && aoPass.size[0] === canvas.width && aoPass.size[1] === canvas.height);
-        const deskStillTgt = !houseDepthIn && (frameScale < 1 || (stillOk && !houseSeen)) ? deskFrameTarget() : null;
+        const deskStillTgt = !houseDepthIn && (frameScale < 1 || (stillOk && !houseSeen && deskTargetOk())) ? deskFrameTarget() : null;
         if (!houseDepthIn && !deskStillTgt && frameScale < 1) {
           frameScale = 1;
           setDs(document.documentElement, 'frameScale', '1');
@@ -8629,10 +8726,22 @@ export default function MistCanvas({ recipe, onFail }) {
         rehearsed = 0;
       }
       if (rehearsed === 0 && houseComplete && housePipelinesWarmed) rehearsedHouse = true;
-      const rehearse = !noRehearse && rehearsed < REHEARSE.length && peaksAlone && !busy && !intro && !frozen && !orbit && !probing
-        && settled() && !!D && deskStepsLeft === 0 && now - rehearsedAt > 250 && !getDescent().about;
-      if (rehearse) {
+      // (0.6.62) The first round as soon as the desk's programs are in, its
+      // views on frames of their own back to back: after every other step
+      // and at the opening's 4 Hz, it ended about 5 s after the landing, and
+      // a first visitor's glide before then met the desk's pipelines unbuilt.
+      const rehearse = rehearsalDue() && peaksAlone && !busy && !probing && !!D && (rehearsedHouse ? deskStepsLeft === 0 : deskReady())
+        && (now - rehearsedAt > (rehearsedHouse ? 250 : 30) || (!rehearsedHouse && !!canvasWarm?.length));
+      if (rehearse && !rehearsedHouse && warmCanvas()) {
+        rehearsalFrom = now;
+        gl.viewport(0, 0, fw(), fh());
+        gl.useProgram(prog);
+        lastPeaksAt = now;
+        lastRestDrawAt = now;
+        draw(vs);
+      } else if (rehearse) {
         rehearsedAt = now;
+        rehearsalFrom = now;
         descentOverride = REHEARSE[rehearsed++];
         try {
           rebuild();
@@ -8677,7 +8786,7 @@ export default function MistCanvas({ recipe, onFail }) {
         // draws the loop sleeps (≤ 40 ms, under dt's 50 ms clamp, so every
         // clock advances exactly as before) instead of waking every vsync.
         // Only once the display's refresh is known: those wakes aren't sampled.
-        const nap = canThrottleRest && !moving && !preparingHouse && restTol > 0 ? restNap(peaksAlone, performance.now()) : 0;
+        const nap = canThrottleRest && !moving && !preparingHouse && restTol > 0 && !rehearsalNow() ? restNap(peaksAlone, performance.now()) : 0;
         restDebug.can = canThrottleRest;
         restDebug.moving = moving;
         restDebug.preparingHouse = preparingHouse;

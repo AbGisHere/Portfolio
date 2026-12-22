@@ -24,12 +24,12 @@ dropped). `CHANGELOG.md` holds what each release changed and measured.
 
 ## Current release and follow-up
 
-**0.6.61** (2026-12-22) is current: the desk ready sooner after the
-landing, so the first glide meets less of it unprepared, and no more freeze
-in the iPhone's tilt. Still open from recent releases: the Moto G71, over
-7 s to ready the desk and a first desk frame of about 1 s; a 130–350 ms
-frame on other Android phones when a visitor glides within a second of
-landing (the desk still compiling); the house's compile;
+**0.6.62** (2026-12-22) is current: the iPhone's first glide to the desk on
+a first visit, its programs built for the canvas before the glide instead of
+in it, and no 1 s freeze in the tilt on iOS 16. Still open from recent
+releases: the Moto G71, over 7 s to ready the desk and a first desk frame of
+about 1 s; a 130–420 ms frame on most phones when a first-time visitor glides
+within a second or so of landing; the house's compile;
 black blobs on the Duo at rest on the Galaxy S26, and one-frame black
 specks while its OS animates there (causes not found); the Tab A9+'s
 ~610 ms opening stall; the S21's day/night switch (58 → 50 fps). Where the
@@ -68,6 +68,11 @@ Things the code relies on that are easy to break:
   `'pending'` is for one waiting on something, and goes to the back of the
   queue. Twenty small draws returned as `'pending'` took 2.6 s. During the
   intro's tilt the desk's steps only start compiles, never build a mesh.
+- **A program is warm only for the surface it was drawn on** (`0.6.62`):
+  iPhones (Metal) build it again for the canvas, the frame target and each
+  blending. A new desk pass goes in `deskWarmList`, which warms both; and
+  test first visits on a cold iPhone (`introBakeMs` over 300), since
+  BrowserStack's keep their built programs between sessions.
 - **No backdrop filters in the Duo's OS** (`0.6.31`): inside its
   perspective layer, even one at opacity 0 makes Chrome on Android drop
   whole raster tiles of the layer (half the OS blank). `.screen[data-duo]`
@@ -81,7 +86,7 @@ Things the code relies on that are easy to break:
 - **The résumé's facts in `app/site.js` are the public ones only**: never
   the phone number or the personal address (`0.6.37`).
 - **Pushes without `qa`** have been the owner's call release by release
-  (`0.6.12`–`0.6.61`); ask before each one ("Pre-push checks").
+  (`0.6.12`–`0.6.62`); ask before each one ("Pre-push checks").
 
 **Next:** the `0.6.x` device screen goes on (`ROADMAP.md`, "The device
 screen"): the next apps (About, Spotlight and Settings). Still open from

@@ -114,6 +114,10 @@ whole site) draws far more than the 2D scene below:
 - **Loading** follows the order things are met: shaders compile in parallel
   and warm in idle time (`passPreparation.js`), paused during the intro
   (with parallel compiles, the desk's start in its tilt; nothing is built).
+  At the landing the desk's programs are drawn once on the canvas, in the
+  order the glide shows them, then the glide's views are rehearsed, then the
+  frame target's pipelines are warmed (`warmCanvas`, `REHEARSE`,
+  `warmDeskPipelines`; `0.6.62`).
 
 The 2D scene's path, which the rest of this section describes, draws the
 whole frame under `?peaks=0`; with the 3D opening its ridge work is skipped

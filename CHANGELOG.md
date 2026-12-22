@@ -6,17 +6,77 @@ in `CLAUDE.md` and `docs/parts/`. Measurements are production builds on an Apple
 Chromium unless noted. "GPU ms" is `?bench` (median of interleaved runs,
 budget 8.33 ms at 120 Hz); "idle" is main-thread ms per second at rest.
 
+## 0.6.62 — 2026-12-22
+
+The iPhone's first glide to the desk, on a first visit. Worst frame of the
+glide on real iPhones with a cold graphics cache (BrowserStack, through a
+tunnel, 0.6.61 and this side by side):
+
+| Glide starts after the landing | 0.6.61 | 0.6.62 |
+|---|---|---|
+| 1.6–2.5 s (iPhone 14, 15, 16, 16 Pro, 17) | 135–288 ms (7 visits) | 25–98 ms (12 visits) |
+| 1.0–1.3 s (iPhone 16, 16 Pro, 17) | 235–305 ms (5 visits) | 209–225 ms (3 visits) |
+| 0.75 s (iPhone 15) | 456 ms (1 visit) | 379 ms (1 visit) |
+
+A glide within a second or so of landing is only a little better: a first
+visit builds about 1–1.5 s of programs, and that glide starts before they
+are in. With the cache warm, 25–37 ms (iPhone 15, 16 and 16 Pro).
+
+- **Warmed for the wrong surface** (`MistCanvas.jsx`). Metal builds a
+  program's pipeline once for each target format. The warm-up drew into a
+  scratch target, the glide draws on the canvas, so the desk's programs were
+  built again as they came into view (a 130–270 ms frame 1.3 s in). The same
+  draws now go to the canvas first (`warmCanvas`), under the real view and
+  in the order the glide shows them, as many as fit in 10 ms a frame: one or
+  two programs a frame on a cold iPhone, all of them in one on the M4.
+- **The rehearsal** (`0.6.53`) follows at once, its views back to back. It
+  had waited for every other step and run at the opening's 4 Hz.
+- **The frame target waits for its own warm-up** (`deskTargetOk`, GPUs with
+  parallel compiles): the still at the end of the glide, or a lower motion
+  scale, moved the whole desk to unbuilt pipelines (185–463 ms).
+- **The desk's and the trees' shadows** are warmed too (their blending is a
+  pipeline of its own).
+- **The lawn's two programs** no longer start or are waited on mid-glide
+  (60–130 ms, on every phone): the plain paint draws the same picture.
+- **The tilt on iOS 16.** Safari there has the parallel-compile extension,
+  but asking whether a program has linked waits for it: 18 ran in one frame.
+  The iPhone 13's worst tilt frame 936–1016 → 143–178 ms, on every visit.
+  One answer over 40 ms and the tilt starts no more programs. Its desk is
+  ready later for it: a glide 0.7 s after the landing, 135 → 336 ms.
+
+The cost: the programs are built at rest on the mountains, in frames of
+70–280 ms (0.6.61 had them too, to about 250 ms, but fewer). Android, one
+or two visits each: the Galaxy S25 33–34 ms on both, the Pixel 10 and the
+OnePlus 11R no worse.
+
+Unit, adaptive and preparation tests, hygiene, `intro`, `startup` and
+`screen` passed. Stills of the opening, hill, desk, house and pool against
+0.6.61 differ as two loads of 0.6.61 do; in 2 of 13 phone stills of the desk
+about 0.01% of the values differed more, not seen again in eight runs (cause
+not found). Open: quick glides; the Moto G71, not tested on this. Pushed
+without `qa`, on the owner's call.
+
 ## 0.6.61 — 2026-12-22
 
 The desk ready sooner after the landing, and no freeze in the iPhone's
 tilt. Real phones (BrowserStack, cold loads through a tunnel, 0.6.60 and
 this side by side; 1–4 visits a number):
 
-| | iPhone 16 | Galaxy S25 | Pixel 10 | OnePlus 11R |
-|---|---|---|---|---|
-| Desk ready after the landing | 2.3–3.0 → 0.64–0.69 s | 4.6–6.6 → 2.5 s | 4.7–6.1 → 2.5 s | 5.1–5.3 → 2.0–2.6 s |
-| First glide 0.8–1.1 s after it, worst frame | 31–198 → 29 ms | 267–306 → 133–170 ms | 483–549 → 266–349 ms | 356–477 → 178–233 ms |
-| First glide ~1.6 s after it, worst frame | 30–33 → 35–36 ms | 100–102 → 33–34 ms | 133–200 → 217 ms (one visit) | 244–266 → 111 ms |
+| | Galaxy S25 | Pixel 10 | OnePlus 11R |
+|---|---|---|---|
+| Desk ready after the landing | 4.6–6.6 → 2.5 s | 4.7–6.1 → 2.5 s | 5.1–5.3 → 2.0–2.6 s |
+| First glide 0.8–1.1 s after it, worst frame | 267–306 → 133–170 ms | 483–549 → 266–349 ms | 356–477 → 178–233 ms |
+| First glide ~1.6 s after it, worst frame | 100–102 → 33–34 ms | 133–200 → 217 ms (one visit) | 244–266 → 111 ms |
+
+The iPhone 16, on first visits only (its graphics cache cold: the opening's
+bake 0.36–0.84 s, against 0.08–0.10 s once cached):
+
+- The tilt's worst frame 28–155 → 18–31 ms (13 and 11 visits).
+- The first glide about 1 s after the landing is **not** better: 160–268 ms
+  before, 249–330 ms with this (286 ms on the live site). The device draws
+  the desk's programs for the first time there. A visit with the cache warm
+  is ready in 0.64–0.69 s (2.3 s before) and glides at 29 ms; the first
+  figures given for this release were those.
 
 - **No waits between the desk's steps** (`MistCanvas.jsx`,
   `passPreparation.js`). Most of that time the phone was idle: each of
@@ -28,7 +88,7 @@ this side by side; 1–4 visits a number):
   layout runs in its worker while their program compiles.
 - **The iPhone's tilt.** The Duo's mesh and texture were built in it: 26–65
   ms of work, a 38–155 ms freeze on 8 of 10 loads. The tilt now only starts
-  compiles; with the final build its worst frame was 18–25 ms.
+  compiles.
 - **The builds themselves quicker** (cold, M4): the Duo's mesh 12.7 → 6 ms
   (no arrays per vertex), its texture 13.6 → 3.2 ms (one canvas and one
   read-back instead of four), the meadow's texture 29 → 14 ms (43–79 →
@@ -40,8 +100,9 @@ this side by side; 1–4 visits a number):
 Unit and adaptive tests, hygiene, `intro`, `startup` and `screen` passed;
 the opening and the desk against 0.6.60, laptop and phone: worst mean 0.03,
 p99 0. Open: the Moto G71, tested on an earlier build of this: over 7 s to
-ready the desk, a first desk frame of 0.9–1.35 s; the other Android phones'
-frame when the glide starts within a second; the house's compile. Pushed
+ready the desk, a first desk frame of 0.9–1.35 s (0.6–1.3 s live); the
+iPhone's and the other Android phones' frame when the glide starts within
+a second or so; the house's compile. Pushed
 without `qa`, on the owner's call.
 
 ## 0.6.60 — 2026-12-22
