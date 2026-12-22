@@ -6,6 +6,39 @@ in `CLAUDE.md` and `docs/parts/`. Measurements are production builds on an Apple
 Chromium unless noted. "GPU ms" is `?bench` (median of interleaved runs,
 budget 8.33 ms at 120 Hz); "idle" is main-thread ms per second at rest.
 
+## 0.6.64 — 2026-12-23
+
+A file lost on a weak connection no longer takes the page down.
+
+- **Late parts retried** (`components/loadRetry.js`). The parts loaded after
+  the page opens (the renderer, the film bars, the lamp's control, the
+  device screen and its OS, analytics) had one try each, and `next/dynamic`
+  throws a failed one into the tree, where the nearest boundary is the
+  whole page's: one lost 3 KB file (the film bars) put "Lost the trail" in
+  place of the site. Each now gets three more tries (after 0.6, 2 and 5 s),
+  then the page goes on without it. Without the renderer it falls back to
+  the layered scene, as when WebGL fails.
+- **Checked** by blocking the late files one at a time (19 of them, phone
+  frame, Chromium), then gliding to the desk. Before, four of them ended
+  on the error page; now 19/19 reach the desk, both when a file fails twice
+  and then arrives and when it never does. The bundler's own runtime can't
+  be retried: nothing runs without it.
+
+Unit and adaptive tests, hygiene, `startup` (first load 147.1 KB gz, from
+146.9), `intro` and `screen` passed; no drawing code changed. Pushed without
+`qa`, on the owner's call. The full `qa` ran on 0.6.63 after its push:
+parity, regress (against a baseline saved from the same build), switch,
+intro, startup and screen passed; perf failed, on battery in Low Power Mode:
+gate 4/6 (115.3 fps at the lowest, for 118) and dropout 1/6, where the
+frames looked at show the film bars (`0.6.19`), which that check doesn't
+know, and no missing tiles.
+
+Found on the way, still open: on the Adreno 619 (Moto G71, Tab A9+) the
+glide is slow to draw, not only to prepare (32–50 frames in 2.9 s on the
+Moto, third glide as the first), and the house's program takes 2.4 s to
+link there in one uninterruptible piece; without its marble or its pictures
+it takes about 0.8 s less.
+
 ## 0.6.63 — 2026-12-22
 
 The desk ready sooner on an iPhone's first visit, so a quicker first glide

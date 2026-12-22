@@ -24,13 +24,14 @@ dropped). `CHANGELOG.md` holds what each release changed and measured.
 
 ## Current release and follow-up
 
-**0.6.63** (2026-12-22) is current: the desk ready sooner on an iPhone's
-first visit (the grass's and flowers' live pass in small programs of its
-own, warmed last), so a glide 1.2 s after the landing no longer meets a
-200–290 ms frame (68–96 ms). Still open from recent releases: the Moto G71, over 7 s to ready the desk and a first desk frame of
-about 1 s; a 130–420 ms frame on most phones when a first-time visitor glides
-within a second or so of landing; the house's compile;
-black blobs on the Duo at rest on the Galaxy S26, and one-frame black
+**0.6.64** (2026-12-23) is current: the parts loaded after the page opens
+are retried, and one that never arrives no longer puts the error page in
+place of the site (`components/loadRetry.js`). Still open from recent
+releases: the Moto G71 and Tab A9+ (Adreno 619), whose glides are slow to
+draw (the Moto: 32–50 frames in 2.9 s) as well as to prepare (over 7 s),
+and freeze for 2 s or more, likely as the house's program links; a
+130–420 ms frame on most phones when a first-time visitor glides within a
+second or so of landing; black blobs on the Duo at rest on the Galaxy S26, and one-frame black
 specks while its OS animates there (causes not found); the Tab A9+'s
 ~610 ms opening stall; the S21's day/night switch (58 → 50 fps). Where the
 line stands: the `0.6.x` device screen, its shell
@@ -73,6 +74,9 @@ Things the code relies on that are easy to break:
   blending. A new desk pass goes in `deskWarmList`, which warms both; and
   test first visits on a cold iPhone (`introBakeMs` over 300), since
   BrowserStack's keep their built programs between sessions.
+- **A lazy part loads through `loadRetry`** (`0.6.64`): a bare
+  `dynamic(() => import(…))` whose file fails to arrive replaces the whole
+  site with the error page.
 - **No backdrop filters in the Duo's OS** (`0.6.31`): inside its
   perspective layer, even one at opacity 0 makes Chrome on Android drop
   whole raster tiles of the layer (half the OS blank). `.screen[data-duo]`
@@ -86,7 +90,7 @@ Things the code relies on that are easy to break:
 - **The résumé's facts in `app/site.js` are the public ones only**: never
   the phone number or the personal address (`0.6.37`).
 - **Pushes without `qa`** have been the owner's call release by release
-  (`0.6.12`–`0.6.63`); ask before each one ("Pre-push checks").
+  (`0.6.12`–`0.6.64`); ask before each one ("Pre-push checks").
 
 **Next:** the `0.6.x` device screen goes on (`ROADMAP.md`, "The device
 screen"): the next apps (About, Spotlight and Settings). Still open from
@@ -396,6 +400,7 @@ components/
   scroll/stops.js      — where the scroll comes to rest (the snap targets, inside the camera's holds)
   scroll/viewpoints.js — (0.6.19) the four viewpoints the scroll glides between, at one pace
   scroll/Letterbox.jsx, SpeedLines.jsx — (0.6.19) film bars and speed lines on the two journeys, from scroll alone
+  loadRetry.js         — (0.6.64) a lazy part's import, retried, then left out: every `dynamic()` goes through it
   ErrorScreen.jsx      — shared 404/error layout, palette-tinted scrim
   ThemeProvider.jsx    — day/night state, localStorage, `data-theme`
   gradient/

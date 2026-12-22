@@ -1,9 +1,10 @@
 'use client';
 
 import dynamic from 'next/dynamic';
+import { loadRetry } from './loadRetry';
 
 const Analytics = dynamic(
-  () => import('@vercel/analytics/next').then(m => m.Analytics),
+  loadRetry(() => import('@vercel/analytics/next').then(m => m.Analytics)),
   { ssr: false },
 );
 

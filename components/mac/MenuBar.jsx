@@ -1,6 +1,7 @@
 'use client';
 
 import dynamic from 'next/dynamic';
+import { loadRetry } from '../loadRetry';
 import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { APPS, DESKTOP_MENUS } from './apps';
 import { closeApp, focusApp, minimiseApp, toggleZoom, useWindows } from './windowStore';
@@ -17,8 +18,8 @@ import styles from './MenuBar.module.css';
 
 const DUO_INLINE = 3;
 
-const Notifications = dynamic(() => import('./Notifications'), { ssr: false });
-const ControlCentre = dynamic(() => import('./ControlCentre'), { ssr: false });
+const Notifications = dynamic(loadRetry(() => import('./Notifications')), { ssr: false });
+const ControlCentre = dynamic(loadRetry(() => import('./ControlCentre')), { ssr: false });
 
 /**
  * (0.6.1) The menu bar: no bar at all (the owner's call), just the front

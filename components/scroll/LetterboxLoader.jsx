@@ -2,12 +2,13 @@
 
 import dynamic from 'next/dynamic';
 import { useEffect, useState } from 'react';
+import { loadRetry } from '../loadRetry';
 import { getDescent, subscribeDescent } from './descent';
 import { isIntroLocked, subscribeIntro } from './intro';
 
 // Kept out of first-load JS and off the intro's mount path: loads on first
 // non-zero scroll/pin, or as soon as the opening intro releases its lock.
-const Letterbox = dynamic(() => import('./Letterbox'), { ssr: false });
+const Letterbox = dynamic(loadRetry(() => import('./Letterbox')), { ssr: false });
 
 const moved = d => (d.about ?? 0) > 0 || (d.desk ?? 0) > 0 || (d.contact ?? 0) > 0;
 

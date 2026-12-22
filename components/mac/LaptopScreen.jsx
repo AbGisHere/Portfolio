@@ -1,6 +1,7 @@
 'use client';
 
 import dynamic from 'next/dynamic';
+import { loadRetry } from '../loadRetry';
 import { useEffect, useRef, useState } from 'react';
 import { getScreenSpot, SCREEN_MM, subscribeScreenSpot, subscribeOsPrepaint } from '../gradient/screenSpot';
 import { quadMatrix } from './quadMatrix';
@@ -9,7 +10,7 @@ import styles from './LaptopScreen.module.css';
 
 // The OS loads only once the laptop first wakes, in its own chunk.
 const loadDesktop = () => import('./MacDesktop');
-const MacDesktop = dynamic(loadDesktop, { ssr: false });
+const MacDesktop = dynamic(loadRetry(loadDesktop), { ssr: false });
 
 /**
  * The OS at the 14-inch MacBook Pro's own size in points (1512 wide), so

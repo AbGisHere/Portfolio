@@ -4,6 +4,7 @@ import dynamic from 'next/dynamic';
 import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { useTheme } from './ThemeProvider';
 import SunToggle from './SunToggle';
+import { loadRetry } from './loadRetry';
 import { getLampSpot, subscribeLampSpot } from './gradient/lampSpot';
 import { getDescent, subscribeDescent } from './scroll/descent';
 import { isIntroLocked, subscribeIntro } from './scroll/intro';
@@ -14,24 +15,31 @@ import styles from './AtmosphereField.module.css';
 // Two renderers for the same recipe, both browser-only and kept out of the
 // initial bundle: WebGL (default) and the layered DOM fallback.
 const loadMistCanvas = () => import('./gradient/gl/MistCanvas');
-const MistCanvas = dynamic(loadMistCanvas, { ssr: false });
+// (0.6.64) Never arrived: the layered scene, as when WebGL fails.
+function NoRenderer({ onFail }) {
+  useEffect(() => {
+    onFail?.(new Error('the renderer failed to load'));
+  }, [onFail]);
+  return null;
+}
+const MistCanvas = dynamic(loadRetry(loadMistCanvas, NoRenderer), { ssr: false });
 // (0.6.60) The renderer's files named in the page's HTML, so they download
 // beside the first scripts instead of after they've run: rendered on the
 // server only for the preloads next/dynamic writes; it draws nothing.
-const RendererPreload = dynamic(() => import('./gradient/gl/MistCanvas').then(() => () => null));
-const LayeredScene = dynamic(() => import('./gradient/layers/LayeredScene'), { ssr: false });
+const RendererPreload = dynamic(loadRetry(() => import('./gradient/gl/MistCanvas').then(() => () => null)));
+const LayeredScene = dynamic(loadRetry(() => import('./gradient/layers/LayeredScene')), { ssr: false });
 // (0.6.1) The OS on the laptop's screen: its own chunk, the OS itself loaded
 // only once the laptop wakes (LaptopScreen.jsx).
-const LaptopScreen = dynamic(() => import('./mac/LaptopScreen'), { ssr: false });
+const LaptopScreen = dynamic(loadRetry(() => import('./mac/LaptopScreen')), { ssr: false });
 // (0.6.30) The phone's OS on the Duo (portrait frames), the same way.
-const DuoScreen = dynamic(() => import('./mac/DuoScreen'), { ssr: false });
+const DuoScreen = dynamic(loadRetry(() => import('./mac/DuoScreen')), { ssr: false });
 // (0.6.7) The lamp's hit target, with the lamp's, laptop's and Duo's shapes
 // it reads, loads once the desk first shows the lamp (it's hidden until
 // then): out of the first download.
-const LampToggle = dynamic(() => import('./LampToggle'), { ssr: false });
+const LampToggle = dynamic(loadRetry(() => import('./LampToggle')), { ssr: false });
 // (0.5.12) The WebGL renderer's chunk asked for as this module loads, not
 // after hydration and the renderer pick: the mountains come first.
-if (typeof window !== 'undefined' && typeof WebGL2RenderingContext !== 'undefined') loadMistCanvas();
+if (typeof window !== 'undefined' && typeof WebGL2RenderingContext !== 'undefined') loadMistCanvas().catch(() => {});
 
 const RENDERERS = ['gl', 'layers'];
 // After a lost WebGL context, how long to wait before trying WebGL again, and

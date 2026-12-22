@@ -1,6 +1,7 @@
 'use client';
 
 import dynamic from 'next/dynamic';
+import { loadRetry } from '../loadRetry';
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTheme } from '../ThemeProvider';
 import { osReduceMotion } from './motionStore';
@@ -22,9 +23,9 @@ import { lightsOff } from './ctfStore';
 import styles from './MacDesktop.module.css';
 
 // Dev-only standalone WebGL canvas & interactive windows loaded only when needed.
-const MacStandaloneCanvas = dynamic(() => import('./MacStandaloneCanvas'), { ssr: false });
+const MacStandaloneCanvas = dynamic(loadRetry(() => import('./MacStandaloneCanvas')), { ssr: false });
 const loadWindow = () => import('./Window');
-const Window = dynamic(loadWindow, { ssr: false });
+const Window = dynamic(loadRetry(loadWindow), { ssr: false });
 
 const warmedOrigins = new Set();
 let iconsWarmed = false;

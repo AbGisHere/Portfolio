@@ -1,6 +1,7 @@
 'use client';
 
 import dynamic from 'next/dynamic';
+import { loadRetry } from '../loadRetry';
 import { useEffect, useRef, useState } from 'react';
 import { DUO_MM, getDuoSpot, subscribeDuoSpot, subscribeOsPrepaint } from '../gradient/screenSpot';
 import { quadMatrix } from './quadMatrix';
@@ -9,7 +10,7 @@ import styles from './LaptopScreen.module.css';
 
 // The phone's OS loads on the way down to the desk, in its own chunk.
 const loadPhone = () => import('./MacDesktop');
-const MacDesktop = dynamic(loadPhone, { ssr: false });
+const MacDesktop = dynamic(loadRetry(loadPhone), { ssr: false });
 
 /** The Duo's inner screen in its own points (626 wide). */
 const W = 626;
