@@ -235,7 +235,8 @@ export function place(out, from, at, yaw = 0) {
   const c = Math.cos(yaw);
   const s = Math.sin(yaw);
   for (let i = from; i < out.length; i += KIT_STRIDE) {
-    const [x, y, z, nx, ny, nz] = out.slice(i, i + 6);
+    const x = out[i], y = out[i + 1], z = out[i + 2];
+    const nx = out[i + 3], ny = out[i + 4], nz = out[i + 5];
     out[i] = at[0] + c * x + s * z;
     out[i + 1] = at[1] + y;
     out[i + 2] = at[2] - s * x + c * z;

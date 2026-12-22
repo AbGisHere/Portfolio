@@ -778,7 +778,8 @@ export default function MistCanvas({ recipe, onFail }) {
     // (each its own vertex array over the one buffer: their own vertex counts and blend).
     let trees = null;
     // (0.6.7) The layout from a worker (treeWorker.js), asked for on the
-    // first scroll; laid out here only if it hasn't answered in time.
+    // first scroll or (0.6.61) as the desk's programs start; laid out here
+    // only if it hasn't answered in time.
     let treeJob = null;
     const startTreeLayout = () => {
       if (treeJob || noTrees) return;
@@ -2647,7 +2648,10 @@ export default function MistCanvas({ recipe, onFail }) {
       cleanGL();
       if (deskWarmIdx < deskWarmTasks.length) {
         gl.flush();
-        return touchDevice && beforeHouse() ? 'pending' : 'again';
+        // (0.6.61) One a turn, the next at the next idle slot: sent to the
+        // back of the queue each time (0.6.22), twenty draws took the iPhone
+        // 16 2.6 s, and a visitor who glided sooner met the rest cold.
+        return 'again';
       }
       deleteStillBuf(deskWarmTgt);
       deskWarmTgt = null;
@@ -2664,16 +2668,19 @@ export default function MistCanvas({ recipe, onFail }) {
       if (!noGrass && !grassAsync && canStartCompile()) startGrassAsync();
       if (!noGrass && !flowerAsync && canStartCompile()) startFlowerAsync();
       if (!noTrees && !treeAsync && canStartCompile()) startTreeAsync();
+      startTreeLayout(); // (0.6.61) in its worker while their program compiles
       if (allowDesk && !noDesk && !deskAsyncBy[deskDev()] && canStartCompile()) startDeskAsync();
       if (allowDesk && !noLaptop && !(portraitFirst ? tabletAsync : laptopAsync) && canStartCompile()) {
         if (portraitFirst) startTabletAsync();
         else startLaptopAsync();
       }
-      if (allowDesk && (portraitFirst ? tabletAsync : laptopAsync)) startScreenCompiles();
       if (allowDesk && !noLamp && !lampAsync && canStartCompile()) startLampAsync();
       if (allowDesk && !noProps && !propsAsyncBy[deskDev()] && canStartCompile()) startPropsAsync();
       if (!meadowFlowersAsync && canStartCompile()) startMeadowFlowersAsync();
       if (!meadowFootAsync && canStartCompile()) startMeadowFootAsync();
+      // (0.6.61) The device's screen after the desk's things: it may wake
+      // late, they may not.
+      if (allowDesk && (portraitFirst ? tabletAsync : laptopAsync)) startScreenCompiles();
       if (!noProps && !steamAsync && canStartCompile()) startSteamAsync();
       if (!birdAsync && canStartCompile()) startBirdAsync();
     };
@@ -2712,7 +2719,7 @@ export default function MistCanvas({ recipe, onFail }) {
         ]) {
           if (made) continue;
           make();
-          return 'pending';
+          return 'again';
         }
         return 'done';
       },
@@ -2801,10 +2808,17 @@ export default function MistCanvas({ recipe, onFail }) {
     deskStepsLeft = deskSteps.length;
     const settledStep = r => r === 'done' || r === 'disabled' || r === 'failed' || r === true;
     scheduleQueue([
-      ...deskSteps.map(step => () => {
+      ...deskSteps.map((step, si) => () => {
         let r = 'failed';
         try {
-          r = step();
+          // (0.6.61) During the intro's tilt only compiles are started (and
+          // the desk's code fetched): a step that finds its program linked
+          // builds its mesh and texture too, and the Duo's cost the iPhone
+          // 16 a 40–155 ms freeze mid-tilt. After the landing, one a turn.
+          if (intro && si > 1) {
+            kickDeskCompiles();
+            r = 'pending';
+          } else r = step();
         } finally {
           if (settledStep(r)) deskStepsLeft--;
         }

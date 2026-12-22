@@ -41,16 +41,21 @@ export const TABLET_STRIDE = LAPTOP_STRIDE + 6;
 export function tabletMesh() {
   const out = [];
   const add = (verts, place) => {
+    // (0.6.61) Pushed by index: a copy and four spreads a vertex were most
+    // of the build, much of it collecting them.
     for (let i = 0; i < verts.length; i += LAPTOP_STRIDE) {
-      const v = verts.slice(i, i + LAPTOP_STRIDE);
-      out.push(...v, ...place(v.slice(0, 3), 1), ...place(v.slice(3, 6), 0));
+      const x = verts[i], y = verts[i + 1], z = verts[i + 2];
+      const nx = verts[i + 3], ny = verts[i + 4], nz = verts[i + 5];
+      const p = place(x, y, z, 1);
+      const n = place(nx, ny, nz, 0);
+      out.push(x, y, z, nx, ny, nz, verts[i + 6], p[0], p[1], p[2], n[0], n[1], n[2]);
     }
   };
   // The Duo's halves: each its back on the slab's foot (y 0), its screen
   // on top; turned up about the foot edge to lean back at TABLET.lean.
   // The bottom half's fold edge is its +z, the top one's its −z.
   const half = (part, rc, from) =>
-    add(slab({ h: T, rt: 0.0009, rb: 0.0009, part, w: W, d: D / 2, rc }), ([x, y, z], p) => {
+    add(slab({ h: T, rt: 0.0009, rb: 0.0009, part, w: W, d: D / 2, rc }), (x, y, z, p) => {
       const s = z + from * p;
       return [x, s * TABLET_U[1] + y * TABLET_N[1], s * TABLET_U[2] + y * TABLET_N[2]];
     });
@@ -60,7 +65,7 @@ export function tabletMesh() {
   BOOKS.forEach((b, i) => {
     const c = Math.cos(b.yaw);
     const s = Math.sin(b.yaw);
-    add(slab({ h: b.h, rt: 0.0014, rb: 0.0014, part: i + 1, w: b.w, d: b.d, rc: 0.002 }), ([x, y, z], p) => [
+    add(slab({ h: b.h, rt: 0.0014, rb: 0.0014, part: i + 1, w: b.w, d: b.d, rc: 0.002 }), (x, y, z, p) => [
       x * c - z * s + b.x * p,
       y + b.y * p,
       x * s + z * c + b.z * p,
@@ -82,16 +87,25 @@ export function tabletTexels() {
   const { w: TW, h: TH } = TABLET_TEX;
   const k = TW / W;
   const HD = D / 2; // the bottom half
+  // (0.6.61) The four layers one under another on one canvas, read back
+  // once: a canvas and a read each made the GPU finish four times over.
+  const c = typeof OffscreenCanvas === 'function' ? new OffscreenCanvas(TW, TH * 4) : Object.assign(document.createElement('canvas'), { width: TW, height: TH * 4 });
+  const ctx2d = c.getContext('2d');
+  ctx2d.fillStyle = '#000';
+  ctx2d.fillRect(0, 0, TW, TH * 4);
+  let layers = 0;
   const layer = draw => {
-    const c = typeof OffscreenCanvas === 'function' ? new OffscreenCanvas(TW, TH) : Object.assign(document.createElement('canvas'), { width: TW, height: TH });
-    const ctx = c.getContext('2d');
-    ctx.fillStyle = '#000';
-    ctx.fillRect(0, 0, TW, TH);
+    const at = layers++;
+    ctx2d.save();
+    ctx2d.beginPath();
+    ctx2d.rect(0, at * TH, TW, TH);
+    ctx2d.clip();
     // Metres from the middle: x across, then up the tablet.
-    ctx.setTransform(k, 0, 0, k, (W / 2) * k, (HD / 2) * k);
-    ctx.fillStyle = '#fff';
-    draw(ctx);
-    return ctx.getImageData(0, 0, TW, TH).data;
+    ctx2d.setTransform(k, 0, 0, k, (W / 2) * k, at * TH + (HD / 2) * k);
+    ctx2d.fillStyle = '#fff';
+    draw(ctx2d);
+    ctx2d.restore();
+    return at * TW * TH * 4; // where it starts in the read-back
   };
   // The Duo on its side: the camera bar, upright on the phone, runs up
   // the half here, in the corner away from the fold (seen from behind,
@@ -129,12 +143,13 @@ export function tabletTexels() {
     ctx.scale(-1, 1);
     appleLogo(ctx);
   });
+  const px = ctx2d.getImageData(0, 0, TW, TH * 4).data;
   const out = new Uint8Array(TW * TH * 4);
   for (let i = 0; i < out.length; i += 4) {
-    out[i] = island[i];
-    out[i + 1] = lenses[i];
-    out[i + 2] = flash[i];
-    out[i + 3] = logo[i];
+    out[i] = px[island + i];
+    out[i + 1] = px[lenses + i];
+    out[i + 2] = px[flash + i];
+    out[i + 3] = px[logo + i];
   }
   return out;
 }

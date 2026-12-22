@@ -24,10 +24,12 @@ dropped). `CHANGELOG.md` holds what each release changed and measured.
 
 ## Current release and follow-up
 
-**0.6.60** (2026-12-22) is current: a shorter wait on the sky before the
-mountains, the same pictures. Still open from recent releases: the Moto
-G71's 1.3 s first desk frame; the house's compile; a 40–160 ms stall
-mid-tilt on some iPhone loads (the desk prepared there, `0.6.54`);
+**0.6.61** (2026-12-22) is current: the desk ready sooner after the
+landing, so the first glide meets less of it unprepared, and no more freeze
+in the iPhone's tilt. Still open from recent releases: the Moto G71, over
+7 s to ready the desk and a first desk frame of about 1 s; a 130–350 ms
+frame on other Android phones when a visitor glides within a second of
+landing (the desk still compiling); the house's compile;
 black blobs on the Duo at rest on the Galaxy S26, and one-frame black
 specks while its OS animates there (causes not found); the Tab A9+'s
 ~610 ms opening stall; the S21's day/night switch (58 → 50 fps). Where the
@@ -61,6 +63,11 @@ Things the code relies on that are easy to break:
   `startPeaksPrograms`): without parallel compiles Chrome runs draws and
   compiles in the order asked, so the terrain's bake is sent before the
   other programs start. Starting a program ahead of it puts the wait back.
+- **The preparation queue's `'pending'` and `'again'`** (`0.6.61`): a step
+  that did some work and has more returns `'again'` (next idle slot);
+  `'pending'` is for one waiting on something, and goes to the back of the
+  queue. Twenty small draws returned as `'pending'` took 2.6 s. During the
+  intro's tilt the desk's steps only start compiles, never build a mesh.
 - **No backdrop filters in the Duo's OS** (`0.6.31`): inside its
   perspective layer, even one at opacity 0 makes Chrome on Android drop
   whole raster tiles of the layer (half the OS blank). `.screen[data-duo]`
@@ -74,7 +81,7 @@ Things the code relies on that are easy to break:
 - **The résumé's facts in `app/site.js` are the public ones only**: never
   the phone number or the personal address (`0.6.37`).
 - **Pushes without `qa`** have been the owner's call release by release
-  (`0.6.12`–`0.6.60`); ask before each one ("Pre-push checks").
+  (`0.6.12`–`0.6.61`); ask before each one ("Pre-push checks").
 
 **Next:** the `0.6.x` device screen goes on (`ROADMAP.md`, "The device
 screen"): the next apps (About, Spotlight and Settings). Still open from

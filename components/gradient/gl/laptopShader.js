@@ -72,7 +72,7 @@ export function slab({ h, rt, rb, part, w: W = LAPTOP.w, d: D = LAPTOP.d, rc: RC
   };
   const rings = prof.map(ring);
   const out = [];
-  const v = p => out.push(...p, part);
+  const v = p => out.push(p[0], p[1], p[2], p[3], p[4], p[5], part);
   for (let k = 0; k + 1 < rings.length; k++) {
     const a = rings[k];
     const b = rings[k + 1];

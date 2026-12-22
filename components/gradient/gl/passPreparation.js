@@ -198,14 +198,16 @@ export function createCompilePacer({
     if (handle.ready) return handle.prog;
     const throttle = !extParallel && !wait;
     const tNow = throttle ? now() : 0;
-    if (throttle && tNow - lastLinkAt < cooldownMs) return null;
     // (0.6.53) The grace is a guess at how long a link takes; the fence
     // says when it's done. A congested start (the opening's big links)
     // left every later pass waiting the 2.6 s grace for links of 100 ms,
     // about one a second on Android, so the first glide met the desk's and
     // the screen's still linking.
     const fenced = throttle && fenceTrusted && handle.fence && gl.getSyncParameter(handle.fence, gl.SYNC_STATUS) === gl.SIGNALED;
-    if (throttle && !fenced && tNow - (handle.startedAt ?? 0) < graceMs) return null;
+    // (0.6.61) Nor the pause between links once the fence is through: asking
+    // costs nothing then, and up to 100 ms after each of the desk's twenty
+    // was most of their wait on phones.
+    if (throttle && !fenced && (tNow - lastLinkAt < cooldownMs || tNow - (handle.startedAt ?? 0) < graceMs)) return null;
     const t0 = !extParallel ? now() : 0;
     const p = pollPassProgram(gl, extParallel, handle, wait, 0);
     if (!extParallel && (p || handle.failed)) {

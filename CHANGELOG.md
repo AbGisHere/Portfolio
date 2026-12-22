@@ -6,6 +6,44 @@ in `CLAUDE.md` and `docs/parts/`. Measurements are production builds on an Apple
 Chromium unless noted. "GPU ms" is `?bench` (median of interleaved runs,
 budget 8.33 ms at 120 Hz); "idle" is main-thread ms per second at rest.
 
+## 0.6.61 — 2026-12-22
+
+The desk ready sooner after the landing, and no freeze in the iPhone's
+tilt. Real phones (BrowserStack, cold loads through a tunnel, 0.6.60 and
+this side by side; 1–4 visits a number):
+
+| | iPhone 16 | Galaxy S25 | Pixel 10 | OnePlus 11R |
+|---|---|---|---|---|
+| Desk ready after the landing | 2.3–3.0 → 0.64–0.69 s | 4.6–6.6 → 2.5 s | 4.7–6.1 → 2.5 s | 5.1–5.3 → 2.0–2.6 s |
+| First glide 0.8–1.1 s after it, worst frame | 31–198 → 29 ms | 267–306 → 133–170 ms | 483–549 → 266–349 ms | 356–477 → 178–233 ms |
+| First glide ~1.6 s after it, worst frame | 30–33 → 35–36 ms | 100–102 → 33–34 ms | 133–200 → 217 ms (one visit) | 244–266 → 111 ms |
+
+- **No waits between the desk's steps** (`MistCanvas.jsx`,
+  `passPreparation.js`). Most of that time the phone was idle: each of
+  about twenty warm-up draws went to the back of the queue (2.6 s on the
+  iPhone 16), and every link was followed by a pause of up to 100 ms though
+  its fence had already passed. Still one step a turn; now the next turn.
+- **In order of need:** the lamp, the props and the footprints compile
+  before the device's screen, the one thing that may wake late; the trees'
+  layout runs in its worker while their program compiles.
+- **The iPhone's tilt.** The Duo's mesh and texture were built in it: 26–65
+  ms of work, a 38–155 ms freeze on 8 of 10 loads. The tilt now only starts
+  compiles; with the final build its worst frame was 18–25 ms.
+- **The builds themselves quicker** (cold, M4): the Duo's mesh 12.7 → 6 ms
+  (no arrays per vertex), its texture 13.6 → 3.2 ms (one canvas and one
+  read-back instead of four), the meadow's texture 29 → 14 ms (43–79 →
+  12–20 ms on the iPhone 16, upload included): its inner loops are small
+  functions the engine can optimise. Meshes and the meadow identical to the
+  bit; the Duo's texture identical in Chromium, within 4/255 on 264 edge
+  values in WebKit.
+
+Unit and adaptive tests, hygiene, `intro`, `startup` and `screen` passed;
+the opening and the desk against 0.6.60, laptop and phone: worst mean 0.03,
+p99 0. Open: the Moto G71, tested on an earlier build of this: over 7 s to
+ready the desk, a first desk frame of 0.9–1.35 s; the other Android phones'
+frame when the glide starts within a second; the house's compile. Pushed
+without `qa`, on the owner's call.
+
 ## 0.6.60 — 2026-12-22
 
 A shorter wait on the sky before the mountains, the same pictures. From the

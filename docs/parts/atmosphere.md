@@ -112,7 +112,8 @@ whole site) draws far more than the 2D scene below:
   laptop and 626 on the Duo; the Duo's wallpaper is its own tall
   composition (`RIBBONS_TALL`).
 - **Loading** follows the order things are met: shaders compile in parallel
-  and warm in idle time (`passPreparation.js`), paused during the intro.
+  and warm in idle time (`passPreparation.js`), paused during the intro
+  (with parallel compiles, the desk's start in its tilt; nothing is built).
 
 The 2D scene's path, which the rest of this section describes, draws the
 whole frame under `?peaks=0`; with the 3D opening its ridge work is skipped
