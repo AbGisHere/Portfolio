@@ -14,7 +14,18 @@ import styles from './AtmosphereField.module.css';
 
 // Two renderers for the same recipe, both browser-only and kept out of the
 // initial bundle: WebGL (default) and the layered DOM fallback.
-const loadMistCanvas = () => import('./gradient/gl/MistCanvas');
+// (0.6.60) The renderer's files named in the page's HTML, so they download
+// beside the first scripts instead of after they've run: RendererPreload is
+// rendered on the server only for the preloads next/dynamic writes; it draws
+// nothing. (0.6.65) The renderer's one import(): written a second time, the
+// bundler made a second 20 KB file for it, and the page preloaded that one,
+// not the one the renderer waits for.
+let loadMistCanvas;
+const preloads = load => {
+  loadMistCanvas = load;
+  return () => load().then(() => () => null);
+};
+const RendererPreload = dynamic(loadRetry(preloads(() => import('./gradient/gl/MistCanvas'))));
 // (0.6.64) Never arrived: the layered scene, as when WebGL fails.
 function NoRenderer({ onFail }) {
   useEffect(() => {
@@ -22,11 +33,7 @@ function NoRenderer({ onFail }) {
   }, [onFail]);
   return null;
 }
-const MistCanvas = dynamic(loadRetry(loadMistCanvas, NoRenderer), { ssr: false });
-// (0.6.60) The renderer's files named in the page's HTML, so they download
-// beside the first scripts instead of after they've run: rendered on the
-// server only for the preloads next/dynamic writes; it draws nothing.
-const RendererPreload = dynamic(loadRetry(() => import('./gradient/gl/MistCanvas').then(() => () => null)));
+const MistCanvas = dynamic(loadRetry(() => loadMistCanvas(), NoRenderer), { ssr: false });
 const LayeredScene = dynamic(loadRetry(() => import('./gradient/layers/LayeredScene')), { ssr: false });
 // (0.6.1) The OS on the laptop's screen: its own chunk, the OS itself loaded
 // only once the laptop wakes (LaptopScreen.jsx).

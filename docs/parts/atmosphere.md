@@ -272,7 +272,7 @@ blanked every ridge fill.
 | `?profile=1` (GL) | Time each pass (`createPassProfiler`; `?profilegpu=0` CPU only, `?profileevery=` the sampling) |
 | `?skip=<pass,…>`, `?hskip=<part,…>` (GL) | Skip whole passes (`scene`, `meadow`, `peaks-geo`, …) or parts of the house's shading, to cost them on phones; the picture is wrong on purpose |
 | `?<part>=0` (GL) | Leave a part out, to cost it: `grass`, `trees`, `table`, `laptop`, `lamp`, `props`, `house`, `glass`, `mirror`, `caustics`, `bloom`, `hao` |
-| `?<optimisation>=0` (GL) | Turn one optimisation off for an A/B, same picture expected (each is named in its `CHANGELOG.md` entry): `prebuilt`, `housecache`, `lightmap`, `lmbaked`, `lmcache`, `pvs`, `housecull`, `earlyz`, `variants`, `ucache`, `invalidate`, `bloommerge`, `bloomcache`, `still`, `stillworld`, `restthrottle`, `poolruns`, `poolcopy`, `causticssync`, `meadowmesh`, `grasslist`, `flowerlist`, `deskcull`, `reproj`, `motionres`, `outer`, `peaksprep`, `peakscull`, `pconsts`, `bearuse`; `?climbres=1` turns the climb's half-size frame back on, `?stillcheck=1` compares the still frame with a full draw, `?framegrab=1` measures change per frame |
+| `?<optimisation>=0` (GL) | Turn one optimisation off for an A/B, same picture expected (each is named in its `CHANGELOG.md` entry): `prebuilt`, `housecache`, `lightmap`, `lmbaked`, `lmcache`, `pvs`, `housecull`, `earlyz`, `variants`, `ucache`, `invalidate`, `bloommerge`, `bloomcache`, `still`, `stillworld`, `restthrottle`, `poolruns`, `poolcopy`, `causticssync`, `meadowmesh`, `grasslist`, `flowerlist`, `deskcull`, `reproj`, `motionres`, `outer`, `lean`, `split`, `peaksprep`, `peakscull`, `pconsts`, `bearuse`; `?climbres=1` turns the climb's half-size frame back on, `?stillcheck=1` compares the still frame with a full draw, `?framegrab=1` measures change per frame |
 | `data-quality` on the scene wrapper (GL) | The current resolution step (1, .875 or .75 of the capped DPR) |
 
 **Resolution while moving** (GL, the owner's exception to full quality:
@@ -284,7 +284,13 @@ tail (wheel paused `> 140 ms`) sharpens through `+30% → +62%`, and a banded
 stops (0.5.39, 0.5.45). Through the intro, desktops (`!touchDevice`) draw
 full `1.0×` with reprojection and land on a fresh `1.0×` march (0.5.41–0.5.43);
 touch devices hold and tilt at `moveScale` and refine to `1.0×` in
-TDR-safe bands (`prev` + `prevHor`) after landing. The hold waits up to
+TDR-safe bands (`prev` + `prevHor`) after landing. A GPU behind vsync steps
+the moving frame down (`climbScale`); the 3D opening is drawn straight onto
+the canvas, so its frame is always full size and only its light takes the
+step (`peaksMoveScale`, `0.6.65`): at the frame's own step it filled just the
+canvas's corner. There those GPUs also draw the mountains with a small
+program that uses the baked terrain and leaves the pixels needing its noise
+to the full one behind it, by depth (`LEAN`, `?lean=0`). The hold waits up to
 12 s (`INTRO_HOLD_MS`) so slow GPUs finish compiling and baking first. The
 climb's half-size frame has been off since 0.5.20 (`?climbres=1`).
 

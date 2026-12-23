@@ -176,6 +176,11 @@ float valleyLen(vec2 p) {
 // fbm and six noises in every program with the terrain: most of their
 // compile). The same layers, the same maths.
 uniform int uTerrZ;
+#ifdef LEAN
+// (0.6.65) PEAKS_GEO_LEAN_FS: no noise, only a note that this pixel needs it.
+bool gNeed = false;
+float terrain(vec2 p, int oct) { gNeed = true; return 0.; }
+#else
 float terrain(vec2 p, int oct) {
   float rl[5], fl[3], nl[6];
   for (int L = 0; L < 5 + uTerrZ; L++) {
@@ -245,6 +250,7 @@ float terrain(vec2 p, int oct) {
   h = mix(h, ${f(SHELF.y)}, shelfMask(p));
   return h;
 }
+#endif
 // (0.5.3) The ground and the mist's pattern baked once (PEAKS_BAKE_FS):
 // a near box covering the whole hero range and a far box covering the
 // plateau and distant ranges. Each texel stores height split in two (exact
@@ -483,6 +489,9 @@ float march(vec3 ro, vec3 rd, float tmax, float t0, bool check, vec3 at, out vec
     // completely rigid across scroll frames, with conservative Lipschitz
     // stepping so thin peaks never clip or morph.
     float hg = marchH(p, !check && k < 0 && bin < 0 ? t : -1., k < 0 ? 5 : k < 4 ? oc : 3, k == 4);
+#ifdef LEAN
+    if (gNeed) return -1.;
+#endif
     if (check) { hc = hg; return -1.; }
     if (k >= 0) {
       if (k < 4) hn[k] = hg;
@@ -560,6 +569,9 @@ G geo(vec3 rd, float tStart, bool cand, vec3 w1, float lim) {
     if (k == 0) tn = nearFor(rd);
     if (k == 1 && tStart <= max(tn, 1.)) break;
     g.t = march(uCam, rd, 80000., k == 0 ? max(tStart, tn) : max(tn, 1.), k < 0, w1, hn, hc);
+#ifdef LEAN
+    if (gNeed) return g;
+#endif
     if (k < 0) {
       if (abs(w1.y - hc) >= lim) continue;
       g.hit = -2.;
@@ -1440,6 +1452,9 @@ void main() {
   vec4 r0, r1; vec3 w1 = vec3(0.); float lim = 0.;
   bool cand = uReprojOn > .5 && coarseT > 300. && coarseT < 70000. && tryReproj(rd, lens, coarseT, r0, r1, w1, lim);
   G g = geo(rd, coarseT, cand, w1, lim);
+#ifdef LEAN
+  if (gNeed) discard;
+#endif
   if (g.hit < -1.) {
     o0 = r0;
     o1 = r1;
@@ -1448,6 +1463,13 @@ void main() {
   o0 = vec4(g.t * .001, g.n.x, g.n.z, g.snow);
   o1 = vec4(g.T, g.mh, g.ao, g.strata);
 }`;
+
+// (0.6.65) The shape without the terrain's noise. The ground is baked nearly
+// everywhere a ray goes, so the noise hardly runs (1 pixel in 100), but a
+// program that holds it is slow for every pixel on a small GPU: an Adreno
+// 619, 85 ms against 22. This one draws what the bakes cover, bit for bit,
+// and discards the rest for the full program (MistCanvas.jsx, peaksShape).
+export const PEAKS_GEO_LEAN_FS = PEAKS_GEO_FS.replace('#version 300 es\n', '#version 300 es\n#define LEAN\n');
 
 // The light pass, reading them.
 const READ_G = `

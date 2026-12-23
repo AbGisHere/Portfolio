@@ -195,6 +195,30 @@ test('(0.4.47) runs pick the first variant holding all their materials, and merg
   assert.deepEqual(houseRanges(runs, () => true, { rooms: [] }), [[0, 6, 1], [6, 3, -1], [9, 3, 1]]);
 });
 
+test('(0.6.65) the split: every material in one group, each group its own branches, the same triangles in order', async () => {
+  const { HOUSE_PART: P, HOUSE_SPLIT, SPLIT_OF } = await import('../components/gradient/gl/houseShape.js');
+  const { groupStretches, materialStretches, splitRanges } = await import('../components/gradient/gl/houseLights.js');
+  const { HOUSE_FRAGMENT, houseVariant } = await import('../components/gradient/gl/houseShader.js');
+  assert.deepEqual(HOUSE_SPLIT.flat().sort((a, b) => a - b), Object.values(P).sort((a, b) => a - b));
+  for (const id of Object.values(P)) assert.ok(HOUSE_SPLIT[SPLIT_OF[id]].includes(id));
+  for (const parts of HOUSE_SPLIT) {
+    const left = [...houseVariant(HOUSE_FRAGMENT, parts).matchAll(/vPart == (\d+)/g)].map(m => +m[1]);
+    assert.ok(left.length > 0 && left.every(id => parts.includes(id)));
+  }
+  // Triangles by material: lawn (not in the solid part), then these.
+  const tris = [P.lawn, P.stone, P.oak, P.art, P.stone, P.leaf, P.bark, P.leaf];
+  const data = new Float32Array(tris.length * 3 * 9);
+  tris.forEach((id, t) => [0, 1, 2].forEach(v => (data[(t * 3 + v) * 9 + 6] = id + 0.5)));
+  const mats = materialStretches(data, 3, tris.length * 3);
+  assert.deepEqual([...mats.first], [3, 6, 9, 12, 15, 18, 21]);
+  const split = groupStretches(mats);
+  assert.deepEqual([...split.first], [3, 9, 12, 15, 24]);
+  const g = id => SPLIT_OF[id];
+  assert.deepEqual(splitRanges([[3, 21]], split), [3, 6, g(P.stone), 9, 3, g(P.art), 12, 3, g(P.stone), 15, 9, g(P.leaf)]);
+  // Cut ranges, one with a gap after it; neighbours of one group join.
+  assert.deepEqual(splitRanges([[6, 3], [15, 3, 1], [18, 6, -1]], split), [6, 3, g(P.stone), 15, 9, g(P.leaf)]);
+});
+
 test('(0.4.57) packed vertices keep pos/part/st bit-exact, oct16 normals within 1.5e-4, and refuse overflow', async () => {
   const { PACKED_WORDS, PART_SLOTS, packVertices, tableData, unpackVertices, vertexTables } = await import('../components/gradient/gl/houseVertices.js');
   const tables = vertexTables();

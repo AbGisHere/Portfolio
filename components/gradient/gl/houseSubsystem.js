@@ -22,7 +22,7 @@ export {
   setHouseLightData,
   houseVariant,
 } from './houseShader';
-export { CURTAIN_STRIDE, houseRanges, leafChecksum, runVariant, runsChecksum } from './houseLights';
+export { CURTAIN_STRIDE, groupStretches, houseRanges, leafChecksum, runVariant, runsChecksum, splitRanges } from './houseLights';
 export { HOUSE_PVS } from './housePvs';
 export { PACKED_WORDS, bindTables, packVertices, pointPacked, tableData, tableSamplers, uploadTables, vertexTables } from './houseVertices';
 export { WATER_PROGRAMS, makeWater } from './poolWater';

@@ -331,7 +331,14 @@ when it's stale), uploaded as `R11F_G11F_B10F` and kept in IndexedDB too
 Its programs, shader variants (`HOUSE_VARIANTS`), the shadow map, the
 mirror probes, the water, the birds and the bloom are prepared a few at a
 time in idle moments before the visitor reaches it (`warmHouse`
-in `MistCanvas.jsx`, paced by `passPreparation.js`). When drawn, the house
+in `MistCanvas.jsx`, paced by `passPreparation.js`). On touch devices whose
+browser can't compile in parallel (Adreno 618 and 619: one link holds every
+frame until it's done), the house's one program, 2–3 s to link, is seven
+small ones by material (`HOUSE_SPLIT` in `houseShape.js`; `0.6.65`,
+`?split=0` off, `?split=1` on anywhere), started one at a time and only while
+the camera is still; the runs are cut where the group changes
+(`splitRanges`), in the same order. A new material needs a group there (the
+unit test checks). When drawn, the house
 is culled in runs to the view and to what the camera's point on the path
 can see (`housePvs.js`, from `scripts/house-pvs.mjs`; rerun it when the
 mesh changes), and each pixel walks only the lights reaching its 1 m cell.

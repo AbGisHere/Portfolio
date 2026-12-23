@@ -17,9 +17,15 @@ const COUNT = 48;
 // cruising speed (./viewpoints.js), so a glide shows them in full.
 const FULL_SPEED = 1.2;
 const MAX_OPACITY = 0.45;
-// Smoothing of the strength between scroll frames (0 none, 1 frozen).
+// Smoothing of the strength between scroll frames (0 none, 1 frozen), for a
+// frame of up to FRAME_MS; a longer one eases by as many frames as it took.
 const EASE = 0.85;
+const FRAME_MS = 1000 / 60;
+// Stopped once no scroll frame has come for this long, or for three times
+// the last frame where frames are slow. (0.6.65: at under 8 fps every frame
+// came after the 120 ms, so a budget phone never saw the lines.)
 const IDLE_MS = 120;
+const IDLE_MAX_MS = 1200;
 
 function wedges(w, h, seed) {
   let s = seed;
@@ -79,8 +85,8 @@ export default function SpeedLines({ styles }) {
     const onScroll = st => {
       const now = performance.now();
       const p = total();
-      const dt = Math.max(1, now - lastT) / 1000;
-      const speed = Math.abs(p - last) / dt;
+      const ms = Math.max(1, now - lastT);
+      const speed = (Math.abs(p - last) * 1000) / ms;
       last = p;
       lastT = now;
       // Outside the two journeys, nothing to do.
@@ -90,13 +96,14 @@ export default function SpeedLines({ styles }) {
         return;
       }
       const k = Math.min(1, speed / FULL_SPEED);
-      strength = strength * EASE + k * k * (1 - EASE);
+      const ease = EASE ** Math.max(1, Math.min(ms, IDLE_MAX_MS) / FRAME_MS);
+      strength = strength * ease + k * k * (1 - ease);
       set(strength * box * MAX_OPACITY);
       clearTimeout(idle);
       idle = setTimeout(() => {
         strength = 0;
         set(0);
-      }, IDLE_MS);
+      }, Math.max(IDLE_MS, Math.min(3 * ms, IDLE_MAX_MS)));
     };
     const unsubscribe = subscribeDescent(onScroll);
     window.addEventListener('resize', draw);

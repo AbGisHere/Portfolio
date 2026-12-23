@@ -2,7 +2,7 @@
 
 import { osReduceMotion } from '../../mac/motionStore';
 import { islandPillHidden } from '../../mac/islandStore';
-import { PEAKS_ALL_FS, PEAKS_BAKE_FS, PEAKS_COARSE_FS, PEAKS_CONSTS_FS, PEAKS_GEO_FS, PEAKS_HOR_FS, PEAKS_LIT_FS, PEAKS_MIX_FS, PEAKS_VS, flowNoise } from './peaksShader';
+import { PEAKS_ALL_FS, PEAKS_BAKE_FS, PEAKS_COARSE_FS, PEAKS_CONSTS_FS, PEAKS_GEO_FS, PEAKS_GEO_LEAN_FS, PEAKS_HOR_FS, PEAKS_LIT_FS, PEAKS_MIX_FS, PEAKS_VS, flowNoise } from './peaksShader';
 import { BAKE as PEAKS_BAKE, BEARINGS as PEAKS_BEARINGS, SHELF as PEAKS_SHELF, peaksCameraAt } from '../peaks';
 const PEAKS_BEARINGS_F32 = new Float32Array(PEAKS_BEARINGS);
 import { useEffect, useRef } from 'react';
@@ -45,7 +45,7 @@ import { LAPTOP } from './laptopShape';
 import { TABLET, duoPose } from './tabletShape';
 import { LAMP, LAMP_POSE, lampAt, lampClear, lampHitOn, lampSegments, makeFlicker } from './lampShape';
 import { cacheUniforms } from './uniformCache';
-import { HOUSE_BOUNDS, HOUSE_PART, HOUSE_VARIANTS, MOUND, POOL, moundY } from './houseShape';
+import { HOUSE_BOUNDS, HOUSE_PART, HOUSE_SPLIT, HOUSE_VARIANTS, MOUND, POOL, SPLIT_MAIN, SPLIT_OF, moundY } from './houseShape';
 
 // (0.4.13) The pool's and the hill's boxes (metres), for whether they're in
 // the frame.
@@ -563,8 +563,7 @@ export default function MistCanvas({ recipe, onFail }) {
             updateHouseBuffer();
           }
           if (houseWarmed) {
-            startHouseAsync();
-            startShadowAsync();
+            startHouseFirst();
             if (warmHouse) warmHouse(isDirectHouse || houseSeen);
           }
           preparation?.resume();
@@ -625,6 +624,56 @@ export default function MistCanvas({ recipe, onFail }) {
     // the queue has room (or at once, when the frame needs the house), and
     // the variants after the house is ready (`warmVariants`).
     const startHouseAsync = () => (houseAsync ??= H && !noHouse ? startProgram('house', H.HOUSE_VERTEX, houseFragment()) : null);
+    // (0.6.65) Where programs link one after another, holding every frame
+    // (no parallel compiles), the house's and its reflection's as small ones
+    // by material (houseShape.js HOUSE_SPLIT), started one at a time and
+    // never while the camera moves. If one fails, the whole program instead.
+    // `?split=0` off, `?split=1` on.
+    const splitParam = params.get('split');
+    const mayPart = splitParam === '1' || (splitParam !== '0' && touchDevice && !extParallel);
+    const partSet = (name, fragment) => ({ name, fragment, off: !mayPart, handles: HOUSE_SPLIT.map(() => null), progs: null });
+    const houseParts = partSet('house-part', () => houseFragment());
+    const mirrorParts = partSet('house-mirror-part', () => houseMirrorFragment());
+    const startPart = (set, k) => (set.handles[k] = startProgram(`${set.name}-${k}`, H.HOUSE_VERTEX, H.houseVariant(set.fragment(), HOUSE_SPLIT[k])));
+    // (Its fence through and the camera still, the answer is there to read:
+    // not the pacer's wait, up to 2.6 s after each on a GPU with slow frames.)
+    const pollPart = (h, wait) => {
+      if (!h || h.ready || h.failed) return;
+      const linked = !wait && !extParallel && h.fence && !camJustMoved() && gl.getSyncParameter(h.fence, gl.SYNC_STATUS) === gl.SIGNALED;
+      if (linked) pollPassProgram(gl, extParallel, h);
+      else readyProgram(h, wait);
+    };
+    // The next one, if the last has linked and nothing is moving.
+    const startNextPart = set => {
+      if (set.off || !H || camJustMoved()) return;
+      const k = set.handles.findIndex(h => !h);
+      if (k > 0) pollPart(set.handles[k - 1], false);
+      if (k >= 0 && (k === 0 || set.handles[k - 1].ready) && canStartCompile()) startPart(set, k);
+    };
+    // Every one of them ({ prog, u } by group), or null: not yet, or `off`.
+    const partPrograms = (set, wait) => {
+      if (set.off || set.progs) return set.progs;
+      if (wait) set.handles.forEach((h, k) => h ?? startPart(set, k));
+      let left = false;
+      for (const h of set.handles) {
+        pollPart(h, wait);
+        if (h?.failed) {
+          set.off = true;
+          return null;
+        }
+        if (!h?.ready) left = true;
+      }
+      return left ? null : (set.progs = set.handles.map(h => ({ prog: h.prog, u: uniformLookup(h.prog) })));
+    };
+    // The house's first compiles, as its preparation begins.
+    const startHouseFirst = () => {
+      if (!houseParts.off) {
+        startNextPart(houseParts);
+        return;
+      }
+      startHouseAsync();
+      startShadowAsync();
+    };
     const startHouseMirrorAsync = () => (houseMirrorAsync ??= H && !noHouse && !noMirror && !noGlass ? startProgram('house-mirror', H.HOUSE_VERTEX, houseMirrorFragment()) : null);
     const startShadowAsync = () => (shadowAsync ??= H && !noHouse ? startProgram('house-shadow', H.SHADOW_VERTEX, H.SHADOW_FRAGMENT) : null);
     const startGlassAsync = () => (glassAsync ??= H && !noHouse && !noGlass ? startProgram('house-glass-pane', H.GLASS_PANE_VERTEX, H.GLASS_PANE_FRAGMENT) : null);
@@ -687,8 +736,7 @@ export default function MistCanvas({ recipe, onFail }) {
       if (canvas.parentElement) canvas.parentElement.dataset.houseReady = String(houseComplete);
       if (buildHouse) buildHouse();
       if (H) {
-        startHouseAsync();
-        startShadowAsync();
+        startHouseFirst();
         if (warmHouse) warmHouse(priority || isDirectHouse);
       }
     };
@@ -1270,8 +1318,11 @@ export default function MistCanvas({ recipe, onFail }) {
       if (!H) return null;
       buildHouse();
       if (!houseBuilt) return null;
-      const h = startHouseAsync();
-      const hp = readyProgram(h, wait);
+      if (!houseBuilt.house.runs?.mats) houseParts.off = mirrorParts.off = true;
+      const parts = partPrograms(houseParts, wait);
+      if (!parts && !houseParts.off) return null;
+      const h = parts ? null : startHouseAsync();
+      const hp = parts ? parts[SPLIT_MAIN].prog : readyProgram(h, wait);
       if (!hp) return h?.failed ? (house = false) : null;
       let lmProgs = null;
       if (useLightmap && !lmStored()) {
@@ -1365,12 +1416,14 @@ export default function MistCanvas({ recipe, onFail }) {
         const ib = gl.createBuffer();
         gl.bindBuffer(gl.ARRAY_BUFFER, ib);
         gl.bufferData(gl.ARRAY_BUFFER, l.data, gl.STATIC_DRAW);
+        // (0.6.65) A template's instances are all of one material.
+        const group = SPLIT_OF[Math.floor((l.data[13] ?? HOUSE_PART.leaf) + 0.001)];
         l.data = null;
         const ebo = gl.createBuffer();
         gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ebo);
         gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, tpl.indices, gl.STATIC_DRAW);
         gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, null);
-        const L = { template: l.template, variant: l.variant ?? H.LEAF_VARIANT, vao: null, vaos: new Map(), tbuf: tb, ibuf: ib, ebo, n: tpl.indices.length, count: l.count, runs: l.runs };
+        const L = { template: l.template, group, variant: l.variant ?? H.LEAF_VARIANT, vao: null, vaos: new Map(), tbuf: tb, ibuf: ib, ebo, n: tpl.indices.length, count: l.count, runs: l.runs };
         L.vao = makeLeafVao(L, 0);
         L.vaos.set(0, L.vao);
         return L;
@@ -1420,7 +1473,7 @@ export default function MistCanvas({ recipe, onFail }) {
         }
         gl.useProgram(prog);
       };
-      for (const p of [hp, ...(variants ?? []).map(v => v?.prog)]) bindHouseProg(p);
+      for (const p of parts ? parts.map(v => v.prog) : [hp, ...(variants ?? []).map(v => v?.prog)]) bindHouseProg(p);
       // (0.4.57) The stored bake, uploaded; else baked, and read back once
       // to store (lightmapCache.js), never waiting on the GPU.
       const lmT0 = performance.now();
@@ -1502,10 +1555,33 @@ export default function MistCanvas({ recipe, onFail }) {
         panes: hm.glass,
         curtains: { vao: cvao, buf: cb, ibo: cib, count: cm.count },
         leaves,
-        u: uniformLookup(hp),
-        variants,
+        u: parts ? parts[SPLIT_MAIN].u : uniformLookup(hp),
+        variants: parts ? null : variants,
+        parts,
+        mirrorParts: null,
+        split: parts ? H.groupStretches(hm.runs.mats) : null,
       };
       return house;
+    };
+    // The reflection's program (0.6.65: or its small ones), once linked.
+    const houseMirrorReady = (g, wait = false) => {
+      if (g.mirrorProg) return true;
+      const parts = g.parts && partPrograms(mirrorParts, wait);
+      if (parts) {
+        for (const { prog: p } of parts) g.bindProg(p);
+        g.mirrorParts = parts;
+        g.mirrorU = parts[SPLIT_MAIN].u;
+        g.mirrorProg = parts[SPLIT_MAIN].prog;
+        return true;
+      }
+      if (g.parts && !mirrorParts.off) return false;
+      const mh = startHouseMirrorAsync();
+      const mp = mh ? readyProgram(mh, wait) : null;
+      if (!mp) return false;
+      g.bindProg(mp);
+      g.mirrorProg = mp;
+      g.mirrorU = uniformLookup(mp);
+      return true;
     };
     // (0.4.2) The pool's water (poolWater.js), on texture unit 8: made the
     // first time the pool's in view (null: it can't run here).
@@ -2751,7 +2827,11 @@ export default function MistCanvas({ recipe, onFail }) {
       return 'done';
     };
     const warmLivePasses = () => {
-      if (noGrass) return 'disabled';
+      // (0.6.65) Not on phones without parallel compiles: drawn here, over the
+      // opening, it lost the WebGL context on an Adreno 619 every time (7 of
+      // 7 visits), and the site stayed in 2D. Its first run on the desk is
+      // safe there (?grasslist, ?flowerlist).
+      if (noGrass || (touchDevice && !extParallel)) return 'disabled';
       if (intro) return 'pending';
       for (const kind of ['grass', 'flowers']) {
         const p = liveProgram(kind);
@@ -3095,6 +3175,10 @@ export default function MistCanvas({ recipe, onFail }) {
           if (s === gl.TIMEOUT_EXPIRED) return 'pending';
           clearProbeFence();
         }
+        // (0.6.65) Not on the way down to the desk: 46–56 ms a frame of that
+        // glide on an Adreno 619, for mirrors only the house shows. Moving,
+        // not gliding: a glide held for the house's readiness needs them.
+        if (camJustMoved() && !(getDescent().contact > 0)) return 'pending';
         const hl = houseLighting();
         if (!hl?.colours || !mirrorProbes() || !houseProgram(false) || !probeBackdrop(false)) return 'pending';
         // On desktop batch 2 probe faces per idle slot (keeps Opening draw calls
@@ -3275,8 +3359,12 @@ export default function MistCanvas({ recipe, onFail }) {
               }
             }]);
           }
+          // (0.6.65) In small programs, each with what it draws.
+          const warmWith = (parts, main) => (parts
+            ? parts.flatMap((v, k) => vaoKinds.filter(kind => kind === 'solid' || (kind === 'leaf' && house.leaves.some(L => L.group === k)) || (kind === 'curtain' && k === SPLIT_OF[HOUSE_PART.curtain])).map(kind => [v.prog, kind]))
+            : vaoKinds.map(kind => [main, kind]));
           if (reflect && reflect.fbo && house.mirrorProg) {
-            for (const kind of vaoKinds) {
+            for (const [mp, kind] of warmWith(house.mirrorParts, house.mirrorProg)) {
               houseWarmTasks.push([`pipe-mirror-${kind}`, () => {
                 gl.activeTexture(gl.TEXTURE12);
                 gl.bindTexture(gl.TEXTURE_2D, null);
@@ -3286,7 +3374,7 @@ export default function MistCanvas({ recipe, onFail }) {
                 gl.depthFunc(gl.LESS);
                 gl.depthMask(true);
                 gl.disable(gl.BLEND);
-                gl.useProgram(house.mirrorProg);
+                gl.useProgram(mp);
                 drawVao(kind);
                 drop(gl.COLOR_ATTACHMENT0, gl.DEPTH_ATTACHMENT);
                 gl.activeTexture(gl.TEXTURE12);
@@ -3297,12 +3385,12 @@ export default function MistCanvas({ recipe, onFail }) {
           }
           if (aoPass?.frame?.fbo && aoPass.frameOk) {
             for (const [mode, func, mask] of [['lequal', gl.LEQUAL, false], ['less', gl.LESS, true]]) {
-              for (const kind of vaoKinds) {
+              for (const [hp, kind] of warmWith(house.parts, house.prog)) {
                 houseWarmTasks.push([`pipe-house-${mode}-${kind}`, () => {
                   gl.bindFramebuffer(gl.FRAMEBUFFER, aoPass.frame.fbo);
                   gl.enable(gl.DEPTH_TEST);
                   gl.disable(gl.BLEND);
-                  gl.useProgram(house.prog);
+                  gl.useProgram(hp);
                   gl.depthFunc(func);
                   gl.depthMask(mask);
                   drawVao(kind);
@@ -3401,14 +3489,20 @@ export default function MistCanvas({ recipe, onFail }) {
       // waiting for one shader to finish before starting the next.
       const kickHouseCompiles = () => {
         if (!H || noHouse) return;
-        if (!houseAsync && canStartCompile()) startHouseAsync();
+        if (!houseParts.off) {
+          startNextPart(houseParts);
+          if (houseParts.handles.some(h => !h?.ready)) return;
+        } else if (!houseAsync && canStartCompile()) startHouseAsync();
         if (!noMeadowMesh && !meadowLawnAsync && canStartCompile()) startMeadowLawnAsync();
         if (useLightmap && house === null && !lmStored() && !lightmapAtlasAsync && canStartCompile()) startLightmapAtlasAsync();
         if (useLightmap && house === null && !lmStored() && !lightmapLawnAsync && canStartCompile()) startLightmapLawnAsync();
         if (!shadowAsync && canStartCompile()) startShadowAsync();
         if (!noGlass && !glassAsync && canStartCompile()) startGlassAsync();
         if (!noGlass && !glassWaterAsync && canStartCompile()) startGlassWaterAsync();
-        if (!noMirror && !noGlass && !houseMirrorAsync && canStartCompile()) startHouseMirrorAsync();
+        if (!noMirror && !noGlass) {
+          if (!mirrorParts.off) startNextPart(mirrorParts);
+          else if (!houseMirrorAsync && canStartCompile()) startHouseMirrorAsync();
+        }
         if (!noAO && extFloat && !depthAsync && canStartCompile()) startDepthAsync();
         if (!noAO && extFloat && !depthSolidAsync && canStartCompile()) startDepthSolidAsync();
         if (!noMirror && !probeBackdropAsync && canStartCompile()) startProbeBackdropAsync();
@@ -3424,7 +3518,7 @@ export default function MistCanvas({ recipe, onFail }) {
         () => {
           warmStage = 'prog';
           kickHouseCompiles();
-          if (!houseAsync || (!noMeadowMesh && !meadowLawnAsync)) return 'pending';
+          if ((houseParts.off && !houseAsync) || (!noMeadowMesh && !meadowLawnAsync)) return 'pending';
           meadowPrograms(false);
           return houseProgram(false) === null || (!noMeadowMesh && meadowLawn === null) ? 'pending' : 'done';
         },
@@ -3447,16 +3541,8 @@ export default function MistCanvas({ recipe, onFail }) {
           warmStage = 'mirror';
           if (noMirror || noGlass) return 'disabled';
           kickHouseCompiles();
-          if (!houseMirrorAsync) return 'pending';
-          const mh = houseMirrorAsync;
-          const mp = readyProgram(mh, false);
-          if (!mp || !house) return mh.failed ? 'done' : 'pending';
-          if (!house.mirrorProg) {
-            house.bindProg(mp);
-            house.mirrorProg = mp;
-            house.mirrorU = uniformLookup(mp);
-          }
-          return 'done';
+          if (!house || (mirrorParts.off && !houseMirrorAsync)) return 'pending';
+          return houseMirrorReady(house) || houseMirrorAsync?.failed ? 'done' : 'pending';
         },
         () => {
           warmStage = 'ao';
@@ -3758,6 +3844,11 @@ export default function MistCanvas({ recipe, onFail }) {
     let introBakeStart = 0;
     let introBakeMs = 0;
     let introTiltScale = 1;
+    let moveRun = 0; // (0.6.65) frames in a row the descent has moved (climbScale)
+    let peaksMoveScale = 1; // (0.6.65) the opening's light while the flight moves (climbScale)
+    let tiltFrames = 0; // (0.6.65) the tilt's frames and their time: how fast this GPU draws
+    let tiltMs = 0;
+    let tiltAvg = 0;
     let introFence = null;
     const clearIntroFence = () => {
       if (introFence) {
@@ -3876,7 +3967,7 @@ export default function MistCanvas({ recipe, onFail }) {
       probeRefreshQueued = true;
       scheduleQueue([
         () => {
-          if (orbit || !settled()) return 'pending';
+          if (orbit || !settled() || camJustMoved()) return 'pending';
           if (probeStep(false) && probesStale()) return 'again';
           probeRefreshQueued = false;
           return 'done';
@@ -4277,6 +4368,7 @@ export default function MistCanvas({ recipe, onFail }) {
     // (0.6.53) When the scroll last moved the camera: the glide's "moving",
     // which settled() (the day/night spring's) never meant.
     let descentAt = 0;
+    const camJustMoved = () => !frozen && performance.now() - descentAt < 160;
     const camMoving = () => !frozen && (isGliding() || performance.now() - descentAt < 160);
     const noRehearse = params.get('rehearse') === '0';
     const REHEARSE = [[0.5, 0], [1, 0], [1, 0.15], [1, 0.3], [1, 0.42], [1, 0.5]].map(([about, desk]) => ({ about, desk, contact: 0 }));
@@ -5472,8 +5564,29 @@ export default function MistCanvas({ recipe, onFail }) {
     // depth, pool reflection) coalesce adjacent variant-split runs into one
     // draw call; shaded house passes switch shader variants and lazily update
     // mirror probe uniforms only for variants that actually draw.
+    // (0.6.65) The small programs behind a pass's uniforms: the house's own,
+    // the reflection's, or null (the whole program, the depth's, the shadow's).
+    const partsFor = (g, u) => (u === g.u ? g.parts : u && u === g.mirrorU ? g.mirrorParts : null);
+    const drawParts = (g, parts, ranges, back) => {
+      ranges.split ??= H.splitRanges(ranges, g.split);
+      const list = ranges.split;
+      let cur = -1;
+      for (let i = 0; i < list.length; i += 3) {
+        if (list[i + 2] !== cur) {
+          cur = list[i + 2];
+          gl.useProgram(parts[cur].prog);
+        }
+        drawRange(g, list[i], list[i + 1]);
+      }
+      gl.useProgram(back);
+    };
     const drawSolid = (g, u, ctx) => {
       const ranges = solidRanges(g, ctx);
+      const parts = partsFor(g, u);
+      if (parts) {
+        drawParts(g, parts, ranges, parts[SPLIT_MAIN].prog);
+        return;
+      }
       if (u !== g.u || !g.variants) {
         let i = 0;
         while (i < ranges.length) {
@@ -5542,7 +5655,9 @@ export default function MistCanvas({ recipe, onFail }) {
       if (!g.leaves?.length || (!u && !leafU)) return;
       const cull = ctx && !noHouseCull;
       const cached = cull ? leafRangesFor(g, ctx) : null;
-      const canVar = !leafU && u === g.u && !!g.variants;
+      const parts = leafU ? null : partsFor(g, u);
+      const main = parts ? parts[SPLIT_MAIN] : g;
+      const canVar = !!parts || (!leafU && u === g.u && !!g.variants);
       let cur = null;
       let curU = leafU ?? u('uLeaf');
       if (!canVar) gl.uniform1f(curU, 1);
@@ -5551,7 +5666,7 @@ export default function MistCanvas({ recipe, onFail }) {
         const list = cached ? cached[li] : [[0, L.count]];
         if (!list.length) continue;
         if (canVar) {
-          const want = (L.variant >= 0 && g.variants[L.variant]) || g;
+          const want = parts ? parts[L.group] : (L.variant >= 0 && g.variants[L.variant]) || g;
           if (want !== cur) {
             if (cur) gl.uniform1f(curU, 0);
             gl.useProgram(want.prog);
@@ -5567,7 +5682,7 @@ export default function MistCanvas({ recipe, onFail }) {
       }
       if (canVar) {
         if (cur) gl.uniform1f(curU, 0);
-        if (cur && cur !== g) gl.useProgram(g.prog);
+        if (cur && cur !== main) gl.useProgram(main.prog);
       } else {
         gl.uniform1f(curU, 0);
       }
@@ -5585,7 +5700,7 @@ export default function MistCanvas({ recipe, onFail }) {
         if (!skipMovingLeaves) drawLeaves(g, u, ctx);
       }
       if (part === 'lawn' && lawn) {
-        const lv = u === g.u && g.variants?.[0];
+        const lv = u === g.u && (g.parts ?? g.variants)?.[0]; // (the lawn's is the first of both)
         if (lv) gl.useProgram(lv.prog);
         drawRange(g, lawn.offset / 4, lawn.count);
         if (lv) gl.useProgram(g.prog);
@@ -5878,14 +5993,7 @@ export default function MistCanvas({ recipe, onFail }) {
       }
       // (0.5.28) Dedicated HS_MIRROR program for pool reflection keeps main
       // solid house shaders & variants free of the mirror clip discard.
-      if (mirror && !g.mirrorProg) {
-        const mh = startHouseMirrorAsync();
-        const mp = mh ? readyProgram(mh, requiredPass) : null;
-        if (!mp) return;
-        g.bindProg(mp);
-        g.mirrorProg = mp;
-        g.mirrorU = uniformLookup(mp);
-      }
+      if (mirror && !houseMirrorReady(g, requiredPass)) return;
       // (M7) Pack HouseFrame UBO once for the house + all 5 shader variants.
       // On stationary `stillWorldHit` underwater caustics ticks, skip re-packing
       // and all 5 `rgb01()` allocations when camera/lighting inputs are unchanged.
@@ -5949,7 +6057,17 @@ export default function MistCanvas({ recipe, onFail }) {
       const activeProg = mirror ? g.mirrorProg : g.prog;
       const activeU = mirror ? g.mirrorU : g.u;
       gl.useProgram(activeProg);
-      if (!lawn && !under) mirrorUniforms({ prog: activeProg, u: activeU }, !view && !mirror);
+      if (!lawn && !under) {
+        const parts = partsFor(g, activeU);
+        if (parts) {
+          for (const v of parts) {
+            if (v.u('uProbeOn') === null) continue;
+            gl.useProgram(v.prog);
+            mirrorUniforms(v, !view && !mirror);
+          }
+          gl.useProgram(activeProg);
+        } else mirrorUniforms({ prog: activeProg, u: activeU }, !view && !mirror);
+      }
       const ctx = { mirror, view, P, c, fw: vw, fh: vh, keep: mirror || view ? null : pathKeep(g), yPad: mirror || view ? 0 : lbCssPad(24) };
       if (under) {
         // Draw ONLY the ~92 underwater pool-tile triangles with a dedicated
@@ -5975,7 +6093,7 @@ export default function MistCanvas({ recipe, onFail }) {
                 g.tileProg = false;
               }
             }
-            const tp = g.tileProg || g;
+            const tp = g.tileProg || g.parts?.[SPLIT_OF[HOUSE_PART.tile]] || g;
             if (tp !== g) gl.useProgram(tp.prog);
             gl.uniform1f(tp.u('uMorph'), 0);
             gl.bindVertexArray(g.underVao);
@@ -5987,7 +6105,8 @@ export default function MistCanvas({ recipe, onFail }) {
             gl.bindVertexArray(g.vao);
             const vs = g.variants;
             let cur = g;
-            for (const [first, count, v = -1] of g.poolRuns) {
+            if (g.parts) drawParts(g, g.parts, g.poolRuns, g.prog);
+            else for (const [first, count, v = -1] of g.poolRuns) {
               const p = (vs && v >= 0 && vs[v]) || g;
               if (p !== cur) {
                 gl.useProgram(p.prog);
@@ -7085,6 +7204,76 @@ export default function MistCanvas({ recipe, onFail }) {
       }
       if (P.behind && !P.geoFar && peaksFarHandles.geoFar) P.geoFar = readyProgram(peaksFarHandles.geoFar, wait) || null;
     }
+    // (0.6.65) The shape without the terrain's noise (PEAKS_GEO_LEAN_FS), for
+    // a phone GPU measured slow (the tilt, or a motion step down) that has no
+    // parallel compiles: the Adreno 619 draws the shape in half the time.
+    // Not for every slow one: on a Mali-G52 the second draw costs more than
+    // the first saves (15 → 24 ms). It fails alone: the full program goes on
+    // by itself. `?lean=0` off, `?lean=1` on.
+    const leanParam = params.get('lean');
+    const mayLean = leanParam === '1' || (leanParam !== '0' && touchDevice && !extParallel);
+    let peaksLeanHandle = null;
+    let peaksLean = null;
+    let leanDraws = 0;
+    // Next in the queue: every glide starts with the mountains.
+    function startPeaksLean() {
+      if (!mayLean || peaksLeanHandle || !peaksMode?.hor) return;
+      peaksLeanHandle = startProgram('peaks-shape-lean', PEAKS_VS, PEAKS_GEO_LEAN_FS);
+      scheduleQueue([() => {
+        if (peaksLeanHandle.failed) return 'done';
+        const p = readyProgram(peaksLeanHandle, false);
+        if (!p) return peaksLeanHandle.failed ? 'done' : 'pending';
+        // Drawn once, both programs with the depth test, into a scrap of the
+        // pass's own formats: drivers build the pipeline on first use.
+        const t = floatTarget(4, 4, 2, ['rgba16f', 'rgba8-lin']);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, t.fbo);
+        gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1]);
+        gl.viewport(0, 0, 4, 4);
+        gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+        const depth = leanDepthFor(4, 4);
+        peaksShape(peaksMode.geo, p, depth, G => gl.useProgram(G));
+        gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+        gl.viewport(0, 0, canvas.width, canvas.height);
+        gl.deleteRenderbuffer(depth);
+        dropTarget(t);
+        peaksLean = p;
+        return 'done';
+      }], true);
+    }
+    function leanDepthFor(w, h) {
+      const rb = gl.createRenderbuffer();
+      gl.bindRenderbuffer(gl.RENDERBUFFER, rb);
+      gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT16, w, h);
+      gl.bindRenderbuffer(gl.RENDERBUFFER, null);
+      return rb;
+    }
+    // The shape into the bound target. With the small program: it draws the
+    // pixels the bakes cover and marks them in a depth buffer; the full one,
+    // behind it, is left with the few it discarded (under 1 in 100).
+    function peaksShape(full, lean, depth, set) {
+      if (!lean) {
+        set(full);
+        timed('peaks-geo', () => gl.drawArrays(gl.TRIANGLES, 0, 3));
+        return;
+      }
+      leanDraws++;
+      gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, depth);
+      drop(gl.DEPTH_ATTACHMENT);
+      gl.enable(gl.DEPTH_TEST);
+      gl.depthFunc(gl.LESS);
+      gl.depthMask(true);
+      gl.clear(gl.DEPTH_BUFFER_BIT);
+      set(lean);
+      timed('peaks-geo-lean', () => gl.drawArrays(gl.TRIANGLES, 0, 3));
+      gl.depthMask(false);
+      set(full);
+      gl.uniform1f(peaksU(full)('uDepth'), 0.5);
+      timed('peaks-geo', () => gl.drawArrays(gl.TRIANGLES, 0, 3));
+      gl.depthMask(true);
+      gl.disable(gl.DEPTH_TEST);
+      drop(gl.DEPTH_ATTACHMENT);
+      gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, null);
+    }
     // Started at once, so they build while the page is still settling.
     if (!noHouse && houseMayLoad()) loadHouseSub(true);
     function peaksFlow(p) {
@@ -7490,6 +7679,7 @@ export default function MistCanvas({ recipe, onFail }) {
         if (!peaksGeo || peaksGeo.w !== W || peaksGeo.h !== H) {
           if (peaksGeo) for (const t of [peaksGeo.prev, peaksGeo.prevHor, peaksGeo.coarse, peaksGeo.hor]) dropTarget(t);
           dropTarget(peaksGeo);
+          if (peaksGeo?.depth) gl.deleteRenderbuffer(peaksGeo.depth);
           // M3: o1 (T, mh, ao, strata) is strictly [0, 1] → RGBA8 (halves VRAM & BW);
           // coarse stores 1 distance float → R16F (4× smaller); `prev` & `prevHor` are
           // allocated lazily on smooth moves/settles so scroll=0 saves VRAM on mobile GPUs.
@@ -7561,8 +7751,10 @@ export default function MistCanvas({ recipe, onFail }) {
           // Jump straight to an unloaded house (e.g. opening → pool while house
           // is still building without aoPass.depth culling): march in bands
           // without allocating `prev` so Adreno 619 never hits GPU TDR.
-          // Never trigger during normal flight scrolling (!pk.behind).
-          const teleport = !frozen && peaksShown && !!pk.behind && !houseComplete && camJump > 200;
+          // Never during a flight: (0.6.65) at 4–5 fps every frame of one is
+          // over 200 m from the last, and each began the bands again, so the
+          // mountains stayed out of the frame until the peaks (Adreno 618).
+          const teleport = !frozen && peaksShown && !!pk.behind && !houseComplete && camJump > 200 && moveRun < 2;
           // Keep large Retina / 5K / 6K moving frames inside the 120 Hz (8.33 ms)
           // budget alongside full-res `peaks-lit` (~650k px: ~1003×649 on
           // 1728×1117@2, ~1075×605 on 4K-capped 5K/6K@2), while stepping up
@@ -7733,50 +7925,53 @@ export default function MistCanvas({ recipe, onFail }) {
             if (y1 > y0) {
               gl.enable(gl.SCISSOR_TEST);
               gl.scissor(0, y0, GW, y1 - y0);
-              const G = cull ? P.geoFar : P.geo;
               if (cull) {
                 gl.enable(gl.DEPTH_TEST);
                 gl.depthFunc(gl.LEQUAL);
                 gl.depthMask(false);
               }
-              gl.useProgram(G);
-              peaksView(G, geoPk, cull);
-              gl.uniform2f(peaksU(G)('uRes'), GW, GH);
-              gl.uniform1f(peaksU(G)('uMotion'), peaksGeo.scale < 1 ? 1 : 0);
-              gl.uniform1i(peaksU(G)('uCoarse'), PEAKS_G2);
-              // (0.5.28, 0.5.29) When marching at reduced scale behind the house
-              // (aoPass.depth cannot attach), cull full-res blocks covered by uPeakAO.
-              const aoCull = !cull && prepOnly === 'cull' && peaksGeo.scale < frameScale && !!aoPass?.tex;
-              gl.uniform1f(peaksU(G)('uPeakAOOn'), aoCull ? 1 : 0);
-              if (aoCull) {
-                gl.activeTexture(gl.TEXTURE13);
-                gl.bindTexture(gl.TEXTURE_2D, aoPass.tex);
-                gl.activeTexture(gl.TEXTURE0);
-                gl.uniform1i(peaksU(G)('uPeakAO'), 13);
-                gl.uniform1f(peaksU(G)('uPeakAOScale'), peaksGeo.scale / frameScale);
-                gl.uniform2i(peaksU(G)('uPeakAOSize'), aoPass.size[0], aoPass.size[1]);
-              }
-              // (0.5.30) Temporal reprojection from previous frame's G-buffer.
-              const reprojOn = !!(peaksGeo.reproj && peaksGeo.prevCam && peaksGeo.prev);
-              gl.uniform1f(peaksU(G)('uReprojOn'), reprojOn ? 1 : 0);
-              if (reprojOn) {
-                const pc = peaksGeo.prevCam;
-                gl.activeTexture(gl.TEXTURE0 + PEAKS_BASE);
-                gl.bindTexture(gl.TEXTURE_2D, peaksGeo.prev.texs[0]);
-                gl.activeTexture(gl.TEXTURE0 + PEAKS_MIST);
-                gl.bindTexture(gl.TEXTURE_2D, peaksGeo.prev.texs[1]);
-                gl.activeTexture(gl.TEXTURE0);
-                gl.uniform1i(peaksU(G)('uPrevG0'), PEAKS_BASE);
-                gl.uniform1i(peaksU(G)('uPrevG1'), PEAKS_MIST);
-                gl.uniform3fv(peaksU(G)('uPrevCam'), pc.pos);
-                gl.uniform3fv(peaksU(G)('uPrevF'), pc.f);
-                gl.uniform3fv(peaksU(G)('uPrevR'), pc.r);
-                gl.uniform3fv(peaksU(G)('uPrevU'), pc.u);
-                gl.uniform1f(peaksU(G)('uPrevLens'), pc.lens);
-                gl.uniform2fv(peaksU(G)('uPrevShift'), pc.shift);
-                gl.uniform2f(peaksU(G)('uPrevRes'), pc.gw, pc.gh);
-              }
-              timed('peaks-geo', () => gl.drawArrays(gl.TRIANGLES, 0, 3));
+              // (Behind the house the depth buffer is the house's own: the
+              // full program alone.)
+              if (peaksLean && !cull) peaksGeo.depth ??= leanDepthFor(W, H);
+              peaksShape(cull ? P.geoFar : P.geo, cull ? null : peaksLean, peaksGeo.depth, G => {
+                gl.useProgram(G);
+                peaksView(G, geoPk, cull);
+                gl.uniform2f(peaksU(G)('uRes'), GW, GH);
+                gl.uniform1f(peaksU(G)('uMotion'), peaksGeo.scale < 1 ? 1 : 0);
+                gl.uniform1i(peaksU(G)('uCoarse'), PEAKS_G2);
+                // (0.5.28, 0.5.29) When marching at reduced scale behind the house
+                // (aoPass.depth cannot attach), cull full-res blocks covered by uPeakAO.
+                const aoCull = !cull && prepOnly === 'cull' && peaksGeo.scale < frameScale && !!aoPass?.tex;
+                gl.uniform1f(peaksU(G)('uPeakAOOn'), aoCull ? 1 : 0);
+                if (aoCull) {
+                  gl.activeTexture(gl.TEXTURE13);
+                  gl.bindTexture(gl.TEXTURE_2D, aoPass.tex);
+                  gl.activeTexture(gl.TEXTURE0);
+                  gl.uniform1i(peaksU(G)('uPeakAO'), 13);
+                  gl.uniform1f(peaksU(G)('uPeakAOScale'), peaksGeo.scale / frameScale);
+                  gl.uniform2i(peaksU(G)('uPeakAOSize'), aoPass.size[0], aoPass.size[1]);
+                }
+                // (0.5.30) Temporal reprojection from previous frame's G-buffer.
+                const reprojOn = !!(peaksGeo.reproj && peaksGeo.prevCam && peaksGeo.prev);
+                gl.uniform1f(peaksU(G)('uReprojOn'), reprojOn ? 1 : 0);
+                if (reprojOn) {
+                  const pc = peaksGeo.prevCam;
+                  gl.activeTexture(gl.TEXTURE0 + PEAKS_BASE);
+                  gl.bindTexture(gl.TEXTURE_2D, peaksGeo.prev.texs[0]);
+                  gl.activeTexture(gl.TEXTURE0 + PEAKS_MIST);
+                  gl.bindTexture(gl.TEXTURE_2D, peaksGeo.prev.texs[1]);
+                  gl.activeTexture(gl.TEXTURE0);
+                  gl.uniform1i(peaksU(G)('uPrevG0'), PEAKS_BASE);
+                  gl.uniform1i(peaksU(G)('uPrevG1'), PEAKS_MIST);
+                  gl.uniform3fv(peaksU(G)('uPrevCam'), pc.pos);
+                  gl.uniform3fv(peaksU(G)('uPrevF'), pc.f);
+                  gl.uniform3fv(peaksU(G)('uPrevR'), pc.r);
+                  gl.uniform3fv(peaksU(G)('uPrevU'), pc.u);
+                  gl.uniform1f(peaksU(G)('uPrevLens'), pc.lens);
+                  gl.uniform2fv(peaksU(G)('uPrevShift'), pc.shift);
+                  gl.uniform2f(peaksU(G)('uPrevRes'), pc.gw, pc.gh);
+                }
+              });
               gl.disable(gl.SCISSOR_TEST);
               if (cull) {
                 gl.disable(gl.DEPTH_TEST);
@@ -7934,18 +8129,29 @@ export default function MistCanvas({ recipe, onFail }) {
       }
       if (pk.a < 1 || !P.lit || changing) {
         const L = P.direct || P.all;
-        const tiltTgt = !prev && intro?.phase === 'tilt' && !intro.full && introTiltScale < 1 && pk.a >= 1 ? deskFrameTarget() : null;
+        // (0.6.65) The flight down too, at the motion scale (peaksMoveScale):
+        // its light is a budget phone's dearest draw (140 ms at full size on
+        // an Adreno 619), and was drawn full size however far behind it fell.
+        const lowRes = intro ? (intro.phase === 'tilt' && !intro.full ? introTiltScale : 1) : peaksMoveScale;
+        const tiltTgt = !prev && lowRes < 1 && pk.a >= 1 ? deskFrameTarget() : null;
         if (tiltTgt) {
           const prevFS = frameScale;
-          frameScale = introTiltScale;
+          frameScale = lowRes;
           const sw = fw(), sh = fh();
           gl.useProgram(L);
           gl.bindFramebuffer(gl.FRAMEBUFFER, tiltTgt.fbo);
           drop(gl.COLOR_ATTACHMENT0, gl.DEPTH_ATTACHMENT);
           gl.viewport(0, 0, sw, sh);
+          // Not under the film bars (their own padding, in this size's px).
+          const lbS = Math.floor(lbInset(H, lbPadPx) * (sh / H));
+          if (lbS > 0) {
+            gl.enable(gl.SCISSOR_TEST);
+            gl.scissor(0, lbS, sw, sh - 2 * lbS);
+          }
           peaksLight(L, pk, tiltRad);
           peaksFlow(L);
           timed('peaks-lit', () => gl.drawArrays(gl.TRIANGLES, 0, 3));
+          if (lbS > 0) gl.disable(gl.SCISSOR_TEST);
           gl.bindFramebuffer(gl.READ_FRAMEBUFFER, tiltTgt.fbo);
           gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, null);
           gl.blitFramebuffer(0, 0, sw, sh, 0, 0, W, H, gl.COLOR_BUFFER_BIT, gl.LINEAR);
@@ -8040,6 +8246,7 @@ export default function MistCanvas({ recipe, onFail }) {
     let motionTier = 0; // 0: 1.0, 1: 0.84, 2: 0.72, 3: 0.55
     let motionBad = 0;
     let motionGood = 0;
+    let motionDire = 0;
     let wasBusyMove = false;
     let lastCausticsAt = 0;
     const MOTION_SCALES = [1, 0.84, 0.72, 0.55];
@@ -8049,6 +8256,8 @@ export default function MistCanvas({ recipe, onFail }) {
       const at = `${d.about},${d.desk},${d.contact}`;
       const moving = lastCamAt !== null && at !== lastCamAt;
       lastCamAt = at;
+      moveRun = moving ? moveRun + 1 : 0;
+      peaksMoveScale = moving && !noMotionRes && !orbit && !intro && peaksNow && !peaksNow.behind ? MOTION_SCALES[motionTier] : 1;
       if (!moving || noMotionRes || noEarlyZ || frozen || orbit || (peaksNow && !peaksNow.behind)) return 1;
       if (climbRes && !noHouse && !noDesk && !noAO && d.contact > 0 && houseSeen
         && !!aoPass?.frameOk && aoPass.size[0] === canvas.width && aoPass.size[1] === canvas.height) {
@@ -8072,6 +8281,20 @@ export default function MistCanvas({ recipe, onFail }) {
         const dprNow = fw() / Math.max(w, 1);
         lbPadPx = houseSeen && houseNight() > 0.01 && !noBloom ? Math.ceil(24 * dprNow) : Math.ceil(6 * dprNow);
         gl.disable(gl.SCISSOR_TEST);
+        // (0.6.65) The first frame back over the peaks: its size was chosen
+        // by the last one's view, over the meadow (climbScale). The opening
+        // is drawn straight onto the canvas, so at that size it filled only
+        // its corner: at full size, its light at the motion scale instead.
+        if (frameScale < 1 && peaksNow?.a >= 1 && !peaksNow.behind) {
+          frameScale = 1;
+          setDs(document.documentElement, 'frameScale', '1');
+          if (!orbit && !intro) peaksMoveScale = MOTION_SCALES[motionTier];
+          if (prog) {
+            gl.useProgram(prog);
+            gl.uniform2f(uniform('uRes'), fw(), fh());
+            gl.uniform1f(uniform('uDpr'), fw() / w);
+          }
+        }
         gl.viewport(0, 0, fw(), fh());
         // (0.5.3) Over the drop the 3D opening is the whole frame.
         if (peaksNow?.a >= 1 && !peaksNow.behind) {
@@ -8569,6 +8792,10 @@ export default function MistCanvas({ recipe, onFail }) {
         if (intro?.phase === 'tilt' && !intro.full && !noMotionRes && !frozen && gap > 60 && gap < 2000) {
           introTiltScale = 0.5;
         }
+        if (intro?.phase === 'tilt' && gap < 2000) {
+          tiltFrames++;
+          tiltMs += gap;
+        }
         if (!extParallel && asyncPrograms.size > 0) {
           let pending = false;
           for (const h of asyncPrograms) {
@@ -8624,6 +8851,15 @@ export default function MistCanvas({ recipe, onFail }) {
       // (The first frame after a wake is timed from the kick, not a frame.)
       quality?.sample(woke ? -1 : gap, woke ? false : busy, now);
       const refMs = quality?.refresh > 0 ? quality.refresh : 16.7;
+      // (0.6.65) A GPU that drew the tilt under 25 fps, its light already at
+      // half size, starts its first move on the lowest step: four slow
+      // frames a step were most of a 2.8 s glide at 3 fps.
+      if (!intro && tiltFrames) {
+        if (tiltFrames >= 10 && tiltMs / tiltFrames > 40 && introTiltScale < 1) motionTier = 3;
+        if (tiltFrames >= 10 && tiltMs / tiltFrames > 25) startPeaksLean();
+        tiltAvg = tiltMs / tiltFrames;
+        tiltFrames = 0;
+      }
       if (!woke && busy && wasBusyMove && gap > 0 && gap < 1000 && !intro) {
         const clampedGap = Math.min(gap, 250);
         moveEma = moveEma ? moveEma * 0.8 + clampedGap * 0.2 : clampedGap;
@@ -8631,7 +8867,14 @@ export default function MistCanvas({ recipe, onFail }) {
         const gapRatio = gap / refMs;
         const want = ratio > 3.2 ? 3 : ratio > 2.0 ? 2 : ratio > 1.38 ? 1 : 0;
         const gapWant = gapRatio > 3.2 ? 3 : gapRatio > 2.0 ? 2 : gapRatio > 1.38 ? 1 : 0;
-        if (want > motionTier && gapWant > motionTier) {
+        // (0.6.65) Two frames running over 100 ms (six refreshes): the lowest
+        // step at once. One alone is a hitch, not the GPU's pace.
+        motionDire = gap > Math.max(100, 6 * refMs) ? motionDire + 1 : 0;
+        if (motionDire >= 2 && motionTier < 3) {
+          motionTier = 3;
+          motionBad = 0;
+          motionGood = 0;
+        } else if (want > motionTier && gapWant > motionTier) {
           motionGood = 0;
           if (++motionBad >= 4) {
             motionTier = Math.min(3, motionTier + 1);
@@ -8658,6 +8901,11 @@ export default function MistCanvas({ recipe, onFail }) {
       // resolution: half while the camera moves (climbScale), and always
       // full under `?freeze=1` (a harness's one draw after a jump is its still).
       frameScale = busy && !frozen ? climbScale() : 1;
+      if (!busy || frozen) {
+        peaksMoveScale = 1;
+        moveRun = 0;
+      }
+      if (motionTier > 0 || (leanParam === '1' && !intro)) startPeaksLean();
       if (busy) rebuild();
       profiler?.frame({ gapMs: gap, poolSeen, houseSeen, ready: houseComplete, ...getDescent() });
       // (0.6.6) Half a refresh's tolerance on the rates that nap (restNap;
@@ -8937,7 +9185,7 @@ export default function MistCanvas({ recipe, onFail }) {
     window.__debugDesk = () => ({ loaded: !!D, loading: !!deskSubPromise && !D });
     // (0.6.49) For `device-profile`: the adaptive motion scale (0.6.43) and the
     // intro's GPU drain (0.6.44). Read-only.
-    window.__debugMotion = () => ({ frameScale, motionTier, introBakeMs: Math.round(introBakeMs), introTiltScale });
+    window.__debugMotion = () => ({ frameScale, peaksMoveScale, motionTier, introBakeMs: Math.round(introBakeMs), introTiltScale, tiltAvg: Math.round(tiltAvg), lean: !!peaksLean, leanDraws, parts: !!house?.parts, mirrorParts: !!house?.mirrorParts });
     window.__debugIntro = () => ({ phase: document.documentElement.dataset.intro ?? null, full: introFull, holdEma: introHoldEma, emaGap: Math.round(emaGap * 10) / 10, touchDevice, scale: peaksGeo?.scale ?? null, refining: !!peaksGeo?.refining, ready: !!peaksGeo?.ready, shown: peaksShown, bakeStep: peaksBake?.step ?? 0, outerReady: !!peaksBake?.outerReady });
     window.__warmAllProbes = () => {
       buildHouse();
@@ -9071,6 +9319,7 @@ export default function MistCanvas({ recipe, onFail }) {
       // (0.5.10) The opening's targets, textures and programs.
       if (peaksGeo) for (const t of [peaksGeo, peaksGeo.prev, peaksGeo.prevHor, peaksGeo.coarse, peaksGeo.hor]) dropTarget(t);
       if (peaksKept) dropTarget(peaksKept);
+      if (peaksGeo?.depth) gl.deleteRenderbuffer(peaksGeo.depth);
       if (peaksBake) for (const x of [peaksBake.near, peaksBake.far, peaksBake.outer]) if (x) { gl.deleteTexture(x.t); if (x.fbo) gl.deleteFramebuffer(x.fbo); }
       if (peaksMoon?.tex) gl.deleteTexture(peaksMoon.tex);
       if (peaksMode) {

@@ -25,7 +25,7 @@
  * and those seen through the front glass).
  */
 
-import { FLOOR, HOUSE_PART, HOUSE_VARIANTS, PLAN, STOREY, TERRACE, ZONES } from './houseShape';
+import { FLOOR, HOUSE_PART, HOUSE_VARIANTS, PLAN, SPLIT_OF, STOREY, TERRACE, ZONES } from './houseShape';
 import { lightPlan } from './houseLightPlan';
 
 const look = lightPlan();
@@ -596,7 +596,60 @@ export function houseRuns(data, start, end) {
     }
     variant[r] = runVariant(parts);
   }
-  return { first, count, box, variant };
+  return { first, count, box, variant, mats: materialStretches(data, start, end) };
+}
+
+// (0.6.65) Where each material's stretch of the solid part starts, in the
+// mesh's order ({ first, part }; `end` closes the last).
+export function materialStretches(data, start, end) {
+  const first = [];
+  const part = [];
+  for (let i = start; i < end; i += 3) {
+    const id = Math.floor(data[i * HOUSE_STRIDE + 6] + 0.001);
+    if (id === part[part.length - 1]) continue;
+    first.push(i);
+    part.push(id);
+  }
+  return { first: Uint32Array.from(first), part: Uint8Array.from(part), end };
+}
+
+// (0.6.65) Those stretches by group (houseShape.js HOUSE_SPLIT).
+export function groupStretches({ first, part, end }) {
+  const at = [];
+  const group = [];
+  for (let i = 0; i < first.length; i++) {
+    const g = SPLIT_OF[part[i]];
+    if (g === group[group.length - 1]) continue;
+    at.push(first[i]);
+    group.push(g);
+  }
+  return { first: Uint32Array.from([...at, end]), group: Uint8Array.from(group) };
+}
+
+// (0.6.65) Index ranges ([first, count], in order) cut where the group
+// changes: a flat list of first, count, group, the same triangles in the
+// same order, neighbours of one group joined.
+export function splitRanges(ranges, { first, group }) {
+  const out = [];
+  for (const [a, n] of ranges) {
+    const b = a + n;
+    let lo = 0;
+    let hi = group.length - 1;
+    while (lo < hi) {
+      const mid = (lo + hi + 1) >> 1;
+      if (first[mid] <= a) lo = mid;
+      else hi = mid - 1;
+    }
+    for (let k = lo; k < group.length && first[k] < b; k++) {
+      const x = Math.max(a, first[k]);
+      const y = Math.min(b, first[k + 1]);
+      if (y <= x) continue;
+      const o = out.length;
+      if (o && out[o - 1] === group[k] && out[o - 3] + out[o - 2] === x) out[o - 2] += y - x;
+      else out.push(x, y - x, group[k]);
+    }
+  }
+  return out;
 }
 
 // (0.4.40) Whether a run's box lies wholly in one room's box, as the

@@ -42,6 +42,32 @@ export const HOUSE_VARIANTS = [
   // Mali or Apple, two more compiles.)
 ];
 
+/**
+ * (0.6.65) The house's one program as small ones, a group of materials each,
+ * where a program can't link in the background (an Adreno 619: the whole one
+ * holds the GPU, and so every frame, for 1.5–2.6 s; a group 0.15–0.4 s).
+ * Every material is in exactly one. Grouped by what stands together in the
+ * mesh, so its 2,697 changes of material are only 372 stretches to draw;
+ * the pictures and the marble apart, being the slowest to compile. The same
+ * maths, the same order, the same pixels (houseLights.js `splitRanges`).
+ */
+export const HOUSE_SPLIT = [
+  ['lawn'],
+  ['stone', 'render', 'timber', 'frame', 'slab', 'plaster', 'ceiling', 'oak', 'soil', 'planter', 'steel', 'brass', 'walnut', 'cord', 'lamp', 'fabric', 'cushion', 'rug', 'person'],
+  ['deck', 'tile', 'paver', 'roof'],
+  ['art', 'screen'],
+  ['marble', 'ceramic', 'mirror'],
+  ['book', 'spine', 'pages', 'paper', 'fruit', 'clothes', 'curtain', 'rope'],
+  ['leaf', 'bark'],
+].map(names => names.map(n => HOUSE_PART[n]));
+/** Each material's group in HOUSE_SPLIT, by its id. */
+export const SPLIT_OF = Object.values(HOUSE_PART).reduce((of, id) => {
+  of[id] = HOUSE_SPLIT.findIndex(g => g.includes(id));
+  return of;
+}, []);
+/** The group whose program stands for the house's own (the walls'). */
+export const SPLIT_MAIN = 1;
+
 /** The mound: its top's middle (x, z), its half-widths (x, z) and height. */
 export const MOUND = { at: [0, -72], r: [40, 32], h: 3.2 };
 

@@ -6,6 +6,63 @@ in `CLAUDE.md` and `docs/parts/`. Measurements are production builds on an Apple
 Chromium unless noted. "GPU ms" is `?bench` (median of interleaved runs,
 budget 8.33 ms at 120 Hz); "idle" is main-thread ms per second at rest.
 
+## 0.6.65 — 2026-12-23
+
+Budget Adreno phones (618, 619): the mountains stay in the frame, the
+graphics survive the landing, and the 2–3 s freeze is gone. Found from the
+owner's screen recording (Redmi Note 9 Pro Max, 4–5 pictures a second) and
+on a Moto G71 (BrowserStack); the drawing faults reproduced on the M4 by
+holding every frame to 240 ms.
+
+- **The mountains no longer drop out of the flight** (`drawPeaks`). A step
+  of over 200 m between frames was taken for a jump to another part of the
+  page, whose shape is drawn in bands over several frames. At 4–5 fps every
+  frame of the flight is such a step, so the bands began again each frame
+  and never finished. A camera that moved in the last frame too is now a
+  flight.
+- **Nor shrink into the bottom-left corner.** The moving frame's scale is
+  chosen from the last frame's view. The first frame back over the peaks
+  took the meadow's (0.55), but the opening is drawn straight onto the
+  canvas, so it filled only that much of it. It's drawn at full size now,
+  its light alone at the motion scale.
+- **The WebGL context is no longer lost after the landing.** The warm-up of
+  the grass's and flowers' live pass (`0.6.53`, moved in `0.6.63`), drawn
+  over the opening, took the context down on the Moto, and the site stayed
+  in 2D: 7 of 7 visits where it ran before the glide, 0.05 s after the
+  draw. Keeping its buffers alive changed nothing. It's skipped without
+  parallel compiles; the pass's own first run on the desk is safe. Since:
+  0 of 3 visits with the same rest.
+- **The house's program in seven small ones** (`HOUSE_SPLIT`, `?split=0`
+  off), by material, on touch devices without parallel compiles, where one
+  link holds every frame: started one at a time, never while the camera
+  moves. Longest frame while the house links: 2.8–3.2 s before, 0.65–0.84 s
+  now. The same triangles in the same order.
+- **The mountains by a small program first** (`LEAN`, `?lean=0` off), on
+  GPUs behind vsync: it draws the pixels the baked terrain settles, and
+  leaves the rest to the full program behind it, by depth. Two frames
+  running over 100 ms now take the lowest motion scale at once.
+- **Grass and flowers: the noise summed without an array**: 4–7% quicker a
+  draw on the Moto, a Galaxy M32 and an iPhone 13. The same change to the
+  desk and trees was 5.5% slower on the Moto and left out.
+- **The speed lines show at a low frame rate** (`SpeedLines.jsx`): their
+  easing counted frames, so at 5 fps they peaked at 0.12–0.23 of full; by
+  elapsed time now, 0.45, as at 120 fps.
+- **The renderer preloaded once**: two `dynamic()` calls gave its import two
+  wrapper chunks, and the page preloaded the one it didn't use.
+
+Checked: unit (101) and adaptive (14) tests, hygiene, `startup` (first load
+147.1 KB gz, unchanged), `intro` 4/4, `screen` 4/4. Stills against 0.6.64,
+12 views without grain: the same but for 2 values by 1 level, and two views
+where 0.6.64 differs from itself by the same amount from load to load. The
+house split against whole, by night and day on a phone frame and by night
+on a laptop's: the same but for 1–2 values by 1 level and flickers seen
+between runs of one build. Pushed without `qa`, on the owner's call.
+
+Still open: those phones draw slowly (the Moto: 13–21 frames in the first
+glide's 3 s, 21–39 in the later ones), with frames of 0.5–0.9 s as the desk's programs link; not yet checked on the owner's
+phone, nor on a cold iPhone; and after a lost context Chrome there refuses a
+new one, so the site stays in 2D until a reload.
+
 ## 0.6.64 — 2026-12-23
 
 A file lost on a weak connection no longer takes the page down.

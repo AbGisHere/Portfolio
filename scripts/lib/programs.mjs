@@ -10,7 +10,8 @@ import { DESK_FRAGMENT, DESK_VERTEX } from '../../components/gradient/gl/deskSha
 import { LAPTOP_FRAGMENT, LAPTOP_VERTEX } from '../../components/gradient/gl/laptopShader.js';
 import { TABLET_FRAGMENT, TABLET_VERTEX } from '../../components/gradient/gl/tabletShader.js';
 import { LAMP_FRAGMENT, LAMP_VERTEX } from '../../components/gradient/gl/lampShader.js';
-import { HOUSE_DEPTH_FRAGMENT, HOUSE_DEPTH_SOLID_FRAGMENT, HOUSE_DEPTH_VERTEX, HOUSE_FRAGMENT, HOUSE_MIRROR_FRAGMENT, HOUSE_VERTEX } from '../../components/gradient/gl/houseShader.js';
+import { HOUSE_DEPTH_FRAGMENT, HOUSE_DEPTH_SOLID_FRAGMENT, HOUSE_DEPTH_VERTEX, HOUSE_FRAGMENT, HOUSE_MIRROR_FRAGMENT, HOUSE_VERTEX, houseVariant } from '../../components/gradient/gl/houseShader.js';
+import { HOUSE_SPLIT } from '../../components/gradient/gl/houseShape.js';
 import { WATER_PROGRAMS } from '../../components/gradient/gl/poolWater.js';
 import { BLOOM_PROGRAMS } from '../../components/gradient/gl/bloom.js';
 import { BIRD_FRAGMENT, BIRD_VERTEX } from '../../components/gradient/gl/birdShader.js';
@@ -19,7 +20,7 @@ import { LIGHTMAP_PROGRAMS } from '../../components/gradient/gl/houseLightmap.js
 import { GLASS_PANE_FRAGMENT, GLASS_PANE_VERTEX, GLASS_WATER_FRAGMENT, GLASS_WATER_VERTEX } from '../../components/gradient/gl/houseGlass.js';
 import { PROBE_BACKDROP_FRAGMENT, PROBE_BACKDROP_VERTEX } from '../../components/gradient/gl/mirrorProbe.js';
 import { PROPS_FRAGMENT, PROPS_VERTEX, STEAM_FRAGMENT, STEAM_VERTEX } from '../../components/gradient/gl/propsShader.js';
-import { PEAKS_ALL_FS, PEAKS_BAKE_FS, PEAKS_COARSE_FS, PEAKS_CONSTS_FS, PEAKS_GEO_FS, PEAKS_HOR_FS, PEAKS_LIT_FS, PEAKS_MIX_FS, PEAKS_VS } from '../../components/gradient/gl/peaksShader.js';
+import { PEAKS_ALL_FS, PEAKS_BAKE_FS, PEAKS_COARSE_FS, PEAKS_CONSTS_FS, PEAKS_GEO_FS, PEAKS_GEO_LEAN_FS, PEAKS_HOR_FS, PEAKS_LIT_FS, PEAKS_MIX_FS, PEAKS_VS } from '../../components/gradient/gl/peaksShader.js';
 import { WALLPAPER_PROGRAMS } from '../../components/mac/wallpaperShader.js';
 import { GLASS_PROGRAMS } from '../../components/mac/glassShader.js';
 import { MEADOW_FLOWERS, MEADOW_FLOWERS_FLAT, MEADOW_FOOT, MEADOW_LAWN_FLOWERS, MEADOW_LAWN_FRAGMENT, MEADOW_LAWN_VERTEX, MEADOW_PAINT, MEADOW_PAINT_FLAT, MEADOW_VERTEX } from '../../components/gradient/gl/meadowShader.js';
@@ -29,6 +30,7 @@ export const PROGRAMS = [
   ['peaks-shape', PEAKS_VS, PEAKS_GEO_FS],
   ['peaks-coarse', PEAKS_VS, PEAKS_COARSE_FS],
   ['peaks-horizon', PEAKS_VS, PEAKS_HOR_FS],
+  ['peaks-shape-lean', PEAKS_VS, PEAKS_GEO_LEAN_FS],
   ['peaks-mix', PEAKS_VS, PEAKS_MIX_FS],
   ['peaks-lit', PEAKS_VS, PEAKS_LIT_FS],
   ['peaks-all', PEAKS_VS, PEAKS_ALL_FS],
@@ -49,6 +51,9 @@ export const PROGRAMS = [
   ['props', PROPS_VERTEX, PROPS_FRAGMENT],
   ['house', HOUSE_VERTEX, HOUSE_FRAGMENT],
   ['house-mirror', HOUSE_VERTEX, HOUSE_MIRROR_FRAGMENT],
+  // (0.6.65) The same two by material, where programs link one at a time.
+  ...HOUSE_SPLIT.map((parts, k) => [`house-part-${k}`, HOUSE_VERTEX, houseVariant(HOUSE_FRAGMENT, parts)]),
+  ...HOUSE_SPLIT.map((parts, k) => [`house-mirror-part-${k}`, HOUSE_VERTEX, houseVariant(HOUSE_MIRROR_FRAGMENT, parts)]),
   ['house-depth', HOUSE_DEPTH_VERTEX, HOUSE_DEPTH_FRAGMENT],
   ['house-depth-solid', HOUSE_DEPTH_VERTEX, HOUSE_DEPTH_SOLID_FRAGMENT],
   ['house-shadow', SHADOW_VERTEX, SHADOW_FRAGMENT],

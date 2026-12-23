@@ -24,12 +24,14 @@ dropped). `CHANGELOG.md` holds what each release changed and measured.
 
 ## Current release and follow-up
 
-**0.6.64** (2026-12-23) is current: the parts loaded after the page opens
-are retried, and one that never arrives no longer puts the error page in
-place of the site (`components/loadRetry.js`). Still open from recent
-releases: the Moto G71 and Tab A9+ (Adreno 619), whose glides are slow to
-draw (the Moto: 32–50 frames in 2.9 s) as well as to prepare (over 7 s),
-and freeze for 2 s or more, likely as the house's program links; a
+**0.6.65** (2026-12-23) is current, for budget Adreno phones (618, 619): the
+mountains no longer drop out of the frame or shrink into its corner on a slow
+flight, the WebGL context is no longer lost after the landing, and the
+house's program links in small parts instead of freezing the page for 2–3 s.
+Still open from recent releases: those phones' glides are still slow (the
+Moto G71: 13–21 frames in the first glide's 3 s, 21–39 after) with frames
+of 0.5–0.9 s as programs link; after a lost context there Chrome
+refuses a new one, so the site stays in 2D until a reload; a
 130–420 ms frame on most phones when a first-time visitor glides within a
 second or so of landing; black blobs on the Duo at rest on the Galaxy S26, and one-frame black
 specks while its OS animates there (causes not found); the Tab A9+'s
@@ -74,6 +76,15 @@ Things the code relies on that are easy to break:
   blending. A new desk pass goes in `deskWarmList`, which warms both; and
   test first visits on a cold iPhone (`introBakeMs` over 300), since
   BrowserStack's keep their built programs between sessions.
+- **No live-pass warm-up without parallel compiles** (`0.6.65`,
+  `warmLivePasses`): the grass's transform feedback, drawn over the opening,
+  lost the WebGL context on an Adreno 619 every time; on the desk it's safe.
+- **The 3D opening draws at the canvas's full size** (`0.6.65`): `frameScale`
+  is chosen from the last frame's view, so a frame back over the peaks must
+  reset it, or the scene fills only a corner.
+- **Every house material has a group in `HOUSE_SPLIT`** (`0.6.65`,
+  `houseShape.js`; the unit test checks): one left out isn't drawn on phones
+  without parallel compiles.
 - **A lazy part loads through `loadRetry`** (`0.6.64`): a bare
   `dynamic(() => import(…))` whose file fails to arrive replaces the whole
   site with the error page.
@@ -90,7 +101,7 @@ Things the code relies on that are easy to break:
 - **The résumé's facts in `app/site.js` are the public ones only**: never
   the phone number or the personal address (`0.6.37`).
 - **Pushes without `qa`** have been the owner's call release by release
-  (`0.6.12`–`0.6.64`); ask before each one ("Pre-push checks").
+  (`0.6.12`–`0.6.65`); ask before each one ("Pre-push checks").
 
 **Next:** the `0.6.x` device screen goes on (`ROADMAP.md`, "The device
 screen"): the next apps (About, Spotlight and Settings). Still open from
