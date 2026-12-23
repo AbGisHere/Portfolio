@@ -6,6 +6,27 @@ in `CLAUDE.md` and `docs/parts/`. Measurements are production builds on an Apple
 Chromium unless noted. "GPU ms" is `?bench` (median of interleaved runs,
 budget 8.33 ms at 120 Hz); "idle" is main-thread ms per second at rest.
 
+## 0.6.67 — 2026-12-23
+
+The Dynamic Island on the Duo closes smoothly, and opens on a tap.
+
+- **It folds away instead of vanishing** (`DynamicIsland.jsx` and its CSS).
+  The card did fold back over 0.55 s, but at `opacity: 0` from the first
+  frame. It now folds to the pill on the laptop's own curve and, with no
+  cutout on the Duo's screen to land on, the pill shrinks into its middle:
+  about 0.7 s in all. Live activities (Caps Lock, volume) close the same way.
+  It ends with its own fade, not on a timer, which ran out first when frames
+  were slow. Reduce Motion gets a short fade.
+- **A tap opens the card and it stays.** A finger lifted counts as the
+  pointer leaving, so the card closed as it opened. By touch, a tap elsewhere
+  closes it, and a swipe that only starts on it doesn't leave it open. The
+  laptop's island gets this too, on touch screens; with a mouse it works as
+  before.
+- **Checked** in Chromium with a mouse and simulated touch, full screen and
+  on the desk's Duo; not on a real phone.
+
+Pushed without `qa` (the owner's call).
+
 ## 0.6.66 — 2026-12-23
 
 The regression check guards the opening again. No change to the site.

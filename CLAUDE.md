@@ -24,11 +24,11 @@ dropped). `CHANGELOG.md` holds what each release changed and measured.
 
 ## Current release and follow-up
 
-**0.6.66** (2026-12-23) is current, for the checks alone (the site is
-0.6.65's): `regress` and `npm run baseline` wait until the 3D opening is
-drawn in full, and the opening's four baseline stills, saved without their
-mountains, are retaken from 0.6.63. `perf` still runs out of memory in its
-dropout pass (the owner says when to fix it).
+**0.6.67** (2026-12-23) is current: the Duo's Dynamic Island folds back to a
+pill and shrinks away (it vanished on the first frame), and by touch a tap
+opens the island's card and a tap elsewhere closes it (not yet tried on a
+real phone). `perf` still runs out of memory in its dropout pass (the owner
+says when to fix it).
 Still open from recent releases: glides are still slow on budget Adreno
 phones (618, 619; the Moto G71: 13–21 frames in the first glide's 3 s, 21–39 after) with frames
 of 0.5–0.9 s as programs link; after a lost context there Chrome
@@ -102,7 +102,7 @@ Things the code relies on that are easy to break:
 - **The résumé's facts in `app/site.js` are the public ones only**: never
   the phone number or the personal address (`0.6.37`).
 - **Pushes without `qa`** have been the owner's call release by release
-  (`0.6.12`–`0.6.66`); ask before each one ("Pre-push checks").
+  (`0.6.12`–`0.6.67`); ask before each one ("Pre-push checks").
 
 **Next:** the `0.6.x` device screen goes on (`ROADMAP.md`, "The device
 screen"): the next apps (About, Spotlight and Settings). Still open from

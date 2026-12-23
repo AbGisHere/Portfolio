@@ -86,6 +86,11 @@ export default memo(function DynamicIsland({ embedded = false, duo = false }) {
     return () => clearTimeout(t);
   }, [grown, embedded, duo]);
   useEffect(() => () => setIslandPillHidden(false, kickGlass), []);
+  // (2026-12-23) The Duo has no pill on its screen to fold back to: the
+  // island folds to one all the same, then shrinks away (`data-fold`). Over
+  // when its fade has ended, not on a clock: on a slow phone the clock ran
+  // out before the frames did. The timer is only for a fade that never runs.
+  const fold = useLinger(grown, 1800);
   const OUTPUTS = [
     { id: 'speakers', name: duo ? 'iPhone Duo Speaker' : 'MacBook Speakers', icon: duo ? CTL.phone : CTL.laptop },
     ...(ctf.notes?.mug ? [{ id: 'mug', name: 'Tea Mug', icon: CTL.mug }] : []),
@@ -94,6 +99,28 @@ export default memo(function DynamicIsland({ embedded = false, duo = false }) {
   // the same 4.5 mm margin as its sides (0.6.49), set before paint.
   const islandRef = useRef(null);
   const playerRef = useRef(null);
+  // (2026-12-23) A finger lifted "leaves" at once, so a tap closed the card
+  // as it opened. By touch a tap opens it and a tap elsewhere closes it; a
+  // swipe that only started here doesn't open it.
+  const touchFrom = useRef(null);
+  const onEnter = e => {
+    touchFrom.current = e.pointerType === 'touch' && !hover ? { x: e.clientX, y: e.clientY } : null;
+    setHover(true);
+  };
+  const onLeave = e => {
+    const from = touchFrom.current;
+    touchFrom.current = null;
+    const swiped = from && Math.hypot(e.clientX - from.x, e.clientY - from.y) > 12;
+    if (e.pointerType !== 'touch' || swiped) setHover(false);
+  };
+  useEffect(() => {
+    if (!hover) return undefined;
+    const away = e => {
+      if (e.pointerType === 'touch' && !islandRef.current?.contains(e.target)) setHover(false);
+    };
+    window.addEventListener('pointerdown', away, true);
+    return () => window.removeEventListener('pointerdown', away, true);
+  }, [hover]);
   const [cardH, setCardH] = useState(null);
   useLayoutEffect(() => {
     const isl = islandRef.current;
@@ -134,10 +161,14 @@ export default memo(function DynamicIsland({ embedded = false, duo = false }) {
       data-mode={mode}
       data-embed={(embedded && !duo) || undefined}
       data-duo={duo || undefined}
+      data-fold={(duo && fold.leaving) || undefined}
       data-glass={glassy || undefined}
       data-outputs={outputs ? OUTPUTS.length : undefined}
-      onPointerEnter={() => setHover(true)}
-      onPointerLeave={() => setHover(false)}
+      onPointerEnter={onEnter}
+      onPointerLeave={onLeave}
+      onTransitionEnd={e => {
+        if (fold.leaving && e.target === e.currentTarget && e.propertyName === 'opacity') fold.end();
+      }}
       role="status"
       aria-live="polite"
     >
@@ -253,9 +284,9 @@ export default memo(function DynamicIsland({ embedded = false, duo = false }) {
   );
 });
 
-/** Content that stays 0.56 s after it's no longer wanted, so the pill
+/** Content that stays `ms` after it's no longer wanted, so the pill
  * closes on it (one pill contracting) instead of emptying first. */
-function useLinger(on) {
+function useLinger(on, ms = 560) {
   const [was, setWas] = useState(on);
   const [leaving, setLeaving] = useState(false);
   if (on !== was) {
@@ -264,10 +295,10 @@ function useLinger(on) {
   }
   useEffect(() => {
     if (!leaving) return undefined;
-    const t = setTimeout(() => setLeaving(false), 560);
+    const t = setTimeout(() => setLeaving(false), ms);
     return () => clearTimeout(t);
-  }, [leaving]);
-  return { show: on || leaving, leaving: !on && leaving };
+  }, [leaving, ms]);
+  return { show: on || leaving, leaving: !on && leaving, end: () => setLeaving(false) };
 }
 
 function Art({ track, className }) {
