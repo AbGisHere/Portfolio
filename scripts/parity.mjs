@@ -131,6 +131,7 @@ async function capture(browser, vp, theme, renderer, side, pos) {
   await page.waitForSelector('[data-renderer]', { timeout: 15000 }).catch(() => {});
   await page.addStyleTag({ content: FREEZE_CSS });
   await sleep(SETTLE);
+  const late = BASELINE ? await openingDrawn(page, pos) : null;
 
   const painted = await readRenderer(page);
   const sun = await page.evaluate(() => {
@@ -161,7 +162,32 @@ async function capture(browser, vp, theme, renderer, side, pos) {
   const opening = await page.evaluate(() => document.documentElement.dataset.opening ?? null);
   const png = await page.screenshot({ type: 'png' });
   await context.close();
-  return { png, painted, sun, errors, overflow, opening };
+  return { png, painted, sun, errors, overflow, opening, late };
+}
+
+// (2026-12-23) These runs draw in software, where the 3D mountains can take 8 to
+// 22 s to appear: a fixed settle caught the opening without them, and saved
+// it that way. So a baseline still waits until they're drawn in full, and one
+// that never gets there fails instead of being saved or compared. Past the
+// desk's first stop they aren't drawn, so there's nothing to wait for.
+const OPENING_MS = 90000;
+async function openingDrawn(page, pos) {
+  if (Number(pos.query.desk ?? 0) > 0) return null;
+  const drawn = await page
+    .waitForFunction(
+      () => {
+        if (document.querySelector('[data-renderer]')?.dataset.renderer !== 'gl') return true;
+        const d = window.__debugIntro?.();
+        return !!d && d.shown && d.ready && d.outerReady && d.scale === 1 && !d.refining;
+      },
+      null,
+      { timeout: OPENING_MS, polling: 250 },
+    )
+    .then(() => true, () => false);
+  if (!drawn) return `the mountains weren't drawn after ${OPENING_MS / 1000} s`;
+  // The frame that shows them, then one more, before the screenshot.
+  await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
+  return null;
 }
 
 /**
@@ -350,6 +376,11 @@ async function main() {
         const b = await capture(browser, vp, theme, B, 'b', pos);
         const basePng = BASELINE && join(BASELINE, `${id}.png`);
         if (BASELINE && SAVE_BASELINE) {
+          if (b.late) {
+            failed++;
+            say(false, `FAIL ${id.padEnd(28)} not saved: ${b.late}`);
+            continue;
+          }
           writeFileSync(basePng, b.png);
           saved++;
           say(true, `ok   ${id.padEnd(28)} baseline saved`);
@@ -374,6 +405,7 @@ async function main() {
         }
 
         const problems = [];
+        if (b.late) problems.push(b.late);
         if (d.error) problems.push(d.error);
         else {
           if (d.mean > THRESHOLD) problems.push(`mean ${fmt(d.mean)} > ${THRESHOLD}`);

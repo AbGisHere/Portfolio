@@ -6,6 +6,31 @@ in `CLAUDE.md` and `docs/parts/`. Measurements are production builds on an Apple
 Chromium unless noted. "GPU ms" is `?bench` (median of interleaved runs,
 budget 8.33 ms at 120 Hz); "idle" is main-thread ms per second at rest.
 
+## 0.6.66 — 2026-12-23
+
+The regression check guards the opening again. No change to the site.
+
+- **`regress` and `npm run baseline` wait for the mountains**
+  (`scripts/parity.mjs`). Both draw in software, where the 3D mountains can
+  take 8 to 22 s to appear, and took their stills after a fixed 6 s. The
+  baseline of 0.6.63 had been saved with only sky and mist at the top, so
+  0.6.65's full `qa` failed there (4 of 39) with nothing wrong on the site.
+  Each still up to the desk's first stop now waits until the page reports
+  the mountains drawn in full (at most 90 s); one that never gets there
+  fails and isn't saved.
+- **The four opening stills retaken** from a build of 0.6.63 (laptop and
+  phone, day and night). 0.6.65 against the baseline: 39 of
+  39, worst mean 0.22, p99 1 at most.
+- **Measured, no change:** 0.6.65's house in seven programs against one, on
+  real phones (BrowserStack, night, two loads each): the climb to the pool
+  went from 15.8 to 16.8 fps on the Moto G71, 26.1 to 29.8 on the Galaxy
+  M32 (its loads overlap) and 46.8 to 49.9 on the Galaxy S21, so it stays on.
+- **Known:** `perf` runs out of memory in its dropout pass, so 0.6.65 has no
+  fps numbers. Its `switch` run failed 2 of 12 (night to day at scroll 0.5
+  and 1); the 4 layered cases there passed when rerun, cause not found.
+
+Pushed without `qa` (the owner's call); 0.6.65 had its full run the same day.
+
 ## 0.6.65 — 2026-12-23
 
 Budget Adreno phones (618, 619): the mountains stay in the frame, the

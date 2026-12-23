@@ -24,12 +24,13 @@ dropped). `CHANGELOG.md` holds what each release changed and measured.
 
 ## Current release and follow-up
 
-**0.6.65** (2026-12-23) is current, for budget Adreno phones (618, 619): the
-mountains no longer drop out of the frame or shrink into its corner on a slow
-flight, the WebGL context is no longer lost after the landing, and the
-house's program links in small parts instead of freezing the page for 2–3 s.
-Still open from recent releases: those phones' glides are still slow (the
-Moto G71: 13–21 frames in the first glide's 3 s, 21–39 after) with frames
+**0.6.66** (2026-12-23) is current, for the checks alone (the site is
+0.6.65's): `regress` and `npm run baseline` wait until the 3D opening is
+drawn in full, and the opening's four baseline stills, saved without their
+mountains, are retaken from 0.6.63. `perf` still runs out of memory in its
+dropout pass (the owner says when to fix it).
+Still open from recent releases: glides are still slow on budget Adreno
+phones (618, 619; the Moto G71: 13–21 frames in the first glide's 3 s, 21–39 after) with frames
 of 0.5–0.9 s as programs link; after a lost context there Chrome
 refuses a new one, so the site stays in 2D until a reload; a
 130–420 ms frame on most phones when a first-time visitor glides within a
@@ -101,7 +102,7 @@ Things the code relies on that are easy to break:
 - **The résumé's facts in `app/site.js` are the public ones only**: never
   the phone number or the personal address (`0.6.37`).
 - **Pushes without `qa`** have been the owner's call release by release
-  (`0.6.12`–`0.6.65`); ask before each one ("Pre-push checks").
+  (`0.6.12`–`0.6.66`); ask before each one ("Pre-push checks").
 
 **Next:** the `0.6.x` device screen goes on (`ROADMAP.md`, "The device
 screen"): the next apps (About, Spotlight and Settings). Still open from

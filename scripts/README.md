@@ -36,8 +36,12 @@ were saved to `scripts/out/baseline/` (local, not committed): the flight's stops
 and the desk's (`--desks`, `?desk=`), at a laptop and a phone, mean ≤ 0.5
 and p99 ≤ 3. It catches a change that breaks a part outside parity's reach,
 such as 0.5.13's vanishing desk. After each push, save the new release's
-stills with `npm run baseline` (against `--base`); with no baseline, the
-first run saves one and passes.
+stills with `npm run baseline` (against `--base`); a case with no baseline
+fails (0.5.15). Both draw in software, where the 3D mountains can take 8 to
+22 s to appear, so each still up to the desk's first stop waits until
+they're drawn in full (`__debugIntro`, at most 90 s) rather than for a fixed
+settle, and one where they never appear fails and isn't saved. Before that
+(2026-12-23), the opening's stills were saved without its mountains.
 
 **`startup` (0.6.11):** what loads when (0.6.7–0.6.9): first-load JS
 within its budget (`--budget`, 160 KB gz), no lamp button at the opening,
