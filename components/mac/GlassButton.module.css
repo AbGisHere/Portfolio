@@ -1,0 +1,79 @@
+/* The glass itself is the WebGL pane under the button (GlassButton.jsx);
+   this is the text on it, the hover, and the CSS stand-in while the window
+   is over another one. */
+.button {
+  display: block;
+  flex: none;
+  padding: calc(var(--mm) * 1.2) calc(var(--mm) * 3.2);
+  color: var(--os-ink);
+  font: inherit;
+  font-weight: 560;
+  text-align: center;
+  text-decoration: none;
+  /* The window's own body, thin, so the glass sits in it, not a hole. */
+  background-color: color-mix(in srgb, rgb(58 54 48 / 58%) var(--os-k), rgb(255 255 255 / 82%));
+  /* Its lit edge: the key light from the upper left, as the glass pass has it. */
+  box-shadow:
+    inset 0.5px 0.8px 0.6px rgb(255 255 255 / 34%),
+    inset -0.5px -0.6px 0.6px rgb(255 255 255 / 12%),
+    0 0 0 0.5px rgb(60 44 20 / 10%),
+    0 0.5px 1.5px rgb(0 0 0 / 14%);
+  border: 0;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: background-color 0.18s, opacity 0.15s;
+}
+
+.button[data-gold] {
+  color: #18120a;
+  font-weight: 640;
+  background-color: color-mix(in srgb, rgb(232 192 122 / 66%) var(--os-k), rgb(236 194 118 / 80%));
+  box-shadow:
+    inset 0.5px 0.8px 0.6px rgb(255 246 222 / 62%),
+    inset -0.5px -0.6px 0.6px rgb(255 238 200 / 24%),
+    0 0.5px 1.5px rgb(0 0 0 / 16%);
+}
+
+.button:hover:not(:disabled) {
+  background-color: color-mix(in srgb, rgb(84 78 70 / 62%) var(--os-k), rgb(255 255 255 / 94%));
+}
+
+.button[data-gold]:hover:not(:disabled) {
+  background-color: color-mix(in srgb, rgb(244 208 142 / 78%) var(--os-k), rgb(246 210 142 / 90%));
+}
+
+.button:focus-visible {
+  outline: 2px solid var(--os-gold);
+  outline-offset: 2px;
+}
+
+.button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.button[data-over] {
+  background-color: color-mix(in srgb, var(--os-ink) 9%, transparent);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 20%),
+    inset 0 0 0 1px var(--os-line);
+}
+
+.button[data-over][data-gold] {
+  background-color: var(--os-gold-fill);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 35%);
+}
+
+.button[data-over]:hover:not(:disabled) {
+  background-color: color-mix(in srgb, var(--os-ink) 14%, transparent);
+}
+
+.button[data-over][data-gold]:hover:not(:disabled) {
+  background-color: color-mix(in srgb, var(--os-gold-fill) 86%, #fff);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .button {
+    transition: none;
+  }
+}

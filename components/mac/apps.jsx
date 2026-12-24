@@ -420,7 +420,7 @@ const COMMON = ['File', 'Edit', 'View', 'Window', 'Help'];
 
 export const APPS = {
   finder: { name: 'Finder', title: 'Projects', size: { w: 760, h: 480 }, menus: ['File', 'Edit', 'View', 'Go', 'Window', 'Help'], note: 'Every project, file and app in one place.' },
-  about: { name: 'About', title: 'About me', size: { w: 640, h: 520 }, menus: COMMON, note: 'The résumé as a document, with a download.' },
+  about: { name: 'About', title: 'About me', size: { w: 740, h: 580 }, menus: ['File', 'Edit', 'View', 'Go', 'Window', 'Help'], note: 'The résumé as a document, with a download.' },
   mail: { name: 'Mail', title: 'New message', size: { w: 600, h: 460 }, menus: ['File', 'Edit', 'View', 'Message', 'Window', 'Help'], note: 'A message that really sends.' },
   notes: { name: 'Notes', title: 'Dev log', size: { w: 640, h: 460 }, menus: COMMON, note: "The dev log: the site's own changelog." },
   terminal: { name: 'Terminal', title: 'abg — zsh', size: { w: 620, h: 380 }, menus: ['Shell', 'Edit', 'View', 'Window', 'Help'], note: 'Real commands, and most of the easter eggs.' },

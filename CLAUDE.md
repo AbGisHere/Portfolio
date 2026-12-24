@@ -24,10 +24,12 @@ dropped). `CHANGELOG.md` holds what each release changed and measured.
 
 ## Current release and follow-up
 
-**0.6.67** (2026-12-23) is current: the Duo's Dynamic Island folds back to a
-pill and shrinks away (it vanished on the first frame), and by touch a tap
-opens the island's card and a tap elsewhere closes it (not yet tried on a
-real phone). `perf` still runs out of memory in its dropout pass (the owner
+**0.6.68** (2026-12-24) is current: About, the résumé as a sheet of paper
+from one data file (`app/resume.js`), with two PDFs (full, and condensed to
+one page) and skills that light up what was built with them; and the apps'
+main buttons in the real glass (`GlassButton.jsx`). Neither it nor
+`0.6.67`'s island (a tap opens its card on the Duo) has been tried on a real
+phone. `perf` still runs out of memory in its dropout pass (the owner
 says when to fix it).
 Still open from recent releases: glides are still slow on budget Adreno
 phones (618, 619; the Moto G71: 13–21 frames in the first glide's 3 s, 21–39 after) with frames
@@ -99,13 +101,14 @@ Things the code relies on that are easy to break:
   are deliberate: unrolled, phones compile a copy of the body per turn.
   Uniform arrays read in a loop fail to link on Adreno under ANGLE; the
   footprints use a texture for that reason (`0.6.56`).
-- **The résumé's facts in `app/site.js` are the public ones only**: never
-  the phone number or the personal address (`0.6.37`).
+- **The résumé's facts in `app/site.js` and `app/resume.js` are the public
+  ones only**: never the phone number, the personal address or the personal
+  email (`0.6.37`). After editing `resume.js`, run `npm run resume-pdf`.
 - **Pushes without `qa`** have been the owner's call release by release
   (`0.6.12`–`0.6.67`); ask before each one ("Pre-push checks").
 
 **Next:** the `0.6.x` device screen goes on (`ROADMAP.md`, "The device
-screen"): the next apps (About, Spotlight and Settings). Still open from
+screen"): the next apps (Spotlight and Settings). Still open from
 before: the owner's next steps on the valley flight, the cliffs' own detail
 and the fallback's stills; the pool climb at the screen's rate (60 fps on
 60 Hz phones, 120 on 120 Hz, 120 on the M4 with headroom; `ROADMAP.md`,
@@ -342,6 +345,7 @@ npm run intro-backdrop # renders public/intro/sky-{day,night}.jpg from a running
 npm run sharp          # 5K/6K crest and grain crops, capped vs uncapped (local, GPU; not in qa)
 npm run compare        # builds side by side: downloads, loading, rests, GPU ms per view (`-- --bases label=url,…`)
 npm run lightmap-bake  # rebake public/lightmap/ (the unit test fails when it's stale)
+npm run resume-pdf     # reprint the résumé's two PDFs after editing app/resume.js (the unit test fails when they're stale)
 npm run ctf-seal       # reseal the OS's CTF (components/mac/ctfSealed.js) from the gitignored scripts/ctf/plain.json
 npm run baseline       # save regress's GL baseline (scripts/out/baseline)
 npm run devices        # superseded by device-profile (2026-12-04): every shader on 31 real phones and tablets
@@ -392,6 +396,7 @@ app/
   global-error.jsx — root-layout failure: own <html>, static sky, no renderer
   fonts.js, fonts/ — next/font/local instances (layout and global-error) and their self-hosted files
   site.js          — site facts; url from SITE_URL, else Vercel's production domain, else localhost; PROJECTS (from browserSites.mjs) for the page's HTML, the JSON-LD and llms.txt
+  resume.js, resumePdf.js — the résumé's public facts, read by the OS's About app and its two PDFs (full, and `condensed` to one page from each entry's `short` or `note`); the PDFs' names and hashes (generated)
   robots.txt/route.js, sitemap.js, manifest.js, llms.txt/route.js — generated crawler & manifest files (robots.txt and llms.txt carry the copyright line, SITE.copyright)
   api/mail, api/github — (0.6.26) Mail's send (Resend; RESEND_API_KEY, MAIL_TO, MAIL_FROM) and the Browser's GitHub page (public repos, cached 10 min)
   icon.svg, apple-icon.png, opengraph-image.jpg (+ .alt.txt; also twitter:image)
@@ -404,7 +409,7 @@ components/
   LampToggle.jsx       — the desk lamp as a control: click to switch day/night, drag its top half (0.3.11)
   SmoothScroll.jsx     — the scroll layer: the glide between viewpoints, publishes the descent's progress
   HouseExplorer.jsx    — the /house route's free camera view (dev only)
-  mac/                 — (0.6) the device's OS: MacDesktop (also /mac and /duo, dev only; MacStandaloneCanvas draws its wallpaper there; `duo` its Duo layout), LaptopScreen and DuoScreen (laid on the desk laptop and the Duo, through quadMatrix.js), MenuBar, DynamicIsland, Dock (`side="right"` on the Duo), Window, Notifications, ControlCentre; apps.jsx (the apps' names, menus, icons); MailApp, BrowserApp and browserSites.mjs (0.6.26: the Browser's sites, also read by next.config.mjs for the CSP); appControls.js and appMenus.js (each app's state and its own menus, 0.6.28); stores (window, island, glass, motion, panel); wallpaperShader (RIBBONS for the laptop, RIBBONS_TALL for the Duo), glassShader; screen.js (the laptop's mm)
+  mac/                 — (0.6) the device's OS: MacDesktop (also /mac and /duo, dev only; MacStandaloneCanvas draws its wallpaper there; `duo` its Duo layout), LaptopScreen and DuoScreen (laid on the desk laptop and the Duo, through quadMatrix.js), MenuBar, DynamicIsland, Dock (`side="right"` on the Duo), Window, Notifications, ControlCentre; apps.jsx (the apps' names, menus, icons); AboutApp (the résumé, from app/resume.js); GlassButton (a button of the real glass in a window); MailApp, BrowserApp and browserSites.mjs (0.6.26: the Browser's sites, also read by next.config.mjs for the CSP); appControls.js and appMenus.js (each app's state and its own menus, 0.6.28); stores (window, island, glass, motion, panel); wallpaperShader (RIBBONS for the laptop, RIBBONS_TALL for the Duo), glassShader; screen.js (the laptop's mm)
   scroll/descent.js    — the progress store (`about`, `desk`, `contact`), outside React; `?scroll=`, `?desk=`, `?contact=` pin it
   scroll/intro.js      — the opening's intro: hold in the sky, tilt down, the scroll lock (0.5.38)
   scroll/houseReadiness.js — the house's preparation status and the scroll's holds for it (0.4.37)
@@ -521,7 +526,7 @@ The invariants any change must keep, whatever part it touches:
 |---|
 | Content layers: real projects, resume, dev log, contact (the descent and the desk: see `ROADMAP.md`) |
 | The about-me content on the pull-back: sky lanterns are the favourite, not final (`ROADMAP.md`, "0.2") |
-| `0.6.x` (current): the device screen (`ROADMAP.md`, "The device screen"): the shell is built (menu bar, island, dock, windows, Notification and Control Centres, battery) and so are Mail, the Browser, the Terminal and the Finder; About, Spotlight and Settings come next |
+| `0.6.x` (current): the device screen (`ROADMAP.md`, "The device screen"): the shell is built (menu bar, island, dock, windows, Notification and Control Centres, battery) and so are Mail, the Browser, the Terminal, the Finder and About; Spotlight and Settings come next |
 | The house and pool's remaining work: the contact form over the pool, the walker, new curtains and clothes (`ROADMAP.md`, "0.4"); the pool climb at the screen's rate on phones (`ROADMAP.md`, Planned) |
 | Carried over from `0.3`: the fallback's stills under the desk camera and the 3D opening (it holds the 2D pull-back's end; parity reports the opening as a gap), reduced motion on the 3D flight and the desk path (only the 2D pull-back shortens), and parity over those stretches |
 | Ship hygiene before `1.0.0`: see `ROADMAP.md` (H1, SSR content, bundle) |

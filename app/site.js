@@ -56,23 +56,25 @@ export const SITE = {
   ],
   work: [
     // (0.6.58) VIT Innovations moved to the Browser's projects (PROJECTS, below).
-    { name: 'DSA Learning Platform (ACM-VIT)', what: 'A data structures and algorithms learning platform with a skill tree ranked by Bayesian Knowledge Tracing through a Qdrant vector-search recommendation service. Next.js, TypeScript, PostgreSQL.' },
-    { name: 'Hackathon Management Portal (Innohack 2.0, VIT)', what: 'Participant and admin apps for a live hackathon of 1,000+ people. React, TypeScript, Firebase.' },
+    { name: 'InnoHack 2.0, Hackathon Management Portal (Institution’s Innovation Council, VIT)', url: 'https://innovations.vit.ac.in/Projects/', what: 'Participant and track-admin apps for a live hackathon of 850+ participants, on a shared real-time backend. React, TypeScript, Firebase.' },
     { name: 'CashFlow 5.0 (Bulls & Bears, VIT)', what: 'A live finance board-game platform for 300+ players across 30+ tables on one real-time market, built on an append-only ledger. Next.js, TypeScript, MongoDB, Redis.' },
+    { name: 'IPO Allotment Status Bot', url: 'https://github.com/AbGisHere/IPO-Allotment-Status-Bot', what: 'A Telegram bot that reminds you to apply for Indian IPOs, alerts you when an allotment goes live and checks whether you got shares, across seven registrars. Python, no dependencies.' },
+    { name: 'BusShare', url: 'https://bus-share.vercel.app', what: 'A campus bus booking platform with route matching: live buses, QR tickets, and views for passengers, drivers and admins. React, TypeScript, Node.js.' },
+    { name: 'Autologin VIT Wi-Fi', url: 'https://github.com/AbGisHere/Autologin-VIT-Wifi', what: 'A small macOS background agent that keeps a Mac signed in to the VIT hostel Wi-Fi. Shell.' },
   ],
   awards: [
     'Quizierra, an AI adaptive quizzing platform: Top 5 overall, Top 2 in track, IIT Bombay Upskill',
-    'Disaster Response Mesh Network: 2nd place, Indian Innovation Council, VIT',
+    'Disaster Response Mesh Network: 2nd place, Institution’s Innovation Council, VIT',
     'Therma-Triage: 2nd place, Green Quest, SRM Chennai',
     'Autonomous Cave Exploration Rover: 3rd place, IIT Dhanbad',
-    'EmpowerHer Marketplace: 4th place, Alliance One',
+    'Rangaayan, a marketplace for rural women entrepreneurs: 4th place, Alliance One',
     'Silver medal, Southern India Region, extempore public speaking',
   ],
   skills: [
     'JavaScript', 'TypeScript', 'Python', 'C', 'C++', 'C#', 'SQL',
     'React', 'Next.js', 'WebGL', 'GLSL', 'Tailwind CSS',
     'Node.js', 'Express', 'FastAPI', 'ASP.NET MVC', 'REST APIs',
-    'Firebase', 'MongoDB', 'PostgreSQL', 'MySQL', 'Redis', 'Qdrant',
+    'Firebase', 'MongoDB', 'PostgreSQL', 'MySQL', 'Redis',
     'Git', 'Docker', 'AWS', 'Datadog', 'Vercel', 'LLM APIs',
   ],
   // The public address (forwards to the owner); never the private one.

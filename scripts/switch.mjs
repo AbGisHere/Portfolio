@@ -133,8 +133,12 @@ async function open(browser, renderer, theme, scroll) {
   await page.clock.install({ time: 0 });
   await page.clock.pauseAt(1000);
   await page.goto(sceneUrl(BASE, renderer, { ...(LIVE ? {} : { freeze: '1' }), grain: '0', scroll: String(scroll) }), { waitUntil: 'load' });
-  // Let the renderer load, build and settle (the GL spring, the masks).
-  for (let i = 0; i < 40; i++) {
+  // Let the renderer load, build and settle (the GL spring, the masks). The
+  // files and the masks arrive in real time, which the fake clock doesn't
+  // move: started too soon, the scenery's own arrival read as a cut.
+  const deadline = Date.now() + 60000;
+  for (let i = 0; ; i++) {
+    if (Date.now() > deadline) throw new Error(`${renderer} scene not ready after 60 s (scroll ${scroll}, ${theme})`);
     await page.clock.runFor(100);
     const ok = await page.evaluate(
       r => {
@@ -144,6 +148,7 @@ async function open(browser, renderer, theme, scroll) {
       renderer,
     );
     if (ok && i > 20) break;
+    if (!ok) await new Promise(r => setTimeout(r, 50));
   }
   await page.clock.runFor(2000);
   return { context, page, errors };

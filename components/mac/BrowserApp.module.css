@@ -47,8 +47,7 @@
 
 .nav:focus-visible,
 .tile:focus-visible,
-.mark:focus-visible,
-.open:focus-visible {
+.mark:focus-visible {
   outline: 2px solid var(--os-gold);
   outline-offset: 1px;
 }
@@ -366,18 +365,8 @@
   text-wrap: balance;
 }
 
-.open {
+.card .open {
   margin-top: calc(var(--mm) * 4);
-  padding: calc(var(--mm) * 1.2) calc(var(--mm) * 3.6);
-  color: #1b1408;
-  font-weight: 650;
-  text-decoration: none;
-  background: var(--os-gold);
-  border-radius: 999px;
-}
-
-.open:hover {
-  filter: brightness(1.08);
 }
 
 /* Tabs */
@@ -591,10 +580,6 @@
 .ghHead > div {
   flex: 1;
   min-width: 0;
-}
-
-.ghHead .open {
-  margin: 0;
 }
 
 .ghName {

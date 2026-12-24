@@ -1,12 +1,13 @@
 'use client';
 
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { APPS, AppIcon, DOCK } from './apps';
 import { launchApp, setControls } from './appControls';
 import { HOME, openProject, projectBy } from './homeFolder';
 import { closeApp } from './windowStore';
 import { ctfTime, keysFound, unlock, useCtf } from './ctfStore';
 import { DRAG_TYPE, dropProps, onDropped, setDragging } from './dragStore';
+import GlassButton, { WindowGlass } from './GlassButton';
 import styles from './FinderApp.module.css';
 
 /**
@@ -227,9 +228,9 @@ function Unlock() {
               {!show && <path d="M3.5 16.5 16.5 3.5" />}
             </svg>
           </button>
-          <button type="submit" className={styles.primary} disabled={busy}>
+          <GlassButton gold type="submit" className={styles.act} disabled={busy}>
             Unlock
-          </button>
+          </GlassButton>
         </div>
       </form>
       {error && <p className={styles.unlockError}>{error}</p>}
@@ -264,23 +265,23 @@ function Preview({ it, onOpen, onClose }) {
       <div className={styles.previewActions}>
         {it.kind === 'project' && (
           <>
-            <button type="button" className={styles.primary} onClick={() => onOpen(it)}>
+            <GlassButton gold type="button" className={styles.act} onClick={() => onOpen(it)}>
               Open in Browser
-            </button>
-            <a className={styles.secondary} href={it.site.url} target="_blank" rel="noopener noreferrer">
+            </GlassButton>
+            <GlassButton as="a" className={styles.act} href={it.site.url} target="_blank" rel="noopener noreferrer">
               New tab ↗
-            </a>
+            </GlassButton>
           </>
         )}
         {it.kind === 'app' && (
-          <button type="button" className={styles.primary} onClick={() => onOpen(it)}>
+          <GlassButton gold type="button" className={styles.act} onClick={() => onOpen(it)}>
             Open {it.name}
-          </button>
+          </GlassButton>
         )}
         {it.kind === 'folder' && (
-          <button type="button" className={styles.primary} onClick={() => onOpen(it)}>
+          <GlassButton gold type="button" className={styles.act} onClick={() => onOpen(it)}>
             Open folder
-          </button>
+          </GlassButton>
         )}
       </div>
 
@@ -299,6 +300,17 @@ export default memo(function FinderApp() {
   const [doc, setDoc] = useState(null);
   // (0.6.48) A drop's alert, and the folder or place a file is held over.
   const [alertMsg, setAlertMsg] = useState(null);
+  // (2026-12-24) Narrow, the preview is a solid sheet over the folder (the
+  // module's 640px container query), so its buttons can't be WebGL glass.
+  const onGlass = useContext(WindowGlass);
+  const [narrow, setNarrow] = useState(false);
+  useEffect(() => {
+    const el = rootRef.current;
+    if (!el || typeof ResizeObserver === 'undefined') return undefined;
+    const ro = new ResizeObserver(() => setNarrow(el.offsetWidth <= 640));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
   const [over, setOver] = useState(null);
   useEffect(() => onDropped(d => setAlertMsg(dropMessage(d))), []);
   const rootRef = useRef(null);
@@ -598,7 +610,9 @@ export default memo(function FinderApp() {
           )}
           {preview && (
             <aside className={styles.side} aria-label="Preview">
-              <Preview it={selected} onOpen={open} onClose={() => setSelKey(null)} />
+              <WindowGlass.Provider value={onGlass && !narrow}>
+                <Preview it={selected} onOpen={open} onClose={() => setSelKey(null)} />
+              </WindowGlass.Provider>
             </aside>
           )}
         </div>
@@ -612,10 +626,12 @@ export default memo(function FinderApp() {
             </svg>
             <p id="finder-alert-title" className={styles.alertTitle}>{alertMsg.title}</p>
             <p className={styles.alertBody}>{alertMsg.body}</p>
-            {/* eslint-disable-next-line jsx-a11y/no-autofocus */}
-            <button type="button" className={styles.primary} autoFocus onClick={() => setAlertMsg(null)}>
-              OK
-            </button>
+            <WindowGlass.Provider value={false}>
+              {/* eslint-disable-next-line jsx-a11y/no-autofocus */}
+              <GlassButton gold type="button" className={styles.act} autoFocus onClick={() => setAlertMsg(null)}>
+                OK
+              </GlassButton>
+            </WindowGlass.Provider>
           </div>
         </div>
       )}

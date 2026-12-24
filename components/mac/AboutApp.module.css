@@ -1,0 +1,452 @@
+/* About: the résumé as a sheet of paper on the window. Sized in the
+   screen's mm. The PDFs' and Write's buttons are panes of the real glass
+   (GlassButton.jsx), so they sit outside the parts that scroll; no
+   backdrop filters (the Duo's rule, CLAUDE.md). */
+.about {
+  position: relative;
+  display: flex;
+  height: 100%;
+  color: var(--os-ink);
+  font-size: calc(var(--mm) * 2.55);
+  line-height: 1.45;
+}
+
+.about button {
+  font: inherit;
+  cursor: pointer;
+}
+
+.about a:focus-visible,
+.about button:focus-visible {
+  outline: 2px solid var(--os-gold);
+  outline-offset: 2px;
+}
+
+/* ── Sidebar ─────────────────────────────────────────────────────────── */
+
+.side {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  width: calc(var(--mm) * 36);
+  padding: calc(var(--mm) * 1.4) calc(var(--mm) * 2.6) calc(var(--mm) * 3.6);
+  border-right: 0.5px solid var(--os-line);
+  user-select: none;
+}
+
+.lists {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+
+.sideHead {
+  margin: calc(var(--mm) * 2.4) calc(var(--mm) * 1.3) calc(var(--mm) * 1);
+  color: var(--os-ink-dim);
+  font-size: 0.82em;
+  font-weight: 600;
+}
+
+.sideHead:first-child {
+  margin-top: calc(var(--mm) * 0.6);
+}
+
+.places {
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--mm) * 0.2);
+}
+
+.place {
+  flex: none;
+  padding: calc(var(--mm) * 0.75) calc(var(--mm) * 1.3);
+  color: inherit;
+  text-align: left;
+  background: none;
+  border: 0;
+  border-radius: calc(var(--mm) * 1.2);
+}
+
+.place:hover {
+  background: color-mix(in srgb, var(--os-ink) 7%, transparent);
+}
+
+.place[aria-current] {
+  background: var(--os-gold-soft);
+}
+
+.skills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: calc(var(--mm) * 0.7);
+  padding: 0 calc(var(--mm) * 0.8);
+}
+
+.skills button {
+  padding: calc(var(--mm) * 0.25) calc(var(--mm) * 1.3);
+  color: inherit;
+  font-size: 0.86em;
+  background: color-mix(in srgb, var(--os-ink) 8%, transparent);
+  border: 0;
+  border-radius: 999px;
+}
+
+.skills button:hover {
+  background: color-mix(in srgb, var(--os-ink) 13%, transparent);
+}
+
+.skills button[aria-pressed='true'] {
+  color: #1d1508;
+  background: var(--os-gold-fill);
+}
+
+.foot {
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--mm) * 1.2);
+  flex: none;
+  padding: calc(var(--mm) * 2.4) calc(var(--mm) * 0.8) 0;
+}
+
+.about .foot > * {
+  padding-right: 0;
+  padding-left: 0;
+  font-weight: 560;
+  white-space: nowrap;
+}
+
+.about .foot > [data-gold] {
+  font-weight: 640;
+}
+
+/* ── The sheet ───────────────────────────────────────────────────────── */
+
+.desk {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  padding: calc(var(--mm) * 2) calc(var(--mm) * 4.5) calc(var(--mm) * 6);
+  overflow: auto;
+  outline: none;
+  overscroll-behavior: contain;
+  scrollbar-color: color-mix(in srgb, var(--os-ink) 26%, transparent) transparent;
+  scrollbar-width: thin;
+}
+
+/* Real paper, so its ink stays dark: white by day, cream under the lamp. */
+.sheet {
+  --ink: #221b12;
+  --soft: #65594a;
+  --accent: #80540f;
+  padding: calc(var(--mm) * 7) calc(var(--mm) * 7.5) calc(var(--mm) * 8);
+  color: var(--ink);
+  background: #fffdf8;
+  background: color-mix(in srgb, #e6d9bf var(--os-k), #fffdf8);
+  border-radius: calc(var(--mm) * 0.7);
+  box-shadow:
+    0 0 0 0.5px rgb(60 40 10 / 14%),
+    0 calc(var(--mm) * 0.5) calc(var(--mm) * 1) rgb(40 26 6 / 14%),
+    0 calc(var(--mm) * 2.4) calc(var(--mm) * 6) rgb(20 12 2 / 22%);
+}
+
+.sheet ::selection {
+  color: var(--ink);
+  background: rgb(214 160 66 / 42%);
+}
+
+/* Written out: `:is()` compiled for older Safari outranks what follows. */
+.sheet h3,
+.sheet h4,
+.sheet h5,
+.sheet p,
+.sheet ul {
+  margin: 0;
+}
+
+.sheet h3,
+.sheet h4,
+.sheet h5 {
+  color: inherit;
+  text-wrap: balance;
+}
+
+.head {
+  display: flex;
+  gap: calc(var(--mm) * 4);
+  align-items: flex-start;
+  justify-content: space-between;
+}
+
+.head > div:first-child {
+  min-width: 0;
+}
+
+.sheet h3 {
+  font-weight: 800;
+  font-size: calc(var(--mm) * 5.6);
+  font-family: var(--font-display);
+  line-height: 1.05;
+  letter-spacing: -0.03em;
+}
+
+.sheet .role {
+  margin-top: calc(var(--mm) * 1.4);
+  color: var(--soft);
+}
+
+/* Breaks between its two halves, never inside one. */
+.role span {
+  display: inline-block;
+  white-space: pre-wrap;
+}
+
+.sheet .contact {
+  display: flex;
+  flex-wrap: wrap;
+  gap: calc(var(--mm) * 0.4) calc(var(--mm) * 3);
+  margin-top: calc(var(--mm) * 0.8);
+}
+
+.sheet .link {
+  padding: 0;
+  color: var(--accent);
+  font-weight: 600;
+  text-align: left;
+  text-decoration: underline;
+  text-decoration-color: rgb(128 84 15 / 32%);
+  text-decoration-thickness: 0.5px;
+  text-underline-offset: 0.2em;
+  background: none;
+  border: 0;
+}
+
+.sheet .link:hover {
+  text-decoration-color: currentcolor;
+}
+
+.sheet h4 {
+  display: flex;
+  gap: calc(var(--mm) * 2);
+  align-items: center;
+  margin: calc(var(--mm) * 5.6) 0 calc(var(--mm) * 2);
+  color: var(--accent);
+  font-weight: 700;
+  font-size: 1.12em;
+}
+
+.sheet h4::after {
+  flex: 1;
+  height: 0.5px;
+  background: rgb(90 64 24 / 26%);
+  content: '';
+}
+
+.entry + .entry {
+  margin-top: calc(var(--mm) * 3);
+}
+
+.top {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 calc(var(--mm) * 4);
+  align-items: baseline;
+  justify-content: space-between;
+}
+
+.sheet h5 {
+  font-weight: 680;
+  font-size: 1.06em;
+}
+
+/* What was built, in gold; the ones that open are underlined too. */
+.sheet [data-named] h5 {
+  color: var(--accent);
+}
+
+.sheet h5 .link {
+  font-weight: inherit;
+}
+
+.aside {
+  color: var(--soft);
+  font-size: 0.92em;
+  font-variant-numeric: tabular-nums;
+}
+
+.line {
+  color: var(--soft);
+}
+
+.bullets {
+  padding-left: calc(var(--mm) * 3.2);
+}
+
+.sheet .bullets {
+  margin-top: calc(var(--mm) * 0.8);
+}
+
+.bullets li {
+  padding-left: calc(var(--mm) * 0.4);
+  text-wrap: pretty;
+  transition: opacity 0.2s;
+}
+
+.bullets li + li {
+  margin-top: calc(var(--mm) * 0.9);
+}
+
+.bullets li::marker {
+  color: var(--accent);
+}
+
+/* A skill picked in "Where I've used": what was built with it is lit, as if
+   by a highlighter, and the rest steps back. */
+.sheet [data-lit],
+.sheet [data-faded] {
+  transition: opacity 0.2s, background-color 0.2s;
+}
+
+.sheet [data-faded] {
+  opacity: 0.38;
+}
+
+.sheet [data-lit] {
+  background: rgb(236 178 70 / 24%);
+  border-radius: calc(var(--mm) * 0.5);
+  box-shadow: 0 0 0 calc(var(--mm) * 1.1) rgb(236 178 70 / 24%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sheet [data-lit],
+  .sheet [data-faded] {
+    transition: none;
+  }
+}
+
+.links {
+  padding: 0;
+  list-style: none;
+}
+
+.sheet .links {
+  margin-top: calc(var(--mm) * 0.4);
+}
+
+/* ── The seal ────────────────────────────────────────────────────────── */
+
+.sealBox {
+  position: relative;
+  flex: none;
+}
+
+.seal {
+  display: block;
+  width: calc(var(--mm) * 13);
+  height: calc(var(--mm) * 13);
+  padding: 0;
+  background: none;
+  border: 0;
+  border-radius: 50%;
+}
+
+.seal img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  box-shadow:
+    0 0 0 0.5px rgb(90 64 24 / 50%),
+    0 calc(var(--mm) * 0.6) calc(var(--mm) * 1.8) rgb(40 26 6 / 30%);
+}
+
+/* A coin's flip drawn flat (its width alone), so the Duo needs no 3D layer. */
+.seal img[data-flip] {
+  animation: toss 0.7s cubic-bezier(0.3, 0.1, 0.3, 1);
+}
+
+@keyframes toss {
+  0% { transform: none; }
+  15% { transform: translateY(-14%) scaleX(0.04); }
+  30% { transform: translateY(-26%) scaleX(1); }
+  45% { transform: translateY(-30%) scaleX(0.04); }
+  60% { transform: translateY(-24%) scaleX(1); }
+  78% { transform: translateY(-9%) scaleX(0.04); }
+  100% { transform: none; }
+}
+
+.toss {
+  position: absolute;
+  top: calc(100% + var(--mm) * 1.2);
+  right: 0;
+  color: var(--soft);
+  font-size: 0.86em;
+  white-space: nowrap;
+}
+
+/* ── A narrow window (the Duo, or a small one) ───────────────────────── */
+
+.about[data-narrow] {
+  flex-direction: column;
+  font-size: calc(var(--mm) * 2.7);
+}
+
+.bar {
+  display: flex;
+  flex: none;
+  gap: calc(var(--mm) * 1.6);
+  align-items: center;
+  padding: calc(var(--mm) * 0.6) calc(var(--mm) * 3) calc(var(--mm) * 1.6);
+  border-bottom: 0.5px solid var(--os-line);
+  user-select: none;
+}
+
+.tabs {
+  position: relative;
+  display: flex;
+  flex: 1;
+  gap: calc(var(--mm) * 0.6);
+  min-width: 0;
+  padding-right: calc(var(--mm) * 6);
+  overflow-x: auto;
+  scrollbar-width: none;
+  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - var(--mm) * 7), transparent);
+  mask-image: linear-gradient(to right, #000 calc(100% - var(--mm) * 7), transparent);
+}
+
+.tabs::-webkit-scrollbar,
+.lists::-webkit-scrollbar {
+  display: none;
+}
+
+.tabs .place {
+  padding: calc(var(--mm) * 1) calc(var(--mm) * 1.7);
+  border-radius: 999px;
+}
+
+.about[data-narrow] .desk {
+  padding: calc(var(--mm) * 2.4) calc(var(--mm) * 2.4) calc(var(--mm) * 8);
+}
+
+.about[data-narrow] .sheet {
+  padding: calc(var(--mm) * 4.6) calc(var(--mm) * 4.4) calc(var(--mm) * 6);
+}
+
+.about[data-narrow] .top {
+  flex-direction: column;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .seal img[data-flip] {
+    animation: none;
+  }
+
+  .bullets li {
+    transition: none;
+  }
+}
+
+:global([data-reduce-motion]) .seal img[data-flip] {
+  animation: none;
+}

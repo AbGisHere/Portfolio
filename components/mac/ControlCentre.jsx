@@ -4,6 +4,7 @@ import { createContext, memo, useCallback, useContext, useEffect, useLayoutEffec
 import { useTheme } from '../ThemeProvider';
 import { joinFirefly, pairMug, useCtf } from './ctfStore';
 import { beginLayoutReads, endLayoutReads, glassLiveFor, layoutBoxIn, setOsDragging, useGlass } from './glassStore';
+import GlassButton, { WindowGlass } from './GlassButton';
 import { islandLive } from './islandStore';
 import { hasMusic, seekMusic, skip, toggleMusic, trackAt, useMusic } from './musicStore';
 import { DUO_MORPH_MS } from './panelStore';
@@ -183,7 +184,7 @@ function Detail({ over, from, to, closing, title, on, onToggle, onBack, off, sec
                   <span className={styles.rowLabel}>{it.label}</span>
                   {it.note && <span className={styles.rowNote}>{it.note}</span>}
                 </button>
-              )).flatMap((row, i) => (ask && sec.items[i].id === ask.id ? [row, <Ask key={`${ask.id}-ask`} ask={ask} />] : [row]))}
+              )).flatMap((row, i) => (ask && sec.items[i].id === ask.id ? [row, <Ask key={`${ask.id}-ask`} ask={ask} glass={!over && settled} />] : [row]))}
             </div>
           ))
         ) : (
@@ -199,7 +200,7 @@ function Detail({ over, from, to, closing, title, on, onToggle, onBack, off, sec
  * a field and a button, a line when it's wrong, and once it's right, what
  * the network or the device says.
  */
-function Ask({ ask }) {
+function Ask({ ask, glass }) {
   const [value, setValue] = useState('');
   if (ask.text) return <p className={styles.askText}>{ask.text}</p>;
   return (
@@ -224,9 +225,11 @@ function Ask({ ask }) {
         spellCheck={false}
         autoFocus
       />
-      <button type="submit" className={styles.askGo} disabled={ask.busy}>
-        {ask.pin ? 'Pair' : 'Join'}
-      </button>
+      <WindowGlass.Provider value={glass}>
+        <GlassButton gold type="submit" className={styles.askGo} disabled={ask.busy}>
+          {ask.pin ? 'Pair' : 'Join'}
+        </GlassButton>
+      </WindowGlass.Provider>
       {ask.error && <p className={styles.askError}>{ask.error}</p>}
     </form>
   );

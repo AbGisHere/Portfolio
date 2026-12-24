@@ -2,14 +2,14 @@
 
 import { memo, useEffect, useRef, useState } from 'react';
 import { setControls } from './appControls';
+import GlassButton from './GlassButton';
 import styles from './MailApp.module.css';
 
 /**
  * (0.6.26) Mail: a new message to the owner that really sends
  * (app/api/mail). Asks only for what a reply needs: an email and a message;
  * name and subject optional. `website` is a honeypot, hidden from people.
- * Send is gold glass drawn in CSS: the WebGL glass sees only the
- * wallpaper, so inside a window it read as a hole through the body.
+ * Send is real gold glass (GlassButton.jsx).
  */
 
 const ERRORS = {
@@ -85,13 +85,7 @@ export default memo(function MailApp() {
         </svg>
         <p className={styles.sentTitle}>Sent</p>
         <p className={styles.sentNote}>Thanks. Abhinav will reply to the address you gave.</p>
-        <button
-          type="button"
-          className={styles.again}
-          onClick={fresh}
-        >
-          New message
-        </button>
+        <GlassButton gold onClick={fresh}>New message</GlassButton>
       </div>
     );
   }
@@ -130,9 +124,9 @@ export default memo(function MailApp() {
             'Your email is used only to reply to you. Nothing is stored or shared.'
           )}
         </p>
-        <button type="submit" className={styles.send} disabled={busy}>
+        <GlassButton gold type="submit" disabled={busy}>
           {busy ? 'Sending…' : 'Send'}
-        </button>
+        </GlassButton>
       </div>
     </form>
   );

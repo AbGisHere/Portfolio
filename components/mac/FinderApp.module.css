@@ -55,9 +55,7 @@
 }
 
 .place:focus-visible,
-.tool:focus-visible,
-.primary:focus-visible,
-.secondary:focus-visible {
+.tool:focus-visible {
   outline: 2px solid var(--os-gold);
   outline-offset: 1px;
 }
@@ -427,6 +425,7 @@
 
 .previewName {
   margin: 0;
+  color: var(--os-ink);
   font-size: 1.12em;
   font-weight: 650;
   overflow-wrap: anywhere;
@@ -465,25 +464,9 @@
   margin-top: calc(var(--mm) * 2.2);
 }
 
-.primary,
-.secondary {
+/* On GlassButton (doubled so it wins whatever order the modules load in). */
+.act.act {
   padding: calc(var(--mm) * 0.8) calc(var(--mm) * 2);
-  border: 0;
-  border-radius: 999px;
-  font: inherit;
-  font-weight: 600;
-  text-decoration: none;
-  cursor: default;
-}
-
-.primary {
-  color: #fff;
-  background: color-mix(in srgb, var(--os-gold) 88%, #000);
-}
-
-.secondary {
-  color: var(--os-gold);
-  background: var(--os-gold-soft);
 }
 
 /* ── A narrow window (the Duo, or a small one) ───────────────────────── */
@@ -818,6 +801,6 @@
   line-height: 1.45;
 }
 
-.alert .primary {
+.alert .act {
   min-width: calc(var(--mm) * 16);
 }

@@ -1,3 +1,6 @@
+import { SITE } from '../../app/site';
+import { RESUME_PDF, RESUME_SHORT_PDF } from '../../app/resumePdf';
+import { launchApp } from './appControls';
 import { SITES } from './browserSites.mjs';
 import { closeApp, minimiseApp, toggleZoom } from './windowStore';
 import { zoomItems } from './zoomStore';
@@ -226,6 +229,57 @@ function finderItems(menu, f, windows) {
   }
 }
 
-export const OWN_MENUS = { browser: browserItems, mail: mailItems, terminal: terminalItems, finder: finderItems };
+/** About's own menus (AboutApp.jsx). */
+function aboutItems(menu, a, windows) {
+  const open = pdf => window.open(pdf.href, '_blank', 'noopener,noreferrer');
+  const save = pdf => {
+    const link = document.createElement('a');
+    link.href = pdf.href;
+    link.download = pdf.file;
+    link.click();
+  };
+  switch (menu) {
+    case 'File':
+      return [
+        { label: 'Download Résumé', run: () => save(RESUME_PDF) },
+        { label: 'Download Condensed Résumé', run: () => save(RESUME_SHORT_PDF) },
+        '-',
+        { label: 'Open Résumé in a New Tab', run: () => open(RESUME_PDF) },
+        { label: 'Open Condensed Résumé in a New Tab', run: () => open(RESUME_SHORT_PDF) },
+        '-',
+        { label: 'Close Window', run: () => closeApp('about') },
+      ];
+    case 'Edit':
+      return [
+        { label: 'Copy Email Address', run: () => navigator.clipboard?.writeText(MAIL_TO) },
+        { label: 'Copy Link to the Résumé', run: () => navigator.clipboard?.writeText(new URL(RESUME_PDF.href.split('?')[0], window.location.href).href) },
+      ];
+    case 'View':
+      return [
+        ...a.skills.map(s => ({ label: `Where I’ve Used ${s}`, checked: a.skill === s, run: () => a.find(s) })),
+        '-',
+        ...zoomItems('about'),
+        '-',
+        {
+          label: windows.find(w => w.app === 'about')?.max ? 'Exit Full Screen' : 'Enter Full Screen',
+          run: () => toggleZoom('about'),
+        },
+      ];
+    case 'Go':
+      return a.sections.map(s => ({ label: s.title, checked: a.at === s.id, run: () => a.go(s.id) }));
+    case 'Help':
+      return [
+        { label: 'Pick a skill to see where it was used', disabled: true },
+        '-',
+        { label: 'Write to Abhinav', run: () => launchApp('mail') },
+        { label: 'GitHub', run: () => window.open(SITE.github, '_blank', 'noopener,noreferrer') },
+        { label: 'LinkedIn', run: () => window.open(SITE.linkedin, '_blank', 'noopener,noreferrer') },
+      ];
+    default:
+      return null;
+  }
+}
+
+export const OWN_MENUS = { about: aboutItems, browser: browserItems, mail: mailItems, terminal: terminalItems, finder: finderItems };
 
 

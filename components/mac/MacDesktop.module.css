@@ -29,6 +29,8 @@
   --os-ink: color-mix(in srgb, #f3e9d6 var(--os-k), #1d170f);
   --os-ink-dim: color-mix(in srgb, rgb(243 233 214 / 62%) var(--os-k), rgb(29 23 15 / 58%));
   --os-gold: color-mix(in srgb, #d9ae62 var(--os-k), #a8782f);
+  /* Solid gold: a picked chip, and gold glass's stand-in over a window. */
+  --os-gold-fill: #dcb46c;
   --os-gold-soft: color-mix(in srgb, rgb(217 174 98 / 22%) var(--os-k), rgb(168 120 47 / 18%));
   --os-glass-strong: color-mix(in srgb, rgb(18 14 10 / 72%) var(--os-k), rgb(255 251 243 / 70%));
   --os-line: color-mix(in srgb, rgb(232 200 140 / 16%) var(--os-k), rgb(120 88 40 / 18%));

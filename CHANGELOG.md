@@ -6,6 +6,42 @@ in `CLAUDE.md` and `docs/parts/`. Measurements are production builds on an Apple
 Chromium unless noted. "GPU ms" is `?bench` (median of interleaved runs,
 budget 8.33 ms at 120 Hz); "idle" is main-thread ms per second at rest.
 
+## 0.6.68 — 2026-12-24
+
+About is built: the owner's résumé, with two PDFs to download. The apps' main
+buttons are real glass.
+
+- **The résumé is a sheet of paper** (`AboutApp.jsx`), white by day and cream
+  under the lamp, with its sections in the sidebar (a row on top on the Duo).
+  Projects open in the OS's Browser from their titles, and the AbG seal is a
+  coin (`EasterEggs.md`).
+- **Picking a skill lights up everything built with it** and fades the rest.
+  What each project is built with comes from its own repo, not from the
+  words on the page.
+- **Two PDFs from one file.** `app/resume.js` holds the words; the app shows
+  all of them, `npm run resume-pdf` prints the full résumé (3 pages) and a
+  condensed one (1 page, from each entry's shorter form). The unit tests fail
+  when either is stale, or holds a phone number or any address but
+  hello@abgupta.me.
+- **Real-glass buttons** (`GlassButton.jsx`): About's downloads, Mail's Send,
+  the Finder's and the Browser's Open buttons, Control Centre's Join and Pair.
+  Each is a pane of the WebGL glass over its window; over another window, on
+  a solid sheet or cut by a scroll's edge it falls back to a frosted fill.
+- **Site facts** (`app/site.js`, `llms.txt`): the DSA project and Qdrant are
+  out, the IPO bot, BusShare and the Wi-Fi agent in, InnoHack 2.0 is 850+
+  participants, and EmpowerHer Marketplace goes by its name, Rangaayan.
+- **The switch check waits for the 2D scenery** (`scripts/switch.mjs`). It gave
+  up after 40 quick tries on a fake clock, while the ridges load in real
+  time, so on some runs their arrival read as a jump (2 of 12 cases here, and
+  probably the 2 in 0.6.65's run). It now fails by name if they never load.
+- **Checked** in Chromium, on the laptop's and the Duo's layouts, day and
+  night; not on a real phone or in Safari.
+
+Full `qa`: parity 47/47, regress 39/39, intro 4/4, startup (147.1 KB gz
+first load) and screen 4/4 passed; switch 10/12, then 12/12 with the check
+fixed. `perf` ran out of memory again, so there are no fps numbers (the
+owner's call: fixed later).
+
 ## 0.6.67 — 2026-12-23
 
 The Dynamic Island on the Duo closes smoothly, and opens on a tap.

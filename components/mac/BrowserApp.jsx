@@ -4,6 +4,7 @@ import { memo, useEffect, useRef, useState } from 'react';
 import { SITES } from './browserSites.mjs';
 import { setControls } from './appControls';
 import { isOsScrollLocked } from './osLive';
+import GlassButton from './GlassButton';
 import styles from './BrowserApp.module.css';
 
 /**
@@ -73,9 +74,9 @@ function Card({ site, note, href }) {
       <p className={styles.cardTitle}>{site.title}</p>
       <p className={styles.cardNote}>{note}</p>
       {href && (
-        <a className={styles.open} href={href} target="_blank" rel="noopener noreferrer">
+        <GlassButton as="a" gold className={styles.open} href={href} target="_blank" rel="noopener noreferrer">
           Open in new tab
-        </a>
+        </GlassButton>
       )}
     </div>
   );
@@ -194,9 +195,9 @@ function GitHubPage({ site, fresh = false }) {
           <p className={styles.ghName}>{data?.login || 'GitHub'}</p>
           <p className={styles.ghMeta}>{data ? `${data.repos.length} public repositories` : 'Loading repositories…'}</p>
         </div>
-        <a className={styles.open} href={site.url} target="_blank" rel="noopener noreferrer">
+        <GlassButton as="a" gold className={styles.open} href={site.url} target="_blank" rel="noopener noreferrer">
           Open on GitHub
-        </a>
+        </GlassButton>
       </div>
       <ul className={styles.repos}>
         {data?.repos.map(r => (

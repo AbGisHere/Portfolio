@@ -34,7 +34,8 @@ export function setGlassDragOffset(el, dx, dy) {
   if (!el) return;
   let changed = false;
   for (const p of panes.values()) {
-    if (p.el === el) {
+    // (2026-12-24) The panes inside it too: a window's glass buttons.
+    if (el.contains(p.el)) {
       p.dragDx = dx;
       p.dragDy = dy;
       p.liveBox = null;
@@ -46,12 +47,32 @@ export function setGlassDragOffset(el, dx, dy) {
 export function setGlassLiveBox(el, box) {
   if (!el) return;
   let changed = false;
+  let was = null;
   for (const p of panes.values()) {
     if (p.el === el) {
+      was = p.box;
       p.liveBox = box;
       p.dragDx = 0;
       p.dragDy = 0;
       changed = true;
+    }
+  }
+  // (2026-12-24) A pane inside it (a window's glass button) keeps its size
+  // and its distance to the corner it's nearest, without a layout read; the
+  // true boxes are read again when the resize ends (clearGlassLive).
+  if (was) {
+    for (const p of panes.values()) {
+      if (p.el === el || !p.box || !el.contains(p.el)) continue;
+      const l = p.box.left - was.left;
+      const t = p.box.top - was.top;
+      const r = was.width - l - p.box.width;
+      const b = was.height - t - p.box.height;
+      p.liveBox = {
+        left: l <= r ? box.left + l : box.left + box.width - r - p.box.width,
+        top: t <= b ? box.top + t : box.top + box.height - b - p.box.height,
+        width: p.box.width,
+        height: p.box.height,
+      };
     }
   }
   if (changed) kickGlass(true);
@@ -59,7 +80,7 @@ export function setGlassLiveBox(el, box) {
 export function clearGlassLive(el) {
   if (!el) return;
   for (const p of panes.values()) {
-    if (p.el === el) {
+    if (el.contains(p.el)) {
       p.dragDx = 0;
       p.dragDy = 0;
       p.liveBox = null;

@@ -238,7 +238,10 @@ under each registered pane (the dock, menus, Control Centre's cards), and
 anything switched on is gold glass, never gold paint. Windows (`0.6.16`)
 are the one solid surface: a near-opaque body, white by day and black by
 night like Finder's, inside a thin (3.5 px) glass rim, with matte traffic
-lights concentric with the corner. Windows open out of their dock icon and
+lights concentric with the corner. A window's main buttons are real glass
+too (`GlassButton.jsx`), frosted right through so no shape shows behind the
+words; glass is never drawn in CSS where the real pane can be. On a solid sheet,
+or cut by a scroll's edge, they fall back to a plain frosted fill. Windows open out of their dock icon and
 close back into it (`0.6.28`), and every built app has real menus, with no
 dud items. The wallpaper is a
 live 3D sculpture of glass ribbons, obsidian, platinum and champagne gold.

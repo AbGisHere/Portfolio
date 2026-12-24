@@ -67,6 +67,11 @@ Click a Wi-Fi or Bluetooth card past its icon and it grows into its menu.
   Now Playing card's output picker lists it, and choosing it plays the
   music as if from inside a mug: muffled and hollow (Web Audio).
 
+## About (`components/mac/AboutApp.jsx`)
+
+- **The AbG seal is a coin:** click it and it flips. "Heads: interview."
+  "Tails: also interview."
+
 ## Terminal (0.6.41, `components/mac/TerminalApp.jsx`)
 
 Not in `help`, on purpose.
