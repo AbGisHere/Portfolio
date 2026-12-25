@@ -60,7 +60,9 @@ export const SITE = {
     { name: 'CashFlow 5.0 (Bulls & Bears, VIT)', what: 'A live finance board-game platform for 300+ players across 30+ tables on one real-time market, built on an append-only ledger. Next.js, TypeScript, MongoDB, Redis.' },
     { name: 'IPO Allotment Status Bot', url: 'https://github.com/AbGisHere/IPO-Allotment-Status-Bot', what: 'A Telegram bot that reminds you to apply for Indian IPOs, alerts you when an allotment goes live and checks whether you got shares, across seven registrars. Python, no dependencies.' },
     { name: 'BusShare', url: 'https://bus-share.vercel.app', what: 'A campus bus booking platform with route matching: live buses, QR tickets, and views for passengers, drivers and admins. React, TypeScript, Node.js.' },
+    { name: 'Wealth Wars 2026', what: 'The platform for a live event where teams bid on companies at auction, trade them and collect payouts. React, Express, MongoDB, Redis.' },
     { name: 'Autologin VIT Wi-Fi', url: 'https://github.com/AbGisHere/Autologin-VIT-Wifi', what: 'A small macOS background agent that keeps a Mac signed in to the VIT hostel Wi-Fi. Shell.' },
+    { name: 'Sponsorship team, ACM-VIT Code2Create 7.0', what: 'Worked on the sponsorship drive for a hackathon of 3,000+ participants.' },
   ],
   awards: [
     'Quizierra, an AI adaptive quizzing platform: Top 5 overall, Top 2 in track, IIT Bombay Upskill',
@@ -86,6 +88,7 @@ export const SITE = {
 // can't drift apart. Each at its site's root.
 
 export const PROJECTS = SITES.filter(s => !s.native && s.url).map(s => ({
+  id: s.id,
   name: s.title,
   url: `${new URL(s.url).origin}/`,
   description: s.blurb,

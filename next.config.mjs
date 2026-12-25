@@ -1,5 +1,6 @@
 /** @type {import('next').NextConfig} */
 import { execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import { FRAME_ORIGINS } from './components/mac/browserSites.mjs';
 
 // (0.6.3) The OS's "Power Source" (the battery menu): what the site is
@@ -53,9 +54,12 @@ const CSP = [
   "object-src 'none'",
 ].join('; ');
 
+const { version } = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8'));
+
 const nextConfig = {
   poweredByHeader: false,
-  env: { NEXT_PUBLIC_POWER_SOURCE: powerSource() },
+  // The release, for the OS's Settings.
+  env: { NEXT_PUBLIC_POWER_SOURCE: powerSource(), NEXT_PUBLIC_SITE_VERSION: version },
   // Strip comments & indentation from GLSL template literals in production
   // builds only (source files and `next dev` stay untouched).
   turbopack: {

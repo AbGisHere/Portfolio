@@ -5,7 +5,7 @@ page of stacked sections.
 
 **Live:** [abgupta.me](https://abgupta.me)
 
-![Version 0.6.68](https://img.shields.io/badge/version-0.6.68-informational)
+![Version 0.6.69](https://img.shields.io/badge/version-0.6.69-informational)
 ![Next.js 16](https://img.shields.io/badge/Next.js-16-black?logo=next.js)
 ![License: all rights reserved](https://img.shields.io/badge/license-all%20rights%20reserved-lightgrey)
 
@@ -17,12 +17,12 @@ beat of that scene instead of paging through sections: down a valley onto a
 desk in a meadow, to a laptop running an OS of the site's own, then round to
 a house on a hill and its pool.
 
-**Where it stands (0.6.68):** the atmosphere, the camera pull-back, the desk,
+**Where it stands (0.6.69):** the atmosphere, the camera pull-back, the desk,
 the house with its pool, and the 3D opening peaks (`0.5.x`) are built. `0.6.x`
 (the device screen) is underway: the laptop on the desk runs an OS of the
 site's own (live wallpaper, real glass, menu bar, dock, windows, Notification
-and Control Centres) with its first apps, Mail, the Browser, the Terminal, the Finder and About
-(the résumé, with its PDFs). On portrait
+and Control Centres) with its first apps: Mail, the Browser, the Terminal, the Finder, About
+(the résumé, with its PDFs) and Settings. On portrait
 screens an iPhone Duo takes the laptop's place and, from `0.6.30`,
 runs the same OS in the Duo's own layout, with two apps split across its fold from `0.6.41`. Since `0.6.19` the scroll glides at one pace between four
 viewpoints (the peaks, the desk top, the laptop, the pool), the journeys
@@ -92,7 +92,11 @@ between them letterboxed with speed lines. Its apps, header navigation and real 
 - Its first apps (`0.6.26`): **Mail**, which really sends (through
   [Resend](https://resend.com), from `app/api/mail`; nothing is stored),
   and the **Browser**, with the owner's deployed projects framed live,
-  their GitHub as a page of its own, real menus, tabs and history.
+  their GitHub as a page of its own, real menus, tabs and history. Since
+  then the **Terminal** and the **Finder** (one home folder between them),
+  **About** (the résumé, with two PDFs) and **Settings** (the look, motion,
+  text size, clock, dock, and what the site keeps in your browser, each
+  item removable).
 - On the iPhone Duo (`0.6.30`): the same OS in its layout, the time, the
   Duo's status ring and an upright dock in a column on the right, its own
   tall wallpaper, and the bar's panels on swipes down. Shut, its outer

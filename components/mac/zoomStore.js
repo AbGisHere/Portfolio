@@ -13,6 +13,9 @@ import { isOsLive } from './osLive';
 const STEPS = [0.67, 0.75, 0.85, 1, 1.15, 1.3, 1.5, 1.75, 2];
 const ONE = STEPS.indexOf(1);
 let levels = {};
+// Settings' Text Size (systemStore.js): where every app starts from, and
+// what Actual Size goes back to.
+let base = ONE;
 const subs = new Set();
 
 const subscribe = fn => {
@@ -21,14 +24,23 @@ const subscribe = fn => {
 };
 
 export function appZoom(app) {
-  return STEPS[levels[app] ?? ONE];
+  return STEPS[levels[app] ?? base];
 }
 
 export function stepAppZoom(app, dir) {
-  const at = levels[app] ?? ONE;
-  const next = dir === 0 ? ONE : Math.max(0, Math.min(STEPS.length - 1, at + dir));
+  const at = levels[app] ?? base;
+  const next = dir === 0 ? base : Math.max(0, Math.min(STEPS.length - 1, at + dir));
   if (next === at) return;
   levels = { ...levels, [app]: next };
+  subs.forEach(fn => fn());
+}
+
+/** Every app's text size, in steps from 100%; an app's own zoom is dropped. */
+export function setBaseZoom(steps) {
+  const next = Math.max(0, Math.min(STEPS.length - 1, ONE + steps));
+  if (next === base) return;
+  base = next;
+  levels = {};
   subs.forEach(fn => fn());
 }
 
@@ -64,10 +76,10 @@ export function installZoomKeys(alone) {
 
 /** The View menu's zoom items for an app (appMenus.js, MenuBar.jsx). */
 export function zoomItems(app, disabled = false) {
-  const at = levels[app] ?? ONE;
+  const at = levels[app] ?? base;
   return [
     { label: 'Zoom In', disabled: disabled || at === STEPS.length - 1, run: () => stepAppZoom(app, 1) },
     { label: 'Zoom Out', disabled: disabled || at === 0, run: () => stepAppZoom(app, -1) },
-    { label: 'Actual Size', disabled: disabled || at === ONE, run: () => stepAppZoom(app, 0) },
+    { label: 'Actual Size', disabled: disabled || at === base, run: () => stepAppZoom(app, 0) },
   ];
 }

@@ -1,0 +1,694 @@
+/* Settings: a sidebar of panes and the one that's open, in rows on cards.
+   Sized in the screen's mm, in the OS's ink and gold; no backdrop filters
+   (the Duo's rule, CLAUDE.md). The switches and buttons are panes of the
+   real glass (GlassButton.jsx). */
+.settings {
+  --ask-in: calc(var(--mm) * 6.4);
+  position: relative;
+  display: flex;
+  height: 100%;
+  color: var(--os-ink);
+  font-size: calc(var(--mm) * 2.55);
+  line-height: 1.4;
+  user-select: none;
+}
+
+.settings button,
+.settings input {
+  font: inherit;
+}
+
+.settings svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.settings svg [data-fill] {
+  fill: currentColor;
+  stroke: none;
+}
+
+.settings button:focus-visible {
+  outline: 2px solid var(--os-gold);
+  outline-offset: 1px;
+}
+
+.settings p,
+.settings h3,
+.settings h4 {
+  margin: 0;
+}
+
+.settings h3,
+.settings h4 {
+  color: inherit;
+}
+
+/* ── Sidebar ─────────────────────────────────────────────────────────── */
+
+.side {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: calc(var(--mm) * 1.6);
+  width: calc(var(--mm) * 40);
+  padding: calc(var(--mm) * 1.2) calc(var(--mm) * 2.4) 0;
+  border-right: 0.5px solid var(--os-line);
+}
+
+.search {
+  display: flex;
+  flex: none;
+  gap: calc(var(--mm) * 1);
+  align-items: center;
+  padding: calc(var(--mm) * 0.8) calc(var(--mm) * 1.3);
+  background: color-mix(in srgb, var(--os-ink) 7%, transparent);
+  border-radius: calc(var(--mm) * 1.2);
+}
+
+.search svg {
+  flex: none;
+  width: calc(var(--mm) * 2.6);
+  height: calc(var(--mm) * 2.6);
+  color: var(--os-ink-dim);
+}
+
+.search input {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  color: inherit;
+  background: none;
+  border: 0;
+  outline: none;
+  appearance: none;
+  user-select: text;
+}
+
+.search input::placeholder {
+  color: var(--os-ink-dim);
+  opacity: 1;
+}
+
+.search input::-webkit-search-cancel-button {
+  display: none;
+}
+
+.search:focus-within {
+  outline: 2px solid var(--os-gold);
+}
+
+.lists {
+  flex: 1;
+  min-height: 0;
+  padding-bottom: calc(var(--mm) * 3);
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+
+.lists::-webkit-scrollbar {
+  display: none;
+}
+
+.me {
+  display: flex;
+  gap: calc(var(--mm) * 1.6);
+  align-items: center;
+  width: 100%;
+  margin-bottom: calc(var(--mm) * 1.6);
+  padding: calc(var(--mm) * 0.9) calc(var(--mm) * 1);
+  color: inherit;
+  text-align: left;
+  background: none;
+  border: 0;
+  border-radius: calc(var(--mm) * 1.6);
+}
+
+.me img {
+  width: calc(var(--mm) * 7);
+  height: calc(var(--mm) * 7);
+  border-radius: 50%;
+}
+
+.me strong {
+  font-weight: 650;
+}
+
+.places {
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--mm) * 0.2);
+}
+
+.places + .places {
+  margin-top: calc(var(--mm) * 2);
+}
+
+.place {
+  display: flex;
+  gap: calc(var(--mm) * 1.5);
+  align-items: center;
+  padding: calc(var(--mm) * 0.8) calc(var(--mm) * 1.2);
+  color: inherit;
+  text-align: left;
+  background: none;
+  border: 0;
+  border-radius: calc(var(--mm) * 1.2);
+}
+
+.place:hover,
+.me:hover {
+  background: color-mix(in srgb, var(--os-ink) 7%, transparent);
+}
+
+.place[aria-current] {
+  background: var(--os-gold-soft);
+}
+
+.glyph {
+  flex: none;
+  width: calc(var(--mm) * 3.6);
+  height: calc(var(--mm) * 3.6);
+}
+
+.place[aria-current] .glyph {
+  color: var(--os-gold);
+}
+
+.none {
+  padding: calc(var(--mm) * 1) calc(var(--mm) * 1.2);
+  color: var(--os-ink-dim);
+}
+
+/* ── A pane ──────────────────────────────────────────────────────────── */
+
+.pane {
+  flex: 1;
+  min-width: 0;
+  padding: calc(var(--mm) * 1.2) calc(var(--mm) * 5) calc(var(--mm) * 6);
+  overflow-y: auto;
+  outline: none;
+  scrollbar-color: color-mix(in srgb, var(--os-ink) 26%, transparent) transparent;
+  scrollbar-width: thin;
+}
+
+.head {
+  margin-bottom: calc(var(--mm) * 2.6);
+}
+
+.settings .head h3 {
+  font-weight: 700;
+  font-size: calc(var(--mm) * 4.2);
+  line-height: 1.2;
+}
+
+.group + .group {
+  margin-top: calc(var(--mm) * 3.6);
+}
+
+.settings .group h4 {
+  margin: 0 calc(var(--mm) * 0.4) calc(var(--mm) * 1.1);
+  font-weight: 650;
+}
+
+.card {
+  background: color-mix(in srgb, var(--os-ink) 5%, transparent);
+  border-radius: calc(var(--mm) * 2.2);
+}
+
+.row {
+  display: flex;
+  gap: calc(var(--mm) * 3);
+  align-items: center;
+  justify-content: space-between;
+  min-height: calc(var(--mm) * 7.6);
+  padding: calc(var(--mm) * 1.2) calc(var(--mm) * 2.2);
+}
+
+.row + .row,
+.level + .row,
+.pickRow + .pickRow {
+  border-top: 0.5px solid var(--os-line);
+}
+
+.what {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  text-wrap: pretty;
+}
+
+.sub,
+.value,
+.settings .note {
+  color: var(--os-ink-dim);
+}
+
+.sub {
+  font-size: 0.9em;
+}
+
+.value {
+  text-align: right;
+  user-select: text;
+}
+
+.settings .note {
+  margin: calc(var(--mm) * 1.2) calc(var(--mm) * 0.4) 0;
+  font-size: 0.9em;
+  text-wrap: pretty;
+}
+
+.settings .prose {
+  padding: calc(var(--mm) * 1.8) calc(var(--mm) * 2.2);
+  text-wrap: pretty;
+}
+
+/* The switch: gold glass when on, its knob to the right (Control Centre's). */
+.settings .switch {
+  position: relative;
+  width: calc(var(--mm) * 8.2);
+  height: calc(var(--mm) * 4.7);
+  padding: 0;
+}
+
+.settings .switch:not([data-gold]) {
+  background-color: color-mix(in srgb, var(--os-ink) 20%, transparent);
+}
+
+.switch > span {
+  position: absolute;
+  top: calc(var(--mm) * 0.45);
+  left: calc(var(--mm) * 0.45);
+  width: calc(var(--mm) * 3.8);
+  height: calc(var(--mm) * 3.8);
+  background: #fff;
+  border-radius: 50%;
+  box-shadow:
+    0 1px 3px rgb(0 0 0 / 30%),
+    0 0 0 0.5px rgb(0 0 0 / 12%);
+  transition: transform 0.25s cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+.switch[data-gold] > span {
+  transform: translateX(calc(var(--mm) * 3.5));
+}
+
+/* One of a few: a track with the picked one in gold. */
+.choice {
+  display: flex;
+  flex: none;
+  gap: calc(var(--mm) * 0.3);
+  padding: calc(var(--mm) * 0.4);
+  background: color-mix(in srgb, var(--os-ink) 8%, transparent);
+  border-radius: 999px;
+}
+
+.choice button {
+  padding: calc(var(--mm) * 0.5) calc(var(--mm) * 1.7);
+  color: inherit;
+  font-size: 0.94em;
+  font-variant-numeric: tabular-nums;
+  background: none;
+  border: 0;
+  border-radius: 999px;
+}
+
+.choice button:hover {
+  background: color-mix(in srgb, var(--os-ink) 9%, transparent);
+}
+
+.choice button[aria-pressed='true'] {
+  color: #1d1508;
+  background: var(--os-gold-fill);
+}
+
+.plain {
+  flex: none;
+  padding: calc(var(--mm) * 0.5) calc(var(--mm) * 1.7);
+  color: inherit;
+  background: color-mix(in srgb, var(--os-ink) 9%, transparent);
+  border: 0;
+  border-radius: 999px;
+}
+
+.plain:hover {
+  background: color-mix(in srgb, var(--os-ink) 15%, transparent);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: calc(var(--mm) * 1.6);
+  align-items: center;
+  justify-content: flex-end;
+  margin-top: calc(var(--mm) * 3);
+}
+
+.actions > span {
+  flex: 1;
+  min-width: calc(var(--mm) * 30);
+}
+
+/* A slider, filled in gold up to its knob. */
+.range {
+  --knob: calc(var(--mm) * 3.8);
+  flex: none;
+  width: calc(var(--mm) * 40);
+  max-width: 60%;
+  height: var(--knob);
+  margin: 0;
+  background: none;
+  appearance: none;
+  touch-action: none;
+}
+
+.range::-webkit-slider-runnable-track {
+  height: calc(var(--mm) * 1.1);
+  background: linear-gradient(var(--os-gold-fill), var(--os-gold-fill)) 0 0 / calc(var(--knob) / 2 + (100% - var(--knob)) * var(--v)) 100% no-repeat color-mix(in srgb, var(--os-ink) 16%, transparent);
+  border-radius: 999px;
+}
+
+.range::-moz-range-track {
+  height: calc(var(--mm) * 1.1);
+  background: linear-gradient(var(--os-gold-fill), var(--os-gold-fill)) 0 0 / calc(var(--knob) / 2 + (100% - var(--knob)) * var(--v)) 100% no-repeat color-mix(in srgb, var(--os-ink) 16%, transparent);
+  border-radius: 999px;
+}
+
+.range::-webkit-slider-thumb {
+  width: var(--knob);
+  height: var(--knob);
+  margin-top: calc(var(--mm) * -1.35);
+  background: #fff;
+  border: 0;
+  border-radius: 50%;
+  box-shadow:
+    0 1px 3px rgb(0 0 0 / 32%),
+    0 0 0 0.5px rgb(0 0 0 / 14%);
+  appearance: none;
+}
+
+.range::-moz-range-thumb {
+  width: var(--knob);
+  height: var(--knob);
+  background: #fff;
+  border: 0;
+  border-radius: 50%;
+  box-shadow:
+    0 1px 3px rgb(0 0 0 / 32%),
+    0 0 0 0.5px rgb(0 0 0 / 14%);
+}
+
+.range:focus-visible {
+  border-radius: 999px;
+  outline: 2px solid var(--os-gold);
+  outline-offset: 2px;
+}
+
+/* ── Wi-Fi and Bluetooth ─────────────────────────────────────────────── */
+
+.pick {
+  display: flex;
+  gap: calc(var(--mm) * 1.4);
+  align-items: center;
+  width: 100%;
+  min-height: calc(var(--mm) * 6.6);
+  padding: calc(var(--mm) * 0.8) calc(var(--mm) * 2.2);
+  color: inherit;
+  text-align: left;
+  background: none;
+  border: 0;
+  border-radius: calc(var(--mm) * 2.2);
+}
+
+.pick:hover {
+  background: color-mix(in srgb, var(--os-ink) 5%, transparent);
+}
+
+.tick {
+  flex: none;
+  width: calc(var(--mm) * 2.8);
+  height: calc(var(--mm) * 2.8);
+}
+
+.settings .tick {
+  color: var(--os-gold);
+  stroke-width: 2.4;
+}
+
+/* ── Appearance ──────────────────────────────────────────────────────── */
+
+.looks {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: calc(var(--mm) * 2.4);
+  padding: calc(var(--mm) * 2.2);
+}
+
+.looks button {
+  padding: 0;
+  color: inherit;
+  text-align: center;
+  background: none;
+  border: 0;
+  border-radius: calc(var(--mm) * 2);
+}
+
+.look {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin-bottom: calc(var(--mm) * 1);
+  border-radius: calc(var(--mm) * 1.8);
+  box-shadow: 0 0 0 0.5px var(--os-line);
+}
+
+.settings .look {
+  stroke: none;
+}
+
+.looks button[aria-pressed='true'] {
+  font-weight: 650;
+}
+
+.looks button[aria-pressed='true'] .look {
+  box-shadow: 0 0 0 calc(var(--mm) * 0.6) var(--os-gold);
+}
+
+/* ── Date & Time, Battery ────────────────────────────────────────────── */
+
+.time {
+  font-weight: 600;
+  font-size: 1.5em;
+  font-variant-numeric: tabular-nums;
+}
+
+.level {
+  padding: calc(var(--mm) * 1.8) calc(var(--mm) * 2.2) calc(var(--mm) * 2.2);
+}
+
+.levelTop {
+  display: flex;
+  gap: calc(var(--mm) * 3);
+  align-items: baseline;
+  justify-content: space-between;
+}
+
+.pct {
+  font-weight: 650;
+  font-size: 2em;
+  font-variant-numeric: tabular-nums;
+}
+
+.gauge {
+  height: calc(var(--mm) * 2);
+  margin-top: calc(var(--mm) * 1);
+  overflow: hidden;
+  background: color-mix(in srgb, var(--os-ink) 12%, transparent);
+  border-radius: 999px;
+}
+
+.gauge span {
+  display: block;
+  height: 100%;
+  background: var(--os-gold-fill);
+  border-radius: inherit;
+}
+
+/* The menu bar's own two: yellow with Reduce Motion, red when low. */
+.gauge[data-saver] span {
+  background: #f2c230;
+}
+
+.gauge[data-low] span {
+  background: #e5534b;
+}
+
+/* ── About This Device ───────────────────────────────────────────────── */
+
+.hero {
+  margin-bottom: calc(var(--mm) * 3.4);
+  text-align: center;
+}
+
+.settings .hero h4 {
+  font-weight: 700;
+  font-size: calc(var(--mm) * 3.4);
+  text-wrap: balance;
+}
+
+.settings .hero p {
+  color: var(--os-ink-dim);
+}
+
+.machine {
+  width: calc(var(--mm) * 34);
+  height: auto;
+  margin-bottom: calc(var(--mm) * 0.8);
+}
+
+.settings .machine {
+  stroke: none;
+}
+
+.machine [data-body] {
+  fill: color-mix(in srgb, #d8d2c8 var(--os-k), #b9b2a6);
+}
+
+.machine [data-glass] {
+  fill: color-mix(in srgb, #0c0a08 var(--os-k), #fbf6ea);
+}
+
+.machine [data-ribbon] {
+  fill: var(--os-gold-fill);
+}
+
+.machine [data-island] {
+  fill: #000;
+}
+
+.machine [data-line] {
+  stroke: color-mix(in srgb, var(--os-ink) 18%, transparent);
+  stroke-width: 0.5;
+}
+
+.version {
+  padding: 0;
+  color: var(--os-ink-dim);
+  font-variant-numeric: tabular-nums;
+  background: none;
+  border: 0;
+  border-radius: calc(var(--mm) * 0.6);
+}
+
+/* ── A narrow window (the Duo, or a small one): the list, then a pane ── */
+
+.settings[data-narrow] {
+  font-size: calc(var(--mm) * 3);
+}
+
+.settings[data-narrow] .side {
+  flex: 1;
+  width: auto;
+  min-width: 0;
+  padding: calc(var(--mm) * 1) calc(var(--mm) * 3.4) 0;
+  border-right: 0;
+}
+
+.settings[data-narrow] .places {
+  gap: 0;
+  background: color-mix(in srgb, var(--os-ink) 5%, transparent);
+  border-radius: calc(var(--mm) * 2.6);
+}
+
+.settings[data-narrow] .place {
+  min-height: calc(var(--mm) * 8.6);
+  padding: 0 calc(var(--mm) * 2.4);
+  border-radius: 0;
+}
+
+.settings[data-narrow] .place:first-child {
+  border-top-left-radius: calc(var(--mm) * 2.6);
+  border-top-right-radius: calc(var(--mm) * 2.6);
+}
+
+.settings[data-narrow] .place:last-child {
+  border-bottom-right-radius: calc(var(--mm) * 2.6);
+  border-bottom-left-radius: calc(var(--mm) * 2.6);
+}
+
+.settings[data-narrow] .place + .place {
+  border-top: 0.5px solid var(--os-line);
+}
+
+.settings[data-narrow] .me {
+  margin-bottom: calc(var(--mm) * 2);
+  padding: calc(var(--mm) * 1.4) calc(var(--mm) * 1.8);
+  background: color-mix(in srgb, var(--os-ink) 5%, transparent);
+  border-radius: calc(var(--mm) * 2.6);
+}
+
+.settings[data-narrow] .glyph {
+  color: var(--os-gold);
+}
+
+.chev {
+  width: calc(var(--mm) * 3);
+  height: calc(var(--mm) * 3);
+  margin-left: auto;
+  color: var(--os-ink-dim);
+}
+
+.settings[data-narrow] .pane {
+  padding: calc(var(--mm) * 0.6) calc(var(--mm) * 3.4) calc(var(--mm) * 8);
+}
+
+.back {
+  display: flex;
+  gap: calc(var(--mm) * 0.4);
+  align-items: center;
+  margin: 0 0 calc(var(--mm) * 0.8) calc(var(--mm) * -1);
+  padding: calc(var(--mm) * 1) calc(var(--mm) * 1.6) calc(var(--mm) * 1) calc(var(--mm) * 0.4);
+  color: var(--os-gold);
+  font-weight: 600;
+  background: none;
+  border: 0;
+  border-radius: 999px;
+}
+
+.back svg {
+  width: calc(var(--mm) * 3.6);
+  height: calc(var(--mm) * 3.6);
+}
+
+.settings .back svg {
+  stroke-width: 2;
+}
+
+/* A row whose control is wide puts it underneath. */
+.settings[data-narrow] .row {
+  flex-wrap: wrap;
+  row-gap: calc(var(--mm) * 1.4);
+  min-height: calc(var(--mm) * 9);
+}
+
+.settings[data-narrow] .choice,
+.settings[data-narrow] .range {
+  flex: 1 0 100%;
+  max-width: none;
+}
+
+.settings[data-narrow] .choice button {
+  flex: 1;
+  padding: calc(var(--mm) * 1) 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .switch > span {
+    transition: none;
+  }
+}

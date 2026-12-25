@@ -1,6 +1,6 @@
 'use client';
 
-import { osReduceMotion } from '../../mac/motionStore';
+import { wallpaperCalm } from '../../mac/motionStore';
 import { islandPillHidden } from '../../mac/islandStore';
 import { PEAKS_ALL_FS, PEAKS_BAKE_FS, PEAKS_COARSE_FS, PEAKS_CONSTS_FS, PEAKS_GEO_FS, PEAKS_GEO_LEAN_FS, PEAKS_HOR_FS, PEAKS_LIT_FS, PEAKS_MIX_FS, PEAKS_VS, flowNoise } from './peaksShader';
 import { BAKE as PEAKS_BAKE, BEARINGS as PEAKS_BEARINGS, SHELF as PEAKS_SHELF, peaksCameraAt } from '../peaks';
@@ -6579,7 +6579,7 @@ export default function MistCanvas({ recipe, onFail }) {
       const dt = screenLastAt ? Math.min((nowMs - screenLastAt) / 1000, 0.1) : 0;
       screenLastAt = nowMs;
       const instant = motion.matches || frozen;
-      const calm = osReduceMotion();
+      const calm = wallpaperCalm();
       const wantRate = instant || calm ? 0 : 1;
       screenRate = instant ? wantRate : screenRate + (wantRate - screenRate) * (1 - Math.exp(-dt * 2.4));
       if (Math.abs(wantRate - screenRate) < 0.001) screenRate = wantRate;

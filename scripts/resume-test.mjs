@@ -3,8 +3,10 @@
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 import { test } from 'node:test';
+import { GET } from '../app/llms.txt/route.js';
 import { RESUME, RESUME_SKILLS, condensed } from '../app/resume.js';
 import { RESUME_PDF, RESUME_SHORT_PDF } from '../app/resumePdf.js';
+import { PROJECTS, SITE } from '../app/site.js';
 import { SITES } from '../components/mac/browserSites.mjs';
 import { resumeHash, resumeHtml } from './lib/resume-html.mjs';
 
@@ -41,4 +43,15 @@ test("every skill lights something up, and what an entry says it's built with is
 test('every project it opens is in the Browser, every link is https', () => {
   for (const l of [...entries, ...entries.flatMap(e => e.links || [])]) if (l.site) assert.ok(SITES.some(s => s.id === l.site), l.site);
   for (const u of [...entries, ...entries.flatMap(e => e.links || []), ...RESUME.links].map(x => x.url).filter(Boolean)) assert.match(u, /^https:/);
+});
+
+test('llms.txt carries the whole résumé and every project, and nothing private', async () => {
+  const text = await GET().text();
+  for (const s of RESUME.sections.filter(s => s.id !== 'education')) {
+    for (const e of s.entries) for (const w of [e.title, e.aside, e.line, ...(e.bullets || []), ...(e.links || []).map(l => l.url)]) if (w) assert.ok(text.includes(w), w);
+  }
+  for (const w of [...PROJECTS, ...SITE.work]) assert.ok(text.includes(w.name.split(/,| \(/)[0]) && (!w.url || text.includes(w.url)), w.name);
+  assert.ok(!/undefined|\[object/.test(text));
+  assert.deepEqual([...new Set(text.match(/[\w.+-]+@[\w-]+\.[\w.]+\w/g))], ['hello@abgupta.me']);
+  assert.ok(!/tel:|\+\s?91|\b\d{5}[\s-]?\d{5}\b/.test(text));
 });

@@ -3,6 +3,7 @@ import SmoothScroll from '@/components/SmoothScroll';
 import ThemeProvider from '@/components/ThemeProvider';
 import VercelAnalytics from '@/components/VercelAnalytics';
 import { fontVariables } from './fonts';
+import { CERTIFICATIONS } from './resume';
 import { PROJECTS, SITE } from './site';
 import './globals.css';
 import '@/styles/utilities.css';
@@ -96,12 +97,21 @@ const jsonLd = {
         address: { '@type': 'PostalAddress', addressLocality: SITE.home.city, addressRegion: SITE.home.region, addressCountry: SITE.home.country },
       },
       alumniOf: { '@type': 'CollegeOrUniversity', name: SITE.education.school, url: SITE.education.schoolUrl },
-      hasCredential: {
-        '@type': 'EducationalOccupationalCredential',
-        name: `${SITE.education.degree}, expected ${SITE.education.graduates}`,
-        credentialCategory: 'degree',
-        recognizedBy: { '@type': 'CollegeOrUniversity', name: SITE.education.school },
-      },
+      hasCredential: [
+        {
+          '@type': 'EducationalOccupationalCredential',
+          name: `${SITE.education.degree}, expected ${SITE.education.graduates}`,
+          credentialCategory: 'degree',
+          recognizedBy: { '@type': 'CollegeOrUniversity', name: SITE.education.school },
+        },
+        ...CERTIFICATIONS.map(c => ({
+          '@type': 'EducationalOccupationalCredential',
+          name: c.label,
+          url: c.url,
+          credentialCategory: 'certificate',
+          recognizedBy: { '@type': 'Organization', name: 'Anthropic' },
+        })),
+      ],
       knowsAbout: SITE.skills,
       award: SITE.awards,
       hasOccupation: SITE.experience.map(e => ({

@@ -14,6 +14,19 @@ export function osReduceMotion() {
 }
 
 export function setOsReduceMotion(v) {
+  if (on === Boolean(v)) return;
   on = Boolean(v);
+  kickGlass();
+}
+
+/** (2026-12-25) The wallpaper held still, by Reduce Motion or by Settings'
+ * own Live Wallpaper switch (which leaves the rest of the OS moving). */
+let still = false;
+export function wallpaperCalm() {
+  return on || still;
+}
+export function setWallpaperStill(v) {
+  if (still === Boolean(v)) return;
+  still = Boolean(v);
   kickGlass();
 }

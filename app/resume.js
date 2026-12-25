@@ -337,5 +337,8 @@ export function condensed(resume = RESUME) {
   return { ...resume, sections };
 }
 
+/** The certificates, for the page's HTML and the JSON-LD: { label, url }. */
+export const CERTIFICATIONS = RESUME.sections.flatMap(s => s.entries).find(e => e.title.startsWith('Certifications')).links;
+
 /** The skills the About app finds in the résumé ("Where I've used"), through `tech`. */
 export const RESUME_SKILLS = ['Next.js', 'TypeScript', 'React', 'Python', 'Firebase', 'Redis', '.NET', 'AWS'];

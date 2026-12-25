@@ -20,6 +20,7 @@ import MenuBar from './MenuBar';
 import Dock from './Dock';
 import { installZoomKeys } from './zoomStore';
 import { lightsOff } from './ctfStore';
+import { useSystem } from './systemStore';
 import styles from './MacDesktop.module.css';
 
 // Dev-only standalone WebGL canvas & interactive windows loaded only when needed.
@@ -156,7 +157,8 @@ const DuoSurface = memo(function DuoSurface({ area, height }) {
 
 const DesktopDock = memo(function DesktopDock({ onLaunch, duo }) {
   const { windows } = useWindows();
-  const autoHide = !duo && windows.some(w => w.max && !w.min);
+  const hideDock = useSystem('hideDock');
+  const autoHide = !duo && (hideDock || windows.some(w => w.max && !w.min));
   return <Dock onLaunch={onLaunch} windows={windows} autoHide={autoHide} side={duo ? 'right' : 'bottom'} />;
 });
 

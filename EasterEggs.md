@@ -9,7 +9,7 @@ Spoilers, obviously.
 
 ## Menu bar
 
-### Battery (0.6.3, `components/mac/MenuBar.jsx`)
+### Battery (0.6.3, `components/mac/MenuBar.jsx`, `status.js`)
 
 - **The visitor's own battery.** The level is theirs, read through the
   browser's Battery Status API (Chrome-family browsers; elsewhere it shows
@@ -50,7 +50,7 @@ Spoilers, obviously.
 - **The networks are the scene's own:** Wi-Fi joins "Meadow", Bluetooth is
   paired with the "Desk Lamp".
 
-### Wi-Fi and Bluetooth menus (0.6.5, `components/mac/ControlCentre.jsx`)
+### Wi-Fi and Bluetooth menus (0.6.5, `components/mac/connections.js`)
 
 Click a Wi-Fi or Bluetooth card past its icon and it grows into its menu.
 
@@ -71,6 +71,14 @@ Click a Wi-Fi or Bluetooth card past its icon and it grows into its menu.
 
 - **The AbG seal is a coin:** click it and it flips. "Heads: interview."
   "Tails: also interview."
+
+## Settings (`components/mac/SettingsApp.jsx`)
+
+- **Wi-Fi, off:** "You're still online, but don't tell the laptop."
+- **Developer mode:** seven taps on the version in About This Device. "You
+  are now a developer. My condolences."
+- **The same networks and devices** as Control Centre's menus, with the
+  same secrets behind two of them; and the battery's remarks and overclock.
 
 ## Terminal (0.6.41, `components/mac/TerminalApp.jsx`)
 

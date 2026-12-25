@@ -53,7 +53,15 @@ export function useIslandLive() {
   return useSyncExternalStore(liveSubscribe, () => live, () => null);
 }
 
+/** (2026-12-25) Focus, on: nothing pops out of the island but Focus itself
+ * (and music, which isn't an announcement). */
+let quiet = false;
+export function setIslandQuiet(v) {
+  quiet = Boolean(v);
+}
+
 export function islandLive(kind, { value, text, on = true } = {}, ms = 1600) {
+  if (quiet && kind !== 'focus') return;
   live = { kind, value, text, on, id: live?.kind === kind ? live.id : ++seq };
   clearTimeout(liveTimer);
   liveTimer = setTimeout(() => {

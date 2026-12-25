@@ -2,13 +2,15 @@
 
 import { createContext, memo, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useTheme } from '../ThemeProvider';
-import { joinFirefly, pairMug, useCtf } from './ctfStore';
+import Ask from './Ask';
+import { useConnections } from './connections';
 import { beginLayoutReads, endLayoutReads, glassLiveFor, layoutBoxIn, setOsDragging, useGlass } from './glassStore';
-import GlassButton, { WindowGlass } from './GlassButton';
 import { islandLive } from './islandStore';
 import { hasMusic, seekMusic, skip, toggleMusic, trackAt, useMusic } from './musicStore';
 import { DUO_MORPH_MS } from './panelStore';
 import { osReduceMotion } from './motionStore';
+import { batteryPct } from './status';
+import { flipBluetooth, flipFocus, flipReduceMotion, flipWifi, previewBrightness, setBrightness, setSystem, useSystem } from './systemStore';
 import { useWindows } from './windowStore';
 import styles from './ControlCentre.module.css';
 
@@ -22,17 +24,6 @@ import styles from './ControlCentre.module.css';
  * Over a window the WebGL glass can't see it, so the modules fall back to
  * frosted CSS glass (`data-over`), as the cards and dock do.
  */
-
-// The networks and devices are the scene's own (no Apple names: no AirDrop).
-// (0.6.5) Their menus list the rest: the other networks in range, and the
-// things on the desk to pair with (EasterEggs.md).
-const KNOWN = ['Meadow'];
-const NETWORKS = ['Pool House', 'Firefly Guest', 'Birdsong 5G', 'FBI Surveillance Van'];
-const DEVICES = ['Desk Lamp', 'Tea Mug', 'Reading Glasses', "The Developer's Headphones"];
-const FIREFLY = 'Firefly Guest';
-const MUG = 'Tea Mug';
-// Always busy.
-const HEADPHONES = "The Developer's Headphones";
 
 // (0.6.5) While a menu is open, the grid's glass is off (it's faded out).
 const Away = createContext(false);
@@ -106,7 +97,7 @@ function GoldGlass({ as: Tag = 'span', over, on, show = true, className, childre
   );
 }
 
-function Detail({ over, from, to, closing, title, on, onToggle, onBack, off, sections, onPick, icon, ask = null }) {
+function Detail({ over, from, to, closing, title, on, onToggle, onBack, off, sections, onPick, icon, ask = null, onSettings }) {
   const ref = useCCGlass({ refract: 0.7, frost: 0 }, !over);
   const box = useRef(null);
   const inner = useRef(null);
@@ -190,48 +181,11 @@ function Detail({ over, from, to, closing, title, on, onToggle, onBack, off, sec
         ) : (
           <p className={styles.offNote}>{off}</p>
         )}
+        <button type="button" className={`${styles.row} ${styles.toSettings}`} onClick={onSettings}>
+          {title} Settings…
+        </button>
       </div>
     </div>
-  );
-}
-
-/**
- * (0.6.46) A row's password or PIN, asked under it (the CTF, ctfStore.js):
- * a field and a button, a line when it's wrong, and once it's right, what
- * the network or the device says.
- */
-function Ask({ ask, glass }) {
-  const [value, setValue] = useState('');
-  if (ask.text) return <p className={styles.askText}>{ask.text}</p>;
-  return (
-    <form
-      className={styles.ask}
-      onSubmit={e => {
-        e.preventDefault();
-        if (value.trim()) ask.onSubmit(value);
-      }}
-    >
-      <input
-        className={styles.askField}
-        type={ask.pin ? 'text' : 'password'}
-        inputMode={ask.pin ? 'numeric' : undefined}
-        maxLength={ask.pin ? 4 : 64}
-        value={value}
-        onChange={e => setValue(e.target.value)}
-        placeholder={ask.placeholder}
-        aria-label={ask.placeholder}
-        aria-invalid={ask.error ? true : undefined}
-        autoComplete="off"
-        spellCheck={false}
-        autoFocus
-      />
-      <WindowGlass.Provider value={glass}>
-        <GlassButton gold type="submit" className={styles.askGo} disabled={ask.busy}>
-          {ask.pin ? 'Pair' : 'Join'}
-        </GlassButton>
-      </WindowGlass.Provider>
-      {ask.error && <p className={styles.askError}>{ask.error}</p>}
-    </form>
   );
 }
 
@@ -600,29 +554,13 @@ const NowPlayingModule = memo(function NowPlayingModule({ over }) {
   );
 });
 
-export default function ControlCentre({ saver, setSaver, brightness, setBrightness, previewBrightness, duo = false, leaving = false, bat, over: overclock }) {
+export default function ControlCentre({ duo = false, leaving = false, bat, onSettings }) {
   const { windows } = useWindows();
   const { theme, toggle: toggleTheme } = useTheme();
   const night = theme === 'night';
-  const [wifi, setWifi] = useState(true);
-  const [bt, setBt] = useState(true);
-  const [network, setNetwork] = useState(KNOWN[0]);
-  const [paired, setPaired] = useState(() => new Set(['Desk Lamp']));
-  // (0.6.46) The CTF's two prompts: Firefly Guest's password, the Tea Mug's PIN.
-  const ctf = useCtf();
-  const [ask, setAsk] = useState(null);
-  const tryAsk = async (kind, value) => {
-    setAsk(a => ({ ...a, busy: true, error: null }));
-    const text = kind === 'wifi' ? await joinFirefly(value) : await pairMug(value);
-    if (!text) {
-      const error = kind === 'wifi' ? 'Incorrect password.' : !ctf.keys[1] ? 'The Tea Mug doesn’t trust you yet.' : 'Pairing failed. Wrong PIN?';
-      return setAsk(a => ({ ...a, busy: false, error }));
-    }
-    if (kind === 'wifi') setNetwork(FIREFLY);
-    else setPaired(prev => new Set(prev).add(MUG));
-    setAsk(a => ({ ...a, busy: false, text }));
-  };
-  const [busy, setBusy] = useState(false);
+  // (2026-12-25) The OS's settings, shared with Settings (systemStore.js).
+  const { wifi, bluetooth: bt, network, paired, focus, volume, eleven, overclock, brightness, reduceMotion: saver } = useSystem();
+  const links = useConnections();
   // (0.6.5) Which toggle's menu is open in Control Centre's place, and
   // the boxes it grows between: the card that opened it, and the grid.
   const [view, setView] = useState(null);
@@ -653,7 +591,7 @@ export default function ControlCentre({ saver, setSaver, brightness, setBrightne
     kickFor(600);
   };
   const closeMenu = () => {
-    setAsk(null);
+    links.closeAsk();
     setMorph(m => m && { ...m, closing: true });
     kickFor(600);
     clearTimeout(closeTimer.current);
@@ -662,10 +600,7 @@ export default function ControlCentre({ saver, setSaver, brightness, setBrightne
       setMorph(null);
     }, 380);
   };
-  const [focus, setFocus] = useState(false);
-  const [volume, setVolume] = useState(0.6);
   // Sound to 11: push the slider against its end twice and it reads 11.
-  const [eleven, setEleven] = useState(false);
   const atMax = useRef(0);
   const [over, setOver] = useState(false);
   const ref = useRef(null);
@@ -678,28 +613,11 @@ export default function ControlCentre({ saver, setSaver, brightness, setBrightne
     const t = setTimeout(() => setEntering(false), DUO_MORPH_MS * 0.3);
     return () => clearTimeout(t);
   }, [entering]);
-  // (0.6.49) Each switch shows in the Dynamic Island as it flips.
-  const flipWifi = () => {
-    setWifi(!wifi);
-    islandLive('wifi', { text: wifi ? 'Off' : network, on: !wifi });
-  };
-  const flipBt = () => {
-    setBt(!bt);
-    islandLive('bluetooth', { text: bt ? 'Off' : 'Connected', on: !bt });
-  };
-  const flipFocus = () => {
-    setFocus(!focus);
-    islandLive('focus', { text: focus ? 'Off' : 'Do Not Disturb', on: !focus });
-  };
-  const flipSaver = () => {
-    setSaver(!saver);
-    islandLive('motion', { text: saver ? 'Off' : 'On', on: !saver });
-  };
   const flipTheme = () => {
     toggleTheme();
     islandLive('theme', { text: night ? 'Light' : 'Dark' });
   };
-  const pct = overclock ? 101 : Math.round((bat?.level ?? 1) * 100);
+  const pct = batteryPct(bat, overclock);
   const low = pct <= 20 && !bat?.charging && !saver;
 
   // A window under the modules? Layout offsets, as Notification Centre.
@@ -766,31 +684,14 @@ export default function ControlCentre({ saver, setSaver, brightness, setBrightne
           over={over}
           title="Wi-Fi"
           on={wifi}
-          onToggle={() => flipWifi()}
+          onToggle={flipWifi}
           onBack={closeMenu}
           off="Wi-Fi is off."
           icon={ICONS.wifi}
-          sections={[
-            {
-              name: 'Known Network',
-              items: KNOWN.map(n => ({ id: n, label: n, on: network === n })),
-            },
-            {
-              name: 'Other Networks',
-              items: NETWORKS.map(n => ({
-                id: n,
-                label: n,
-                on: network === n,
-                note: n === FIREFLY && !ctf.notes.firefly && network !== n ? 'Password' : null,
-              })),
-            },
-          ]}
-          ask={ask?.kind === 'wifi' ? { ...ask, id: FIREFLY, placeholder: 'Password', onSubmit: v => tryAsk('wifi', v) } : null}
-          onPick={n => {
-            if (n === FIREFLY && !ctf.notes.firefly) return setAsk(a => (a?.kind === 'wifi' && !a.text ? null : { kind: 'wifi' }));
-            setAsk(null);
-            setNetwork(n);
-          }}
+          sections={links.networks}
+          ask={links.networkAsk}
+          onPick={links.pickNetwork}
+          onSettings={() => onSettings('wifi')}
         />
       )}
       {view === 'bt' && morph && (
@@ -801,38 +702,21 @@ export default function ControlCentre({ saver, setSaver, brightness, setBrightne
           over={over}
           title="Bluetooth"
           on={bt}
-          onToggle={() => flipBt()}
+          onToggle={flipBluetooth}
           onBack={closeMenu}
           off="Bluetooth is off."
           icon={ICONS.bluetooth}
-          sections={[
-            {
-              name: 'Devices',
-              items: DEVICES.map(d => ({
-                id: d,
-                label: d,
-                on: paired.has(d),
-                note: d === HEADPHONES && busy ? 'In use. Always.' : paired.has(d) ? 'Connected' : null,
-              })),
-            },
-          ]}
-          ask={ask?.kind === 'bt' ? { ...ask, id: MUG, pin: true, placeholder: 'PIN', onSubmit: v => tryAsk('bt', v) } : null}
-          onPick={d => {
-            if (d === HEADPHONES) return setBusy(true);
-            if (d === MUG && !ctf.notes.mug && !paired.has(MUG)) return setAsk(a => (a?.kind === 'bt' && !a.text ? null : { kind: 'bt' }));
-            setPaired(prev => {
-              const next = new Set(prev);
-              next.has(d) ? next.delete(d) : next.add(d);
-              return next;
-            });
-          }}
+          sections={links.devices}
+          ask={links.deviceAsk}
+          onPick={links.pickDevice}
+          onSettings={() => onSettings('bluetooth')}
         />
       )}
       {
         <Away.Provider value={(!!view && !morph?.closing) || leaving || entering}>
           <div ref={grid} className={styles.grid} data-cc-grid data-away={(view && !morph?.closing) || undefined}>
             <Module over={over} className={styles.half} data-m-to={duo ? 'wifi' : undefined} data-m-pin={duo ? 'svg' : undefined}>
-              <Toggle over={over} on={wifi} onClick={() => flipWifi()} onOpen={e => openMenu('wifi', e)} label="Wi-Fi" sub={wifi ? network : 'Off'}>
+              <Toggle over={over} on={wifi} onClick={flipWifi} onOpen={e => openMenu('wifi', e)} label="Wi-Fi" sub={wifi ? network : 'Off'}>
                 {ICONS.wifi}
               </Toggle>
             </Module>
@@ -840,10 +724,10 @@ export default function ControlCentre({ saver, setSaver, brightness, setBrightne
               <Toggle
                 over={over}
                 on={bt}
-                onClick={() => flipBt()}
+                onClick={flipBluetooth}
                 onOpen={e => openMenu('bt', e)}
                 label="Bluetooth"
-                sub={!bt ? 'Off' : paired.size === 1 ? [...paired][0] : paired.size ? `${paired.size} connected` : 'On'}
+                sub={!bt ? 'Off' : paired.length === 1 ? paired[0] : paired.length ? `${paired.length} connected` : 'On'}
               >
                 {ICONS.bluetooth}
               </Toggle>
@@ -853,7 +737,7 @@ export default function ControlCentre({ saver, setSaver, brightness, setBrightne
                 {ICONS.focus}
               </Toggle>
             </Module>
-            <Round over={over} on={saver} label="Reduce Motion" onClick={flipSaver}>
+            <Round over={over} on={saver} label="Reduce Motion" onClick={flipReduceMotion}>
               {ICONS.motion}
             </Round>
             <Round over={over} on={night} label="Dark Mode" onClick={flipTheme}>
@@ -865,10 +749,7 @@ export default function ControlCentre({ saver, setSaver, brightness, setBrightne
             the Dynamic Island; "Not Playing" until music.js has tracks). */}
             <NowPlayingModule over={over} />
 
-            <Slider over={over} name="Display" label="Display" value={brightness} onPreview={previewBrightness} onChange={v => {
-                setBrightness(v);
-                islandLive('brightness', { value: v });
-              }} icon={ICONS.sun} />
+            <Slider over={over} name="Display" label="Display" value={brightness} onPreview={previewBrightness} onChange={setBrightness} icon={ICONS.sun} />
             <Slider
               over={over}
               name="Sound"
@@ -881,12 +762,11 @@ export default function ControlCentre({ saver, setSaver, brightness, setBrightne
               value={volume}
               onPreview={v => {
                 islandLive('volume', { value: v });
-                if (v < 1) setEleven(prev => (prev ? false : prev));
+                if (v < 1) setSystem({ eleven: false });
               }}
               onChange={v => {
-                setVolume(v);
+                setSystem(v < 1 ? { volume: v, eleven: false } : { volume: v });
                 islandLive('volume', { value: v });
-                if (v < 1) setEleven(false);
               }}
               onEnd={v => {
                 if (v < 1) {
@@ -894,7 +774,7 @@ export default function ControlCentre({ saver, setSaver, brightness, setBrightne
                   return;
                 }
                 atMax.current += 1;
-                if (atMax.current >= 2) setEleven(true);
+                if (atMax.current >= 2) setSystem({ eleven: true });
               }}
               icon={ICONS.speaker}
             />

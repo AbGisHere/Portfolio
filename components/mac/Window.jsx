@@ -8,6 +8,7 @@ import MailApp from './MailApp';
 import BrowserApp from './BrowserApp';
 import TerminalApp from './TerminalApp';
 import FinderApp from './FinderApp';
+import SettingsApp from './SettingsApp';
 import { clearGlassLive, glassLiveFor, kickGlass, setGlassDragOffset, setGlassLiveBox, setOsDragging, useGlass } from './glassStore';
 import { closeApp, focusApp, minimiseApp, moveApp, resizeApp, toggleZoom, boxIn } from './windowStore';
 import { useAppZoom } from './zoomStore';
@@ -360,7 +361,7 @@ export default memo(function Window({ win, focused, area, over, slot = null, cov
       </div>
       <div className={styles.body} style={zoom !== 1 ? { zoom } : undefined}>
         <WindowGlass.Provider value={onGlass}>
-          {app === 'mail' ? <MailApp /> : app === 'browser' ? <BrowserApp /> : app === 'terminal' ? <TerminalApp /> : app === 'finder' ? <FinderApp /> : app === 'about' ? <AboutApp /> : <AppPlaceholder app={app} />}
+          {app === 'mail' ? <MailApp /> : app === 'browser' ? <BrowserApp /> : app === 'terminal' ? <TerminalApp /> : app === 'finder' ? <FinderApp /> : app === 'about' ? <AboutApp /> : app === 'settings' ? <SettingsApp /> : <AppPlaceholder app={app} />}
         </WindowGlass.Provider>
       </div>
       {!win.max &&

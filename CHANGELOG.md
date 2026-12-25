@@ -6,6 +6,35 @@ in `CLAUDE.md` and `docs/parts/`. Measurements are production builds on an Apple
 Chromium unless noted. "GPU ms" is `?bench` (median of interleaved runs,
 budget 8.33 ms at 120 Hz); "idle" is main-thread ms per second at rest.
 
+## 0.6.69 — 2026-12-25
+
+Settings is built, and what the site tells search engines and AI crawlers
+matches the résumé.
+
+- **Settings** (`SettingsApp.jsx`): Wi-Fi, Bluetooth, Focus, Appearance,
+  Dock (laptop only), Display, Date & Time, Battery, Privacy and About This
+  Device, with a search box and its own menus. On the Duo it's a list that
+  opens into each pane. Every setting does something: light or dark for the
+  whole scene, the wallpaper held still, text size in every app, the dock's
+  magnification and hiding, a 12 or 24-hour clock.
+- **Privacy lists what the site keeps in the visitor's browser**, with a
+  Remove button for each item (`machine.js`, `KEPT`).
+- **One copy of the OS's settings** (`systemStore.js`), read by Settings,
+  Control Centre, the menu bar and the dock. Control Centre used to forget
+  Wi-Fi, Bluetooth, Focus and volume each time it closed. The look, clock and
+  dock choices last between visits; brightness, Wi-Fi, Bluetooth and Focus
+  last one, so nobody returns to a dark screen.
+- **Focus keeps the Dynamic Island quiet** and puts a moon in the laptop's
+  menu bar. Control Centre and the battery menu link to their panes.
+- **Crawler files:** `llms.txt` takes its detail from `app/resume.js`, the
+  sitemap lists the résumé's PDF, and the certificates are in the JSON-LD and
+  the page's HTML. `hygiene` and the unit tests check them.
+- **Checked** in Chromium, on the laptop's and the Duo's layouts, full screen
+  and on the desk in a production build: unit 110/110, adaptive 14/14,
+  hygiene, screen 4/4. Not on a real phone or in Safari.
+
+Pushed without `qa` (the owner's call).
+
 ## 0.6.68 — 2026-12-24
 
 About is built: the owner's résumé, with two PDFs to download. The apps' main

@@ -47,6 +47,11 @@ const descs = new Map();
 for (const path of locs) {
   const page = await get(path);
   check(page.status === 200, `${path} resolves (sitemap lists nothing dead)`);
+  // A file (the résumé) has no page of its own to check, only its type.
+  if (path.endsWith('.pdf')) {
+    check(/application\/pdf/.test(page.contentType), `${path} is a PDF (${page.contentType})`);
+    continue;
+  }
   const html = page.text;
   const title = titleOf(html);
   const desc = descOf(html);

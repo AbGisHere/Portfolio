@@ -24,13 +24,13 @@ dropped). `CHANGELOG.md` holds what each release changed and measured.
 
 ## Current release and follow-up
 
-**0.6.68** (2026-12-24) is current: About, the résumé as a sheet of paper
-from one data file (`app/resume.js`), with two PDFs (full, and condensed to
-one page) and skills that light up what was built with them; and the apps'
-main buttons in the real glass (`GlassButton.jsx`). Neither it nor
-`0.6.67`'s island (a tap opens its card on the Duo) has been tried on a real
-phone. `perf` still runs out of memory in its dropout pass (the owner
-says when to fix it).
+**0.6.69** (2026-12-25) is current: Settings, on one store shared with
+Control Centre, the menu bar and the dock (`systemStore.js`), so nothing
+resets when a panel closes; and the résumé's facts carried into `llms.txt`,
+the sitemap, the JSON-LD and the page's HTML. Settings, `0.6.68`'s About and
+`0.6.67`'s island (a tap opens its card on the Duo) haven't been tried on a
+real phone or in Safari. `perf` still runs out of memory in its dropout pass
+(the owner says when to fix it).
 Still open from recent releases: glides are still slow on budget Adreno
 phones (618, 619; the Moto G71: 13–21 frames in the first glide's 3 s, 21–39 after) with frames
 of 0.5–0.9 s as programs link; after a lost context there Chrome
@@ -104,11 +104,14 @@ Things the code relies on that are easy to break:
 - **The résumé's facts in `app/site.js` and `app/resume.js` are the public
   ones only**: never the phone number, the personal address or the personal
   email (`0.6.37`). After editing `resume.js`, run `npm run resume-pdf`.
+- **A new key in the visitor's browser** (`localStorage`, IndexedDB) is
+  listed in `machine.js`'s `KEPT`, so Settings › Privacy shows it and can
+  remove it.
 - **Pushes without `qa`** have been the owner's call release by release
-  (`0.6.12`–`0.6.67`); ask before each one ("Pre-push checks").
+  (`0.6.12`–`0.6.67`, `0.6.69`); ask before each one ("Pre-push checks").
 
 **Next:** the `0.6.x` device screen goes on (`ROADMAP.md`, "The device
-screen"): the next apps (Spotlight and Settings). Still open from
+screen"): Spotlight, and Notes and Photos, still placeholders. Still open from
 before: the owner's next steps on the valley flight, the cliffs' own detail
 and the fallback's stills; the pool climb at the screen's rate (60 fps on
 60 Hz phones, 120 on 120 Hz, 120 on the M4 with headroom; `ROADMAP.md`,
@@ -279,7 +282,8 @@ takes all of these in the same change, not just the entry:
    abgupta.me, nothing wider) rather than leaving a card; `FRAME_ORIGINS`
    then puts it in the CSP's `frame-src` by itself.
 4. **`llms.txt`, the page's HTML and the JSON-LD** need nothing: they list
-   `PROJECTS` (`app/site.js`), built from `SITES`.
+   `PROJECTS` (`app/site.js`), built from `SITES` (`llms.txt` takes its
+   detail from `app/resume.js`, where the project has an entry).
 5. **The repo's GitHub homepage** set to the same URL (the GitHub page's
    Live link reads it).
 6. The menus need nothing: Bookmarks and History read `SITES`.
@@ -409,7 +413,7 @@ components/
   LampToggle.jsx       — the desk lamp as a control: click to switch day/night, drag its top half (0.3.11)
   SmoothScroll.jsx     — the scroll layer: the glide between viewpoints, publishes the descent's progress
   HouseExplorer.jsx    — the /house route's free camera view (dev only)
-  mac/                 — (0.6) the device's OS: MacDesktop (also /mac and /duo, dev only; MacStandaloneCanvas draws its wallpaper there; `duo` its Duo layout), LaptopScreen and DuoScreen (laid on the desk laptop and the Duo, through quadMatrix.js), MenuBar, DynamicIsland, Dock (`side="right"` on the Duo), Window, Notifications, ControlCentre; apps.jsx (the apps' names, menus, icons); AboutApp (the résumé, from app/resume.js); GlassButton (a button of the real glass in a window); MailApp, BrowserApp and browserSites.mjs (0.6.26: the Browser's sites, also read by next.config.mjs for the CSP); appControls.js and appMenus.js (each app's state and its own menus, 0.6.28); stores (window, island, glass, motion, panel); wallpaperShader (RIBBONS for the laptop, RIBBONS_TALL for the Duo), glassShader; screen.js (the laptop's mm)
+  mac/                 — (0.6) the device's OS: MacDesktop (also /mac and /duo, dev only; MacStandaloneCanvas draws its wallpaper there; `duo` its Duo layout), LaptopScreen and DuoScreen (laid on the desk laptop and the Duo, through quadMatrix.js), MenuBar, DynamicIsland, Dock (`side="right"` on the Duo), Window, Notifications, ControlCentre; apps.jsx (the apps' names, menus, icons); AboutApp (the résumé, from app/resume.js); SettingsApp, on systemStore.js (the OS's settings, one copy for it, Control Centre, the menu bar and the dock) with connections.js (networks and devices, Ask.jsx their password and PIN), status.js (clock, battery) and machine.js (the visitor's device, what the site keeps in their browser); GlassButton (a button of the real glass in a window); MailApp, BrowserApp and browserSites.mjs (0.6.26: the Browser's sites, also read by next.config.mjs for the CSP); appControls.js and appMenus.js (each app's state and its own menus, 0.6.28); stores (window, island, glass, motion, panel); wallpaperShader (RIBBONS for the laptop, RIBBONS_TALL for the Duo), glassShader; screen.js (the laptop's mm)
   scroll/descent.js    — the progress store (`about`, `desk`, `contact`), outside React; `?scroll=`, `?desk=`, `?contact=` pin it
   scroll/intro.js      — the opening's intro: hold in the sky, tilt down, the scroll lock (0.5.38)
   scroll/houseReadiness.js — the house's preparation status and the scroll's holds for it (0.4.37)
@@ -526,7 +530,7 @@ The invariants any change must keep, whatever part it touches:
 |---|
 | Content layers: real projects, resume, dev log, contact (the descent and the desk: see `ROADMAP.md`) |
 | The about-me content on the pull-back: sky lanterns are the favourite, not final (`ROADMAP.md`, "0.2") |
-| `0.6.x` (current): the device screen (`ROADMAP.md`, "The device screen"): the shell is built (menu bar, island, dock, windows, Notification and Control Centres, battery) and so are Mail, the Browser, the Terminal, the Finder and About; Spotlight and Settings come next |
+| `0.6.x` (current): the device screen (`ROADMAP.md`, "The device screen"): the shell is built (menu bar, island, dock, windows, Notification and Control Centres, battery) and so are Mail, the Browser, the Terminal, the Finder, About and Settings; Spotlight comes next |
 | The house and pool's remaining work: the contact form over the pool, the walker, new curtains and clothes (`ROADMAP.md`, "0.4"); the pool climb at the screen's rate on phones (`ROADMAP.md`, Planned) |
 | Carried over from `0.3`: the fallback's stills under the desk camera and the 3D opening (it holds the 2D pull-back's end; parity reports the opening as a gap), reduced motion on the 3D flight and the desk path (only the 2D pull-back shortens), and parity over those stretches |
 | Ship hygiene before `1.0.0`: see `ROADMAP.md` (H1, SSR content, bundle) |

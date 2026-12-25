@@ -10,7 +10,8 @@ import { getControls } from './appControls';
 import { OWN_MENUS } from './appMenus';
 import { batteryStage, useCtf } from './ctfStore';
 import { zoomItems } from './zoomStore';
-import { setOsReduceMotion } from './motionStore';
+import { batteryNote, batteryPct, POWER_SOURCE, timeText, useBattery, useClock } from './status';
+import { addVeil, flipReduceMotion, setSystem, useSystem } from './systemStore';
 import { DUO_MORPH_MS, setPanel } from './panelStore';
 import DynamicIsland from './DynamicIsland';
 import { islandLive } from './islandStore';
@@ -31,89 +32,18 @@ const ControlCentre = dynamic(loadRetry(() => import('./ControlCentre')), { ssr:
  */
 
 const fmt = new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
-// (0.6.30) The time as the visitor's own device writes it: 12- or 24-hour
-// from their locale's settings (no locale given, so the browser's, which
-// follows the system's). Made on first use, in the browser, never on the
-// server, whose locale isn't theirs.
-let timeFmt = null;
-const fmtTime = {
-  format(d, short = false) {
-    timeFmt ??= new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' });
-    // The Duo's status bar drops AM/PM, as a phone's does; the laptop keeps it.
-    if (!short) return timeFmt.format(d);
-    return timeFmt
-      .formatToParts(d)
-      .filter(p => p.type !== 'dayPeriod')
-      .map(p => p.value)
-      .join('')
-      .trim();
-  },
-};
-
-function useClock() {
-  const [now, setNow] = useState(null);
-  useEffect(() => {
-    let t = 0;
-    const tick = () => {
-      const d = new Date();
-      setNow(d);
-      t = setTimeout(tick, 60_000 - (d.getSeconds() * 1000 + d.getMilliseconds()) + 20);
-    };
-    tick();
-    return () => clearTimeout(t);
-  }, []);
-  return now;
-}
-
 const MenuClock = memo(function MenuClock({ short = false }) {
   const now = useClock();
+  const clock = useSystem('clock');
+  const showDate = useSystem('showDate');
+  // The Duo's status bar drops AM/PM, as a phone's does; the laptop keeps it.
+  const time = now && timeText(now, clock, { short });
   return (
     <time dateTime={now?.toISOString()} suppressHydrationWarning>
-      {now ? (short ? fmtTime.format(now, true) : `${fmt.format(now)}  ${fmtTime.format(now)}`) : ''}
+      {!now ? '' : short || !showDate ? time : `${fmt.format(now)}  ${time}`}
     </time>
   );
 });
-
-/**
- * (0.6.3) The visitor's own battery where the browser tells it (Chrome's
- * Battery Status API; null elsewhere, and the item shows full).
- */
-function useBattery() {
-  const [bat, setBat] = useState(null);
-  useEffect(() => {
-    let cancelled = false;
-    let b = null;
-    const read = () => setBat({ level: b.level, charging: b.charging });
-    navigator.getBattery?.().then(x => {
-      if (cancelled) return;
-      b = x;
-      read();
-      b.addEventListener('levelchange', read);
-      b.addEventListener('chargingchange', read);
-    }).catch(() => {});
-    return () => {
-      cancelled = true;
-      b?.removeEventListener('levelchange', read);
-      b?.removeEventListener('chargingchange', read);
-    };
-  }, []);
-  return bat;
-}
-
-/** The battery as macOS draws it: a pill with the percentage inside, filled to its level. */
-const POWER_SOURCE = process.env.NEXT_PUBLIC_POWER_SOURCE || 'Battery';
-
-/** (0.6.3) A line for the levels worth a remark: the battery's easter eggs. */
-function batteryNote(pct, charging, over) {
-  if (over) return `Overclocked. Please don't tell ${/Mac|iMac/.test(POWER_SOURCE) ? 'Apple' : /^a /.test(POWER_SOURCE) ? 'anyone' : POWER_SOURCE}.`;
-  if (pct >= 100 && charging) return 'Fully charged. Unlike the developer.';
-  if (pct === 42) return "Don't panic.";
-  if (pct === 1) return 'One percent. Living dangerously.';
-  if (pct <= 5) return 'Running on fumes and good intentions.';
-  if (pct === 100) return 'Full. For now.';
-  if (charging) return 'Charging.';
-  return null;
-}
 
 function BatteryCtfNotes({ over }) {
   const ctf = useCtf();
@@ -168,7 +98,7 @@ const DUO_DOTS = (() => {
  * ring, the four dots): Control Centre grows out of them and folds back
  * into them, and while it's open (`away`) they're its, so the ring hides. */
 function DuoStatus({ bat, saver, over, away }) {
-  const pct = over ? 101 : Math.round((bat?.level ?? 1) * 100);
+  const pct = batteryPct(bat, over);
   const low = pct <= 20 && !bat?.charging && !saver;
   const r = 9.4;
   const arc = 2 * Math.PI * r * 0.75; // 270°, from 135° round to 45°
@@ -203,7 +133,7 @@ function DuoStatus({ bat, saver, over, away }) {
 }
 
 function Battery({ bat, saver, over }) {
-  const pct = over ? 101 : Math.round((bat?.level ?? 1) * 100);
+  const pct = batteryPct(bat, over);
   const low = pct <= 20 && !bat?.charging && !saver;
   return (
     <span className={styles.battery} role="img" aria-label={`Battery ${pct}%${bat?.charging ? ', charging' : ''}`}>
@@ -374,34 +304,31 @@ export default memo(function MenuBar({ embedded = false, onLaunch, duo = false }
     wasCharging.current = now;
   }, [bat]);
   // (0.6.3) The OS's energy mode: Reduce Motion, in place of Low Power.
-  const [saver, setSaver] = useState(false);
+  const saver = useSystem('reduceMotion');
+  const focused = useSystem('focus');
   // Seven quick clicks on the battery overclock it to 101% (an easter egg).
-  const [over, setOver] = useState(false);
+  const over = useSystem('overclock');
   const taps = useRef([]);
   const tapBattery = () => {
     const t = performance.now();
     taps.current = [...taps.current.filter(x => t - x < 1800), t];
     if (taps.current.length >= 7) {
       taps.current = [];
-      setOver(v => {
-        // The CTF's first stage (ctfStore.js): its line shows with the overclock.
-        if (!v) batteryStage();
-        return !v;
-      });
+      // The CTF's first stage (ctfStore.js): its line shows with the overclock.
+      if (!over) batteryStage();
+      setSystem({ overclock: !over });
     }
   };
-  const pct = over ? 101 : Math.round((bat?.level ?? 1) * 100);
+  const pct = batteryPct(bat, over);
   const note = batteryNote(pct, bat?.charging, over);
   // It really reduces motion: the wallpaper eases to a stop, the dock stops
   // magnifying, and slides and bounces become fades (motionStore.js, CSS).
   useEffect(() => {
-    setOsReduceMotion(saver);
     const screen = barRef.current?.closest('[data-screen]');
-    if (!screen) return () => setOsReduceMotion(false);
+    if (!screen) return undefined;
     if (saver) screen.dataset.reduceMotion = '';
     else delete screen.dataset.reduceMotion;
     return () => {
-      setOsReduceMotion(false);
       delete screen.dataset.reduceMotion;
     };
   }, [saver]);
@@ -429,31 +356,14 @@ export default memo(function MenuBar({ embedded = false, onLaunch, duo = false }
     setPanel(open ?? (ccLeaving ? '@cc' : null));
     return () => setPanel(null);
   }, [duo, open, ccLeaving]);
-  // (0.6.4) Control Centre's Display: dims the whole screen via a dedicated
-  // leaf veil element mutated through style.opacity (0 CSS-var recalc).
-  const [brightness, setBrightness] = useState(1);
-  const dimVeilRef = useRef(null);
-  const getDimVeil = useCallback(() => {
-    if (dimVeilRef.current?.isConnected) return dimVeilRef.current;
-    dimVeilRef.current = barRef.current?.closest('[data-screen]')?.querySelector('[data-dim-veil]') ?? null;
-    return dimVeilRef.current;
-  }, []);
-  const previewBrightness = useCallback(
-    v => {
-      const veil = getDimVeil();
-      if (veil) veil.style.opacity = String((1 - v) * 0.85);
-      islandLive('brightness', { value: v });
-    },
-    [getDimVeil],
-  );
-  useEffect(() => {
-    const veil = getDimVeil();
-    if (!veil) return undefined;
-    veil.style.opacity = String((1 - brightness) * 0.85);
-    return () => {
-      veil.style.opacity = '0';
-    };
-  }, [brightness, getDimVeil]);
+  // (0.6.4) The screen's veil, which Display dims it with (systemStore.js).
+  useEffect(() => addVeil(barRef.current?.closest('[data-screen]')?.querySelector('[data-dim-veil]')), []);
+  // Settings, open at one of its panes.
+  const openSettings = pane => {
+    setOpen(null);
+    setSystem({ pane });
+    onLaunch?.('settings');
+  };
 
   const app = focus;
   // (0.6.30) The Duo's bar carries only the open app's menus (none at
@@ -656,6 +566,14 @@ export default memo(function MenuBar({ embedded = false, onLaunch, duo = false }
         </div>
       ) : (
       <div className={styles.status}>
+        {/* Focus shows its moon while it's on, as on a Mac. */}
+        {focused && (
+          <GlassButton active={false} className={`${styles.title} ${styles.statusIcon}`} aria-label="Focus is on" onClick={() => openSettings('focus')}>
+            <svg viewBox="0 0 20 20" className={styles.moon} aria-hidden="true">
+              <path d="M15.5 12.5A6.5 6.5 0 0 1 7.5 4.5a6.5 6.5 0 1 0 8 8z" />
+            </svg>
+          </GlassButton>
+        )}
         {/* (0.6.3) The battery and Control Centre, left of the clock. */}
         <div className={styles.menu}>
           <GlassButton
@@ -692,7 +610,7 @@ export default memo(function MenuBar({ embedded = false, onLaunch, duo = false }
                 role="menuitemcheckbox"
                 aria-checked={saver}
                 className={styles.mode}
-                onClick={() => setSaver(v => !v)}
+                onClick={flipReduceMotion}
               >
                 {/* (0.6.5) Control Centre's Reduce Motion mark, the same
                     switch in both places. */}
@@ -703,6 +621,10 @@ export default memo(function MenuBar({ embedded = false, onLaunch, duo = false }
                   </svg>
                 </ModeIcon>
                 Reduce Motion
+              </button>
+              <div role="separator" className={styles.divider} />
+              <button type="button" role="menuitem" className={`${styles.item} ${styles.toSettings}`} onClick={() => openSettings('battery')}>
+                Battery Settings…
               </button>
             </GlassPanel>
           )}
@@ -739,12 +661,7 @@ export default memo(function MenuBar({ embedded = false, onLaunch, duo = false }
           duo={duo}
           leaving={open !== '@cc'}
           bat={bat}
-          over={over}
-          saver={saver}
-          setSaver={setSaver}
-          brightness={brightness}
-          setBrightness={setBrightness}
-          previewBrightness={previewBrightness}
+          onSettings={openSettings}
         />
       )}
       {open === '@notes' && (

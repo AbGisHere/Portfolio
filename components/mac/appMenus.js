@@ -280,6 +280,40 @@ function aboutItems(menu, a, windows) {
   }
 }
 
-export const OWN_MENUS = { about: aboutItems, browser: browserItems, mail: mailItems, terminal: terminalItems, finder: finderItems };
+/** Settings' own menus (SettingsApp.jsx). */
+function settingsItems(menu, s, windows) {
+  switch (menu) {
+    case 'Edit':
+      return [
+        { label: 'Find a Setting…', run: s.find },
+        '-',
+        { label: 'Copy This Device’s Details', run: s.copyDetails },
+        '-',
+        { label: 'Put Every Setting Back', disabled: !s.changed, run: s.reset },
+      ];
+    case 'View':
+      return [
+        ...s.panes.map(p => ({ label: p.title, checked: s.at === p.id, run: () => s.go(p.id) })),
+        '-',
+        ...zoomItems('settings'),
+        '-',
+        {
+          label: windows.find(w => w.app === 'settings')?.max ? 'Exit Full Screen' : 'Enter Full Screen',
+          run: () => toggleZoom('settings'),
+        },
+      ];
+    case 'Help':
+      return [
+        { label: 'Every change takes effect at once', disabled: true },
+        { label: 'The quick ones are in Control Centre too', disabled: true },
+        '-',
+        { label: 'What This Site Keeps', run: () => s.go('privacy') },
+      ];
+    default:
+      return null;
+  }
+}
+
+export const OWN_MENUS = { about: aboutItems, settings: settingsItems, browser: browserItems, mail: mailItems, terminal: terminalItems, finder: finderItems };
 
 

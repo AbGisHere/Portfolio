@@ -5,6 +5,7 @@ import { APPS, AppIcon, DOCK } from "./apps";
 import { glassLiveFor, kickGlass, useGlass } from "./glassStore";
 import { osReduceMotion } from "./motionStore";
 import { usePanel } from "./panelStore";
+import { getSystem } from "./systemStore";
 import { dropProps } from "./dragStore";
 import styles from "./Dock.module.css";
 
@@ -23,7 +24,8 @@ import styles from "./Dock.module.css";
  * under the dock it falls back to frosted CSS glass (`data-over`).
  */
 
-const GROW = 0.62; // extra scale right under the pointer
+// Extra scale right under the pointer, by Settings' Magnification.
+const GROW = { off: 0, small: 0.3, large: 0.62 };
 const REACH = 3.2; // icon widths over which the swell falls off
 const EASE_MS = 240; // the slots' width transition (0.18 s) and a margin
 const ENTER_MS = 150; // the swell eases in for this long, then tracks
@@ -223,7 +225,8 @@ export default memo(function Dock({ onLaunch, windows, autoHide = false, side = 
   const applyMagnify = () => {
     magRaf.current = 0;
     const mql = rmMql.current || (rmMql.current = window.matchMedia("(prefers-reduced-motion: reduce)"));
-    if (mql.matches || osReduceMotion()) return void (atRest.current || settle());
+    const grow = GROW[getSystem().magnify];
+    if (!grow || mql.matches || osReduceMotion()) return void (atRest.current || settle());
     const list = listRef.current;
     if (!list) return;
     if (!metricRef.current || !restRef.current) readMetrics(list);
@@ -234,7 +237,7 @@ export default memo(function Dock({ onLaunch, windows, autoHide = false, side = 
     for (const { el, c } of rest.slots) {
       const d = Math.abs(px - c) / (rest.base * REACH);
       const k = Math.max(0, 1 - d);
-      const s = String(Math.round((1 + GROW * (k * k * (3 - 2 * k))) * 1e4) / 1e4);
+      const s = String(Math.round((1 + grow * (k * k * (3 - 2 * k))) * 1e4) / 1e4);
       if (el.style.getPropertyValue("--s") !== s) el.style.setProperty("--s", s);
     }
     atRest.current = false;

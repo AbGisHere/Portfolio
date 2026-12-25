@@ -1,7 +1,7 @@
 'use client';
 
 import { memo, useEffect, useRef } from 'react';
-import { osReduceMotion } from './motionStore';
+import { osReduceMotion, wallpaperCalm } from './motionStore';
 import { createWallpaper } from './wallpaperShader';
 import { createGlass } from './glassShader';
 import { cacheUniforms } from '../gradient/gl/uniformCache';
@@ -206,7 +206,7 @@ export default memo(function MacStandaloneCanvas({ theme, paused, screenRef }) {
       const dt = Math.min((now - last) / 1000, 0.1);
       last = now;
       const instant = motion.matches || frozen;
-      const calm = osReduceMotion();
+      const calm = wallpaperCalm();
       const want = instant || calm ? 0 : 1;
       rate = instant ? want : rate + (want - rate) * (1 - Math.exp(-dt * 2.4));
       if (Math.abs(want - rate) < 0.001) rate = want;

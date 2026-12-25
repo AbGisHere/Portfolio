@@ -1,6 +1,8 @@
 import Stage from '@/components/Stage';
 import DescentTrack from '@/components/scroll/DescentTrack';
 import LetterboxLoader from '@/components/scroll/LetterboxLoader';
+import { CERTIFICATIONS } from './resume';
+import { RESUME_PDF, RESUME_SHORT_PDF } from './resumePdf';
 import { PROJECTS, SITE } from './site';
 
 // Server component: the heading and intro ship as real HTML, so the page has
@@ -57,7 +59,7 @@ export default function Home() {
           <ul>
             {SITE.work.map(w => (
               <li key={w.name}>
-                {w.url ? <a href={w.url}>{w.name}</a> : w.name}: {w.what}
+                {w.url ? <a href={w.url} tabIndex={-1}>{w.name}</a> : w.name}: {w.what}
               </li>
             ))}
           </ul>
@@ -70,6 +72,18 @@ export default function Home() {
             ))}
           </ul>
         </section>
+        <section aria-labelledby="certifications">
+          <h2 id="certifications">Certifications</h2>
+          <ul>
+            {CERTIFICATIONS.map(c => (
+              <li key={c.url}>
+                <a href={c.url} tabIndex={-1}>
+                  {c.label}
+                </a>, Anthropic
+              </li>
+            ))}
+          </ul>
+        </section>
         <section aria-labelledby="skills">
           <h2 id="skills">Skills</h2>
           <p>{SITE.skills.join(', ')}.</p>
@@ -77,6 +91,13 @@ export default function Home() {
         <section aria-labelledby="elsewhere">
           <h2 id="elsewhere">Code and contact</h2>
           <ul>
+            <li>
+              Résumé: <a href={`/${RESUME_PDF.file}`} tabIndex={-1}>
+                in full (PDF)
+              </a>, <a href={`/${RESUME_SHORT_PDF.file}`} tabIndex={-1}>
+                condensed to one page (PDF)
+              </a>
+            </li>
             <li>
               <a href={SITE.github} rel="me" tabIndex={-1}>
                 GitHub
