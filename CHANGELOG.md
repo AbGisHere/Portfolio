@@ -6,6 +6,37 @@ in `CLAUDE.md` and `docs/parts/`. Measurements are production builds on an Apple
 Chromium unless noted. "GPU ms" is `?bench` (median of interleaved runs,
 budget 8.33 ms at 120 Hz); "idle" is main-thread ms per second at rest.
 
+## 0.6.70 — 2026-12-25
+
+The laptop's OS costs much less to use, and looks the same.
+
+- **Only the screen is redrawn** (`drawScreenOnly`, `?screenonly=0` off). Any
+  change on the laptop's screen used to redraw the grass, flowers, trees and
+  shadows behind it, up to 120 times a second. The finished frame is now kept
+  while the OS is in use, and the screen drawn over it; the valley keeps its
+  30 a second. Steam or a firefly in front of the screen brings the whole
+  frame back. Laptop only: the Duo wants testing on real phones first.
+- **No hidden footprints.** The pointer over the OS or the desk's top left
+  prints on the ground behind them, unseen, and each one kept the whole meadow
+  redrawing for 3.4 s. Prints on the grass that shows are as before.
+- **Closing a window no longer freezes the page.** A window shrinking into
+  the dock blurred the live canvas behind its 95% solid body, and the GPU fell
+  behind: 40–230 ms after each close. The blur is off while it closes or
+  minimises.
+- **The wallpaper stops with the pointer.** It redrew at the full rate for
+  3 s of easing worth hundredths of a pixel; it's now drawn when it has moved
+  a visible step.
+- **Measured** (M4 on battery in Low Power Mode, 1440×900@2, sampled GPU
+  timers): moving the pointer 15.3 → 6.2 GPU ms a frame, over the dock
+  16.8 → 7.3; slow frames on closing 8 of 8 → 0 of 4. A quick sweep of the
+  dock still drops the odd frame (18–24 ms).
+- **Checked** in Chromium: the screen drawn alone matches the whole frame on
+  every pixel (`?stillcheck=1`, `__screenCheck`), by day and night, after a
+  switch, a resize and a trip away and back; no console errors; unit 110/110,
+  adaptive 14/14, screen 4/4. Not in Safari.
+
+Pushed without `qa` (the owner's call).
+
 ## 0.6.69 — 2026-12-25
 
 Settings is built, and what the site tells search engines and AI crawlers

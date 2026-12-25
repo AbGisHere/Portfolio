@@ -36,7 +36,7 @@ import { hexToRgb, mix, rgb01, rgbToHex } from '../colour';
 import { MOON_SIZE, moonFace } from '../moonFace';
 import { GEO, beginOrbit, ease, orbitScene } from '../orbit';
 import { sceneAt } from '../scene';
-import { DEPTH, boxSeen, cameraMetres, deskWidest, groundAt, pitchSpan, planeAt, toVirtual } from '../deskCamera';
+import { DEPTH, DESK_BOX as DESK_TOP, boxSeen, cameraMetres, deskWidest, groundAt, pitchSpan, planeAt, toVirtual } from '../deskCamera';
 import { GRASS, GRASS_HAZE } from './grassShader';
 import { MAX_PRINTS, REACH, createWalker } from './footsteps';
 import { bootOf, seeded } from './bootPrint';
@@ -118,6 +118,9 @@ const INTRO_SEEN = 'abg-intro-seen';
 // frames at 120 Hz while grass/flowers/water/glass/steam run at full rate.
 const STILL_WORLD_HZ = 12;
 const SCREEN_REST_HZ = 10;
+// (2026-12-25) The least the wallpaper's pointer (−1 … 1) moves for a redraw:
+// under a tenth of a px and half a level on the ribbons.
+const SCREEN_PTR_STEP = 0.003;
 // (0.6.22) Portrait Duo wallpaper at rest drifts <0.3 px/step at 4 Hz (same
 // rate as PEAKS_REST_HZ), cutting idle 4× MSAA + mipmap redraws by 60%.
 const TABLET_SCREEN_REST_HZ = 4;
@@ -254,6 +257,8 @@ export default function MistCanvas({ recipe, onFail }) {
     // (0.5.19) `?still=0`: no kept still frame at rest.
     const noStill = params.get('still') === '0';
     const noStillWorld = params.get('stillworld') === '0';
+    // (2026-12-25) `?screenonly=0`: the whole view drawn for a change on the laptop's screen.
+    const noScreenOnly = params.get('screenonly') === '0';
     const noBloomCache = params.get('bloomcache') === '0';
     const noPoolCopy = params.get('poolcopy') === '0';
     const noPoolRuns = params.get('poolruns') === '0';
@@ -1889,13 +1894,23 @@ export default function MistCanvas({ recipe, onFail }) {
       // (0.5.17) The frame's part, scaled up onto the whole canvas.
       const [sw, sh] = [fw(), fh()];
       gl.blitFramebuffer(0, 0, sw, sh, 0, 0, cw, ch, gl.COLOR_BUFFER_BIT, sw === cw && sh === ch ? gl.NEAREST : gl.LINEAR);
-      gl.bindFramebuffer(gl.FRAMEBUFFER, ft.fbo);
-      drop(gl.COLOR_ATTACHMENT0, gl.DEPTH_ATTACHMENT);
+      if (keepFrame) keptFrame = ft;
+      else {
+        gl.bindFramebuffer(gl.FRAMEBUFFER, ft.fbo);
+        drop(gl.COLOR_ATTACHMENT0, gl.DEPTH_ATTACHMENT);
+      }
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
       houseDepthIn = false;
       frameInTarget = null;
       return ft.tex;
     }
+    // (2026-12-25) The finished frame, kept in its target (colour and depth)
+    // while the laptop's OS is in use, so a change on its screen redraws the
+    // screen alone (drawScreenOnly) and the valley behind keeps its rest rate.
+    let keepFrame = false;
+    let keptFrame = null;
+    let keptScreenGen = -1;
+    let screenOnlyDraws = 0;
     // (0.5.19) The kept still frame. At rest, static parts (house, desk,
     // device, lamp, props, peaks) are kept in `still` (0 Hz refresh); slow
     // world layers (trees, lawn, shadows, meadow) are kept in `stillWorld`
@@ -6392,6 +6407,13 @@ export default function MistCanvas({ recipe, onFail }) {
       else gl.activeTexture(gl.TEXTURE0);
     };
     let screenFading = false;
+    let screenBusyAt = -Infinity;
+    // The wallpaper's light still easing after the pointer (drawDeviceScreen).
+    const screenPtrMoving = () => {
+      if (!screenReady || screenUi < 0.001 || motion.matches || frozen || meadowAt?.device === 'tablet' || wallpaperCalm() || isOsDragging()) return false;
+      const p = getScreenPointer();
+      return p[0] !== screenPtr[0] || p[1] !== screenPtr[1];
+    };
     let screenGlassDirty = false;
     let screenGlassLiveDirty = false;
     let screenLayoutReads = 0;
@@ -6590,8 +6612,8 @@ export default function MistCanvas({ recipe, onFail }) {
       const ty = isTablet ? 0 : draggingOs ? screenPtr[1] : pt[1];
       screenPtr[0] += (tx - screenPtr[0]) * ptrAlpha;
       screenPtr[1] += (ty - screenPtr[1]) * ptrAlpha;
-      if (Math.abs(tx - screenPtr[0]) < 1e-4) screenPtr[0] = tx;
-      if (Math.abs(ty - screenPtr[1]) < 1e-4) screenPtr[1] = ty;
+      if (Math.abs(tx - screenPtr[0]) < SCREEN_PTR_STEP) screenPtr[0] = tx;
+      if (Math.abs(ty - screenPtr[1]) < SCREEN_PTR_STEP) screenPtr[1] = ty;
       const ptrStill = screenPtr[0] === tx && screenPtr[1] === ty;
 
       const liveCss = glassLive(performance.now());
@@ -6729,13 +6751,19 @@ export default function MistCanvas({ recipe, onFail }) {
         }
       }
       const Wp = screenWpLast;
-      const wpEnvChanged = !screenReady || Wp.night !== sNight || Wp.px !== screenPtr[0] || Wp.py !== screenPtr[1] || Wp.w !== sw || Wp.h !== sh || Wp.inGlass !== useGlass;
+      // (2026-12-25) The last of the pointer's easing moves the ribbons by a
+      // hundredth of a px a frame, and drew the wallpaper at the full rate
+      // for 3 s after the pointer stopped: drawn once it's moved a step, and
+      // where it comes to rest.
+      const ptrGap = Math.max(Math.abs(Wp.px - screenPtr[0]), Math.abs(Wp.py - screenPtr[1]));
+      const ptrMoved = !(ptrGap < SCREEN_PTR_STEP) || (ptrStill && ptrGap > 0);
+      const wpEnvChanged = !screenReady || Wp.night !== sNight || ptrMoved || Wp.w !== sw || Wp.h !== sh || Wp.inGlass !== useGlass;
       const restScreenHz = isTablet ? TABLET_SCREEN_REST_HZ : SCREEN_REST_HZ;
       // Glacial wallpaper drift (uTime * 0.13, < 0.3 px/step at 4–10 Hz) is paced
       // to restScreenHz both at rest and during scrolls/glass fades, accumulating
       // real-time dt so animation speed stays identical while eliminating 85–93%
       // of 4× MSAA wallpaper + bloom + mipmap passes on deskToScreen / climb.
-      const paceWp = !noRestThrottle && !frozen && ptrStill && !orbit && screenRate === 1;
+      const paceWp = !noRestThrottle && !frozen && !orbit && screenRate === 1;
       const wpDue = wpEnvChanged || !paceWp || (nowMs - screenWpDrawnAt >= 1000 / restScreenHz);
       screenPendingDt += dt * screenRate;
       if (wpDue && screenPendingDt > 0) {
@@ -8268,8 +8296,85 @@ export default function MistCanvas({ recipe, onFail }) {
       }
       return 1;
     }
+    /**
+     * (2026-12-25) Only the laptop's screen, over the kept frame: the camera
+     * still, nothing else due. Drawn as the live screen is over the still
+     * frame (drawLiveDevice): on its own depth, so a blade in front of it
+     * stays. False when there's no frame to draw over: draw it all.
+     */
+    function drawScreenOnly(held = false) {
+      const ft = keptFrame;
+      if (!ft || !meadowAt || ft.size[0] !== canvas.width || ft.size[1] !== canvas.height) return false;
+      const wasRequired = requiredPass;
+      requiredPass = true;
+      try {
+        if (!held && !timed('screen', () => drawDeviceScreen(performance.now()))) return false;
+        // Nothing on it moved: the canvas keeps the frame it shows.
+        if (screenRedraws === keptScreenGen) return true;
+        keptScreenGen = screenRedraws;
+        screenOnlyDraws++;
+        frameInTarget = ft;
+        gl.bindFramebuffer(gl.FRAMEBUFFER, ft.fbo);
+        gl.viewport(0, 0, canvas.width, canvas.height);
+        gl.disable(gl.SCISSOR_TEST);
+        gl.enable(gl.DEPTH_TEST);
+        gl.depthFunc(gl.LEQUAL);
+        gl.depthMask(false);
+        timed('screen-only', () => drawLaptop(true));
+        gl.depthMask(true);
+        gl.depthFunc(gl.LESS);
+        gl.disable(gl.DEPTH_TEST);
+        keepFrame = true;
+        showFrame();
+        return true;
+      } finally {
+        keepFrame = false;
+        requiredPass = wasRequired;
+      }
+    }
+    /**
+     * Whether something see-through can stand between the camera and the
+     * screen (the mug's steam, a firefly close by): drawn over it and not in
+     * the depth, it would be wiped by the screen drawn alone.
+     */
+    function overScreen() {
+      const q = screenQuad;
+      if (!q) return true;
+      let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+      for (let i = 0; i < 8; i += 2) {
+        x0 = Math.min(x0, q[i]); x1 = Math.max(x1, q[i]);
+        y0 = Math.min(y0, q[i + 1]); y1 = Math.max(y1, q[i + 1]);
+      }
+      const { pitch: P, cm: c } = meadowAt;
+      const hits = (x, y, z, r) => {
+        const px = x - c.x, py = y - c.y, pz = z - c.z;
+        const qx = px * P.yc - pz * P.ys;
+        const qz = px * P.ys + pz * P.yc;
+        const d = -py * P.sin + qz * P.cos;
+        if (d <= 0.02) return d > -r;
+        const f = (P.f * P.zoom) / d;
+        const sx = P.sx + qx * f;
+        const sy = P.sy + (-py * P.cos - qz * P.sin) * f;
+        const m = r * f;
+        return sx + m > x0 && sx - m < x1 && sy + m > y0 && sy - m < y1;
+      };
+      if (steamSeen && !noProps) {
+        const [lo, hi] = STEAM_BOX;
+        for (let y = lo[1]; y <= hi[1]; y += 0.05) if (hits((lo[0] + hi[0]) / 2, y, (lo[2] + hi[2]) / 2, (hi[0] - lo[0]) / 2)) return true;
+      }
+      const flies = fliesOn ? birdFlocks.firefly : null;
+      if (flies && D) {
+        // As far as the screen's own far corner.
+        const far = Math.hypot(LAPTOP.at[0] - c.x, LAPTOP.at[1] - c.y, LAPTOP.at[2] - c.z) + 0.3;
+        for (let o = 0; o < flies.length; o += D.BIRD_INSTANCE) {
+          if (Math.hypot(flies[o] - c.x, flies[o + 1] - c.y, flies[o + 2] - c.z) < far && hits(flies[o], flies[o + 1], flies[o + 2], 0.1)) return true;
+        }
+      }
+      return false;
+    }
     function draw(vs) {
       peaksFrameNo++;
+      keptFrame = null;
       // (frameScale is decided in the tick, before rebuild() sends the
       // scene's resolution from it.)
       setDs(document.documentElement, 'frameScale', String(frameScale));
@@ -8424,7 +8529,7 @@ export default function MistCanvas({ recipe, onFail }) {
           mirroredPool = reflectKept;
         }
         if (!(stillHit && stillHasPeaks && peaksSettled)) peaksPrepare();
-        const deviceScreenDrawn = deskOn && deskSeen && !noLaptop && drawDeviceScreen(performance.now());
+        const deviceScreenDrawn = deskOn && deskSeen && !noLaptop && timed('screen', () => drawDeviceScreen(performance.now()));
         const grassOn = !!grassAt && !!grassProgram(true);
         // (0.3.5) The trees show as soon as the meadow's paint does. Let treeWorker
         // finish off-thread on live loads instead of rebuilding 20 MB on main thread.
@@ -8680,6 +8785,7 @@ export default function MistCanvas({ recipe, onFail }) {
         if (frameScale < 1) dirty = true;
         frameScale = 1;
         requiredPass = wasRequired;
+        keptScreenGen = screenRedraws;
       }
     }
 
@@ -8769,6 +8875,37 @@ export default function MistCanvas({ recipe, onFail }) {
         if (d > max) max = d;
       }
       return [n, max, hit];
+    };
+
+    // (2026-12-25) The same for the laptop's screen drawn alone:
+    // `window.__screenCheck()` draws the view whole, then its screen again
+    // over the kept frame, and gives [pixels that differ, the largest
+    // difference], or null where the screen can't be drawn alone.
+    if (params.get('stillcheck') === '1') window.__screenCheck = () => {
+      if (!lastDrawn) return null;
+      const read = () => {
+        const px = new Uint8Array(canvas.width * canvas.height * 4);
+        gl.readPixels(0, 0, canvas.width, canvas.height, gl.RGBA, gl.UNSIGNED_BYTE, px);
+        return px;
+      };
+      restFrame = true;
+      keepFrame = true;
+      draw(lastDrawn);
+      keepFrame = false;
+      restFrame = false;
+      const whole = read();
+      if (overScreen()) return null;
+      keptScreenGen = -1;
+      if (!drawScreenOnly(true)) return null; // (the wallpaper held: the read takes long enough for it to move on)
+      const alone = read();
+      let n = 0;
+      let max = 0;
+      for (let i = 0; i < whole.length; i++) {
+        const d = Math.abs(whole[i] - alone[i]);
+        if (d) n++;
+        if (d > max) max = d;
+      }
+      return [n, max];
     };
 
     // Redraw at rest only once a veil has moved a visible amount.
@@ -8938,8 +9075,10 @@ export default function MistCanvas({ recipe, onFail }) {
       // desk syncs to 30 Hz grass/steam wind ticks (60 Hz when birds are active).
       const bakePending = !!(peaksBake?.outer && !peaksBake.outerReady);
       const peaksWork = !!(peaksCompiling || (peaksGeo && !peaksNow?.skipGeo && (bakePending || !peaksGeo.ready || peaksGeo.scale < 1 || peaksGeo.reprojDirty || peaksGeo.use || peaksGeo.refining)));
-      const screenBusy = deskSeen && !noLaptop && (screenFading || screenGlassDirty || screenGlassLiveDirty);
-      const canThrottleRest = !intro && !noRestThrottle && !busy && !crestMoved && !probing && !orbit && settled() && !walkerLive && !screenBusy && (!peaksNow || peaksNow.skipGeo || peaksReveal >= 1) && !peaksWork && !grassListPending && !flowerListPending;
+      const screenBusy = deskSeen && !noLaptop && (screenFading || screenGlassDirty || screenGlassLiveDirty || screenPtrMoving());
+      if (screenBusy) screenBusyAt = now;
+      const restBarScreen = !intro && !noRestThrottle && !busy && !crestMoved && !probing && !orbit && settled() && !walkerLive && (!peaksNow || peaksNow.skipGeo || peaksReveal >= 1) && !peaksWork && !grassListPending && !flowerListPending;
+      const canThrottleRest = restBarScreen && !screenBusy;
       // (0.4.2) The pool's water steps while it's in view (at 30 Hz on touch
       // devices both at rest and during climb scrolls, accumulating dt so wave
       // physics run at identical speed while halving 448k-tri caustics load).
@@ -8988,7 +9127,7 @@ export default function MistCanvas({ recipe, onFail }) {
         waterRestDt = 0;
       }
       let slowRest = false;
-      if (canThrottleRest) {
+      if (restBarScreen) {
         if (peaksAlone) {
           slowRest = !windMoved && now - lastPeaksAt < 1000 / PEAKS_REST_HZ - tolAt(PEAKS_REST_HZ);
         } else if (poolSeen) {
@@ -9000,6 +9139,10 @@ export default function MistCanvas({ recipe, onFail }) {
           slowRest = !windMoved && (now - lastRestDrawAt < 1000 / restHz - tolAt(restHz));
         }
       }
+      // (2026-12-25) The OS in use, the view otherwise at rest and not due:
+      // its screen alone. (Its first frame, with none kept, is drawn whole.)
+      const screenOnlyOk = !noScreenOnly && restBarScreen && !frozen && !motion.matches && !houseSeen && !poolSeen && meadowAt?.device !== 'tablet' && (noHouse || housePipelinesWarmed || !houseBuilt);
+      if (slowRest && screenBusy) slowRest = screenOnlyOk && !!keptFrame && drawScreenOnly();
       if (rehearsed >= REHEARSE.length && !rehearsedHouse && houseComplete && housePipelinesWarmed) {
         rehearsedHouse = true;
         rehearsed = 0;
@@ -9038,7 +9181,10 @@ export default function MistCanvas({ recipe, onFail }) {
         lastRestDrawAt = now;
         restFrame = !busy && !frozen;
         if (!busy) promoteVariants(); // (frozen harness draws too: they're still)
+        keepFrame = screenOnlyOk && now - screenBusyAt < 1000;
         draw(vs);
+        keepFrame = false;
+        if (keptFrame && overScreen()) keptFrame = null;
         restFrame = false;
         grabFrame?.(now);
       }
@@ -9181,7 +9327,7 @@ export default function MistCanvas({ recipe, onFail }) {
     window.__debugHouse = () => ({ houseBuilt: !!houseBuilt, house: !!house, lightmap: !!house?.lightmap, lightmapCache: lmTimes, meadowAt: !!meadowAt, ready: houseComplete, probesStale: !!probesStale(), times: getHouseTimes(), verticesReleased: !!houseBuilt && !houseBuilt.house.vertices && !houseBuilt.house.indices });
     window.__debugRest = () => restDebug;
     // (0.6.11) For scripts/screen.mjs, startup.mjs and device-profile.mjs.
-    window.__debugScreen = () => ({ ready: screenReady, failed: screenFailed, prepared: !!screenWp, prepaint: osPrepainted, live: !!screenOut, device: meadowAt?.device ?? null, lid: meadowAt?.lid ?? 0, redraws: screenRedraws, wpDraws: screenWpDraws, layoutReads: screenLayoutReads });
+    window.__debugScreen = () => ({ ready: screenReady, failed: screenFailed, prepared: !!screenWp, prepaint: osPrepainted, live: !!screenOut, device: meadowAt?.device ?? null, lid: meadowAt?.lid ?? 0, redraws: screenRedraws, wpDraws: screenWpDraws, layoutReads: screenLayoutReads, screenOnly: screenOnlyDraws, kept: !!keptFrame });
     window.__debugDesk = () => ({ loaded: !!D, loading: !!deskSubPromise && !D });
     // (0.6.49) For `device-profile`: the adaptive motion scale (0.6.43) and the
     // intro's GPU drain (0.6.44). Read-only.
@@ -9243,7 +9389,13 @@ export default function MistCanvas({ recipe, onFail }) {
       }
       if (!footCam) return;
       // Not while on (or dragging) the lamp.
-      if (e.target?.closest?.('[data-lamp-toggle]')) return void walker.lift();
+      // (2026-12-25) Nor over the device's OS: the steps fell on the ground
+      // behind the laptop, unseen, and each live print draws the whole meadow
+      // at the display's rate.
+      if (e.target?.closest?.('[data-lamp-toggle], [data-embed-screen]')) return void walker.lift();
+      // Nor over the desk's top, for the same reason.
+      const top = deskSeen && planeAt(footCam.pitch, footCam.cam, e.clientX - canvasRect.left, e.clientY - canvasRect.top, DESK_TOP.h);
+      if (top && Math.abs(top.x) < DESK_TOP.w / 2 && Math.abs(top.z) < DESK_TOP.d / 2) return void walker.lift();
       const g = groundAt(footCam.pitch, footCam.cam, e.clientX - canvasRect.left, e.clientY - canvasRect.top);
       if (!g || g.d > REACH) return void walker.lift();
       const t = performance.now() / 1000;

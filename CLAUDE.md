@@ -24,10 +24,10 @@ dropped). `CHANGELOG.md` holds what each release changed and measured.
 
 ## Current release and follow-up
 
-**0.6.69** (2026-12-25) is current: Settings, on one store shared with
-Control Centre, the menu bar and the dock (`systemStore.js`), so nothing
-resets when a panel closes; and the résumé's facts carried into `llms.txt`,
-the sitemap, the JSON-LD and the page's HTML. Settings, `0.6.68`'s About and
+**0.6.70** (2026-12-25) is current: the laptop's OS made cheaper to use (a
+change on its screen redraws the screen alone, not the valley behind it) and
+windows that close without a freeze. The Duo still redraws the whole view;
+the same for it wants real phones first. `0.6.69`'s Settings, `0.6.68`'s About and
 `0.6.67`'s island (a tap opens its card on the Duo) haven't been tried on a
 real phone or in Safari. `perf` still runs out of memory in its dropout pass
 (the owner says when to fix it).
@@ -85,6 +85,12 @@ Things the code relies on that are easy to break:
 - **The 3D opening draws at the canvas's full size** (`0.6.65`): `frameScale`
   is chosen from the last frame's view, so a frame back over the peaks must
   reset it, or the scene fills only a corner.
+- **The kept frame** (`0.6.70`, `drawScreenOnly`): while the laptop's OS is
+  in use its screen is redrawn over the last whole frame. Anything new drawn
+  over the screen without writing depth goes in `overScreen`, or it's wiped
+  between whole frames. `window.__screenCheck()` (`?stillcheck=1`) must give
+  `[0,0]`. The pointer over the OS or the desk leaves no footprints: a live
+  print redraws the whole meadow at the display's rate.
 - **Every house material has a group in `HOUSE_SPLIT`** (`0.6.65`,
   `houseShape.js`; the unit test checks): one left out isn't drawn on phones
   without parallel compiles.
@@ -108,7 +114,7 @@ Things the code relies on that are easy to break:
   listed in `machine.js`'s `KEPT`, so Settings › Privacy shows it and can
   remove it.
 - **Pushes without `qa`** have been the owner's call release by release
-  (`0.6.12`–`0.6.67`, `0.6.69`); ask before each one ("Pre-push checks").
+  (`0.6.12`–`0.6.67`, `0.6.69`–`0.6.70`); ask before each one ("Pre-push checks").
 
 **Next:** the `0.6.x` device screen goes on (`ROADMAP.md`, "The device
 screen"): Spotlight, and Notes and Photos, still placeholders. Still open from

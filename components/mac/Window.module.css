@@ -77,6 +77,16 @@
   backdrop-filter: none;
 }
 
+/* (2026-12-25) Shrinking into the dock (closed or minimised): no blur behind
+   it. The body is 95% solid, so it never showed, and each step of the shrink
+   blurred the live canvas again: the GPU fell behind and the page froze for
+   40-230 ms as the window went. */
+.window[data-closing],
+.window[data-min] {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
 .window:not([data-focused]) {
   box-shadow:
     0 0 0 0.5px var(--os-window-edge),

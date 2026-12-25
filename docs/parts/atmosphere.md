@@ -272,7 +272,7 @@ blanked every ridge fill.
 | `?profile=1` (GL) | Time each pass (`createPassProfiler`; `?profilegpu=0` CPU only, `?profileevery=` the sampling) |
 | `?skip=<pass,…>`, `?hskip=<part,…>` (GL) | Skip whole passes (`scene`, `meadow`, `peaks-geo`, …) or parts of the house's shading, to cost them on phones; the picture is wrong on purpose |
 | `?<part>=0` (GL) | Leave a part out, to cost it: `grass`, `trees`, `table`, `laptop`, `lamp`, `props`, `house`, `glass`, `mirror`, `caustics`, `bloom`, `hao` |
-| `?<optimisation>=0` (GL) | Turn one optimisation off for an A/B, same picture expected (each is named in its `CHANGELOG.md` entry): `prebuilt`, `housecache`, `lightmap`, `lmbaked`, `lmcache`, `pvs`, `housecull`, `earlyz`, `variants`, `ucache`, `invalidate`, `bloommerge`, `bloomcache`, `still`, `stillworld`, `restthrottle`, `poolruns`, `poolcopy`, `causticssync`, `meadowmesh`, `grasslist`, `flowerlist`, `deskcull`, `reproj`, `motionres`, `outer`, `lean`, `split`, `peaksprep`, `peakscull`, `pconsts`, `bearuse`; `?climbres=1` turns the climb's half-size frame back on, `?stillcheck=1` compares the still frame with a full draw, `?framegrab=1` measures change per frame |
+| `?<optimisation>=0` (GL) | Turn one optimisation off for an A/B, same picture expected (each is named in its `CHANGELOG.md` entry): `prebuilt`, `housecache`, `lightmap`, `lmbaked`, `lmcache`, `pvs`, `housecull`, `earlyz`, `variants`, `ucache`, `invalidate`, `bloommerge`, `bloomcache`, `still`, `stillworld`, `screenonly`, `restthrottle`, `poolruns`, `poolcopy`, `causticssync`, `meadowmesh`, `grasslist`, `flowerlist`, `deskcull`, `reproj`, `motionres`, `outer`, `lean`, `split`, `peaksprep`, `peakscull`, `pconsts`, `bearuse`; `?climbres=1` turns the climb's half-size frame back on, `?stillcheck=1` compares the still frame, and the laptop's screen drawn alone, with a full draw, `?framegrab=1` measures change per frame |
 | `data-quality` on the scene wrapper (GL) | The current resolution step (1, .875 or .75 of the capped DPR) |
 
 **Resolution while moving** (GL, the owner's exception to full quality:
@@ -577,14 +577,17 @@ it while there's grass, so `0.2` frames are untouched).
   the wind's clock (`windPhase`; still under reduced motion and `?freeze`).
   While the camera moves, GL redraws every frame; at rest the desk redraws
   on 30 Hz wind ticks over its kept still frame (60 Hz while birds fly;
-  0.5.30, `?restthrottle=0` off).
+  0.5.30, `?restthrottle=0` off). With the laptop's OS in use, only its
+  screen is redrawn between those ticks, over the last whole frame
+  (`drawScreenOnly`, 0.6.70, `?screenonly=0` off).
 - **At rest, only the blades that show** (`0.5.26`): when the camera holds,
   a transform-feedback pass lists the blades that grow (`?grasslist=0`
   off), and the flowers likewise, near ones whole and far ones as heads
   (`0.5.28`, `?flowerlist=0` off): desk 87k → 47k blades. Counts in
   `data-grass-list` and `data-flower-list`.
 - **Footsteps** (`gl/footsteps.js`, the third clock: seconds since a print
-  landed): the pointer is cast onto the ground (`groundAt`); a moving mouse
+  landed): the pointer is cast onto the ground (`groundAt`), except over the lamp,
+  the device's OS and the desk's top (0.6.70); a moving mouse
   lays alternating prints `STRIDE` (.36 m) apart, `GAIT` (.09 m) either side
   of its path, turned along it; a touch taps one. Up to `MAX_PRINTS` (24)
   live for `LIFE` (3.4 s): blades within ~2.3 foot-radii are pressed flat
