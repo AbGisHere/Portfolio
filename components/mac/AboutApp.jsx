@@ -46,7 +46,7 @@ function EntryLinks({ links }) {
 function Entry({ entry, skill }) {
   const { title, aside, line, bullets, links, url, site, tech } = entry;
   return (
-    <div className={styles.entry} {...lit(skill, tech)}>
+    <div className={styles.entry} data-entry={title} {...lit(skill, tech)}>
       <div className={styles.top}>
         <h5>
           {site ? (
@@ -143,6 +143,16 @@ export default memo(function AboutApp() {
     setAt(now.dataset.section);
   };
 
+  // One entry, for Spotlight (spotlightRun.js).
+  const entry = useCallback(
+    title => {
+      const box = scroller.current;
+      const el = [...(box?.querySelectorAll('[data-entry]') ?? [])].find(e => e.dataset.entry === title);
+      if (el) scrollTo(el.offsetTop - box.clientHeight * 0.12);
+    },
+    [scrollTo],
+  );
+
   const find = useCallback(name => setSkill(s => (s === name ? null : name)), []);
 
   // The first thing built with a skill comes into view, if it isn't already.
@@ -165,7 +175,7 @@ export default memo(function AboutApp() {
   }, [at, narrow]);
 
   useEffect(() => {
-    setControls('about', { sections: RESUME.sections, at, go, skill, skills: RESUME_SKILLS, find });
+    setControls('about', { sections: RESUME.sections, at, go, entry, skill, skills: RESUME_SKILLS, find });
   });
   useEffect(() => () => setControls('about', null), []);
 

@@ -8,7 +8,7 @@
  *    desk=1) has the wallpaper's spread of tones;
  *  - the OS laid over it, on the laptop and (0.6.30) the Duo: the menu bar
  *    and the dock, and Control Centre opening from its icon with its
- *    switches;
+ *    switches; Spotlight opening on ⌘K, finding Settings and opening it;
  *  - at rest, its texture redrawn only on a change (info: redraws a second
  *    over 3 s; 0.6.6);
  *  - no console errors or warnings.
@@ -92,6 +92,18 @@ try {
             await cc.first().evaluate(el => el.click());
             const sw = await page.waitForSelector('[role="switch"]', { state: 'attached', timeout: 5000 }).then(() => true, () => false);
             if (!sw) fails.push('Control Centre opened no switches');
+          }
+          // Spotlight (2026-12-25): its key, a search, and Return opening it.
+          await page.keyboard.press('Meta+k');
+          const field = page.locator('input[role="combobox"]');
+          if (!(await field.waitFor({ timeout: 5000 }).then(() => true, () => false))) fails.push('⌘K opened no Spotlight');
+          else {
+            await page.keyboard.type('settings', { delay: 20 });
+            const hit = await page.locator('#spotlight-on', { hasText: 'Settings' }).waitFor({ timeout: 5000 }).then(() => true, () => false);
+            if (!hit) fails.push('Spotlight found no Settings');
+            await page.keyboard.press('Enter');
+            const win = await page.locator('#spotlight-list').waitFor({ state: 'detached', timeout: 5000 }).then(() => page.getByRole('dialog', { name: 'Settings' }).or(page.locator('section[aria-label="Settings"]')).first().waitFor({ timeout: 5000 })).then(() => true, () => false);
+            if (!win) fails.push('Spotlight opened no Settings');
           }
         }
       } catch (e) {

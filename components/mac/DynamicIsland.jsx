@@ -1,13 +1,23 @@
 'use client';
 
+import dynamic from 'next/dynamic';
 import { memo, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { loadRetry } from '../loadRetry';
 import { AppIcon } from './apps';
 import { useArtTint } from './artTint';
 import { glassLiveFor, kickGlass, useGlass } from './glassStore';
 import { useCtf } from './ctfStore';
 import { islandLive, setIslandPillHidden, useIsland, useIslandLive } from './islandStore';
 import { hasMusic, seekMusic, setOutput, skip, stopMusic, toggleMusic, trackAt, useMusic } from './musicStore';
+import SpotlightBar from './SpotlightBar';
+import { closeSpotlight, openSpotlight, refocusSpotlight, useSpotlight } from './spotlightStore';
+import { getWindows } from './windowStore';
 import styles from './DynamicIsland.module.css';
+
+const SpotlightSheet = dynamic(loadRetry(() => import('./SpotlightSheet')), { ssr: false });
+
+/** How far down a pull on the island opens Spotlight, in the screen's mm. */
+const PULL_MM = 7;
 
 /**
  * (0.6.1) The Dynamic Island is the laptop's own: at rest exactly the
@@ -17,7 +27,9 @@ import styles from './DynamicIsland.module.css';
  * activities (`islandLive`) sideways at its own height, Now Playing
  * compact while music plays (`musicStore.js`), the player card on hover
  * (or "Not Playing"), its foot glass; a second activity at once buds the
- * music off as its own bubble. The camera never moves.
+ * music off as its own bubble. The camera never moves. Pulled down (or
+ * clicked) it becomes Spotlight's field (2026-12-25), as on the MacBook Pro
+ * whose island this is, with the results in a sheet of glass under it.
  */
 export default memo(function DynamicIsland({ embedded = false, duo = false }) {
   const ctf = useCtf();
@@ -71,7 +83,79 @@ export default memo(function DynamicIsland({ embedded = false, duo = false }) {
   }, [fading]);
 
   // Hover always opens the card: Now Playing, or "Not Playing" (0.6.49).
-  const mode = activity ? 'activity' : live ? 'live' : hover ? 'player' : musicOn ? 'music' : 'rest';
+  const spotlight = useSpotlight('view');
+  const searching = spotlight === 'search';
+  const field = useLinger(searching);
+  const sheet = useLinger(!!spotlight, 240);
+  const [under, setUnder] = useState(false);
+  useLayoutEffect(() => {
+    if (!searching) return;
+    setHover(false);
+    // A window up behind the field would show through its glass, unblurred.
+    const mm = parseFloat(getComputedStyle(islandRef.current).getPropertyValue('--mm')) || 1;
+    setUnder(getWindows().windows.some(w => !w.min && (w.max || w.y < 19 * mm)));
+  }, [searching]);
+  // Anywhere else shuts it, a framed site included (the page only loses the
+  // focus to it).
+  useEffect(() => {
+    if (!spotlight) return undefined;
+    const onDown = e => {
+      if (!(e.target instanceof Element && e.target.closest('[data-spotlight]'))) closeSpotlight();
+    };
+    const onBlur = () => {
+      if (document.activeElement?.tagName === 'IFRAME') closeSpotlight();
+    };
+    window.addEventListener('pointerdown', onDown, true);
+    window.addEventListener('blur', onBlur);
+    return () => {
+      window.removeEventListener('pointerdown', onDown, true);
+      window.removeEventListener('blur', onBlur);
+    };
+  }, [spotlight]);
+  // The pull: the island gives a little under the hand, then opens.
+  const pullEnd = useRef(null);
+  const pressed = useRef('mouse');
+  useEffect(() => () => pullEnd.current?.(), []);
+  const onPull = e => {
+    pressed.current = e.pointerType;
+    if (e.button > 0 || spotlight || e.target.closest('button, [role="slider"]')) return;
+    // The Duo's bar has swipes of its own under this.
+    e.stopPropagation();
+    pullEnd.current?.();
+    const isl = islandRef.current;
+    const box = isl.closest('[data-screen]');
+    const need = Math.max(10, (box.getBoundingClientRect().height / box.offsetHeight) * PULL_MM * (parseFloat(getComputedStyle(isl).getPropertyValue('--mm')) || 1));
+    const { pointerId, clientY } = e;
+    const end = () => {
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', end);
+      window.removeEventListener('pointercancel', end);
+      isl.style.removeProperty('--pull');
+      delete isl.dataset.pulling;
+      pullEnd.current = null;
+    };
+    const move = ev => {
+      if (ev.pointerId !== pointerId) return;
+      const far = Math.max(0, ev.clientY - clientY) / need;
+      if (far >= 1) {
+        end();
+        openSpotlight();
+        refocusSpotlight(ev);
+        return;
+      }
+      isl.dataset.pulling = '';
+      isl.style.setProperty('--pull', far.toFixed(3));
+      kickGlass();
+    };
+    pullEnd.current = end;
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', end);
+    window.addEventListener('pointercancel', end);
+  };
+  const onClick = e => {
+    if (pressed.current !== 'touch' && !e.target.closest('button, input, [role="slider"]')) openSpotlight();
+  };
+  const mode = searching ? 'spotlight' : activity ? 'activity' : live ? 'live' : hover ? 'player' : musicOn ? 'music' : 'rest';
   if (outputs && mode !== 'player') setOutputs(false);
   // (0.6.51) The lid's pill (laptopShader.js) steps aside while the island
   // is grown, and through most of its 0.55 s fold back (the DOM pill, still black, already covers it at 0.48 s), so it never peeks over.
@@ -136,8 +220,8 @@ export default memo(function DynamicIsland({ embedded = false, duo = false }) {
   // A second activity at once: the music splits off into its own bubble.
   const bubble = useLinger(!!track && music.playing && (mode === 'live' || mode === 'activity'));
   // The card's foot is glass: the WebGL glass behind, the black fading into it.
-  const open = mode === 'player' || mode === 'activity';
-  const glassy = open || card.leaving;
+  const open = mode === 'player' || mode === 'activity' || mode === 'spotlight';
+  const glassy = open || card.leaving || field.leaving;
   // The WebGL glass lives on a foot below the camera's row (never over the
   // hardware pill, which the laptop's own shader draws) and fades from the
   // moment the card starts closing.
@@ -154,6 +238,8 @@ export default memo(function DynamicIsland({ embedded = false, duo = false }) {
 
   return (
     <>
+    {/* A finger's way in: the pill is a few pixels wide on a phone's laptop. */}
+    {!duo && <div className={styles.grab} onPointerDown={onPull} aria-hidden="true" />}
     <div
       ref={islandRef}
       className={styles.island}
@@ -164,15 +250,20 @@ export default memo(function DynamicIsland({ embedded = false, duo = false }) {
       data-fold={(duo && fold.leaving) || undefined}
       data-glass={glassy || undefined}
       data-outputs={outputs ? OUTPUTS.length : undefined}
+      data-spotlight=""
+      data-under={(field.show && under) || undefined}
       onPointerEnter={onEnter}
       onPointerLeave={onLeave}
+      onPointerDown={onPull}
+      onClick={onClick}
       onTransitionEnd={e => {
         if (fold.leaving && e.target === e.currentTarget && e.propertyName === 'opacity') fold.end();
       }}
-      role="status"
-      aria-live="polite"
+      role={searching ? undefined : 'status'}
+      aria-live={searching ? undefined : 'polite'}
     >
-      {shown && !activity && (
+      {field.show && <SpotlightBar leaving={field.leaving} duo={duo} />}
+      {shown && !activity && !searching && (
         <div key={shown.id} className={`${styles.live} ${live ? '' : styles.leaving}`} data-kind={shown.kind} data-off={!shown.on || undefined}>
           <span className={styles.wing}>
             <span className={styles.liveGlyph} aria-hidden="true">
@@ -206,7 +297,7 @@ export default memo(function DynamicIsland({ embedded = false, duo = false }) {
             <Art track={track} className={styles.playerArt} />
             <span className={styles.playerText}>
               <span className={styles.playerTitle}>{track ? track.title : 'Not Playing'}</span>
-              <span className={styles.playerArtist}>{track ? track.artist : 'Nothing on right now'}</span>
+              <span className={styles.playerArtist}>{track ? track.artist : 'Drag down to search'}</span>
             </span>
             <Bars playing={music.playing} />
           </div>
@@ -251,7 +342,7 @@ export default memo(function DynamicIsland({ embedded = false, duo = false }) {
           )}
         </div>
       )}
-      {activity && (
+      {activity && !searching && (
         <div key={activity.id} className={styles.activity}>
           {activity.app ? (
             <AppIcon app={activity.app} className={styles.icon} />
@@ -270,6 +361,7 @@ export default memo(function DynamicIsland({ embedded = false, duo = false }) {
       <span ref={glassRef} className={styles.glassFoot} aria-hidden="true" />
       <span className={styles.camera} aria-hidden="true" />
     </div>
+    {sheet.show && <SpotlightSheet leaving={sheet.leaving} duo={duo} />}
     {bubble.show && (
       <div
         className={`${styles.bubble} ${bubble.leaving ? styles.bubbleOut : ''}`}

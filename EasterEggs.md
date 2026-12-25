@@ -67,6 +67,16 @@ Click a Wi-Fi or Bluetooth card past its icon and it grows into its menu.
   Now Playing card's output picker lists it, and choosing it plays the
   music as if from inside a mug: muffled and hollow (Web Audio).
 
+## Spotlight (0.6.71, `components/mac/spotlightAsk.js`)
+
+- **Ask it who it is** ("are you Siri", "are you an AI"): "No, just a search
+  field with good manners." "Hey Siri" is told it has the wrong laptop.
+- **"The meaning of life"**: 42, with a nod to the battery's remark there.
+- **"sudo …"**, "make me a sandwich" and the pod bay doors go to the
+  Terminal, where the rest of that joke lives.
+- **"Easter eggs"**: owns up to there being some. **"Birthday"** points at
+  the Terminal's calendar.
+
 ## About (`components/mac/AboutApp.jsx`)
 
 - **The AbG seal is a coin:** click it and it flips. "Heads: interview."

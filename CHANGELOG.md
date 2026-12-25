@@ -6,6 +6,38 @@ in `CLAUDE.md` and `docs/parts/`. Measurements are production builds on an Apple
 Chromium unless noted. "GPU ms" is `?bench` (median of interleaved runs,
 budget 8.33 ms at 120 Hz); "idle" is main-thread ms per second at rest.
 
+## 0.6.71 — 2026-12-25
+
+Spotlight, after macOS 27's on the MacBook Pro with a Dynamic Island.
+
+- **The island is the search field.** Pulled down with a mouse or a finger,
+  clicked, or on ⌘K / Ctrl K (the Terminal keeps ⌘K to clear; ⌘Space is the
+  visitor's own), it grows into a black bar with its results in a sheet of
+  dark glass under it, by day too. Every Help menu has "Search or Ask…". On
+  touch screens a wider strip round the laptop's island takes the pull; on
+  the Duo it's a swipe down from the middle of the bar.
+- **What it finds:** the apps, projects, files, résumé entries, skills and
+  settings panes, each opening at its place; actions (Dark Mode, Focus, Wi-Fi,
+  copy the email, the PDFs, close the windows) with quick keys; what's been
+  copied in the OS this visit; sums and unit conversions. ⌘1–⌘4 or `/` pick a
+  category, Tab searches within an app, the up arrow recalls a search.
+- **Ask** (`spotlightAsk.js`): answers written by hand from the résumé and
+  the site's facts, no model behind them; nothing typed leaves the page and
+  nothing is stored. Left out, having nothing behind them: a microphone and
+  currency rates.
+- **Smoother matte glass:** a frosted pane averages its three taps instead of
+  splitting colour, which left stairs along the wallpaper's diagonals on a
+  large one. The gold and clear glass buttons use it too.
+- **Checked:** 120 fps opening, typing and closing (M4, 1440×900@2; one 16.6 ms
+  frame on the first open); first load 147.1 KB gz; `__screenCheck` `[0,0]`
+  open and shut; unit 115/115 (5 new), adaptive 14/14, screen 4/4 (it now
+  opens Spotlight and Settings from it), startup, hygiene 33/33. Touch in
+  emulation only (the Duo, a landscape phone, an iPad). In Playwright's
+  WebKit it works, but no backdrop blur is drawn on the tilted screen, so
+  over a window the sheet is near-solid there. Not on a real phone.
+
+Pushed without `qa` (the owner's call).
+
 ## 0.6.70 — 2026-12-25
 
 The laptop's OS costs much less to use, and looks the same.

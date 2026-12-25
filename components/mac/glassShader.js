@@ -125,11 +125,16 @@ void main() {
     vec3 g = vec3(0.);
     if (clear < 1.) g = tap(base, 4.6);
     if (clear > 0.) {
-      vec3 c;
-      c.r = tap(base + n * disp * .9, lod).r;
-      c.g = tap(base, lod).g;
-      c.b = tap(base - n * disp * 1.1, lod).b;
-      g = mix(g, c, clear);
+      // (2026-12-25) A matte pane splits no light to speak of, so its three
+      // taps go round a texel of its mip instead, averaged: one alone left
+      // stairs along the wallpaper's diagonals on a pane the size of
+      // Spotlight's.
+      float matte = step(.5, fr);
+      float tx = exp2(lod) * .62;
+      vec3 c0 = tap(base + mix(n * disp * .9, vec2(0., tx), matte), lod);
+      vec3 c1 = tap(base + mix(vec2(0.), vec2(-.866, -.5) * tx, matte), lod);
+      vec3 c2 = tap(base + mix(-n * disp * 1.1, vec2(.866, -.5) * tx, matte), lod);
+      g = mix(g, mix(vec3(c0.r, c1.g, c2.b), (c0 + c1 + c2) / 3., matte), clear);
     }
 
     // The glass's own body: a whisper of milk by day, smoke by night.

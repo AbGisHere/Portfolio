@@ -14,13 +14,14 @@
   top: calc(var(--mm) * 1.85);
   left: 50%;
   z-index: 3;
-  width: calc(var(--mm) * var(--w));
-  height: calc(var(--mm) * var(--h));
+  width: calc(var(--mm) * (var(--w) + var(--pull, 0) * 6));
+  height: calc(var(--mm) * (var(--h) + var(--pull, 0) * 5));
   overflow: hidden;
   color: #f3e9d6;
   background: #000;
   /* The menu bar is click-through; the island takes the pointer. */
   pointer-events: auto;
+  touch-action: none;
   text-shadow: none;
   /* The same shadow, invisible: it fades with the pill, never cut off. */
   box-shadow: 0 0 0 rgb(0 0 0 / 0%);
@@ -38,7 +39,7 @@
 }
 
 /* Growing: the spring, black at once. */
-.island:is([data-mode='live'], [data-mode='music'], [data-mode='player'], [data-mode='activity']) {
+.island:is([data-mode='live'], [data-mode='music'], [data-mode='player'], [data-mode='activity'], [data-mode='spotlight']) {
   transition:
     width 0.5s cubic-bezier(0.3, 1.25, 0.45, 1),
     height 0.5s cubic-bezier(0.3, 1.25, 0.45, 1),
@@ -770,4 +771,56 @@
   width: 100%;
   height: 100%;
   fill: #f3e9d6;
+}
+
+/* (2026-12-25) Spotlight, after the MacBook Pro's: the island is the field,
+   black round the camera and glass at its foot (SpotlightBar.jsx). */
+.island[data-mode='spotlight'] {
+  --w: 104;
+  --h: 17;
+  --r: 7.5;
+
+  box-shadow: 0 calc(var(--mm) * 2) calc(var(--mm) * 7) rgb(0 0 0 / 38%);
+}
+
+.island[data-duo][data-mode='spotlight'] {
+  --w: 100;
+}
+
+.island[data-mode='spotlight'][data-glass] {
+  background: linear-gradient(to bottom, #000 38%, rgb(0 0 0 / 80%) 72%, rgb(0 0 0 / 66%) 100%);
+}
+
+.island[data-mode='spotlight'][data-under] {
+  background: linear-gradient(to bottom, #000 38%, rgb(6 5 4 / 97%) 100%);
+}
+
+/* The foot reaches up under the black, so its corners are the bar's. */
+.island[data-mode='spotlight'] .glassFoot {
+  top: calc(var(--mm) * 2);
+}
+
+/* Under a pull it follows the hand, with no spring of its own. */
+.island[data-pulling] {
+  transition: none;
+}
+
+/* Only a finger needs it; a mouse has the pill itself. */
+.grab {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  z-index: 2;
+  display: none;
+  width: calc(var(--mm) * 56);
+  height: calc(var(--mm) * 13);
+  touch-action: none;
+  transform: translateX(-50%);
+}
+
+@media (pointer: coarse) {
+  .grab {
+    display: block;
+    pointer-events: auto;
+  }
 }

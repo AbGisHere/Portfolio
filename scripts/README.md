@@ -54,7 +54,8 @@ house each within 15 s.
 and the Duo (393×852@3), by day and night: drawn
 (`__debugScreen().ready`), on the right device, not blank, and the OS over
 it on both (the menu bar, the dock, Control Centre opening with its
-switches; the Duo's from `0.6.30`); its redraws a second at
+switches, the Duo's from `0.6.30`; Spotlight finding and opening
+Settings, `0.6.71`); its redraws a second at
 rest are info.
 
 `test:adaptive`, `test:unit` and `hygiene` belong to both tiers but are

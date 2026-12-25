@@ -2,6 +2,7 @@
 
 import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { SITE } from '../../app/site';
+import { copyText } from './clipStore';
 import { HOME, openProject, projectBy, slug } from './homeFolder';
 import { ctfTime, getCtf, keysFound, lampNote, resetCtf, unlock } from './ctfStore';
 import { SITES } from './browserSites.mjs';
@@ -303,7 +304,7 @@ function run(line, ctx) {
         return r.file && typeof r.node === 'string' ? r.node : null;
       })();
       if (text == null) return { err: `copy: ${arg}: nothing to copy` };
-      navigator.clipboard?.writeText(text).catch(() => {});
+      copyText(text);
       return { out: arg === 'email' ? `Copied ${SITE.email}.` : `Copied ${arg} to the clipboard.` };
     }
     case 'links':
@@ -585,7 +586,8 @@ export default memo(function TerminalApp() {
     setControls('terminal', {
       clear,
       run: text => submit(text),
-      copyAll: () => navigator.clipboard?.writeText(scroller.current?.innerText || ''),
+      focus: () => field.current?.focus({ preventScroll: true }),
+      copyAll: () => copyText(scroller.current?.innerText || ''),
     });
   });
   useEffect(() => () => setControls('terminal', null), []);
@@ -601,7 +603,7 @@ export default memo(function TerminalApp() {
         text = sel.toString();
       }
     }
-    if (text.trim()) navigator.clipboard?.writeText(text).catch(() => {});
+    if (text.trim()) copyText(text);
   };
 
   return (

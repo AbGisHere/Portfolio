@@ -4,6 +4,7 @@ import { memo, useCallback, useContext, useEffect, useMemo, useRef, useState } f
 import { APPS, AppIcon, DOCK } from './apps';
 import { launchApp, setControls } from './appControls';
 import { HOME, openProject, projectBy } from './homeFolder';
+import { copyText } from './clipStore';
 import { closeApp } from './windowStore';
 import { ctfTime, keysFound, unlock, useCtf } from './ctfStore';
 import { DRAG_TYPE, dropProps, onDropped, setDragging } from './dragStore';
@@ -371,7 +372,7 @@ export default memo(function FinderApp() {
   const copy = useCallback(() => {
     if (!selected) return;
     const text = selected.kind === 'project' ? selected.site.url : selected.text || selected.name;
-    navigator.clipboard?.writeText(text).catch(() => {});
+    copyText(text);
   }, [selected]);
 
   // The menus (appMenus.js) read this when they open.
@@ -397,6 +398,15 @@ export default memo(function FinderApp() {
       forward,
       up,
       go,
+      // Something in it by its path, for Spotlight (spotlightRun.js).
+      show: at => {
+        if (at.at(-1).endsWith('/') && itemsAt(at).length) return void go(at);
+        const parent = at.slice(0, -1);
+        go(parent);
+        const it = itemsAt(parent).find(i => i.key === at.at(-1));
+        // After the folder's own change has closed whatever was being read.
+        requestAnimationFrame(() => requestAnimationFrame(() => open(it)));
+      },
       close: () => closeApp('finder'),
     });
   });

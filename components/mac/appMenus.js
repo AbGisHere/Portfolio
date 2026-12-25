@@ -1,5 +1,6 @@
 import { SITE } from '../../app/site';
 import { RESUME_PDF, RESUME_SHORT_PDF } from '../../app/resumePdf';
+import { copyText } from './clipStore';
 import { launchApp } from './appControls';
 import { SITES } from './browserSites.mjs';
 import { closeApp, minimiseApp, toggleZoom } from './windowStore';
@@ -31,8 +32,8 @@ function browserItems(menu, b, windows) {
       ];
     case 'Edit':
       return [
-        { label: 'Copy Address', disabled: !live, run: () => navigator.clipboard?.writeText(b.page.url) },
-        { label: 'Copy Page Title', run: () => navigator.clipboard?.writeText(b.page.title) },
+        { label: 'Copy Address', disabled: !live, run: () => copyText(b.page.url) },
+        { label: 'Copy Page Title', run: () => copyText(b.page.title) },
         '-',
         { label: 'Find a Project…', run: b.focusAddress },
       ];
@@ -102,7 +103,7 @@ function mailItems(menu, m) {
       ];
     case 'Edit':
       return [
-        { label: 'Copy Abhinav’s Address', run: () => navigator.clipboard?.writeText(MAIL_TO) },
+        { label: 'Copy Abhinav’s Address', run: () => copyText(MAIL_TO) },
         '-',
         { label: 'Clear Message', disabled: !writing, run: m.clear },
       ];
@@ -126,7 +127,7 @@ function mailItems(menu, m) {
           // then mailto: opens whichever app the visitor has.
           label: 'Write from Your Own Mail App',
           run: async () => {
-            await navigator.clipboard?.writeText(MAIL_TO).catch(() => {});
+            await copyText(MAIL_TO);
             window.location.href = `mailto:${MAIL_TO}`;
           },
         },
@@ -251,8 +252,8 @@ function aboutItems(menu, a, windows) {
       ];
     case 'Edit':
       return [
-        { label: 'Copy Email Address', run: () => navigator.clipboard?.writeText(MAIL_TO) },
-        { label: 'Copy Link to the Résumé', run: () => navigator.clipboard?.writeText(new URL(RESUME_PDF.href.split('?')[0], window.location.href).href) },
+        { label: 'Copy Email Address', run: () => copyText(MAIL_TO) },
+        { label: 'Copy Link to the Résumé', run: () => copyText(new URL(RESUME_PDF.href.split('?')[0], window.location.href).href) },
       ];
     case 'View':
       return [

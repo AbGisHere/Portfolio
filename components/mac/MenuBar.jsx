@@ -4,16 +4,18 @@ import dynamic from 'next/dynamic';
 import { loadRetry } from '../loadRetry';
 import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { APPS, DESKTOP_MENUS } from './apps';
-import { closeApp, focusApp, minimiseApp, toggleZoom, useWindows } from './windowStore';
+import { closeApp, focusApp, minimiseApp, toggleZoom, overWindow, useWindows } from './windowStore';
 import { useGlass } from './glassStore';
 import { getControls } from './appControls';
 import { OWN_MENUS } from './appMenus';
+import { copyText } from './clipStore';
 import { batteryStage, useCtf } from './ctfStore';
 import { zoomItems } from './zoomStore';
 import { batteryNote, batteryPct, POWER_SOURCE, timeText, useBattery, useClock } from './status';
 import { addVeil, flipReduceMotion, setSystem, useSystem } from './systemStore';
 import { DUO_MORPH_MS, setPanel } from './panelStore';
 import DynamicIsland from './DynamicIsland';
+import { openSpotlight, refocusSpotlight, useSpotlight } from './spotlightStore';
 import { islandLive } from './islandStore';
 import styles from './MenuBar.module.css';
 
@@ -65,7 +67,7 @@ function CopyLine({ text }) {
         type="button"
         className={styles.copy}
         onClick={() => {
-          navigator.clipboard?.writeText(text).catch(() => {});
+          copyText(text);
           setDone(true);
         }}
       >
@@ -184,24 +186,7 @@ function GlassPanel({ windows, className, children, ...rest }) {
     [glassRef],
   );
   useLayoutEffect(() => {
-    const el = box.current;
-    const screen = el?.closest('[data-screen]');
-    if (!el || !screen) return;
-    let top = 0;
-    let left = 0;
-    for (let n = el; n && n !== screen; n = n.offsetParent) {
-      top += n.offsetTop;
-      left += n.offsetLeft;
-    }
-    const w = el.offsetWidth;
-    const h = el.offsetHeight;
-    setOver(
-      windows.some(v => {
-        if (v.min) return false;
-        const r = v.max ? { x: 0, y: 0, w: screen.offsetWidth, h: screen.offsetHeight } : v;
-        return r.x < left + w && r.x + r.w > left && r.y < top + h && r.y + r.h > top;
-      }),
-    );
+    setOver(overWindow(box.current, windows));
   }, [windows]);
   return (
     <div
@@ -215,8 +200,16 @@ function GlassPanel({ windows, className, children, ...rest }) {
   );
 }
 
-/** The items of one menu, for the app in front (null: the desktop). */
+/** The items of one menu; every Help has Spotlight in it, as a Mac's has its search. */
 function itemsFor(menu, app, windows) {
+  const items = itemsOf(menu, app, windows);
+  if (menu !== 'Help') return items;
+  const spotlight = { label: 'Search or Ask…', run: openSpotlight };
+  return items ? [spotlight, '-', ...items] : [spotlight];
+}
+
+/** An app's own items, or the shared ones (app null: the desktop). */
+function itemsOf(menu, app, windows) {
   const c = OWN_MENUS[app] && getControls(app);
   const own = c && OWN_MENUS[app](menu, c, windows);
   if (own) return own;
@@ -255,6 +248,8 @@ function itemsFor(menu, app, windows) {
         ...(open.length ? ['-', ...open] : []),
       ];
     }
+    case 'Help':
+      return null;
     default:
       return [{ label: 'Nothing here yet', disabled: true }];
   }
@@ -350,12 +345,17 @@ export default memo(function MenuBar({ embedded = false, onLaunch, duo = false }
     const t = setTimeout(() => setCcLeaving(false), DUO_MORPH_MS);
     return () => clearTimeout(t);
   }, [ccLeaving]);
+  // Spotlight and the bar's panels take turns.
+  const spotlight = useSpotlight('view');
+  useEffect(() => {
+    if (spotlight) setOpen(null);
+  }, [spotlight]);
   // The dock and the app's blur wait for the fold to finish.
   useEffect(() => {
     if (!duo) return undefined;
-    setPanel(open ?? (ccLeaving ? '@cc' : null));
+    setPanel(open ?? (ccLeaving ? '@cc' : spotlight ? '@spotlight' : null));
     return () => setPanel(null);
-  }, [duo, open, ccLeaving]);
+  }, [duo, open, ccLeaving, spotlight]);
   // (0.6.4) The screen's veil, which Display dims it with (systemStore.js).
   useEffect(() => addVeil(barRef.current?.closest('[data-screen]')?.querySelector('[data-dim-veil]')), []);
   // Settings, open at one of its panes.
@@ -373,8 +373,8 @@ export default memo(function MenuBar({ embedded = false, onLaunch, duo = false }
   const menus = fold ? all.slice(0, DUO_INLINE) : all;
   const more = fold ? all.slice(DUO_INLINE) : [];
 
-  // (0.6.30) On the Duo, a swipe down from the top: the left half for
-  // Notification Centre, the right for Control Centre.
+  // (0.6.30) On the Duo, a swipe down from the top: the left for Notification
+  // Centre, the right for Control Centre, and the middle for Spotlight.
   const swipeEndRef = useRef(null);
   useEffect(() => () => swipeEndRef.current?.(), []);
   const swipe = e => {
@@ -383,13 +383,16 @@ export default memo(function MenuBar({ embedded = false, onLaunch, duo = false }
     if (!bar) return;
     swipeEndRef.current?.();
     const r = bar.getBoundingClientRect();
-    const left = e.clientX < r.left + r.width / 2;
+    const at = (e.clientX - r.left) / r.width;
     const y0 = e.clientY;
     const id = e.pointerId;
     const move = ev => {
       if (ev.pointerId !== id || ev.clientY - y0 < r.height * 0.9) return;
       end();
-      setOpen(left ? '@notes' : '@cc');
+      if (at > 0.36 && at < 0.64) {
+        openSpotlight();
+        refocusSpotlight(ev);
+      } else setOpen(at < 0.5 ? '@notes' : '@cc');
     };
     const end = () => {
       window.removeEventListener('pointermove', move);
@@ -432,7 +435,7 @@ export default memo(function MenuBar({ embedded = false, onLaunch, duo = false }
   }, [open]);
 
   return (
-    <header className={styles.bar} ref={barRef} data-duo={duo || undefined} onPointerDown={duo ? swipe : undefined}>
+    <header className={styles.bar} ref={barRef} data-duo={duo || undefined} data-away={(duo && spotlight) || undefined} onPointerDown={duo ? swipe : undefined}>
       {duo && <div className={styles.swipe} aria-hidden="true" />}
       <nav className={styles.menus} aria-label="Menu bar">
         {menus.map(menu => {

@@ -24,6 +24,7 @@ import './mesh-waste-test.mjs';
 import './desk-subsystem-test.mjs';
 import './resume-test.mjs';
 import './settings-test.mjs';
+import './spotlight-test.mjs';
 import { fromOklab, hexToLms, hexToRgb, lmsToHex, mix, oklab, rgbToHex } from '../components/gradient/colour.js';
 import { paletteAt } from '../components/gradient/skyKeys.js';
 import { sceneAt } from '../components/gradient/scene.js';

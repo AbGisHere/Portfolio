@@ -78,9 +78,9 @@ function sameDockWindows(a, b) {
 
 export default memo(function Dock({ onLaunch, windows, autoHide = false, side = 'bottom' }) {
   const upright = side === 'right';
-  // (0.6.30) On the Duo it steps aside for Control and Notification Centre.
+  // (0.6.30) On the Duo it steps aside for Control and Notification Centre, and Spotlight.
   const panel = usePanel();
-  const covered = upright && (panel === '@cc' || panel === '@notes');
+  const covered = upright && (panel === '@cc' || panel === '@notes' || panel === '@spotlight');
   const listRef = useRef(null);
   // (0.6.28) While an app is full screen the dock hides below the screen and
   // comes back over the app when the pointer reaches the bottom edge.

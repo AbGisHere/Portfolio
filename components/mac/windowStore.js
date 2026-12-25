@@ -139,3 +139,24 @@ export function boxIn(w, area) {
   const y = fit ? Math.min(Math.max(w.y, area.y), area.y + area.h - bh) : Math.min(area.y + area.h - 40, Math.max(area.y, w.y));
   return { x, y, w: bw, h: bh };
 }
+
+/** Whether a window lies under `el` (a panel's WebGL glass would show the
+ * wallpaper through it, so it goes to CSS). In layout offsets, not projected
+ * boxes: the OS may sit under the laptop's matrix3d. */
+export function overWindow(el, windows) {
+  const screen = el?.closest('[data-screen]');
+  if (!screen) return false;
+  let top = 0;
+  let left = 0;
+  for (let n = el; n && n !== screen; n = n.offsetParent) {
+    top += n.offsetTop;
+    left += n.offsetLeft;
+  }
+  const w = el.offsetWidth;
+  const h = el.offsetHeight;
+  return windows.some(v => {
+    if (v.min) return false;
+    const r = v.max ? { x: 0, y: 0, w: screen.offsetWidth, h: screen.offsetHeight } : v;
+    return r.x < left + w && r.x + r.w > left && r.y < top + h && r.y + r.h > top;
+  });
+}

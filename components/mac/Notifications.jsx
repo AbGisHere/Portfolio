@@ -2,8 +2,9 @@
 
 import { useLayoutEffect, useRef, useState } from 'react';
 import { AppIcon } from './apps';
+import { copyText } from './clipStore';
 import { glassLiveFor, useGlass } from './glassStore';
-import { useWindows } from './windowStore';
+import { overWindow, useWindows } from './windowStore';
 import { useCtf } from './ctfStore';
 import styles from './Notifications.module.css';
 
@@ -113,24 +114,7 @@ export default function Notifications({ onOpenApp, onClose }) {
   // A window under the cards? Layout offsets, not projected boxes (the OS
   // may sit under a matrix3d on the laptop).
   useLayoutEffect(() => {
-    const el = ref.current;
-    const screen = el?.closest('[data-screen]');
-    if (!el || !screen) return;
-    let top = 0;
-    let left = 0;
-    for (let n = el; n && n !== screen; n = n.offsetParent) {
-      top += n.offsetTop;
-      left += n.offsetLeft;
-    }
-    const w = el.offsetWidth;
-    const h = el.offsetHeight;
-    setOver(
-      windows.some(v => {
-        if (v.min) return false;
-        const r = v.max ? { x: 0, y: 0, w: screen.offsetWidth, h: screen.offsetHeight } : v;
-        return r.x < left + w && r.x + r.w > left && r.y < top + h && r.y + r.h > top;
-      }),
-    );
+    setOver(overWindow(ref.current, windows));
   }, [windows, all.length]);
 
   const close = (
@@ -177,7 +161,7 @@ export default function Notifications({ onOpenApp, onClose }) {
                   // A CTF clue copies itself (for a decoder); the rest open their app.
                   n.id.startsWith('ctf-')
                     ? () => {
-                        navigator.clipboard?.writeText(n.body).catch(() => {});
+                        copyText(n.body);
                         setCopied(n.id);
                       }
                     : () => onOpenApp?.(n.app)

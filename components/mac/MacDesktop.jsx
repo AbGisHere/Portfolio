@@ -21,6 +21,8 @@ import Dock from './Dock';
 import { installZoomKeys } from './zoomStore';
 import { lightsOff } from './ctfStore';
 import { useSystem } from './systemStore';
+import { recordClip } from './clipStore';
+import { closeSpotlight, installSpotlightKey } from './spotlightStore';
 import styles from './MacDesktop.module.css';
 
 // Dev-only standalone WebGL canvas & interactive windows loaded only when needed.
@@ -147,7 +149,7 @@ const DuoSurface = memo(function DuoSurface({ area, height }) {
   const panel = usePanel();
   // (0.6.31) On the Duo, Control Centre and Notification Centre blur the
   // whole app behind them, as a phone's do (MacDesktop.module.css).
-  const behind = panel === '@cc' || panel === '@notes';
+  const behind = panel === '@cc' || panel === '@notes' || panel === '@spotlight';
   return (
     <div className={styles.surface} data-behind={behind ? '' : undefined} onPointerDown={onSurfaceDown}>
       <DuoWindows area={area} height={height} />
@@ -178,6 +180,18 @@ export default function MacDesktop({ embed = null, paused = false, duo = false }
   const night = theme === 'night';
   const screenRef = useRef(null);
   useEffect(() => installZoomKeys(!embed), [embed]);
+  useEffect(() => installSpotlightKey(!embed), [embed]);
+  // Scrolled off the desk: Spotlight shuts, and a copy made in here is kept
+  // for its Clipboard.
+  useEffect(() => {
+    if (paused) closeSpotlight();
+  }, [paused]);
+  useEffect(() => {
+    const el = screenRef.current;
+    const onCopy = () => recordClip(window.getSelection()?.toString());
+    el?.addEventListener('copy', onCopy);
+    return () => el?.removeEventListener('copy', onCopy);
+  }, []);
   // (0.6.46) The CTF's last stage: the lights off three times, by any
   // switch (Dark Mode, the Terminal's `lights`, the lamp, the sun).
   const lastTheme = useRef(theme);
@@ -261,6 +275,7 @@ export default function MacDesktop({ embed = null, paused = false, duo = false }
       // (0.6.50) Control Centre's chunk (MenuBar loads it lazily), so its
       // first open doesn't wait on the network: the S21's slower switch.
       import('./ControlCentre').catch(() => {});
+      import('./SpotlightSheet').catch(() => {});
       if (!iconsWarmed) {
         iconsWarmed = true;
         for (const { icon } of SITES) {

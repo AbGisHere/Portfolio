@@ -361,6 +361,16 @@
   padding: 0 calc(var(--mm) * 3.2);
 }
 
+/* Spotlight grows across the Duo's whole bar: what's in it steps aside. */
+.bar[data-duo] :is(.menus, .status) {
+  transition: opacity 0.2s ease;
+}
+
+.bar[data-away] :is(.menus, .status) {
+  opacity: 0;
+  pointer-events: none;
+}
+
 .swipe {
   position: absolute;
   inset: 0;

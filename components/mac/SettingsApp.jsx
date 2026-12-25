@@ -5,6 +5,7 @@ import { SITE } from '../../app/site';
 import { useTheme } from '../ThemeProvider';
 import { launchApp, setControls } from './appControls';
 import Ask from './Ask';
+import { copyText } from './clipStore';
 import { useConnections } from './connections';
 import { resetCtf } from './ctfStore';
 import GlassButton, { WindowGlass } from './GlassButton';
@@ -23,6 +24,7 @@ import {
   systemChanged,
   useSystem,
 } from './systemStore';
+import { PANES } from './settingsPanes';
 import styles from './SettingsApp.module.css';
 
 /**
@@ -459,24 +461,18 @@ function MachinePane({ duo }) {
 }
 
 /** `find`: what else someone might type for it. */
-const PANES = [
-  [
-    { id: 'wifi', title: 'Wi-Fi', View: WifiPane, find: 'network internet password firefly meadow' },
-    { id: 'bluetooth', title: 'Bluetooth', View: BluetoothPane, find: 'devices pair mug lamp headphones pin' },
-    { id: 'focus', title: 'Focus', View: FocusPane, find: 'do not disturb notifications quiet island' },
-  ],
-  [
-    { id: 'appearance', title: 'Appearance', View: AppearancePane, find: 'dark light mode theme night day wallpaper live reduce motion accessibility' },
-    { id: 'dock', title: 'Dock', View: DockPane, find: 'magnification hide icons', laptop: true },
-    { id: 'display', title: 'Display', View: DisplayPane, find: 'brightness text size zoom resolution colour accessibility' },
-    { id: 'clock', title: 'Date & Time', View: ClockPane, find: 'clock 24-hour 12-hour time zone india menu bar' },
-  ],
-  [
-    { id: 'battery', title: 'Battery', View: BatteryPane, find: 'power energy charge reduce motion' },
-    { id: 'privacy', title: 'Privacy', View: PrivacyPane, find: 'storage cookies analytics data remove clear cache' },
-    { id: 'machine', title: 'About This Device', View: MachinePane, find: 'version graphics gpu browser memory reset processor' },
-  ],
-];
+const VIEWS = {
+  wifi: WifiPane,
+  bluetooth: BluetoothPane,
+  focus: FocusPane,
+  appearance: AppearancePane,
+  dock: DockPane,
+  display: DisplayPane,
+  clock: ClockPane,
+  battery: BatteryPane,
+  privacy: PrivacyPane,
+  machine: MachinePane,
+};
 
 export default memo(function SettingsApp() {
   const root = useRef(null);
@@ -505,6 +501,7 @@ export default memo(function SettingsApp() {
   const panes = groups.flat();
   const chosen = panes.find(p => p.id === system.pane);
   const pane = chosen ?? (narrow ? null : panes.find(p => p.id === 'appearance'));
+  const View = pane && VIEWS[pane.id];
   const q = query.trim().toLowerCase();
   const shown = q ? [panes.filter(p => `${p.title} ${p.find}`.toLowerCase().includes(q))] : groups;
 
@@ -525,7 +522,7 @@ export default memo(function SettingsApp() {
         requestAnimationFrame(() => field.current?.focus());
       },
       copyDetails: () =>
-        navigator.clipboard?.writeText([['Version', VERSION], ...machineFacts()].map(r => r.join(': ')).join('\n')).catch(() => {}),
+        copyText([['Version', VERSION], ...machineFacts()].map(r => r.join(': ')).join('\n')),
     });
   });
   useEffect(() => () => setControls('settings', null), []);
@@ -600,7 +597,7 @@ export default memo(function SettingsApp() {
             )}
             <h3>{pane.title}</h3>
           </div>
-          <pane.View key={pane.id} duo={duo} />
+          <View key={pane.id} duo={duo} />
         </div>
       )}
     </div>

@@ -22,3 +22,15 @@ export const setLauncher = fn => {
   launcher = fn;
 };
 export const launchApp = app => launcher?.(app);
+
+/** Opens an app and, once it has published its commands, calls `fn` with them. */
+export function whenOpen(app, fn) {
+  launchApp(app);
+  let tries = 0;
+  const go = () => {
+    const c = getControls(app);
+    if (c) return void fn(c);
+    if ((tries += 1) < 120) requestAnimationFrame(go);
+  };
+  go();
+}

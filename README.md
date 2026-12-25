@@ -5,7 +5,7 @@ page of stacked sections.
 
 **Live:** [abgupta.me](https://abgupta.me)
 
-![Version 0.6.70](https://img.shields.io/badge/version-0.6.70-informational)
+![Version 0.6.71](https://img.shields.io/badge/version-0.6.71-informational)
 ![Next.js 16](https://img.shields.io/badge/Next.js-16-black?logo=next.js)
 ![License: all rights reserved](https://img.shields.io/badge/license-all%20rights%20reserved-lightgrey)
 
@@ -17,12 +17,13 @@ beat of that scene instead of paging through sections: down a valley onto a
 desk in a meadow, to a laptop running an OS of the site's own, then round to
 a house on a hill and its pool.
 
-**Where it stands (0.6.70):** the atmosphere, the camera pull-back, the desk,
+**Where it stands (0.6.71):** the atmosphere, the camera pull-back, the desk,
 the house with its pool, and the 3D opening peaks (`0.5.x`) are built. `0.6.x`
 (the device screen) is underway: the laptop on the desk runs an OS of the
 site's own (live wallpaper, real glass, menu bar, dock, windows, Notification
 and Control Centres) with its first apps: Mail, the Browser, the Terminal, the Finder, About
-(the résumé, with its PDFs) and Settings. On portrait
+(the résumé, with its PDFs) and Settings, and Spotlight, pulled down out of the
+Dynamic Island. On portrait
 screens an iPhone Duo takes the laptop's place and, from `0.6.30`,
 runs the same OS in the Duo's own layout, with two apps split across its fold from `0.6.41`. Since `0.6.19` the scroll glides at one pace between four
 viewpoints (the peaks, the desk top, the laptop, the pool), the journeys

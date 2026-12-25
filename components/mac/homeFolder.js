@@ -1,6 +1,6 @@
 import { SITE } from '../../app/site';
 import { SITES } from './browserSites.mjs';
-import { getControls, launchApp } from './appControls';
+import { whenOpen } from './appControls';
 
 /**
  * The home folder the Terminal and the Finder both show (0.6.40, shared
@@ -66,16 +66,7 @@ function buildHome() {
 export const HOME = buildHome();
 
 /** Opens a project in the Browser, waiting for it to be up. */
-export function openProject(id) {
-  launchApp('browser');
-  let tries = 0;
-  const go = () => {
-    const b = getControls('browser');
-    if (b) return void b.open(id);
-    if ((tries += 1) < 120) requestAnimationFrame(go);
-  };
-  go();
-}
+export const openProject = id => whenOpen('browser', b => b.open(id));
 
 export const projectBy = name => {
   const n = slug(name.replace(/\.txt$/, ''));
