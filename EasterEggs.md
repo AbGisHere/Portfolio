@@ -57,8 +57,9 @@ saying where it is, what to do and what comes of it. After changing them run
 ### Sound (0.6.4, `components/mac/ControlCentre.jsx`)
 
 - **Up to eleven.** Push the Sound slider against its end twice and its
-  label reads a gold **11**. Turn it down and it's gone.
-  > **Up to eleven** Push the Sound slider against its end twice. The label reads a gold 11.
+  level reads **110%** in shimmering gold, on the Dynamic Island too. Turn it
+  down and it's gone.
+  > **Up to eleven** Push the Sound slider against its end twice. It goes to 110%, in shimmering gold.
 - **The networks are the scene's own:** Wi-Fi joins "Meadow", Bluetooth is
   paired with the "Desk Lamp".
   > **You're on Meadow** The Wi-Fi is the field outside, and Bluetooth starts out paired with the desk lamp.

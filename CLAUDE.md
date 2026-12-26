@@ -24,14 +24,13 @@ dropped). `CHANGELOG.md` holds what each release changed and measured.
 
 ## Current release and follow-up
 
-**0.6.74** (2026-12-26) is current: strips in the Duo's OS (About's sections,
-the Browser's bookmarks) scroll sideways, loading in the background waits
-for a pause in the OS's touches, the notifications' glass has no
-stair-steps, and the CTF's egg list is written for the visitor. Still open
-from it: the first openings on the Galaxy M32 can still hold a frame for
-about 230 ms, scrolling on the Moto G71 (36 fps by finger, one short test),
-and the house is ready later on a slow phone whose OS is being used (M32
-48 → 65 s). Not tried on a real phone by hand, nor in Safari: `0.6.71`'s
+**0.6.75** (2026-12-26) is current: Sound pushed past its end reads a
+shimmering gold 110%, on the Dynamic Island too (not tried on a real phone).
+It passed the full `qa`, narrowly on perf (118.4 fps, floor 118) and the
+switch (×2.9, limit ×3). Still open from `0.6.74`: the first openings on the
+Galaxy M32 can still hold a frame for about 230 ms, scrolling on the Moto G71
+(36 fps by finger, one short test), and the house is ready later on a slow
+phone whose OS is being used (M32 48 → 65 s). Not tried on a real phone by hand, nor in Safari: `0.6.71`'s
 Spotlight (by touch only in emulation), `0.6.69`'s Settings, `0.6.68`'s About
 and `0.6.67`'s island (a tap opens its card on the Duo). Playwright's WebKit
 draws no backdrop blur on the tilted laptop screen, so Control Centre's and

@@ -144,6 +144,29 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* Sound to 11: the number in gold, a light running across it. */
+.liveNum[data-gold] {
+  background: linear-gradient(100deg, #ffc53d 0 38%, #fffdf0 50%, #ffc53d 62% 100%) 100% 0 / 300% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  text-shadow: none;
+  font-weight: 800;
+  animation: gilt 2.4s ease-in-out infinite;
+}
+
+@keyframes gilt {
+  to {
+    background-position: 0 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .liveNum[data-gold] {
+    animation: none;
+  }
+}
+
 .liveGlyph {
   display: grid;
   flex: none;

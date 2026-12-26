@@ -199,7 +199,9 @@ function Detail({ over, from, to, closing, title, on, onToggle, onBack, off, sec
  * value's text, no transition), and hands the value on once a frame, so
  * nothing waits on a render.
  */
-function Slider({ over, label, name, value, onChange, onPreview, onEnd, icon }) {
+function Slider({ over, label, name, value, full = 100, onChange, onPreview, onEnd, icon }) {
+  // What it reads at its end: 100%, or Sound's 110%.
+  const percent = v => (v < 1 ? Math.round(v * 100) : full);
   const ref = useCCGlass({ refract: 0.7, frost: 0 }, !over);
   const box = useRef(null);
   const num = useRef(null);
@@ -216,13 +218,13 @@ function Slider({ over, label, name, value, onChange, onPreview, onEnd, icon }) 
     if (dragging.current) return;
     live.current = value;
     box.current?.style.setProperty('--v', value);
-    if (num.current) num.current.textContent = `${Math.round(value * 100)}%`;
-  }, [value]);
+    if (num.current) num.current.textContent = `${value < 1 ? Math.round(value * 100) : full}%`;
+  }, [value, full]);
   const show = v => {
     live.current = v;
     box.current.style.setProperty('--v', v);
-    num.current.textContent = `${Math.round(v * 100)}%`;
-    box.current.setAttribute('aria-valuenow', Math.round(v * 100));
+    num.current.textContent = `${percent(v)}%`;
+    box.current.setAttribute('aria-valuenow', percent(v));
     if (!raf.current)
       raf.current = requestAnimationFrame(() => {
         raf.current = 0;
@@ -253,8 +255,8 @@ function Slider({ over, label, name, value, onChange, onPreview, onEnd, icon }) 
       tabIndex={0}
       aria-label={name}
       aria-valuemin={0}
-      aria-valuemax={100}
-      aria-valuenow={Math.round(value * 100)}
+      aria-valuemax={full}
+      aria-valuenow={percent(value)}
       style={{ '--v': value }}
       onPointerDown={e => {
         e.currentTarget.setPointerCapture(e.pointerId);
@@ -295,8 +297,8 @@ function Slider({ over, label, name, value, onChange, onPreview, onEnd, icon }) 
       <span className={styles.levelName} aria-hidden="true">
         {label}
       </span>
-      <span ref={num} className={styles.levelValue} aria-hidden="true">
-        {Math.round(value * 100)}%
+      <span ref={num} className={styles.levelValue} data-gold={full > 100 || undefined} aria-hidden="true">
+        {percent(value)}%
       </span>
     </div>
   );
@@ -600,7 +602,7 @@ export default function ControlCentre({ duo = false, leaving = false, bat, onSet
       setMorph(null);
     }, 380);
   };
-  // Sound to 11: push the slider against its end twice and it reads 11.
+  // Sound to 11: push the slider against its end twice and it reads a gold 110%.
   const atMax = useRef(0);
   const [over, setOver] = useState(false);
   const ref = useRef(null);
@@ -753,20 +755,16 @@ export default function ControlCentre({ duo = false, leaving = false, bat, onSet
             <Slider
               over={over}
               name="Sound"
-              label={
-                <>
-                  Sound
-                  {eleven && <span className={styles.eleven}>11</span>}
-                </>
-              }
+              label="Sound"
               value={volume}
+              full={eleven ? 110 : 100}
               onPreview={v => {
-                islandLive('volume', { value: v });
+                islandLive('volume', { value: v, full: eleven ? 110 : 100 });
                 if (v < 1) setSystem({ eleven: false });
               }}
               onChange={v => {
                 setSystem(v < 1 ? { volume: v, eleven: false } : { volume: v });
-                islandLive('volume', { value: v });
+                islandLive('volume', { value: v, full: eleven ? 110 : 100 });
               }}
               onEnd={v => {
                 if (v < 1) {
@@ -774,7 +772,9 @@ export default function ControlCentre({ duo = false, leaving = false, bat, onSet
                   return;
                 }
                 atMax.current += 1;
-                if (atMax.current >= 2) setSystem({ eleven: true });
+                if (atMax.current < 2) return;
+                setSystem({ eleven: true });
+                islandLive('volume', { value: v, full: 110 });
               }}
               icon={ICONS.speaker}
             />

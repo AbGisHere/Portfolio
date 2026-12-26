@@ -273,10 +273,10 @@ export default memo(function DynamicIsland({ embedded = false, duo = false }) {
           </span>
           {shown.value != null ? (
             <span className={styles.wing}>
-              <span className={styles.liveBar} role="meter" aria-label={LIVE_NAMES[shown.kind]} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(shown.value * 100)}>
+              <span className={styles.liveBar} role="meter" aria-label={LIVE_NAMES[shown.kind]} aria-valuemin={0} aria-valuemax={shown.full ?? 100} aria-valuenow={shown.value < 1 ? Math.round(shown.value * 100) : (shown.full ?? 100)}>
                 <span style={{ transform: `scaleX(${Math.max(0, Math.min(1, shown.value))})` }} />
               </span>
-              <span className={styles.liveNum}>{Math.round(Math.max(0, Math.min(1, shown.value)) * 100)}</span>
+              <span className={styles.liveNum} data-gold={(shown.value >= 1 && shown.full > 100) || undefined}>{shown.value < 1 ? Math.round(Math.max(0, shown.value) * 100) : (shown.full ?? 100)}</span>
             </span>
           ) : (
             <span className={styles.wing}>

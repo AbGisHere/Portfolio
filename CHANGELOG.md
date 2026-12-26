@@ -6,6 +6,18 @@ in `CLAUDE.md` and `docs/parts/`. Measurements are production builds on an Apple
 Chromium unless noted. "GPU ms" is `?bench` (median of interleaved runs,
 budget 8.33 ms at 120 Hz); "idle" is main-thread ms per second at rest.
 
+## 0.6.75 — 2026-12-26
+
+- **Sound to 11 reads 110%.** Pushed against its end twice, the slider read a
+  gold "11" beside a plain 100%. The label is gone: the number itself is 110%
+  in gold, a light running across it, and so is the Dynamic Island's. Its line
+  in the CTF's egg list says so.
+
+Checked: full `qa` passed. Parity 47/47 (42 known gaps), regress 39/39 (worst
+mean 0.26), perf 6/6 (lowest 118.4 fps) with no tile dropped, switch 12/12
+(worst step ×2.9, limit ×3), intro 4/4, startup (147.2 KB gz on first load),
+screen 4/4; unit 118/118 and hygiene. Not tried on a real phone.
+
 ## 0.6.74 — 2026-12-26
 
 The Duo's strips scroll sideways, and the freezes between taps are shorter.

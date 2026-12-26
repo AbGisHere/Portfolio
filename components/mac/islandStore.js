@@ -60,9 +60,9 @@ export function setIslandQuiet(v) {
   quiet = Boolean(v);
 }
 
-export function islandLive(kind, { value, text, on = true } = {}, ms = 1600) {
+export function islandLive(kind, { value, full, text, on = true } = {}, ms = 1600) {
   if (quiet && kind !== 'focus') return;
-  live = { kind, value, text, on, id: live?.kind === kind ? live.id : ++seq };
+  live = { kind, value, full, text, on, id: live?.kind === kind ? live.id : ++seq };
   clearTimeout(liveTimer);
   liveTimer = setTimeout(() => {
     live = null;
