@@ -11,7 +11,7 @@
   align-items: center;
   gap: calc(var(--mm) * 1.6);
   min-height: calc(var(--mm) * 6.4);
-  border-bottom: 0.5px solid var(--os-line);
+  border-bottom: calc(var(--px) * 0.5) solid var(--os-line);
 }
 
 .label {
@@ -33,8 +33,8 @@
 }
 
 .to:focus-visible {
-  outline: 2px solid var(--os-gold);
-  outline-offset: 2px;
+  outline: calc(var(--px) * 2) solid var(--os-gold);
+  outline-offset: calc(var(--px) * 2);
 }
 
 /* The address slides out beside the name on hover or focus (always shown
@@ -87,8 +87,8 @@
 .trap {
   position: absolute;
   left: -9999px;
-  width: 1px;
-  height: 1px;
+  width: calc(var(--px) * 1);
+  height: calc(var(--px) * 1);
   overflow: hidden;
 }
 
@@ -105,7 +105,7 @@
   align-items: center;
   gap: calc(var(--mm) * 3);
   padding-top: calc(var(--mm) * 2.4);
-  border-top: 0.5px solid var(--os-line);
+  border-top: calc(var(--px) * 0.5) solid var(--os-line);
 }
 
 .note {

@@ -4,7 +4,7 @@ import dynamic from 'next/dynamic';
 import { loadRetry } from '../loadRetry';
 import { useEffect, useRef, useState } from 'react';
 import { getScreenSpot, SCREEN_MM, subscribeScreenSpot, subscribeOsPrepaint } from '../gradient/screenSpot';
-import { quadMatrix } from './quadMatrix';
+import { quadMatrix, setQuad } from './quadMatrix';
 import { setOsLive } from './osLive';
 import styles from './LaptopScreen.module.css';
 
@@ -82,7 +82,7 @@ export default function LaptopScreen() {
       if (lastOp !== op) el.style.opacity = (lastOp = op);
       if (lastPe !== pe) el.style.pointerEvents = (lastPe = pe);
       if (lastLive !== osOn) setOsLive('laptop', (lastLive = osOn));
-      if (lastTf !== tf) el.style.transform = (lastTf = tf);
+      if (lastTf !== tf) setQuad(el, (lastTf = tf));
     };
     place(getScreenSpot());
     const off = subscribeScreenSpot(place);
@@ -108,7 +108,7 @@ export default function LaptopScreen() {
           return;
         }
         if (i < req.qs.length) {
-          el.style.transform = (lastTf = quadMatrix(EMBED.w, EMBED.h, req.qs[i++]));
+          setQuad(el, (lastTf = quadMatrix(EMBED.w, EMBED.h, req.qs[i++])));
           prepaintTimer = setTimeout(step, i < req.qs.length ? 150 : 400);
           return;
         }

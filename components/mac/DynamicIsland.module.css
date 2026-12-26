@@ -287,7 +287,7 @@
 @keyframes in {
   from {
     opacity: 0;
-    filter: blur(3px);
+    filter: blur(calc(var(--px) * 3));
   }
 }
 

@@ -6,6 +6,50 @@ in `CLAUDE.md` and `docs/parts/`. Measurements are production builds on an Apple
 Chromium unless noted. "GPU ms" is `?bench` (median of interleaved runs,
 budget 8.33 ms at 120 Hz); "idle" is main-thread ms per second at rest.
 
+## 0.6.73 — 2026-12-26
+
+The Duo's OS is smoother on phones. What held it back was mostly the browser
+painting the OS, not the 3D scene.
+
+- **Laid out at the size it's shown.** The OS was 626 px wide and shown about
+  260 wide on a 390-wide phone, and a browser paints a 3D layer at its
+  laid-out size: up to six times the pixels. Its sizes all scale now
+  (`--px`, `--mm`); on Apple's browsers not under 0.6, with the system
+  face's wider small sizes taken back out. Real touch screens only;
+  `?duolay=1` is as before.
+- **The glass is measured without lifting the device's transform**, which had
+  Safari repaint the whole OS every frame the glass moved.
+- **The view behind holds while the OS moves**, on a phone whose own frames
+  show it falling behind: the wind and the sky wait, then go on from there.
+  Loading in the background waits for the OS's touches too (10 s at most).
+  `?oshold=0` turns both off.
+- **Control Centre and a window are painted once, unseen,** before the first
+  tap, on touch screens (`rehearsal.js`).
+- **Finder's and Settings' search fields** drop iPhone Safari's own magnifier,
+  which stood beside ours and clipped "Search" in Finder.
+
+Measured on real phones by night, fps over repeated openings and closings and
+a scroll in About (the last runs; the iPhone 13 against the live `0.6.72`, the
+others against the old layout with the new measuring):
+
+| Phone | Control Centre | An app | Scrolling |
+|---|---|---|---|
+| iPhone 13 | 8–12 → 47 | 17–20 → 50 | 35 → 58 |
+| Moto G71 | 36 → 44–46 | 30 → 38–43 | 46 → 55–60 |
+| Galaxy M32 | 46 → 48–49 | 30 → 35–44 | 51 → 43–46 |
+
+The longest frame of a first opening: Control Centre 334 → 84 ms on the Moto
+and 663 → 198 on the M32; an app 351 → 84 and 480 → 182.
+
+Not fixed: scrolling on the M32 is slower than before, and one long frame
+still comes now and then (563 ms on the M32, 301 on the Moto).
+
+Checked: only the device redrawn matches the whole frame on every pixel, at
+rest and with four things open, on the iPhone 13 and Moto G71 (day) and the
+Galaxy S26, Pixel 7 and iPhone 15 (night); the laptop's layout and styles are
+the live site's in every app compared; unit 117/117, screen 4/4, hygiene.
+Pushed without `qa` (the owner's call).
+
 ## 0.6.72 — 2026-12-26
 
 The Duo's OS costs less to use, and the performance check finishes again.

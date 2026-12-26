@@ -14,6 +14,9 @@
   overscroll-behavior: contain;
   padding: calc(var(--mm) * 1) calc(var(--mm) * 2.4) calc(var(--mm) * 2.4);
   font-family: ui-monospace, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace;
+  letter-spacing: 0;
+
+  --os-track: 0em;
   font-size: var(--term-size);
   line-height: 1.45;
   color: var(--os-ink);

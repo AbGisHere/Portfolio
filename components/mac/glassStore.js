@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useId, useLayoutEffect, useRef } from 'react';
+import { homographyOf, unprojectBox } from './quadMatrix.js';
 
 /**
  * (0.6.1) Glass, registered by the DOM, drawn by WebGL: each entry is an
@@ -26,9 +27,8 @@ export function kickGlass(liveOnly = false) {
 }
 
 /**
- * Updates a dragged or resized pane's live box in JS without triggering
- * beginLayoutReads() (which lifts the embedded screen's matrix3d and forces
- * GPU layer re-rasterization on every drag frame).
+ * Updates a dragged or resized pane's live box in JS, with no layout read
+ * (beginLayoutReads()) on every drag frame.
  */
 export function setGlassDragOffset(el, dx, dy) {
   if (!el) return;
@@ -108,11 +108,18 @@ export function glassLive(now) {
  * (0.6.13) Panes' layout boxes, exact. offsetLeft/offsetWidth round to whole
  * px, which drew a small pill up to half a px off its button (the icon,
  * placed exactly, read off-centre). getBoundingClientRect is exact but
- * projected, so the screen's own transform (the laptop's matrix3d, set
- * inline on an ancestor) is lifted for the reads and put back before the
- * frame paints: `beginLayoutReads(root)` → `layoutBoxIn(el, ctx)`… →
+ * projected by the screen's own transform (the device's matrix3d, set inline
+ * on an ancestor): `beginLayoutReads(root)` → `layoutBoxIn(el, ctx)`… →
  * `endLayoutReads(ctx)`.
+ *
+ * (2026-12-26) The projection is undone in numbers (quadMatrix.js,
+ * `unprojectBox`). Until then the transform was lifted for the reads and put
+ * back before the paint, and Safari repainted the whole OS for it, every
+ * frame the glass was live (iPhone 13: 11 fps opening Control Centre). The
+ * lift stays for a transform that can't be undone.
  */
+let hostKey = '';
+let hostMap = null;
 export function beginLayoutReads(root) {
   let host = null;
   for (let n = root; n && n.style; n = n.parentElement) {
@@ -122,13 +129,26 @@ export function beginLayoutReads(root) {
     }
   }
   const lifted = host ? host.style.transform : '';
-  if (host) host.style.transform = 'none';
+  if (host) {
+    const written = host.__quad ?? lifted;
+    if (written !== hostKey) {
+      hostKey = written;
+      hostMap = homographyOf(written);
+    }
+    // The host sits at its parent's corner (LaptopScreen.module.css).
+    const o = hostMap && host.parentElement?.getBoundingClientRect();
+    const at = o && unprojectBox(root.getBoundingClientRect(), hostMap, o.left, o.top);
+    if (at) return { root, host: null, map: hostMap, ox: o.left, oy: o.top, x: at.left + root.clientLeft, y: at.top + root.clientTop };
+    host.style.transform = 'none';
+  }
   const R = root.getBoundingClientRect();
-  return { root, host, lifted, x: R.left + root.clientLeft, y: R.top + root.clientTop };
+  return { root, host, lifted, map: null, x: R.left + root.clientLeft, y: R.top + root.clientTop };
 }
 export function layoutBoxIn(el, ctx) {
   if (!ctx.root.contains(el)) return null;
-  const r = el.getBoundingClientRect();
+  const b = el.getBoundingClientRect();
+  const r = ctx.map ? unprojectBox(b, ctx.map, ctx.ox, ctx.oy) : b;
+  if (!r) return null;
   return { left: r.left - ctx.x, top: r.top - ctx.y, width: r.width, height: r.height };
 }
 export function endLayoutReads(ctx) {
@@ -213,6 +233,7 @@ function unwatch(els) {
 
 /** Registers (or updates) a pane; its radius is the element's CSS border-radius. */
 export function glassSet(id, el, opts) {
+  if (el.closest('[data-rehearsal]')) return; // painted unseen (rehearsal.js)
   const prev = panes.get(id);
   let watching = prev?.watching;
   if (prev?.el !== el) {

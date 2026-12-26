@@ -32,8 +32,8 @@
 }
 
 .settings button:focus-visible {
-  outline: 2px solid var(--os-gold);
-  outline-offset: 1px;
+  outline: calc(var(--px) * 2) solid var(--os-gold);
+  outline-offset: calc(var(--px) * 1);
 }
 
 .settings p,
@@ -56,7 +56,7 @@
   gap: calc(var(--mm) * 1.6);
   width: calc(var(--mm) * 40);
   padding: calc(var(--mm) * 1.2) calc(var(--mm) * 2.4) 0;
-  border-right: 0.5px solid var(--os-line);
+  border-right: calc(var(--px) * 0.5) solid var(--os-line);
 }
 
 .search {
@@ -93,12 +93,13 @@
   opacity: 1;
 }
 
+.search input::-webkit-search-decoration, /* iPhone Safari's own magnifier, beside ours */
 .search input::-webkit-search-cancel-button {
   display: none;
 }
 
 .search:focus-within {
-  outline: 2px solid var(--os-gold);
+  outline: calc(var(--px) * 2) solid var(--os-gold);
 }
 
 .lists {
@@ -231,7 +232,7 @@
 .row + .row,
 .level + .row,
 .pickRow + .pickRow {
-  border-top: 0.5px solid var(--os-line);
+  border-top: calc(var(--px) * 0.5) solid var(--os-line);
 }
 
 .what {
@@ -289,8 +290,8 @@
   background: #fff;
   border-radius: 50%;
   box-shadow:
-    0 1px 3px rgb(0 0 0 / 30%),
-    0 0 0 0.5px rgb(0 0 0 / 12%);
+    0 calc(var(--px) * 1) calc(var(--px) * 3) rgb(0 0 0 / 30%),
+    0 0 0 calc(var(--px) * 0.5) rgb(0 0 0 / 12%);
   transition: transform 0.25s cubic-bezier(0.32, 0.72, 0, 1);
 }
 
@@ -387,8 +388,8 @@
   border: 0;
   border-radius: 50%;
   box-shadow:
-    0 1px 3px rgb(0 0 0 / 32%),
-    0 0 0 0.5px rgb(0 0 0 / 14%);
+    0 calc(var(--px) * 1) calc(var(--px) * 3) rgb(0 0 0 / 32%),
+    0 0 0 calc(var(--px) * 0.5) rgb(0 0 0 / 14%);
   appearance: none;
 }
 
@@ -399,14 +400,14 @@
   border: 0;
   border-radius: 50%;
   box-shadow:
-    0 1px 3px rgb(0 0 0 / 32%),
-    0 0 0 0.5px rgb(0 0 0 / 14%);
+    0 calc(var(--px) * 1) calc(var(--px) * 3) rgb(0 0 0 / 32%),
+    0 0 0 calc(var(--px) * 0.5) rgb(0 0 0 / 14%);
 }
 
 .range:focus-visible {
   border-radius: 999px;
-  outline: 2px solid var(--os-gold);
-  outline-offset: 2px;
+  outline: calc(var(--px) * 2) solid var(--os-gold);
+  outline-offset: calc(var(--px) * 2);
 }
 
 /* ── Wi-Fi and Bluetooth ─────────────────────────────────────────────── */
@@ -464,7 +465,7 @@
   height: auto;
   margin-bottom: calc(var(--mm) * 1);
   border-radius: calc(var(--mm) * 1.8);
-  box-shadow: 0 0 0 0.5px var(--os-line);
+  box-shadow: 0 0 0 calc(var(--px) * 0.5) var(--os-line);
 }
 
 .settings .look {
@@ -622,7 +623,7 @@
 }
 
 .settings[data-narrow] .place + .place {
-  border-top: 0.5px solid var(--os-line);
+  border-top: calc(var(--px) * 0.5) solid var(--os-line);
 }
 
 .settings[data-narrow] .me {

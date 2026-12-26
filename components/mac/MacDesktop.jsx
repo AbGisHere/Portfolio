@@ -11,6 +11,7 @@ import { APPS } from './apps';
 import { SITES } from './browserSites.mjs';
 import { blurAll, boxIn, openApp, useWindows } from './windowStore';
 import { usePanel } from './panelStore';
+import { useRehearsal } from './rehearsal';
 import { setLauncher } from './appControls';
 import { duoLaunch, isPaired, shownSplit, useSplit } from './splitStore';
 import { FoldDivider, HomeBar } from './DuoSplit';
@@ -145,7 +146,9 @@ const DuoWindows = memo(function DuoWindows({ area, height }) {
   );
 });
 
-const DuoSurface = memo(function DuoSurface({ area, height }) {
+const REHEARSED = { app: 'about', x: 0, y: 0, w: 0, h: 0, z: 0, max: true };
+
+const DuoSurface = memo(function DuoSurface({ area, height, rehearse }) {
   const panel = usePanel();
   // (0.6.31) On the Duo, Control Centre and Notification Centre blur the
   // whole app behind them, as a phone's do (MacDesktop.module.css).
@@ -153,6 +156,11 @@ const DuoSurface = memo(function DuoSurface({ area, height }) {
   return (
     <div className={styles.surface} data-behind={behind ? '' : undefined} onPointerDown={onSurfaceDown}>
       <DuoWindows area={area} height={height} />
+      {rehearse && (
+        <div data-rehearsal inert aria-hidden="true" className={styles.rehearsal}>
+          <Window win={REHEARSED} focused area={area} over={false} />
+        </div>
+      )}
     </div>
   );
 });
@@ -201,6 +209,7 @@ export default function MacDesktop({ embed = null, paused = false, duo = false }
   }, [theme]);
 
   const bar = MM.bar * box.mm;
+  const scale = box.scale ?? 1; // (2026-12-26) the Duo's (DuoScreen.jsx)
   const area = useMemo(
     // (0.6.28) fh: a zoomed window's height, down to the screen's bottom gap,
     // since the dock hides while an app is full screen.
@@ -208,9 +217,9 @@ export default function MacDesktop({ embed = null, paused = false, duo = false }
     // the status ring, the dock), so windows fill the screen left of it.
     () =>
       duo
-        ? { x: 0, y: bar, w: box.w - DUO_COLUMN_MM * box.mm, h: Math.max(200, box.h - bar - 1.6 * box.mm), fh: Math.max(200, box.h - bar - 1.6 * box.mm), gap: 1.6 * box.mm }
-        : { x: 0, y: bar, w: box.w, h: Math.max(200, box.h - bar - DOCK_MM * box.mm), fh: Math.max(200, box.h - bar - 1.6 * box.mm), gap: 1.6 * box.mm },
-    [bar, box.w, box.h, box.mm, duo],
+        ? { x: 0, y: bar, w: box.w - DUO_COLUMN_MM * box.mm, h: Math.max(200 * scale, box.h - bar - 1.6 * box.mm), fh: Math.max(200 * scale, box.h - bar - 1.6 * box.mm), gap: 1.6 * box.mm }
+        : { x: 0, y: bar, w: box.w, h: Math.max(200 * scale, box.h - bar - DOCK_MM * box.mm), fh: Math.max(200 * scale, box.h - bar - 1.6 * box.mm), gap: 1.6 * box.mm },
+    [bar, box.w, box.h, box.mm, duo, scale],
   );
 
   // (0.6.30) On the Duo (DuoScreen.jsx) every app opens full screen, as a
@@ -312,6 +321,9 @@ export default function MacDesktop({ embed = null, paused = false, duo = false }
     };
   }, []);
 
+  // (2026-12-26) What the first taps open, painted once before them.
+  const rehearsal = useRehearsal(Boolean(embed) && duo && !paused);
+
   const screenRectRef = useRef(null);
   useEffect(() => {
     if (!embed) return undefined;
@@ -348,6 +360,7 @@ export default function MacDesktop({ embed = null, paused = false, duo = false }
       className={embed ? styles.embedded : styles.desktop}
       data-tone={night ? 'night' : 'day'}
       data-embed-screen={embed ? '' : undefined}
+      style={scale === 1 ? undefined : { '--os-scale': scale }}
     >
       <div
         ref={screenRef}
@@ -359,8 +372,8 @@ export default function MacDesktop({ embed = null, paused = false, duo = false }
         onPointerLeave={onEmbedLeave}
       >
         {!embed && <MacStandaloneCanvas theme={theme} paused={paused} screenRef={screenRef} />}
-        {duo ? <DuoSurface area={area} height={box.h} /> : <LaptopSurface area={area} />}
-        <MenuBar embedded={Boolean(embed)} onLaunch={launch} duo={duo} />
+        {duo ? <DuoSurface area={area} height={box.h} rehearse={rehearsal === 'window'} /> : <LaptopSurface area={area} />}
+        <MenuBar embedded={Boolean(embed)} onLaunch={launch} duo={duo} rehearse={rehearsal === 'cc'} />
         <DesktopDock onLaunch={launch} duo={duo} />
         <div data-dim-veil className={styles.dimVeil} aria-hidden="true" />
       </div>

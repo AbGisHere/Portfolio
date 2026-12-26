@@ -16,6 +16,7 @@ export function setPanel(next) {
   panel = next;
   for (const fn of listeners) fn();
 }
+export const getPanel = () => panel;
 const subscribe = fn => {
   listeners.add(fn);
   return () => listeners.delete(fn);

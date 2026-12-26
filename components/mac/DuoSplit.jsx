@@ -36,7 +36,7 @@ export function FoldDivider({ fold, area, height, paired }) {
     const sy = e.clientY;
     const k = scaleY(el);
     const mm = area.gap / 1.6;
-    const slop = Math.max(6, area.gap);
+    const slop = Math.max(6 * (mm / 5.64), area.gap); // (5.64 px a mm at the Duo's full 626)
     // Each side keeps at least 28 mm; dragged past that toward an edge, to
     // within 14 mm of it, that side closes on release.
     const lo = area.y + area.gap + 28 * mm;

@@ -72,7 +72,7 @@ import { CONTACT_STOPS } from '../../scroll/stops';
 import { getFreeCam, setFreeCam, subscribeFreeCam } from '../freeCam';
 import { publishSunSpot } from '../sunSpot';
 import { publishLampSpot } from '../lampSpot';
-import { duoScreenQuad, getEmbedScreenEl, getScreenPointer, laptopScreenQuad, publishDuoSpot, publishScreenSpot, requestOsPrepaint } from '../screenSpot';
+import { duoScreenQuad, getDuoLayWidth, getEmbedScreenEl, getScreenPointer, laptopScreenQuad, publishDuoRest, publishDuoSpot, publishScreenSpot, requestOsPrepaint } from '../screenSpot';
 import { glassPanes, subscribeGlassKick, easeTint, paneRadius, glassLive, beginLayoutReads, layoutBoxIn, endLayoutReads, isOsDragging } from '../../mac/glassStore';
 import { getLampPose, subscribeLampPose } from '../lampPose';
 import { treeSeed } from '../treeSeed';
@@ -259,6 +259,8 @@ export default function MistCanvas({ recipe, onFail }) {
     const noStillWorld = params.get('stillworld') === '0';
     // (2026-12-25) `?screenonly=0`: the whole view drawn for a change on the device's screen.
     const noScreenOnly = params.get('screenonly') === '0';
+    // (2026-12-26) `?oshold=`: 1 always holds the view while the OS moves on a phone, 0 never.
+    const osHoldParam = params.get('oshold');
     const noBloomCache = params.get('bloomcache') === '0';
     const noPoolCopy = params.get('poolcopy') === '0';
     const noPoolRuns = params.get('poolruns') === '0';
@@ -2500,6 +2502,18 @@ export default function MistCanvas({ recipe, onFail }) {
     // all in the background so nobody waits at any of them.
     const mountedAt = performance.now();
     const openingFirst = () => peaksShown || !peaksNow || peaksNow.skipGeo || peaksMode === false || performance.now() - mountedAt > 5000;
+    // (2026-12-26) The device's OS moving or scrolled in the last half second,
+    // on a phone. Not past 10 s on end, or what comes next would never load.
+    let osUsedAt = -1e9; // a scroll in an app (onOsScroll)
+    let osUsedFrom = 0;
+    let preparedAt = 0;
+    const osUsed = now => {
+      if (!touchDevice || osHoldParam === '0' || screenUi < 0.99 || now - Math.max(osUsedAt, screenBusyAt) > 500) {
+        osUsedFrom = now;
+        return false;
+      }
+      return now - osUsedFrom < 10000;
+    };
     const preparation = createPreparationQueue({
       backoffDelay: touchDevice ? 16 : 6,
       schedule: next => {
@@ -2533,7 +2547,16 @@ export default function MistCanvas({ recipe, onFail }) {
           setTimeout(() => preparation.resume(), 100);
           return false;
         }
-        if (openingFirst()) return true;
+        // (2026-12-26) Nor while a phone's OS is touched (`osUsed`): a step of
+        // the house's stalled a window opening for 270-400 ms there.
+        if (osUsed(performance.now())) {
+          setTimeout(() => preparation.resume(), 150);
+          return false;
+        }
+        if (openingFirst()) {
+          preparedAt = performance.now();
+          return true;
+        }
         // (Asked again shortly: the queue waits on a no.)
         setTimeout(() => preparation.resume(), 100);
         return false;
@@ -3066,6 +3089,46 @@ export default function MistCanvas({ recipe, onFail }) {
       probeFence = null;
     };
     let cachedHouseLight = null;
+    // The device's screen on the page with the camera at `desk`, `contact`:
+    // `{ device, hit }` (../screenSpot.js), or null where there's none.
+    function osQuadAt(desk, contact) {
+      const r = recipeRef.current;
+      const mist = { ...mistOf(r.mist), haze: value[2], height: value[3], sharp: value[4], sun: value[5], seed: value[6] };
+      const f = sceneAt({
+        recipe: r,
+        orbit: null,
+        e: 1,
+        turning: false,
+        base: toHexStops(value),
+        haze: value[2],
+        about: 1,
+        desk,
+        contact,
+        free: null,
+        reduced: motion.matches,
+        w,
+        h,
+        layoutAt: ranges => layout(w, h, { size: value[0], horizon: value[1], mist, aspect: r.aspect, crests: false, ranges }),
+        restCol: rgbToHex(value.slice(7, 10)),
+        maxRidges: MAX_RIDGES,
+        peaksOff: noPeaks,
+      });
+      if (!f.pitch) return null;
+      const cm = cameraMetres(f.cam);
+      const duo = f.device === 'tablet';
+      const hit = duo ? duoScreenQuad(f.pitch, cm, f.lid || 0, w, h) : laptopScreenQuad(f.pitch, cm, f.lid || 0, w, h);
+      return { device: duo ? 'duo' : 'laptop', hit };
+    }
+    // (2026-12-26) How large the Duo's screen rests on the page, worked out
+    // once per frame size: its OS is laid out at that size (DuoScreen.jsx).
+    let duoRestFor = '';
+    function publishDuoRestQuad() {
+      const key = `${w}x${h}`;
+      if (noLaptop || !w || !h || duoRestFor === key) return;
+      duoRestFor = key;
+      const at = osQuadAt(1, CONTACT_STOPS[0]);
+      publishDuoRest(at?.device === 'duo' && at.hit ? at.hit.q : null);
+    }
     // (0.6.57) The OS painted once at rest, unseen, where the screen
     // viewpoint will put it (../screenSpot.js requestOsPrepaint): the
     // browser's first paint of it cost the first glide to the screen a
@@ -3088,38 +3151,15 @@ export default function MistCanvas({ recipe, onFail }) {
       // the screen's stop) wherever the screen's face is in view: the
       // browser paints text and shadows per size, so each size the glide
       // shows it at is painted once.
-      const r = recipeRef.current;
-      const mist = { ...mistOf(r.mist), haze: value[2], height: value[3], sharp: value[4], sun: value[5], seed: value[6] };
       const qs = [];
       let device = null;
       for (let k = 0; k <= 32; k++) {
         const t = k / 32;
-        const desk = t < 0.5 ? 0.5 + t : 1;
-        const contact = t < 0.5 ? 0 : (t - 0.5) * 2 * CONTACT_STOPS[0];
-        const f = sceneAt({
-          recipe: r,
-          orbit: null,
-          e: 1,
-          turning: false,
-          base: toHexStops(value),
-          haze: value[2],
-          about: 1,
-          desk,
-          contact,
-          free: null,
-          reduced: motion.matches,
-          w,
-          h,
-          layoutAt: ranges => layout(w, h, { size: value[0], horizon: value[1], mist, aspect: r.aspect, crests: false, ranges }),
-          restCol: rgbToHex(value.slice(7, 10)),
-          maxRidges: MAX_RIDGES,
-          peaksOff: noPeaks,
-        });
-        if (!f.pitch) continue;
-        const cm = cameraMetres(f.cam);
-        const duo = f.device === 'tablet';
-        device = duo ? 'duo' : 'laptop';
-        const hit = duo ? duoScreenQuad(f.pitch, cm, f.lid || 0, w, h) : laptopScreenQuad(f.pitch, cm, f.lid || 0, w, h);
+        const at = osQuadAt(t < 0.5 ? 0.5 + t : 1, t < 0.5 ? 0 : (t - 0.5) * 2 * CONTACT_STOPS[0]);
+        if (!at) continue;
+        device = at.device;
+        const { hit } = at;
+        const duo = device === 'duo';
         if (hit && (duo || hit.facing > 0.12)) qs.push(hit.q);
       }
       osPrepainted = true;
@@ -4409,6 +4449,7 @@ export default function MistCanvas({ recipe, onFail }) {
       }
     };
     function rebuild() {
+      publishDuoRestQuad();
       const r = recipeRef.current;
       const { about, desk, contact = 0 } = descentOverride ?? getDescent();
       // A scroll that got through anyway (a scrollbar drag) ends the intro.
@@ -6367,7 +6408,6 @@ export default function MistCanvas({ recipe, onFail }) {
     // scene's single WebGL2 context onto TEXTURE9, so laptopShader.js and
     // tabletShader.js sample it behind real 3D cover glass, depth & grain.
     const SCREEN_EMBED_W = 1512;
-    const DUO_EMBED_W = 626; // DuoScreen.jsx
     let screenWp = null;
     let screenGlass = null;
     let screenOut = null;
@@ -6622,7 +6662,7 @@ export default function MistCanvas({ recipe, onFail }) {
       let moving = liveCss;
       // (0.6.30) The Duo's OS has the laptop's glass too (DuoScreen.jsx).
       const embedEl = screenUi > 0.001 ? getEmbedScreenEl() : null;
-      const screenDpr = sw / (isTablet ? DUO_EMBED_W : SCREEN_EMBED_W);
+      const screenDpr = sw / (isTablet ? getDuoLayWidth() : SCREEN_EMBED_W);
       // (0.6.20) Nothing changed since the last draw (no kick, no pane or
       // tint easing, the same screen at the same size): reuse the panes
       // as they were. Reading them forces a layout of the whole OS, which
@@ -8923,6 +8963,32 @@ export default function MistCanvas({ recipe, onFail }) {
       !lastDrawn ||
       vs.some((v, i) => Math.abs(v[0] - lastDrawn[i][0]) * (canvas.width / w) > 0.2 || Math.abs(v[4] - lastDrawn[i][4]) > 0.002);
 
+    // (2026-12-26) While the device's OS moves (a panel, a window, a scroll in
+    // an app), a phone too slow for both holds the view behind it: the wind
+    // and the sky's clock wait, the finished frame stays, only the device is
+    // redrawn, and all goes on from there 250 ms after. A phone that keeps up
+    // never holds: it's told by its own frames (10 late of 40 while the OS
+    // moves), once a visit. `?oshold=1` always, `0` never.
+    let osSlow = osHoldParam === '1';
+    let osUpAt = 0;
+    let osFrames = 0;
+    let osLate = 0;
+    function osHolding(now, gap) {
+      if (osHoldParam === '0' || !touchDevice) return false;
+      const inUse = now - screenBusyAt < 250;
+      if (screenUi < 0.99) osUpAt = now; // (its first second and a half, still loading, says nothing)
+      if (!osSlow && inUse && now - osUpAt > 1500 && now - preparedAt > 300 && !woke && !dirty && gap > 0 && gap < 1000 && quality?.refresh > 0) {
+        osFrames++;
+        if (gap > quality.refresh * 1.5) osLate++;
+        if (osLate >= 10) osSlow = true;
+        else if (osFrames >= 40) osFrames = osLate = 0;
+      }
+      return osSlow && (inUse || now - osUsedAt < 250);
+    }
+    const onOsScroll = e => {
+      if (e.target?.closest?.('[data-embed-screen]')) osUsedAt = performance.now();
+    };
+    document.addEventListener('scroll', onOsScroll, { capture: true, passive: true });
     function frame(now) {
       raf = 0;
       if (stopped) return;
@@ -8952,6 +9018,7 @@ export default function MistCanvas({ recipe, onFail }) {
         }
       }
       last = now;
+      const osHeld = osHolding(now, gap);
 
       startOrbit();
       // The engine's spring (Wl): exponential smoothing at springRate.
@@ -8980,8 +9047,8 @@ export default function MistCanvas({ recipe, onFail }) {
       // The idle drift (the ridges' slow breathing) runs at every scroll
       // position, the same as at the top: the scroll itself only moves and
       // scales the ridges.
-      if (!orbit && !motion.matches && !frozen && recipeRef.current.idle?.seedDrift) idleT += dt;
-      if (groundShown && !motion.matches && !frozen) windPhase += dt * WIND.speed;
+      if (!orbit && !motion.matches && !frozen && recipeRef.current.idle?.seedDrift && !osHeld) idleT += dt;
+      if (groundShown && !motion.matches && !frozen && !osHeld) windPhase += dt * WIND.speed;
       // The closing sky, the meadow and the grass in the wind move every frame, not on
       // the idle tick; so do footprints springing back.
       const walkerLive = !!grassAt && walker.live(now / 1000).length > 0;
@@ -8989,7 +9056,7 @@ export default function MistCanvas({ recipe, onFail }) {
       const peaksAloneNow = living && !!peaksNow && peaksReveal >= 1 && !orbit && !lifeShown && !grassAt && !meadowShown && !poolSeen && !fliesOn;
       // (0.5.13) Under `?freeze=1` the clock stays put even while the
       // mountains fade in (the harnesses' stills repeat exactly).
-      if (living && !frozen) {
+      if (living && !frozen && !osHeld) {
         skyT += napWake && peaksAloneNow && settled() ? Math.min(0.3, Math.max(0.001, gap / 1000)) : dt;
       }
       // A scroll, a switch or the spring redraws every frame; at rest the
@@ -9151,7 +9218,8 @@ export default function MistCanvas({ recipe, onFail }) {
       }
       // (2026-12-25) The OS in use, the view otherwise at rest and not due:
       // its screen alone. (Its first frame, with none kept, is drawn whole.)
-      const screenOnlyOk = !noScreenOnly && restBarScreen && !frozen && !motion.matches && !houseSeen && !poolSeen && (noHouse || housePipelinesWarmed || !houseBuilt);
+      const screenOnlyOk = !noScreenOnly && restBarScreen && !frozen && !motion.matches && !houseSeen && !poolSeen && (noHouse || housePipelinesWarmed || !houseBuilt || osHeld);
+      if (osHeld && screenOnlyOk && keptFrame) slowRest = true;
       if (slowRest && screenBusy) slowRest = screenOnlyOk && !!keptFrame && drawScreenOnly();
       if (rehearsed >= REHEARSE.length && !rehearsedHouse && houseComplete && housePipelinesWarmed) {
         rehearsedHouse = true;
@@ -9191,7 +9259,7 @@ export default function MistCanvas({ recipe, onFail }) {
         lastRestDrawAt = now;
         restFrame = !busy && !frozen;
         if (!busy) promoteVariants(); // (frozen harness draws too: they're still)
-        keepFrame = screenOnlyOk && now - screenBusyAt < 1000;
+        keepFrame = screenOnlyOk && (osHeld || now - screenBusyAt < 1000);
         draw(vs);
         keepFrame = false;
         if (keptFrame && overScreen()) keptFrame = null;
@@ -9341,7 +9409,7 @@ export default function MistCanvas({ recipe, onFail }) {
     window.__debugDesk = () => ({ loaded: !!D, loading: !!deskSubPromise && !D });
     // (0.6.49) For `device-profile`: the adaptive motion scale (0.6.43) and the
     // intro's GPU drain (0.6.44). Read-only.
-    window.__debugMotion = () => ({ frameScale, peaksMoveScale, motionTier, introBakeMs: Math.round(introBakeMs), introTiltScale, tiltAvg: Math.round(tiltAvg), lean: !!peaksLean, leanDraws, parts: !!house?.parts, mirrorParts: !!house?.mirrorParts });
+    window.__debugMotion = () => ({ frameScale, peaksMoveScale, motionTier, introBakeMs: Math.round(introBakeMs), introTiltScale, tiltAvg: Math.round(tiltAvg), osSlow, lean: !!peaksLean, leanDraws, parts: !!house?.parts, mirrorParts: !!house?.mirrorParts });
     window.__debugIntro = () => ({ phase: document.documentElement.dataset.intro ?? null, full: introFull, holdEma: introHoldEma, emaGap: Math.round(emaGap * 10) / 10, touchDevice, scale: peaksGeo?.scale ?? null, refining: !!peaksGeo?.refining, ready: !!peaksGeo?.ready, shown: peaksShown, bakeStep: peaksBake?.step ?? 0, outerReady: !!peaksBake?.outerReady });
     window.__warmAllProbes = () => {
       buildHouse();
@@ -9368,6 +9436,7 @@ export default function MistCanvas({ recipe, onFail }) {
     const onLost = e => {
       e.preventDefault();
       stopped = true;
+      document.removeEventListener('scroll', onOsScroll, { capture: true });
       endIntro();
       if (themeTimer) { window.clearTimeout(themeTimer); themeTimer = 0; }
       document.documentElement.style.backgroundColor = '';
@@ -9455,6 +9524,7 @@ export default function MistCanvas({ recipe, onFail }) {
       ro.disconnect();
       io?.disconnect();
       document.removeEventListener('visibilitychange', onVisibility);
+      document.removeEventListener('scroll', onOsScroll, { capture: true });
       motion.removeEventListener('change', onMotion);
       unsubscribe();
       unsubscribeLamp();

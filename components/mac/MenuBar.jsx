@@ -280,7 +280,7 @@ function GlassButton({ active, className, children, ...rest }) {
   );
 }
 
-export default memo(function MenuBar({ embedded = false, onLaunch, duo = false }) {
+export default memo(function MenuBar({ embedded = false, onLaunch, duo = false, rehearse = false }) {
   const { windows, focus } = useWindows();
   const bat = useBattery();
   // (0.6.49) Plugging in shows in the Dynamic Island, as on a Mac.
@@ -666,6 +666,11 @@ export default memo(function MenuBar({ embedded = false, onLaunch, duo = false }
           bat={bat}
           onSettings={openSettings}
         />
+      )}
+      {rehearse && !open && !ccLeaving && (
+        <div data-rehearsal inert aria-hidden="true" className={styles.rehearsal}>
+          <ControlCentre duo={duo} bat={bat} onSettings={openSettings} />
+        </div>
       )}
       {open === '@notes' && (
         <Notifications

@@ -20,3 +20,6 @@ export const MM = {
 
 /** The menu bar: as tall as the island, with the island's top gap below it too. */
 MM.bar = MM.island.cy * 2;
+
+/** (2026-12-26) What one of the OS's px measures (MacDesktop.module.css, `--os-scale`). */
+export const osScale = el => parseFloat(getComputedStyle(el).getPropertyValue('--os-scale')) || 1;

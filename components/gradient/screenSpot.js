@@ -229,3 +229,25 @@ export function duoScreenQuad(P, cm, lidDeg, w = Infinity, h = Infinity) {
 
 /** The Duo's inner screen in mm, for the phone's OS laid onto it. */
 export const DUO_MM = { w: TS.w * 1000, h: TS.h * 1000 };
+
+/**
+ * (2026-12-26) Where the Duo's screen rests at the screen viewpoint, for this
+ * frame size (null with a laptop on the desk), and the width its OS is laid
+ * out at for that (DuoScreen.jsx), which the glass's boxes are read in.
+ */
+let duoRest = null;
+let duoLayWidth = 626;
+const duoRestListeners = new Set();
+export const getDuoRest = () => duoRest;
+export function publishDuoRest(q) {
+  duoRest = q;
+  for (const fn of duoRestListeners) fn();
+}
+export function subscribeDuoRest(fn) {
+  duoRestListeners.add(fn);
+  return () => duoRestListeners.delete(fn);
+}
+export const getDuoLayWidth = () => duoLayWidth;
+export const setDuoLayWidth = w => {
+  duoLayWidth = w;
+};

@@ -24,9 +24,12 @@ dropped). `CHANGELOG.md` holds what each release changed and measured.
 
 ## Current release and follow-up
 
-**0.6.72** (2026-12-26) is current: the Duo's OS redraws only the Duo, as the
-laptop's has since `0.6.70`, and `perf`'s dropout pass no longer runs out of
-memory. Not tried on a real phone by hand, nor in Safari: `0.6.71`'s
+**0.6.73** (2026-12-26) is current: the Duo's OS runs smoother on phones. It's
+laid out at the size it's shown, Safari no longer repaints it to measure the
+glass, the view behind holds on phones that fall behind, and the first
+openings are painted ahead. Still open from it: scrolling in an app on the
+Galaxy M32 (43–46 fps, 50 without the hold), and now and then one long frame
+there and on the Moto G71 (563 and 301 ms; cause not found). Not tried on a real phone by hand, nor in Safari: `0.6.71`'s
 Spotlight (by touch only in emulation), `0.6.69`'s Settings, `0.6.68`'s About
 and `0.6.67`'s island (a tap opens its card on the Duo). Playwright's WebKit
 draws no backdrop blur on the tilted laptop screen, so Control Centre's and
@@ -98,6 +101,11 @@ Things the code relies on that are easy to break:
 - **A lazy part loads through `loadRetry`** (`0.6.64`): a bare
   `dynamic(() => import(…))` whose file fails to arrive replaces the whole
   site with the error page.
+- **Sizes in the OS are in `--mm` or `calc(var(--px) * N)`**, never bare px
+  (2026-12-26): on touch devices the Duo's OS is laid out at the size it's
+  shown (`DuoScreen.jsx`, `?duolay=1` off), and a bare px would stay large.
+  Set the devices' matrix3d through `setQuad`, and never lift it to measure:
+  Safari repaints the whole OS (`docs/parts/atmosphere.md`).
 - **No backdrop filters in the Duo's OS** (`0.6.31`): inside its
   perspective layer, even one at opacity 0 makes Chrome on Android drop
   whole raster tiles of the layer (half the OS blank). `.screen[data-duo]`
@@ -119,7 +127,7 @@ Things the code relies on that are easy to break:
   listed in `machine.js`'s `KEPT`, so Settings › Privacy shows it and can
   remove it.
 - **Pushes without `qa`** have been the owner's call release by release
-  (`0.6.12`–`0.6.67`, `0.6.69`–`0.6.71`); ask before each one ("Pre-push checks").
+  (`0.6.12`–`0.6.67`, `0.6.69`–`0.6.71`, `0.6.73`); ask before each one ("Pre-push checks").
 
 **Next:** the `0.6.x` device screen goes on (`ROADMAP.md`, "The device
 screen"): Notes and Photos, still placeholders. Still open from
@@ -424,7 +432,7 @@ components/
   LampToggle.jsx       — the desk lamp as a control: click to switch day/night, drag its top half (0.3.11)
   SmoothScroll.jsx     — the scroll layer: the glide between viewpoints, publishes the descent's progress
   HouseExplorer.jsx    — the /house route's free camera view (dev only)
-  mac/                 — (0.6) the device's OS: MacDesktop (also /mac and /duo, dev only; MacStandaloneCanvas draws its wallpaper there; `duo` its Duo layout), LaptopScreen and DuoScreen (laid on the desk laptop and the Duo, through quadMatrix.js), MenuBar, DynamicIsland, Dock (`side="right"` on the Duo), Window, Notifications, ControlCentre; apps.jsx (the apps' names, menus, icons); SpotlightBar (the search field the island turns into) and SpotlightSheet (its results and answers), on spotlightStore.js, with spotlightSearch.js (what it finds; pure), spotlightAsk.js (its answers, written from the résumé), spotlightMath.js (sums and units; pure) and spotlightRun.js (what a result does); AboutApp (the résumé, from app/resume.js); SettingsApp, on systemStore.js (the OS's settings, one copy for it, Control Centre, the menu bar and the dock) with connections.js (networks and devices, Ask.jsx their password and PIN), status.js (clock, battery) and machine.js (the visitor's device, what the site keeps in their browser); GlassButton (a button of the real glass in a window); MailApp, BrowserApp and browserSites.mjs (0.6.26: the Browser's sites, also read by next.config.mjs for the CSP); appControls.js and appMenus.js (each app's state and its own menus, 0.6.28); stores (window, island, glass, motion, panel); wallpaperShader (RIBBONS for the laptop, RIBBONS_TALL for the Duo), glassShader; screen.js (the laptop's mm)
+  mac/                 — (0.6) the device's OS: MacDesktop (also /mac and /duo, dev only; MacStandaloneCanvas draws its wallpaper there; `duo` its Duo layout), LaptopScreen and DuoScreen (laid on the desk laptop and the Duo, through quadMatrix.js), MenuBar, DynamicIsland, Dock (`side="right"` on the Duo), Window, Notifications, ControlCentre; apps.jsx (the apps' names, menus, icons); SpotlightBar (the search field the island turns into) and SpotlightSheet (its results and answers), on spotlightStore.js, with spotlightSearch.js (what it finds; pure), spotlightAsk.js (its answers, written from the résumé), spotlightMath.js (sums and units; pure) and spotlightRun.js (what a result does); rehearsal.js (the first openings painted unseen, 0.6.73); AboutApp (the résumé, from app/resume.js); SettingsApp, on systemStore.js (the OS's settings, one copy for it, Control Centre, the menu bar and the dock) with connections.js (networks and devices, Ask.jsx their password and PIN), status.js (clock, battery) and machine.js (the visitor's device, what the site keeps in their browser); GlassButton (a button of the real glass in a window); MailApp, BrowserApp and browserSites.mjs (0.6.26: the Browser's sites, also read by next.config.mjs for the CSP); appControls.js and appMenus.js (each app's state and its own menus, 0.6.28); stores (window, island, glass, motion, panel); wallpaperShader (RIBBONS for the laptop, RIBBONS_TALL for the Duo), glassShader; screen.js (the laptop's mm)
   scroll/descent.js    — the progress store (`about`, `desk`, `contact`), outside React; `?scroll=`, `?desk=`, `?contact=` pin it
   scroll/intro.js      — the opening's intro: hold in the sky, tilt down, the scroll lock (0.5.38)
   scroll/houseReadiness.js — the house's preparation status and the scroll's holds for it (0.4.37)

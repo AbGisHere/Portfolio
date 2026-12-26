@@ -581,6 +581,26 @@ it while there's grass, so `0.2` frames are untouched).
   screen (the laptop's from 0.6.70, the whole Duo from 0.6.72) is redrawn
   between those ticks, over the last whole frame (`drawScreenOnly`,
   `?screenonly=0` off).
+- **The Duo's OS is laid out at the size it's shown** (2026-12-26,
+  `DuoScreen.jsx`): the renderer works out where the screen rests for each
+  frame size (`publishDuoRest`), and on a real touch device the OS's 626
+  points are laid out at that scale (0.41 on a 390-wide phone; not under 0.6
+  on Apple's browsers, whose system face changes with its size). A browser
+  paints a 3D layer at its laid-out size, so at 626 it painted up to six
+  times the pixels shown. Sizes in the OS are in `--mm` or `--px`, never bare
+  px. `?duolay=` sets the scale (1: as before). A desktop, and a desktop's
+  phone emulation, keep 626.
+- **The glass's boxes** are read through the device's transform and undone in
+  numbers (`quadMatrix.js` `unprojectBox`): lifting the transform for the
+  read made Safari repaint the OS every frame.
+- **The view holds while the OS moves** (2026-12-26, `osHolding`), on a phone
+  whose own frames show it can't do both: the wind and the sky's clock wait,
+  and go on 250 ms after. `?oshold=1` always, `0` never;
+  `__debugMotion().osSlow` says whether it's on. The preparation queue waits
+  for the same touches (`osUsed`), 10 s at most.
+- **First openings** (`components/mac/rehearsal.js`): Control Centre and a
+  window are painted once unseen when a touch device comes to rest at its
+  screen, dropped at the first touch.
 - **At rest, only the blades that show** (`0.5.26`): when the camera holds,
   a transform-feedback pass lists the blades that grow (`?grasslist=0`
   off), and the flowers likewise, near ones whole and far ones as heads

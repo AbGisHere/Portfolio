@@ -34,10 +34,10 @@
 /* A window under the dock: CSS frosting, which can see it. */
 .glass[data-over] {
   background: var(--os-glass-strong);
-  backdrop-filter: blur(24px) saturate(1.6);
+  backdrop-filter: blur(calc(var(--px) * 24)) saturate(1.6);
   box-shadow:
-    inset 0 1px 0 rgb(255 255 255 / 25%),
-    inset 0 0 0 1px var(--os-line);
+    inset 0 calc(var(--px) * 1) 0 rgb(255 255 255 / 25%),
+    inset 0 0 0 calc(var(--px) * 1) var(--os-line);
 }
 
 .dock {
@@ -122,10 +122,10 @@
   background: var(--os-glass-strong);
   border-radius: 999px;
   box-shadow:
-    inset 0 1px 0 rgb(255 255 255 / 22%),
-    inset 0 0 0 1px var(--os-line);
+    inset 0 calc(var(--px) * 1) 0 rgb(255 255 255 / 22%),
+    inset 0 0 0 calc(var(--px) * 1) var(--os-line);
   opacity: 0;
-  transform: translate(-50%, 4px);
+  transform: translate(-50%, calc(var(--px) * 4));
   transition:
     opacity 0.12s ease,
     transform 0.12s ease;
@@ -140,13 +140,13 @@
 
 .wrap:not([data-side='right']) .button:hover .label,
 .wrap:not([data-side='right']) .button:focus-visible .label {
-  -webkit-backdrop-filter: blur(20px) saturate(1.5);
-  backdrop-filter: blur(20px) saturate(1.5);
+  -webkit-backdrop-filter: blur(calc(var(--px) * 20)) saturate(1.5);
+  backdrop-filter: blur(calc(var(--px) * 20)) saturate(1.5);
 }
 
 .button:focus-visible {
-  outline: 2px solid var(--os-gold);
-  outline-offset: 3px;
+  outline: calc(var(--px) * 2) solid var(--os-gold);
+  outline-offset: calc(var(--px) * 3);
   border-radius: calc(var(--mm) * 2.8);
 }
 
@@ -169,7 +169,7 @@
 
 .divider {
   align-self: center;
-  width: 1px;
+  width: calc(var(--px) * 1);
   height: calc(var(--base) * 0.8);
   margin: calc(var(--mm) * 2.2) calc(var(--mm) * 1) 0;
   background: var(--os-ink);
@@ -280,7 +280,7 @@
   bottom: auto;
   left: auto;
   background: color-mix(in srgb, rgb(18 14 10 / 90%) var(--os-k), rgb(255 251 243 / 92%));
-  transform: translate(4px, -50%);
+  transform: translate(calc(var(--px) * 4), -50%);
 }
 
 .wrap[data-side='right'] .button:hover .label,
@@ -297,7 +297,7 @@
 
 .wrap[data-side='right'] .divider {
   width: calc(var(--base) * 0.8);
-  height: 1px;
+  height: calc(var(--px) * 1);
   margin: calc(var(--mm) * 1) 0;
 }
 
@@ -316,7 +316,7 @@
 
 /* (0.6.48) A file from the Finder held over the Trash: it leans in. */
 .slot[data-drop] .icon {
-  filter: drop-shadow(0 0 6px color-mix(in srgb, var(--os-gold) 70%, transparent));
+  filter: drop-shadow(0 0 calc(var(--px) * 6) color-mix(in srgb, var(--os-gold) 70%, transparent));
   transform: scale(1.08);
   transition: transform 0.15s ease, filter 0.15s ease;
 }

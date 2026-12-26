@@ -34,7 +34,7 @@
   height: calc(var(--mm) * 0.9);
   border-radius: 999px;
   background: color-mix(in srgb, var(--os-ink) 55%, transparent);
-  box-shadow: 0 0 0 0.5px color-mix(in srgb, var(--os-ink) 18%, transparent);
+  box-shadow: 0 0 0 calc(var(--px) * 0.5) color-mix(in srgb, var(--os-ink) 18%, transparent);
   transition:
     width 0.22s ease,
     background-color 0.22s ease;
@@ -52,8 +52,8 @@
 }
 
 .handle:focus-visible {
-  outline: 2px solid var(--os-ink);
-  outline-offset: -2px;
+  outline: calc(var(--px) * 2) solid var(--os-ink);
+  outline-offset: calc(var(--px) * -2);
   border-radius: calc(var(--mm) * 1.2);
 }
 
@@ -104,8 +104,8 @@
 }
 
 .homeKey:focus-visible {
-  outline: 2px solid var(--os-ink);
-  outline-offset: -2px;
+  outline: calc(var(--px) * 2) solid var(--os-ink);
+  outline-offset: calc(var(--px) * -2);
   border-radius: calc(var(--mm) * 1.2);
 }
 

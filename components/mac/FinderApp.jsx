@@ -9,6 +9,7 @@ import { closeApp } from './windowStore';
 import { ctfTime, keysFound, unlock, useCtf } from './ctfStore';
 import { DRAG_TYPE, dropProps, onDropped, setDragging } from './dragStore';
 import GlassButton, { WindowGlass } from './GlassButton';
+import { osScale } from './screen';
 import styles from './FinderApp.module.css';
 
 /**
@@ -302,13 +303,13 @@ export default memo(function FinderApp() {
   // (0.6.48) A drop's alert, and the folder or place a file is held over.
   const [alertMsg, setAlertMsg] = useState(null);
   // (2026-12-24) Narrow, the preview is a solid sheet over the folder (the
-  // module's 640px container query), so its buttons can't be WebGL glass.
+  // module's 50.2em container query, 640 of the OS's px), so its buttons can't be WebGL glass.
   const onGlass = useContext(WindowGlass);
   const [narrow, setNarrow] = useState(false);
   useEffect(() => {
     const el = rootRef.current;
     if (!el || typeof ResizeObserver === 'undefined') return undefined;
-    const ro = new ResizeObserver(() => setNarrow(el.offsetWidth <= 640));
+    const ro = new ResizeObserver(() => setNarrow(el.offsetWidth <= 640 * osScale(el)));
     ro.observe(el);
     return () => ro.disconnect();
   }, []);

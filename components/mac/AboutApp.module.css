@@ -18,8 +18,8 @@
 
 .about a:focus-visible,
 .about button:focus-visible {
-  outline: 2px solid var(--os-gold);
-  outline-offset: 2px;
+  outline: calc(var(--px) * 2) solid var(--os-gold);
+  outline-offset: calc(var(--px) * 2);
 }
 
 /* ── Sidebar ─────────────────────────────────────────────────────────── */
@@ -30,7 +30,7 @@
   flex-direction: column;
   width: calc(var(--mm) * 36);
   padding: calc(var(--mm) * 1.4) calc(var(--mm) * 2.6) calc(var(--mm) * 3.6);
-  border-right: 0.5px solid var(--os-line);
+  border-right: calc(var(--px) * 0.5) solid var(--os-line);
   user-select: none;
 }
 
@@ -146,7 +146,7 @@
   background: color-mix(in srgb, #e6d9bf var(--os-k), #fffdf8);
   border-radius: calc(var(--mm) * 0.7);
   box-shadow:
-    0 0 0 0.5px rgb(60 40 10 / 14%),
+    0 0 0 calc(var(--px) * 0.5) rgb(60 40 10 / 14%),
     0 calc(var(--mm) * 0.5) calc(var(--mm) * 1) rgb(40 26 6 / 14%),
     0 calc(var(--mm) * 2.4) calc(var(--mm) * 6) rgb(20 12 2 / 22%);
 }
@@ -216,7 +216,7 @@
   text-align: left;
   text-decoration: underline;
   text-decoration-color: rgb(128 84 15 / 32%);
-  text-decoration-thickness: 0.5px;
+  text-decoration-thickness: calc(var(--px) * 0.5);
   text-underline-offset: 0.2em;
   background: none;
   border: 0;
@@ -238,7 +238,7 @@
 
 .sheet h4::after {
   flex: 1;
-  height: 0.5px;
+  height: calc(var(--px) * 0.5);
   background: rgb(90 64 24 / 26%);
   content: '';
 }
@@ -357,7 +357,7 @@
   height: 100%;
   border-radius: 50%;
   box-shadow:
-    0 0 0 0.5px rgb(90 64 24 / 50%),
+    0 0 0 calc(var(--px) * 0.5) rgb(90 64 24 / 50%),
     0 calc(var(--mm) * 0.6) calc(var(--mm) * 1.8) rgb(40 26 6 / 30%);
 }
 
@@ -398,7 +398,7 @@
   gap: calc(var(--mm) * 1.6);
   align-items: center;
   padding: calc(var(--mm) * 0.6) calc(var(--mm) * 3) calc(var(--mm) * 1.6);
-  border-bottom: 0.5px solid var(--os-line);
+  border-bottom: calc(var(--px) * 0.5) solid var(--os-line);
   user-select: none;
 }
 

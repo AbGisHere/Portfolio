@@ -21,6 +21,12 @@
   -webkit-font-smoothing: antialiased;
   user-select: none;
 
+  /* (2026-12-26) The OS's own pixel: 1px on the laptop; on the Duo, what one
+     of its 626 points measures on the page (DuoScreen.jsx sets the scale).
+     Fixed sizes in the OS are in mm or this, never bare px. */
+  --os-scale: 1;
+  --px: calc(var(--os-scale) * 1px);
+
   /* (0.6.5) Night (1) to day (0), eased with the wallpaper: the
      renderer sets --os-n each frame of a switch, so the text and glass
      change at the wallpaper's pace; the tone gives it at rest. */
@@ -35,8 +41,8 @@
   --os-glass-strong: color-mix(in srgb, rgb(18 14 10 / 72%) var(--os-k), rgb(255 251 243 / 70%));
   --os-line: color-mix(in srgb, rgb(232 200 140 / 16%) var(--os-k), rgb(120 88 40 / 18%));
   --os-shadow:
-    0 24px 60px color-mix(in srgb, rgb(0 0 0 / 55%) var(--os-k), rgb(70 50 20 / 26%)),
-    0 2px 8px color-mix(in srgb, rgb(0 0 0 / 40%) var(--os-k), rgb(70 50 20 / 16%));
+    0 calc(var(--px) * 24) calc(var(--px) * 60) color-mix(in srgb, rgb(0 0 0 / 55%) var(--os-k), rgb(70 50 20 / 26%)),
+    0 calc(var(--px) * 2) calc(var(--px) * 8) color-mix(in srgb, rgb(0 0 0 / 40%) var(--os-k), rgb(70 50 20 / 16%));
   /* (0.6.16) Windows: a near-solid black or white body with a glass rim
      (glassShader.js `body`); this is that body as CSS, for a window over
      another (the WebGL glass sees only the wallpaper), matched to it. */
@@ -44,14 +50,14 @@
   --os-window-rim: color-mix(in srgb, rgb(255 255 255 / 16%) var(--os-k), rgb(255 255 255 / 90%));
   --os-window-edge: color-mix(in srgb, rgb(0 0 0 / 60%) var(--os-k), rgb(0 0 0 / 14%));
   --os-window-shadow:
-    0 0.5px 1px color-mix(in srgb, rgb(0 0 0 / 40%) var(--os-k), rgb(70 50 20 / 14%)),
-    0 8px 18px -4px color-mix(in srgb, rgb(0 0 0 / 42%) var(--os-k), rgb(70 50 20 / 14%)),
-    0 30px 70px -10px color-mix(in srgb, rgb(0 0 0 / 62%) var(--os-k), rgb(70 50 20 / 26%));
+    0 calc(var(--px) * 0.5) calc(var(--px) * 1) color-mix(in srgb, rgb(0 0 0 / 40%) var(--os-k), rgb(70 50 20 / 14%)),
+    0 calc(var(--px) * 8) calc(var(--px) * 18) calc(var(--px) * -4) color-mix(in srgb, rgb(0 0 0 / 42%) var(--os-k), rgb(70 50 20 / 14%)),
+    0 calc(var(--px) * 30) calc(var(--px) * 70) calc(var(--px) * -10) color-mix(in srgb, rgb(0 0 0 / 62%) var(--os-k), rgb(70 50 20 / 26%));
   --os-window-shadow-rest:
-    0 0.5px 1px color-mix(in srgb, rgb(0 0 0 / 30%) var(--os-k), rgb(70 50 20 / 10%)),
-    0 6px 14px -4px color-mix(in srgb, rgb(0 0 0 / 30%) var(--os-k), rgb(70 50 20 / 10%)),
-    0 16px 36px -10px color-mix(in srgb, rgb(0 0 0 / 38%) var(--os-k), rgb(70 50 20 / 14%));
-  --os-text-shadow: 0 1px 2px color-mix(in srgb, rgb(0 0 0 / 45%) var(--os-k), rgb(255 248 235 / 55%));
+    0 calc(var(--px) * 0.5) calc(var(--px) * 1) color-mix(in srgb, rgb(0 0 0 / 30%) var(--os-k), rgb(70 50 20 / 10%)),
+    0 calc(var(--px) * 6) calc(var(--px) * 14) calc(var(--px) * -4) color-mix(in srgb, rgb(0 0 0 / 30%) var(--os-k), rgb(70 50 20 / 10%)),
+    0 calc(var(--px) * 16) calc(var(--px) * 36) calc(var(--px) * -10) color-mix(in srgb, rgb(0 0 0 / 38%) var(--os-k), rgb(70 50 20 / 14%));
+  --os-text-shadow: 0 calc(var(--px) * 1) calc(var(--px) * 2) color-mix(in srgb, rgb(0 0 0 / 45%) var(--os-k), rgb(255 248 235 / 55%));
 }
 
 .desktop[data-tone='day'],
@@ -69,13 +75,13 @@
     --os-gold-soft: rgb(217 174 98 / 22%);
     --os-glass-strong: rgb(18 14 10 / 72%);
     --os-line: rgb(232 200 140 / 16%);
-    --os-shadow: 0 24px 60px rgb(0 0 0 / 55%), 0 2px 8px rgb(0 0 0 / 40%);
+    --os-shadow: 0 calc(var(--px) * 24) calc(var(--px) * 60) rgb(0 0 0 / 55%), 0 calc(var(--px) * 2) calc(var(--px) * 8) rgb(0 0 0 / 40%);
     --os-window-glass: rgb(29 29 29 / 95%);
     --os-window-rim: rgb(255 255 255 / 16%);
     --os-window-edge: rgb(0 0 0 / 60%);
-    --os-window-shadow: 0 0.5px 1px rgb(0 0 0 / 40%), 0 8px 18px -4px rgb(0 0 0 / 42%), 0 30px 70px -10px rgb(0 0 0 / 62%);
-    --os-window-shadow-rest: 0 0.5px 1px rgb(0 0 0 / 30%), 0 6px 14px -4px rgb(0 0 0 / 30%), 0 16px 36px -10px rgb(0 0 0 / 38%);
-    --os-text-shadow: 0 1px 2px rgb(0 0 0 / 45%);
+    --os-window-shadow: 0 calc(var(--px) * 0.5) calc(var(--px) * 1) rgb(0 0 0 / 40%), 0 calc(var(--px) * 8) calc(var(--px) * 18) calc(var(--px) * -4) rgb(0 0 0 / 42%), 0 calc(var(--px) * 30) calc(var(--px) * 70) calc(var(--px) * -10) rgb(0 0 0 / 62%);
+    --os-window-shadow-rest: 0 calc(var(--px) * 0.5) calc(var(--px) * 1) rgb(0 0 0 / 30%), 0 calc(var(--px) * 6) calc(var(--px) * 14) calc(var(--px) * -4) rgb(0 0 0 / 30%), 0 calc(var(--px) * 16) calc(var(--px) * 36) calc(var(--px) * -10) rgb(0 0 0 / 38%);
+    --os-text-shadow: 0 calc(var(--px) * 1) calc(var(--px) * 2) rgb(0 0 0 / 45%);
   }
 
   .desktop[data-tone='day'],
@@ -86,13 +92,13 @@
     --os-gold-soft: rgb(168 120 47 / 18%);
     --os-glass-strong: rgb(255 251 243 / 70%);
     --os-line: rgb(120 88 40 / 18%);
-    --os-shadow: 0 24px 60px rgb(70 50 20 / 26%), 0 2px 8px rgb(70 50 20 / 16%);
+    --os-shadow: 0 calc(var(--px) * 24) calc(var(--px) * 60) rgb(70 50 20 / 26%), 0 calc(var(--px) * 2) calc(var(--px) * 8) rgb(70 50 20 / 16%);
     --os-window-glass: rgb(249 249 249 / 95%);
     --os-window-rim: rgb(255 255 255 / 90%);
     --os-window-edge: rgb(0 0 0 / 14%);
-    --os-window-shadow: 0 0.5px 1px rgb(70 50 20 / 14%), 0 8px 18px -4px rgb(70 50 20 / 14%), 0 30px 70px -10px rgb(70 50 20 / 26%);
-    --os-window-shadow-rest: 0 0.5px 1px rgb(70 50 20 / 10%), 0 6px 14px -4px rgb(70 50 20 / 10%), 0 16px 36px -10px rgb(70 50 20 / 14%);
-    --os-text-shadow: 0 1px 2px rgb(255 248 235 / 55%);
+    --os-window-shadow: 0 calc(var(--px) * 0.5) calc(var(--px) * 1) rgb(70 50 20 / 14%), 0 calc(var(--px) * 8) calc(var(--px) * 18) calc(var(--px) * -4) rgb(70 50 20 / 14%), 0 calc(var(--px) * 30) calc(var(--px) * 70) calc(var(--px) * -10) rgb(70 50 20 / 26%);
+    --os-window-shadow-rest: 0 calc(var(--px) * 0.5) calc(var(--px) * 1) rgb(70 50 20 / 10%), 0 calc(var(--px) * 6) calc(var(--px) * 14) calc(var(--px) * -4) rgb(70 50 20 / 10%), 0 calc(var(--px) * 16) calc(var(--px) * 36) calc(var(--px) * -10) rgb(70 50 20 / 14%);
+    --os-text-shadow: 0 calc(var(--px) * 1) calc(var(--px) * 2) rgb(255 248 235 / 55%);
   }
 }
 
@@ -116,6 +122,21 @@
   /* Menus: their 5.2 mm rows are pills (2.6 mm), inset 1 mm, so 3.6 mm
      keeps every row concentric with the menu. */
   --os-r-menu: calc(var(--mm) * 3.6);
+}
+
+/* (2026-12-26) Apple's system face is spaced wider the smaller it's set, by
+   0.033em at 0.6 of its size and in step between (12–22px, measured), so the
+   Duo's text, laid out smaller (--os-scale), would wrap earlier. This takes
+   it back out. A rule with letter-spacing of its own adds to --os-track;
+   monospace has none to undo. */
+@supports (font: -apple-system-body) {
+  .screen[data-duo] {
+    --os-track: calc((1 - var(--os-scale)) * -0.083em);
+  }
+
+  :where(.screen[data-duo] *) {
+    letter-spacing: var(--os-track);
+  }
 }
 
 .wallpaper {
@@ -184,4 +205,14 @@
   opacity: 0;
   will-change: opacity;
   pointer-events: none;
+}
+
+/* (2026-12-26) A window painted unseen (rehearsal.js; MenuBar.module.css). */
+.rehearsal {
+  opacity: 0.001;
+}
+
+.rehearsal,
+.rehearsal * {
+  pointer-events: none !important;
 }
