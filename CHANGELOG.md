@@ -6,6 +6,36 @@ in `CLAUDE.md` and `docs/parts/`. Measurements are production builds on an Apple
 Chromium unless noted. "GPU ms" is `?bench` (median of interleaved runs,
 budget 8.33 ms at 120 Hz); "idle" is main-thread ms per second at rest.
 
+## 0.6.72 — 2026-12-26
+
+The Duo's OS costs less to use, and the performance check finishes again.
+
+- **Only the Duo is redrawn** while its OS is in use, over the last whole
+  frame, as the laptop's screen has been since `0.6.70` (`drawScreenOnly`,
+  `?screenonly=0` off). The whole Duo, its border too, so steam or a firefly
+  near its edge also brings the whole frame back.
+- **Measured** (M4, 393×852@3, night, Control Centre opening and closing): 216
+  → 182 GPU ms a second, about 16% less. On seven real phones the frame rate
+  didn't change (Moto G71 about 35 fps, Galaxy S25 and S26 30, Pixel 7 87, Pixel
+  10 59, iPhone 15 about 50, and the iPhone 13 only 10–12, with it or
+  without): what's saved is the GPU's work.
+- **Checked on those phones:** the Duo drawn alone matches the whole frame on
+  every pixel at rest; with Control Centre open too, but for 8 pixels off by
+  1–2 of 255 in one of two tries on the S26 and the iPhone 15. No black blobs
+  or missing tiles in the screenshots (night only).
+- **`perf`'s dropout pass** kept every full-size frame in memory (about 7,000
+  a case) and ran out. They go to a temporary folder now, read back in
+  chunks, and the frame rates are saved before the pass starts.
+- **That pass had been checking a third of the page:** since the glide
+  (`0.6.19`) its steady wheel counted as one gesture. It now sends one per
+  viewpoint, and says so if it doesn't reach the end. The dropped tiles it
+  had been reporting were the glide's film bars, hidden for it now.
+
+Full `qa` passed: parity 47/47, regress 39/39 (worst mean 0.25), perf 6/6 (min
+119.5 fps, dropout 6/6 clean), switch 12/12 (worst step ×2.9, limit ×3),
+intro 4/4, startup (first load 147.1 KB gz), screen 4/4; unit 115/115,
+adaptive 14/14, hygiene 33/33. Not checked in Safari on the Mac.
+
 ## 0.6.71 — 2026-12-25
 
 Spotlight, after macOS 27's on the MacBook Pro with a Dynamic Island.

@@ -29,7 +29,7 @@ uncommitted and untracked files):
 | Tier | When | Runs | Time (M4) |
 |---|---|---|---|
 | quick | only docs changed (`*.md`, `*.txt`, `LICENSE`, `.gitignore`, a version-only bump of `package.json` or its lockfile) | `parity --scrolls 0` | ~1 min |
-| full | anything else | parity at every scroll, `regress` (GL against the last release), `perf --gate` (with its dropout pass), `switch`, `intro`, `startup` and `screen` | ~55 min on 0.6 (perf ~30) |
+| full | anything else | parity at every scroll, `regress` (GL against the last release), `perf --gate` (with its dropout pass), `switch`, `intro`, `startup` and `screen` | ~55 min on 0.6 (perf ~22) |
 
 **`regress` (0.5.13):** GL against the stills of the last release that
 were saved to `scripts/out/baseline/` (local, not committed): the flight's stops
@@ -250,14 +250,18 @@ at 5K@2 (2560×1440) and 6K@2 (3008×1692): `MAX_PIXELS` holds both to
 
 Last comes the **dropout pass** (`lib/dropout.mjs`): the layered renderer
 under a capped GPU memory budget (`--force-gpu-mem-available-mb`, one
-browser per cap), day and night, wheel-scrolled down the track and back
-while a screencast records every frame. A frame where a block of the scene
+browser per cap), day and night, taken down the track and back, one wheel
+gesture per viewpoint, while a screencast records every frame to a
+temporary folder (`0.6.72`; held in memory before, which ran it out). The
+glide's film bars are hidden for it: at the same scroll they're at another
+height in each run, which read as dropped tiles. A sweep that doesn't reach
+the end of the track is an error. A frame where a block of the scene
 shows the clear colour or sits at the wrong height, briefly or held, is a
 dropped tile, and any one fails the gate. The caps (`DROPOUT_CASES`: 384 MB
 at 1792×1120@2 and 1440×900@2, 768 MB at 3440×1440@1) are the tightest the
 `0.2.5`-style layering survives; bad frames are saved, outlined in red, to
 `scripts/out/perf/dropout/<case>/`. On `0.2.8` it fails 1792 and 3440 (the
-`0.2.9` bug). It takes about 8 of the gate's minutes.
+`0.2.9` bug). It takes most of the gate's 22 minutes.
 
 GL steps its resolution down when busy frames run long (adaptive quality,
 `0.2.4`), which would flatter a slow build. For a comparison between builds,

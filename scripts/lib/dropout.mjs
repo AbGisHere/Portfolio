@@ -12,6 +12,7 @@
  *   const rec = await recordScroll(page, cdp);             // screencast
  *   const found = await findDropout(decodePage, rec.frames);
  *   await saveBadFrames(decodePage, rec.frames, found.bad, dir);
+ *   rec.dispose();                                         // its JPEGs
  *
  * `decodePage` is any page (a blank one in its own context is best): the
  * JPEG frames are decoded there, on canvas.
@@ -23,7 +24,7 @@
  * but it moves the way the budget does.
  *
  * **Recording.** `Page.startScreencast` (jpeg, device size, every frame)
- * while the wheel runs down the whole track and back up (`sweeps` times),
+ * while the wheel glides down the whole track and back up (`sweeps` times),
  * then back and forth around the middle. Each frame keeps the page's
  * `scrollOffsetY` from the screencast metadata.
  *
@@ -48,7 +49,9 @@
  * fills at least `fill` of it: tiles and slabs are rectangles, while edge
  * noise is thin and scattered. A frame with a block is **bad**.
  */
-import { writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { ensureDir, sleep } from './harness.mjs';
 
@@ -117,36 +120,61 @@ export async function measureLayers(cdp, dpr, { reasons: wantReasons = false } =
 }
 
 /**
- * Wheel toward scrollY = `target` in 60 px notches, one per 16 ms, until
- * the page gets there (the page once smoothed the wheel, so the notch
- * count isn't known up front; a mid-track target overshoots a little).
+ * Wheel toward scrollY = `target`, a gesture at a time. (2026-12-26) The page
+ * glides from viewpoint to viewpoint, one a gesture (SmoothScroll.jsx), and a
+ * wheel that never lets up is one gesture: the sweep had stopped at the first
+ * viewpoint, 32% down, and recorded it standing still. A mid-track target
+ * lands on the first viewpoint at or past it.
  */
 export async function wheelTo(page, target) {
-  const y0 = await page.evaluate(() => scrollY);
-  const dir = Math.sign(target - y0);
+  const at = () => page.evaluate(() => scrollY);
+  let y = await at();
+  const dir = Math.sign(target - y);
   if (!dir) return;
-  for (let i = 0; i < 400; i++) {
-    const y = await page.evaluate(() => scrollY);
-    if (dir > 0 ? y >= target - 2 : y <= target + 2) break;
-    await page.mouse.wheel(0, dir * 60);
-    await sleep(16);
+  for (let g = 0; g < 12 && (dir > 0 ? y < target - 2 : y > target + 2); g++) {
+    for (let i = 0; i < 3; i++) {
+      await page.mouse.wheel(0, dir * 60);
+      await sleep(16);
+    }
+    const from = y;
+    // Landed: still for longer than the gap between two gestures.
+    for (let t = 0, still = 0; t < 240 && still < 6; t++) {
+      await sleep(50);
+      const now = await at();
+      still = now === y ? still + 1 : 0;
+      y = now;
+    }
+    if (y === from) break;
   }
 }
 
 /**
  * Screencast the page while the wheel sweeps the whole scroll track.
- * @returns {{ frames: { data, t, y }[], phases: { name, from }[], track, reached }}
- *   `data` base64 JPEG, `t` s, `y` the page's scrollOffsetY (CSS px);
+ * (2026-12-26) The JPEGs go to disk as they come: a sweep of today's track is
+ * thousands of full-size frames, and holding them all ran Node out of memory.
+ * @returns {{ frames: { file, t, y }[], phases: { name, from }[], track, reached, dispose }}
+ *   `file` a JPEG in a temporary folder (`dispose` removes it), `t` s, `y` the page's scrollOffsetY (CSS px);
  *   `reached` the deepest scroll over the track (1 = the bottom).
  */
 export async function recordScroll(page, cdp, { sweeps = DROPOUT.sweeps, scale = DROPOUT.scale } = {}) {
   const vp = page.viewportSize();
   const dpr = await page.evaluate(() => devicePixelRatio);
   const track = await page.evaluate(() => document.documentElement.scrollHeight - innerHeight);
-  await page.mouse.move(vp.width / 2, vp.height / 2);
+  // The glide's film bars and speed lines (components/scroll/) are at another
+  // height at the same scroll in each run, which reads as a held dropout.
+  await page.addStyleTag({ content: '[class*="_letterbox"] { display: none !important }' });
+  await page.mouse.move(4, vp.height / 2); // off the device's screen, which keeps its own scroll
   const frames = [];
+  const dir = mkdtempSync(join(tmpdir(), 'abg-dropout-'));
+  const writes = new Set();
+  let lost = null;
   const onFrame = f => {
-    frames.push({ data: f.data, t: f.metadata.timestamp, y: f.metadata.scrollOffsetY });
+    const file = join(dir, `${frames.length}.jpg`);
+    const w = writeFile(file, f.data, 'base64')
+      .catch(e => (lost ??= e))
+      .finally(() => writes.delete(w));
+    writes.add(w);
+    frames.push({ file, t: f.metadata.timestamp, y: f.metadata.scrollOffsetY });
     cdp.send('Page.screencastFrameAck', { sessionId: f.sessionId }).catch(() => {});
   };
   cdp.on('Page.screencastFrame', onFrame);
@@ -164,11 +192,11 @@ export async function recordScroll(page, cdp, { sweeps = DROPOUT.sweeps, scale =
   for (let k = 0; k < sweeps; k++) {
     mark(`down${k + 1}`);
     await wheelTo(page, track);
-    await sleep(900); // let the smoothing land
+    await sleep(300);
     deepest = Math.max(deepest, await page.evaluate(() => scrollY));
     mark(`up${k + 1}`);
     await wheelTo(page, 0);
-    await sleep(900);
+    await sleep(300);
   }
   mark('mid');
   for (const f of [0.5, 0.75, 0.25, 0.75, 0.5]) {
@@ -179,54 +207,68 @@ export async function recordScroll(page, cdp, { sweeps = DROPOUT.sweeps, scale =
   await cdp.send('Page.stopScreencast');
   await sleep(200);
   cdp.off('Page.screencastFrame', onFrame);
-  return { frames, phases, track, reached: track ? deepest / track : 1 };
+  await Promise.all(writes);
+  const dispose = () => rmSync(dir, { recursive: true, force: true });
+  if (lost) {
+    dispose();
+    throw lost;
+  }
+  return { frames, phases, track, reached: track ? deepest / track : 1, dispose };
 }
 
-/** JPEG frames → per-cell mean RGB grids, decoded on `page` in chunks. */
-async function grids(page, frames, cell) {
-  const out = [];
-  for (let k = 0; k < frames.length; k += 16) {
-    const chunk = frames.slice(k, k + 16).map(f => `data:image/jpeg;base64,${f.data}`);
-    out.push(
-      ...(await page.evaluate(
-        async ({ list, C }) => {
-          const res = [];
-          for (const src of list) {
-            const img = new Image();
-            img.src = src;
-            await img.decode();
-            const W = img.naturalWidth;
-            const H = img.naturalHeight;
-            const cv = new OffscreenCanvas(W, H);
-            const x = cv.getContext('2d', { willReadFrequently: true });
-            x.drawImage(img, 0, 0);
-            const d = x.getImageData(0, 0, W, H).data;
-            const cols = Math.floor(W / C);
-            const rows = Math.floor(H / C);
-            const g = new Float32Array(cols * rows * 3);
-            // Every 4th pixel each way: plenty for a cell's mean.
-            for (let y = 0; y < rows * C; y += 4) {
-              const r0 = ((y / C) | 0) * cols;
-              for (let xx = 0; xx < cols * C; xx += 4) {
-                const i = (y * W + xx) * 4;
-                const c = (r0 + ((xx / C) | 0)) * 3;
-                g[c] += d[i];
-                g[c + 1] += d[i + 1];
-                g[c + 2] += d[i + 2];
-              }
-            }
-            const n = (C / 4) * (C / 4);
-            for (let i = 0; i < g.length; i++) g[i] /= n;
-            res.push({ cols, rows, g: Array.from(g, v => Math.round(v * 10) / 10) });
-          }
-          return res;
-        },
-        { list: chunk, C: cell },
-      )),
-    );
-  }
+/**
+ * JPEG frames → per-cell mean RGB grids, decoded in chunks on `pages` at once
+ * (each a tab, so a process, of its own: full-size frames take ~40 ms each).
+ */
+async function grids(pages, frames, cell) {
+  const out = new Array(frames.length);
+  let next = 0;
+  const worker = async page => {
+    while (next < frames.length) {
+      const k = next;
+      next += 8;
+      const list = frames.slice(k, k + 8).map(f => `data:image/jpeg;base64,${readFileSync(f.file, 'base64')}`);
+      const got = await page.evaluate(READ_GRIDS, { list, C: cell });
+      got.forEach((r, i) => (out[k + i] = { ...r, g: Float32Array.from(r.g) })); // (an array of numbers is twice the size)
+    }
+  };
+  await Promise.all(pages.map(worker));
   return out;
 }
+
+/** In the page: each JPEG's grid. */
+const READ_GRIDS = async ({ list, C }) => {
+  const res = [];
+  for (const src of list) {
+    const img = new Image();
+    img.src = src;
+    await img.decode();
+    const W = img.naturalWidth;
+    const H = img.naturalHeight;
+    const cv = new OffscreenCanvas(W, H);
+    const x = cv.getContext('2d', { willReadFrequently: true });
+    x.drawImage(img, 0, 0);
+    const d = x.getImageData(0, 0, W, H).data;
+    const cols = Math.floor(W / C);
+    const rows = Math.floor(H / C);
+    const g = new Float32Array(cols * rows * 3);
+    // Every 4th pixel each way: plenty for a cell's mean.
+    for (let y = 0; y < rows * C; y += 4) {
+      const r0 = ((y / C) | 0) * cols;
+      for (let xx = 0; xx < cols * C; xx += 4) {
+        const i = (y * W + xx) * 4;
+        const c = (r0 + ((xx / C) | 0)) * 3;
+        g[c] += d[i];
+        g[c + 1] += d[i + 1];
+        g[c + 2] += d[i + 2];
+      }
+    }
+    const n = (C / 4) * (C / 4);
+    for (let i = 0; i < g.length; i++) g[i] /= n;
+    res.push({ cols, rows, g: Array.from(g, v => Math.round(v * 10) / 10) });
+  }
+  return res;
+};
 
 const PAIRS = [
   [-1, 1],
@@ -362,7 +404,7 @@ function blocksOf(hit, cols, rows, minArea, fill) {
 
 /**
  * The detector over a recording.
- * @param decodePage a page to decode the JPEGs on
+ * @param decodePages a page to decode the JPEGs on, or several to share them
  * @param frames from `recordScroll`
  * @param phases from `recordScroll` (optional: labels each bad frame)
  * @returns {{ bad: { i, kind, phase, blocks: { x0, y0, x1, y1, area, fill }[] }[],
@@ -370,9 +412,9 @@ function blocksOf(hit, cols, rows, minArea, fill) {
  *   Block coordinates are in cells (× `cell` device px); `worst` is the
  *   largest outlier group of each kind, block or not (the margin).
  */
-export async function findDropout(decodePage, frames, opts = {}) {
+export async function findDropout(decodePages, frames, opts = {}) {
   const o = { ...DROPOUT, ...opts };
-  const gs = await grids(decodePage, frames, o.cell);
+  const gs = await grids([].concat(decodePages), frames, o.cell);
   const ys = frames.map(f => f.y);
   const runs = runsOf(ys);
   const phaseOf = i => (o.phases ?? []).findLast(p => p.from <= i)?.name ?? 'rest';
@@ -420,7 +462,7 @@ export async function saveBadFrames(decodePage, frames, bad, dir, { cell = DROPO
         for (const k of blocks) x.strokeRect(k.x0 * C, k.y0 * C, (k.x1 - k.x0 + 1) * C, (k.y1 - k.y0 + 1) * C);
         return [a, cv.toDataURL('image/png')];
       },
-      { src: `data:image/jpeg;base64,${frames[b.i].data}`, blocks: b.blocks, C: cell },
+      { src: `data:image/jpeg;base64,${readFileSync(frames[b.i].file, 'base64')}`, blocks: b.blocks, C: cell },
     );
     const name = String(b.i).padStart(3, '0');
     writeFileSync(join(dir, `${name}.png`), Buffer.from(raw.split(',')[1], 'base64'));

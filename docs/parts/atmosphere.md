@@ -577,9 +577,10 @@ it while there's grass, so `0.2` frames are untouched).
   the wind's clock (`windPhase`; still under reduced motion and `?freeze`).
   While the camera moves, GL redraws every frame; at rest the desk redraws
   on 30 Hz wind ticks over its kept still frame (60 Hz while birds fly;
-  0.5.30, `?restthrottle=0` off). With the laptop's OS in use, only its
-  screen is redrawn between those ticks, over the last whole frame
-  (`drawScreenOnly`, 0.6.70, `?screenonly=0` off).
+  0.5.30, `?restthrottle=0` off). With the device's OS in use, only its
+  screen (the laptop's from 0.6.70, the whole Duo from 0.6.72) is redrawn
+  between those ticks, over the last whole frame (`drawScreenOnly`,
+  `?screenonly=0` off).
 - **At rest, only the blades that show** (`0.5.26`): when the camera holds,
   a transform-feedback pass lists the blades that grow (`?grasslist=0`
   off), and the flowers likewise, near ones whole and far ones as heads

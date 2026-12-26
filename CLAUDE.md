@@ -24,15 +24,14 @@ dropped). `CHANGELOG.md` holds what each release changed and measured.
 
 ## Current release and follow-up
 
-**0.6.71** (2026-12-25) is current: Spotlight, on the laptop and the Duo. The
-Dynamic Island pulled down (or ⌘K) becomes its search field. Tried by touch
-only in emulation, and only in Playwright's WebKit, not Safari. `0.6.69`'s
-Settings, `0.6.68`'s About and `0.6.67`'s island (a tap opens its card on the
-Duo) haven't been tried on a real phone or in Safari either. That WebKit draws no backdrop blur on the tilted laptop screen, so Control Centre's
-and the notifications' glass over a window may be hard to read in Safari (not
-checked). The Duo still redraws the whole view on a change to its screen
-(`0.6.70` is the laptop's only; it wants real phones first). `perf` still runs out of memory in its dropout pass
-(the owner says when to fix it).
+**0.6.72** (2026-12-26) is current: the Duo's OS redraws only the Duo, as the
+laptop's has since `0.6.70`, and `perf`'s dropout pass no longer runs out of
+memory. Not tried on a real phone by hand, nor in Safari: `0.6.71`'s
+Spotlight (by touch only in emulation), `0.6.69`'s Settings, `0.6.68`'s About
+and `0.6.67`'s island (a tap opens its card on the Duo). Playwright's WebKit
+draws no backdrop blur on the tilted laptop screen, so Control Centre's and
+the notifications' glass over a window may be hard to read in Safari (not
+checked).
 Still open from recent releases: glides are still slow on budget Adreno
 phones (618, 619; the Moto G71: 13–21 frames in the first glide's 3 s, 21–39 after) with frames
 of 0.5–0.9 s as programs link; after a lost context there Chrome
@@ -87,8 +86,8 @@ Things the code relies on that are easy to break:
 - **The 3D opening draws at the canvas's full size** (`0.6.65`): `frameScale`
   is chosen from the last frame's view, so a frame back over the peaks must
   reset it, or the scene fills only a corner.
-- **The kept frame** (`0.6.70`, `drawScreenOnly`): while the laptop's OS is
-  in use its screen is redrawn over the last whole frame. Anything new drawn
+- **The kept frame** (`0.6.70`, the Duo `0.6.72`; `drawScreenOnly`): while
+  the device's OS is in use its screen is redrawn over the last whole frame. Anything new drawn
   over the screen without writing depth goes in `overScreen`, or it's wiped
   between whole frames. `window.__screenCheck()` (`?stillcheck=1`) must give
   `[0,0]`. The pointer over the OS or the desk leaves no footprints: a live

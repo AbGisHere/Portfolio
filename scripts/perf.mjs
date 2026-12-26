@@ -375,7 +375,7 @@ async function dropoutPass() {
   const rows = [];
   for (const mem of [...new Set(DROPOUT_CASES.map(c => c.mem))]) {
     const browser = await chromium.launch({ headless: !args.headed, args: gpuArgs({ mem }) });
-    const decodePage = await (await browser.newContext()).newPage();
+    const decoders = await Promise.all(Array.from({ length: 4 }, async () => (await browser.newContext()).newPage()));
     for (const c of DROPOUT_CASES.filter(c => c.mem === mem)) {
       const vp = viewportsFrom(c.viewport, [])[0];
       for (const theme of ['day', 'night']) {
@@ -400,9 +400,11 @@ async function dropoutPass() {
         const cdp = await context.newCDPSession(page);
         const rec = await recordScroll(page, cdp);
         await context.close();
-        const found = await findDropout(decodePage, rec.frames, { phases: rec.phases });
+        const found = await findDropout(decoders, rec.frames, { phases: rec.phases });
         const dir = join(OUT, 'dropout', `${vp.name}-${theme}`);
-        await saveBadFrames(decodePage, rec.frames, found.bad, dir);
+        await saveBadFrames(decoders[0], rec.frames, found.bad, dir);
+        rec.dispose();
+        if (rec.reached < 0.95) errors.push(`the sweep reached only ${Math.round(rec.reached * 100)}% of the track`);
         rows.push({ viewport: vp.name, theme, mem, frames: rec.frames.length, bad: found.bad, errors, dir });
       }
     }
@@ -512,8 +514,6 @@ async function main() {
     return info;
   })();
   await browser.close();
-  const dropout = DROPOUT_ON ? await dropoutPass() : null;
-
   // (0.5.13) The last full run before this one, to show the change beside
   // the gate (the gate's 118 fps is a goal the opening doesn't reach yet).
   let prev = null;
@@ -524,8 +524,12 @@ async function main() {
     prev = null;
   }
   const file = join(OUT, `perf-${new Date().toISOString().replace(/[:.]/g, '-')}.json`);
-  const slim = dropout?.map(({ bad, ...d }) => ({ ...d, bad: describeBad(bad) }));
-  writeFileSync(file, JSON.stringify({ base: BASE, gpu, switches: SWITCHES, results, sharpness: sharp, dropout: slim, rest }, null, 2));
+  const write = slim => writeFileSync(file, JSON.stringify({ base: BASE, gpu, switches: SWITCHES, results, sharpness: sharp, dropout: slim, rest }, null, 2));
+  // (2026-12-26) The frame rates first: a dropout pass that failed took the
+  // whole run's numbers with it.
+  write();
+  const dropout = DROPOUT_ON ? await dropoutPass() : null;
+  if (dropout) write(dropout.map(({ bad, ...d }) => ({ ...d, bad: describeBad(bad) })));
   const say = QUIET ? () => {} : console.log;
 
   const head =

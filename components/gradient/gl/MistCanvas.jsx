@@ -257,7 +257,7 @@ export default function MistCanvas({ recipe, onFail }) {
     // (0.5.19) `?still=0`: no kept still frame at rest.
     const noStill = params.get('still') === '0';
     const noStillWorld = params.get('stillworld') === '0';
-    // (2026-12-25) `?screenonly=0`: the whole view drawn for a change on the laptop's screen.
+    // (2026-12-25) `?screenonly=0`: the whole view drawn for a change on the device's screen.
     const noScreenOnly = params.get('screenonly') === '0';
     const noBloomCache = params.get('bloomcache') === '0';
     const noPoolCopy = params.get('poolcopy') === '0';
@@ -1905,7 +1905,7 @@ export default function MistCanvas({ recipe, onFail }) {
       return ft.tex;
     }
     // (2026-12-25) The finished frame, kept in its target (colour and depth)
-    // while the laptop's OS is in use, so a change on its screen redraws the
+    // while the device's OS is in use, so a change on its screen redraws the
     // screen alone (drawScreenOnly) and the valley behind keeps its rest rate.
     let keepFrame = false;
     let keptFrame = null;
@@ -4373,6 +4373,7 @@ export default function MistCanvas({ recipe, onFail }) {
     };
     let screenUi = 0;
     let screenQuad = null;
+    let duoQuad = null; // (2026-12-26) the Duo's screen on the page, its OS up (overScreen)
     // (0.6.53) The first glide rehearsed at rest on the opening: a few of
     // its views drawn and then drawn over (the real view, in the same task,
     // is the one shown), so what any first draw costs (a pipeline built on
@@ -4772,6 +4773,7 @@ export default function MistCanvas({ recipe, onFail }) {
         const dHit = onDuo && dWake > 0 ? duoScreenQuad(meadowAt.pitch, meadowAt.cm, meadowAt.lid || 0, w, h) : null;
         const dUi = dHit ? dWake * (1 - sm(0, 0.06, dHit.shut)) * sm(0.12, 0.2, dHit.facing) : 0;
         if (onDuo) screenUi = dUi;
+        duoQuad = dHit && dUi > 0.9 ? dHit.q : null;
         publishDuoSpot(dHit && dUi > 0 ? { q: dHit.q, wake: dWake, ui: dUi, n: Math.round(houseNight() * 1000) / 1000 } : null);
       }
       // The grass, once the camera is low enough to see blades.
@@ -8297,8 +8299,8 @@ export default function MistCanvas({ recipe, onFail }) {
       return 1;
     }
     /**
-     * (2026-12-25) Only the laptop's screen, over the kept frame: the camera
-     * still, nothing else due. Drawn as the live screen is over the still
+     * (2026-12-25) Only the laptop's screen, or (2026-12-26) the Duo, over the
+     * kept frame: the camera still, nothing else due. Drawn as the live screen is over the still
      * frame (drawLiveDevice): on its own depth, so a blade in front of it
      * stays. False when there's no frame to draw over: draw it all.
      */
@@ -8320,7 +8322,7 @@ export default function MistCanvas({ recipe, onFail }) {
         gl.enable(gl.DEPTH_TEST);
         gl.depthFunc(gl.LEQUAL);
         gl.depthMask(false);
-        timed('screen-only', () => drawLaptop(true));
+        timed('screen-only', () => (meadowAt.device === 'tablet' ? drawTablet(true) : drawLaptop(true)));
         gl.depthMask(true);
         gl.depthFunc(gl.LESS);
         gl.disable(gl.DEPTH_TEST);
@@ -8338,12 +8340,19 @@ export default function MistCanvas({ recipe, onFail }) {
      * the depth, it would be wiped by the screen drawn alone.
      */
     function overScreen() {
-      const q = screenQuad;
+      const onDuo = meadowAt.device === 'tablet';
+      const q = onDuo ? duoQuad : screenQuad;
       if (!q) return true;
       let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
       for (let i = 0; i < 8; i += 2) {
         x0 = Math.min(x0, q[i]); x1 = Math.max(x1, q[i]);
         y0 = Math.min(y0, q[i + 1]); y1 = Math.max(y1, q[i + 1]);
+      }
+      if (onDuo) {
+        // The Duo is redrawn whole, its glass and titanium border too.
+        const mx = (x1 - x0) * 0.05;
+        const my = (y1 - y0) * 0.05;
+        x0 -= mx; x1 += mx; y0 -= my; y1 += my;
       }
       const { pitch: P, cm: c } = meadowAt;
       const hits = (x, y, z, r) => {
@@ -8365,7 +8374,8 @@ export default function MistCanvas({ recipe, onFail }) {
       const flies = fliesOn ? birdFlocks.firefly : null;
       if (flies && D) {
         // As far as the screen's own far corner.
-        const far = Math.hypot(LAPTOP.at[0] - c.x, LAPTOP.at[1] - c.y, LAPTOP.at[2] - c.z) + 0.3;
+        const at = onDuo ? TABLET.at : LAPTOP.at;
+        const far = Math.hypot(at[0] - c.x, at[1] - c.y, at[2] - c.z) + 0.3;
         for (let o = 0; o < flies.length; o += D.BIRD_INSTANCE) {
           if (Math.hypot(flies[o] - c.x, flies[o + 1] - c.y, flies[o + 2] - c.z) < far && hits(flies[o], flies[o + 1], flies[o + 2], 0.1)) return true;
         }
@@ -8877,7 +8887,7 @@ export default function MistCanvas({ recipe, onFail }) {
       return [n, max, hit];
     };
 
-    // (2026-12-25) The same for the laptop's screen drawn alone:
+    // (2026-12-25) The same for the device's screen drawn alone:
     // `window.__screenCheck()` draws the view whole, then its screen again
     // over the kept frame, and gives [pixels that differ, the largest
     // difference], or null where the screen can't be drawn alone.
@@ -9141,7 +9151,7 @@ export default function MistCanvas({ recipe, onFail }) {
       }
       // (2026-12-25) The OS in use, the view otherwise at rest and not due:
       // its screen alone. (Its first frame, with none kept, is drawn whole.)
-      const screenOnlyOk = !noScreenOnly && restBarScreen && !frozen && !motion.matches && !houseSeen && !poolSeen && meadowAt?.device !== 'tablet' && (noHouse || housePipelinesWarmed || !houseBuilt);
+      const screenOnlyOk = !noScreenOnly && restBarScreen && !frozen && !motion.matches && !houseSeen && !poolSeen && (noHouse || housePipelinesWarmed || !houseBuilt);
       if (slowRest && screenBusy) slowRest = screenOnlyOk && !!keptFrame && drawScreenOnly();
       if (rehearsed >= REHEARSE.length && !rehearsedHouse && houseComplete && housePipelinesWarmed) {
         rehearsedHouse = true;
