@@ -165,25 +165,40 @@ export default function SmoothScroll() {
       return null;
     };
 
+    // (2026-12-26) The same for a box that scrolls sideways (About's sections
+    // and the Browser's bookmarks on the Duo).
+    const canScrollX = (n, dx) =>
+      !!n && n.scrollWidth > n.clientWidth + 1 && (dx > 0 ? n.scrollLeft + n.clientWidth < n.scrollWidth - 1 : n.scrollLeft > 0);
+    const findScrollableX = (el, screen) => {
+      for (let n = el instanceof Element ? el : null; n && n !== screen && n !== document.body; n = n.parentElement) {
+        if (n.scrollWidth <= n.clientWidth + 1) continue;
+        const ox = getComputedStyle(n).overflowX;
+        if (ox === 'auto' || ox === 'scroll') return n;
+      }
+      return null;
+    };
+
     // Whether a wheel over `el` inside `[data-screen]` belongs to a box that
     // can still scroll that way (an app's content), not to the page. Cached
     // briefly (~200 ms) per target so 120 Hz trackpad gestures skip walking
     // ancestors and calling getComputedStyle on every event.
     let wheelCacheTarget = null;
     let wheelCacheEl = null;
+    let wheelCacheX = null;
     let wheelCacheAt = 0;
-    const scrollsItself = (el, dy, screen) => {
+    const scrollsItself = (e, screen) => {
+      const el = e.target;
       const now = performance.now();
-      let scroller;
-      if (el === wheelCacheTarget && now - wheelCacheAt < 200 && (!wheelCacheEl || wheelCacheEl.isConnected)) {
-        scroller = wheelCacheEl;
-      } else {
-        scroller = findScrollable(el, screen);
+      if (el !== wheelCacheTarget || now - wheelCacheAt >= 200 || wheelCacheEl?.isConnected === false || wheelCacheX?.isConnected === false) {
         wheelCacheTarget = el;
-        wheelCacheEl = scroller;
+        wheelCacheEl = findScrollable(el, screen);
+        wheelCacheX = findScrollableX(el, screen);
         wheelCacheAt = now;
       }
-      return canScroll(scroller, dy);
+      if (Math.abs(e.deltaX) > Math.abs(e.deltaY)) return canScrollX(wheelCacheX, e.deltaX);
+      // A plain mouse wheel over a strip that only scrolls sideways moves it.
+      if (!wheelCacheEl && wheelCacheX) wheelCacheX.scrollLeft += e.deltaY * (e.deltaMode === 1 ? 16 : 1);
+      return canScroll(wheelCacheEl, e.deltaY);
     };
 
     // Whether a touch on `el` is handled by something itself: anything
@@ -208,7 +223,7 @@ export default function SmoothScroll() {
       }
       const target = e.target;
       const screen = target instanceof Element ? target.closest('[data-screen]') : null;
-      if (screen && scrollsItself(target, e.deltaY, screen)) return;
+      if (screen && scrollsItself(e, screen)) return;
       if (ownsScroll(target)) return void e.preventDefault();
       e.preventDefault();
       if (Math.abs(e.deltaY) < 2) return;
@@ -225,7 +240,9 @@ export default function SmoothScroll() {
     // device (the grass, the desk), swipes glide as ever.
     let touchY = null;
     let osY = null;
+    let osX = 0;
     let osScrollEl = null;
+    let osScrollX = null;
     let touching = false;
     const onTouchStart = e => {
       touching = true;
@@ -234,11 +251,13 @@ export default function SmoothScroll() {
       const screen = one && target instanceof Element ? target.closest('[data-screen]') : null;
       if (screen) {
         osY = e.touches[0].clientY;
+        osX = e.touches[0].clientX;
         osScrollEl = findScrollable(target, screen);
+        osScrollX = findScrollableX(target, screen);
         touchY = null;
       } else {
         osY = null;
-        osScrollEl = null;
+        osScrollEl = osScrollX = null;
         touchY = one && !ownsTouch(target, null) ? e.touches[0].clientY : null;
       }
     };
@@ -246,10 +265,13 @@ export default function SmoothScroll() {
       if (osY != null) {
         if (e.touches.length > 1) {
           osY = null;
-          osScrollEl = null;
+          osScrollEl = osScrollX = null;
           return;
         }
-        if (e.cancelable && !canScroll(osScrollEl, osY - e.touches[0].clientY)) e.preventDefault();
+        const dx = osX - e.touches[0].clientX;
+        const dy = osY - e.touches[0].clientY;
+        const scrolls = Math.abs(dx) > Math.abs(dy) ? canScrollX(osScrollX, dx) : canScroll(osScrollEl, dy);
+        if (e.cancelable && !scrolls) e.preventDefault();
         return;
       }
       if (e.touches.length > 1) touchY = null;
@@ -266,7 +288,7 @@ export default function SmoothScroll() {
       touching = false;
       touchY = null;
       osY = null;
-      osScrollEl = null;
+      osScrollEl = osScrollX = null;
       schedule();
     };
 

@@ -239,6 +239,7 @@
   inset: 0;
   padding-top: var(--win-bar);
   overflow: auto;
+  overscroll-behavior: contain;
   border-radius: inherit;
   -webkit-mask-image: linear-gradient(to bottom, transparent calc(var(--win-bar) - var(--mm) * 1.2), #000 calc(var(--win-bar) + var(--mm) * 2.4));
   mask-image: linear-gradient(to bottom, transparent calc(var(--win-bar) - var(--mm) * 1.2), #000 calc(var(--win-bar) + var(--mm) * 2.4));

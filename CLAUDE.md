@@ -24,12 +24,14 @@ dropped). `CHANGELOG.md` holds what each release changed and measured.
 
 ## Current release and follow-up
 
-**0.6.73** (2026-12-26) is current: the Duo's OS runs smoother on phones. It's
-laid out at the size it's shown, Safari no longer repaints it to measure the
-glass, the view behind holds on phones that fall behind, and the first
-openings are painted ahead. Still open from it: scrolling in an app on the
-Galaxy M32 (43–46 fps, 50 without the hold), and now and then one long frame
-there and on the Moto G71 (563 and 301 ms; cause not found). Not tried on a real phone by hand, nor in Safari: `0.6.71`'s
+**0.6.74** (2026-12-26) is current: strips in the Duo's OS (About's sections,
+the Browser's bookmarks) scroll sideways, loading in the background waits
+for a pause in the OS's touches, the notifications' glass has no
+stair-steps, and the CTF's egg list is written for the visitor. Still open
+from it: the first openings on the Galaxy M32 can still hold a frame for
+about 230 ms, scrolling on the Moto G71 (36 fps by finger, one short test),
+and the house is ready later on a slow phone whose OS is being used (M32
+48 → 65 s). Not tried on a real phone by hand, nor in Safari: `0.6.71`'s
 Spotlight (by touch only in emulation), `0.6.69`'s Settings, `0.6.68`'s About
 and `0.6.67`'s island (a tap opens its card on the Duo). Playwright's WebKit
 draws no backdrop blur on the tilted laptop screen, so Control Centre's and
@@ -106,6 +108,14 @@ Things the code relies on that are easy to break:
   shown (`DuoScreen.jsx`, `?duolay=1` off), and a bare px would stay large.
   Set the devices' matrix3d through `setQuad`, and never lift it to measure:
   Safari repaints the whole OS (`docs/parts/atmosphere.md`).
+- **`overscroll-behavior` goes on boxes that scroll, never on `*`**
+  (2026-12-26): newer Chrome applies it to any `overflow: hidden` box, so a
+  swipe starting on a name cut off with "…" went nowhere. Sideways strips
+  scroll through `SmoothScroll.jsx` (`findScrollableX`), which cancels every
+  other sideways swipe on the OS.
+- **Every egg in `EasterEggs.md` has the visitor's line under it** (`  > **…**`):
+  the CTF's list is made of them. Run `npm run ctf-seal` after an edit (the
+  unit test fails when it's stale).
 - **No backdrop filters in the Duo's OS** (`0.6.31`): inside its
   perspective layer, even one at opacity 0 makes Chrome on Android drop
   whole raster tiles of the layer (half the OS blank). `.screen[data-duo]`
@@ -127,7 +137,7 @@ Things the code relies on that are easy to break:
   listed in `machine.js`'s `KEPT`, so Settings › Privacy shows it and can
   remove it.
 - **Pushes without `qa`** have been the owner's call release by release
-  (`0.6.12`–`0.6.67`, `0.6.69`–`0.6.71`, `0.6.73`); ask before each one ("Pre-push checks").
+  (`0.6.12`–`0.6.67`, `0.6.69`–`0.6.71`, `0.6.73`–`0.6.74`); ask before each one ("Pre-push checks").
 
 **Next:** the `0.6.x` device screen goes on (`ROADMAP.md`, "The device
 screen"): Notes and Photos, still placeholders. Still open from

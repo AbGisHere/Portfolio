@@ -4,7 +4,7 @@ import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState } from 
 import { SITE } from '../../app/site';
 import { copyText } from './clipStore';
 import { HOME, openProject, projectBy, slug } from './homeFolder';
-import { ctfTime, getCtf, keysFound, lampNote, resetCtf, unlock } from './ctfStore';
+import { ctfTime, eggList, getCtf, keysFound, lampNote, resetCtf, unlock } from './ctfStore';
 import { SITES } from './browserSites.mjs';
 import { APPS } from './apps';
 import { launchApp, setControls } from './appControls';
@@ -154,7 +154,7 @@ function run(line, ctx) {
     if (r.dir) return { err: `cat: ${name}: Is a directory` };
     if (r.key === 'EasterEggs.md') {
       const c = getCtf();
-      if (c.reward) return { out: ['EASTER EGGS (unlocked)', '', ...c.reward.eggs.map(e => `  · ${e}`)].join('\n') };
+      if (c.reward) return { out: eggList(c.reward) };
       return { out: `cat: EasterEggs.md: Locked. ${keysFound(c)} of 4 keys found (try: keys).\nThe list stays with the developer, unless you find the keys. Start with the battery.` };
     }
     return { out: r.node };

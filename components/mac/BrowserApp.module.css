@@ -197,6 +197,7 @@
   padding: 0 calc(var(--mm) * 2.4) calc(var(--mm) * 1.2);
   border-bottom: calc(var(--px) * 0.5) solid var(--os-line);
   overflow-x: auto;
+  overscroll-behavior-x: contain;
   scrollbar-width: none;
 }
 
@@ -232,6 +233,7 @@
   flex: 1;
   min-height: 0;
   overflow: auto;
+  overscroll-behavior: contain;
 }
 
 .view[hidden] {

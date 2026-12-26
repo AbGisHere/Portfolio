@@ -597,7 +597,10 @@ it while there's grass, so `0.2` frames are untouched).
   whose own frames show it can't do both: the wind and the sky's clock wait,
   and go on 250 ms after. `?oshold=1` always, `0` never;
   `__debugMotion().osSlow` says whether it's on. The preparation queue waits
-  for the same touches (`osUsed`), 10 s at most.
+  for the OS too (`osUsed`): until 2.5 s after the last touch or movement
+  there, half a second once that has gone on for 15 s, not at all past 25 s;
+  and while the OS is up it builds one program at a time. A program built
+  between two taps froze the next one's frames for 200–560 ms.
 - **First openings** (`components/mac/rehearsal.js`): Control Centre and a
   window are painted once unseen when a touch device comes to rest at its
   screen, dropped at the first touch.

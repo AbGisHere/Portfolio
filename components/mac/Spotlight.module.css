@@ -217,6 +217,7 @@
   gap: calc(var(--mm) * 1.4);
   padding: calc(var(--mm) * 3) calc(var(--mm) * 4) calc(var(--mm) * 0.6);
   overflow-x: auto;
+  overscroll-behavior-x: contain;
   scrollbar-width: none;
 }
 
@@ -252,6 +253,7 @@
   margin: 0;
   padding: calc(var(--mm) * 2.2);
   overflow-y: auto;
+  overscroll-behavior: contain;
   list-style: none;
   scrollbar-width: none;
 }
@@ -396,6 +398,7 @@
   max-height: calc(var(--mm) * 96);
   padding: calc(var(--mm) * 3.2) calc(var(--mm) * 6) calc(var(--mm) * 2);
   overflow-y: auto;
+  overscroll-behavior: contain;
   scrollbar-width: none;
   mask-image: linear-gradient(to top, transparent, #000 calc(var(--mm) * 4));
 }

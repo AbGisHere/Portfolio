@@ -438,7 +438,10 @@ export default function MistCanvas({ recipe, onFail }) {
     const canStartCompile = () => {
       const t0 = performance.now();
       if (t0 < compileNotBefore) return false;
-      const free = compilesInFlight() < compilePacer.maxSlots;
+      // (2026-12-26) One at a time while a phone's OS is up: a tap then waits
+      // for one program's build at most.
+      const slots = touchDevice && osHoldParam !== '0' && params.get('osslots') !== '2' && screenUi > 0.99 ? 1 : compilePacer.maxSlots;
+      const free = compilesInFlight() < slots;
       const t1 = performance.now();
       if (extParallel && t1 - t0 > (tiltBlocked ? 12 : 40)) {
         if (intro?.phase === 'tilt') tiltBlocked = true;
@@ -2502,17 +2505,23 @@ export default function MistCanvas({ recipe, onFail }) {
     // all in the background so nobody waits at any of them.
     const mountedAt = performance.now();
     const openingFirst = () => peaksShown || !peaksNow || peaksNow.skipGeo || peaksMode === false || performance.now() - mountedAt > 5000;
-    // (2026-12-26) The device's OS moving or scrolled in the last half second,
-    // on a phone. Not past 10 s on end, or what comes next would never load.
-    let osUsedAt = -1e9; // a scroll in an app (onOsScroll)
+    // (2026-12-26) The device's OS touched, moving or scrolled lately, on a
+    // phone: what's prepared in the background waits, since a program built
+    // between two taps held the next one's frames up for 200-560 ms. Lately is
+    // 2.5 s, the pause between taps; after 15 s of that on end half a second,
+    // and after 25 s nothing waits, or what comes next would never load.
+    let osUsedAt = -1e9; // a touch, or a scroll in an app (onOsUse)
     let osUsedFrom = 0;
     let preparedAt = 0;
+    const OS_QUIET_MS = Number(params.get('osquiet') ?? 2500);
     const osUsed = now => {
-      if (!touchDevice || osHoldParam === '0' || screenUi < 0.99 || now - Math.max(osUsedAt, screenBusyAt) > 500) {
+      const quiet = now - Math.max(osUsedAt, screenBusyAt);
+      if (!touchDevice || osHoldParam === '0' || screenUi < 0.99 || quiet > OS_QUIET_MS) {
         osUsedFrom = now;
         return false;
       }
-      return now - osUsedFrom < 10000;
+      const on = now - osUsedFrom;
+      return on < 15000 || (on < 25000 && quiet < 500);
     };
     const preparation = createPreparationQueue({
       backoffDelay: touchDevice ? 16 : 6,
@@ -2547,8 +2556,7 @@ export default function MistCanvas({ recipe, onFail }) {
           setTimeout(() => preparation.resume(), 100);
           return false;
         }
-        // (2026-12-26) Nor while a phone's OS is touched (`osUsed`): a step of
-        // the house's stalled a window opening for 270-400 ms there.
+        // (2026-12-26) Nor while a phone's OS is in use (`osUsed`).
         if (osUsed(performance.now())) {
           setTimeout(() => preparation.resume(), 150);
           return false;
@@ -8985,10 +8993,11 @@ export default function MistCanvas({ recipe, onFail }) {
       }
       return osSlow && (inUse || now - osUsedAt < 250);
     }
-    const onOsScroll = e => {
+    const onOsUse = e => {
       if (e.target?.closest?.('[data-embed-screen]')) osUsedAt = performance.now();
     };
-    document.addEventListener('scroll', onOsScroll, { capture: true, passive: true });
+    document.addEventListener('scroll', onOsUse, { capture: true, passive: true });
+    document.addEventListener('pointerdown', onOsUse, { capture: true, passive: true });
     function frame(now) {
       raf = 0;
       if (stopped) return;
@@ -9436,7 +9445,8 @@ export default function MistCanvas({ recipe, onFail }) {
     const onLost = e => {
       e.preventDefault();
       stopped = true;
-      document.removeEventListener('scroll', onOsScroll, { capture: true });
+      document.removeEventListener('scroll', onOsUse, { capture: true });
+      document.removeEventListener('pointerdown', onOsUse, { capture: true });
       endIntro();
       if (themeTimer) { window.clearTimeout(themeTimer); themeTimer = 0; }
       document.documentElement.style.backgroundColor = '';
@@ -9524,7 +9534,8 @@ export default function MistCanvas({ recipe, onFail }) {
       ro.disconnect();
       io?.disconnect();
       document.removeEventListener('visibilitychange', onVisibility);
-      document.removeEventListener('scroll', onOsScroll, { capture: true });
+      document.removeEventListener('scroll', onOsUse, { capture: true });
+      document.removeEventListener('pointerdown', onOsUse, { capture: true });
       motion.removeEventListener('change', onMotion);
       unsubscribe();
       unsubscribeLamp();

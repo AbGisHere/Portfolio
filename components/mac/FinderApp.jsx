@@ -6,7 +6,7 @@ import { launchApp, setControls } from './appControls';
 import { HOME, openProject, projectBy } from './homeFolder';
 import { copyText } from './clipStore';
 import { closeApp } from './windowStore';
-import { ctfTime, keysFound, unlock, useCtf } from './ctfStore';
+import { ctfTime, eggList, keysFound, unlock, useCtf } from './ctfStore';
 import { DRAG_TYPE, dropProps, onDropped, setDragging } from './dragStore';
 import GlassButton, { WindowGlass } from './GlassButton';
 import { osScale } from './screen';
@@ -39,7 +39,7 @@ function itemFor(key, node, path) {
   const name = nameOf(key);
   const at = [...path, key];
   if (node === null && reward && key === 'EasterEggs.md') {
-    return { key, name, kind: 'text', at, text: ['EASTER EGGS (unlocked)', '', ...reward.eggs.map(e => `· ${e}`)].join('\n') };
+    return { key, name, kind: 'text', at, text: eggList(reward) };
   }
   if (node === null && reward && key === 'secrets/') return { key, name, kind: 'folder', at, count: 1 };
   if (node === null) return { key, name, kind: 'locked', at };

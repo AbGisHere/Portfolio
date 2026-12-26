@@ -107,6 +107,7 @@
   min-height: 0;
   padding-bottom: calc(var(--mm) * 3);
   overflow-y: auto;
+  overscroll-behavior: contain;
   scrollbar-width: none;
 }
 
@@ -191,6 +192,7 @@
   min-width: 0;
   padding: calc(var(--mm) * 1.2) calc(var(--mm) * 5) calc(var(--mm) * 6);
   overflow-y: auto;
+  overscroll-behavior: contain;
   outline: none;
   scrollbar-color: color-mix(in srgb, var(--os-ink) 26%, transparent) transparent;
   scrollbar-width: thin;

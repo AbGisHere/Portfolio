@@ -6,6 +6,40 @@ in `CLAUDE.md` and `docs/parts/`. Measurements are production builds on an Apple
 Chromium unless noted. "GPU ms" is `?bench` (median of interleaved runs,
 budget 8.33 ms at 120 Hz); "idle" is main-thread ms per second at rest.
 
+## 0.6.74 — 2026-12-26
+
+The Duo's strips scroll sideways, and the freezes between taps are shorter.
+
+- **About's sections and the Browser's bookmarks scroll sideways** by finger,
+  trackpad or mouse wheel. The page's scroll layer cancelled every sideways
+  swipe on the OS (`findScrollableX`, `SmoothScroll.jsx`), and
+  `overscroll-behavior` on every element had newer Chrome stop a swipe that
+  began on a name cut off with "…"; it's on the scrolling boxes alone now.
+- **The one-off freezes** `0.6.73` left were the house's programs being built
+  between two taps. That waits for 2.5 s without a touch on the OS now (0.5 s
+  once it has been in use for 15 s, 25 s at most), and builds one program at
+  a time while a phone's OS is up (`?osquiet=`, `?osslots=2`).
+- **The notifications' glass** showed the lines behind it in coloured
+  stair-steps. Panes with a little frost read three samples a colour from a
+  finer level.
+- **The CTF's egg list** is written for the visitor: 34 eggs, each with a
+  title, where it is and what it does, taken from `EasterEggs.md`
+  (`scripts/lib/ctf-eggs.mjs`). Spotlight's were missing. A list already
+  unlocked is replaced by itself.
+
+Measured, longest frame of each opening, taps 1.2 s apart: Galaxy M32 215, 166
+and 398 ms before in the first three; 232, 232 and 133 after, then 133 or
+less. Moto G71 134 at most. The price: with the OS in use the house is ready
+later (M32 48 → 65 s).
+
+`0.6.73`'s slower scrolling on the M32 was noise in a test that scrolled from
+code. By finger: M32 60 fps, iPhone 13 58, Moto G71 36 (one short test).
+
+Checked: both strips by finger on a real iPhone 13, Moto G71 and Galaxy M32,
+where the device redrawn alone matches the whole frame with Notification
+Centre open; unit 118/118, screen 4/4, hygiene. Pushed without `qa` (the
+owner's call).
+
 ## 0.6.73 — 2026-12-26
 
 The Duo's OS is smoother on phones. What held it back was mostly the browser

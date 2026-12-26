@@ -55,6 +55,10 @@ float box(vec2 p, vec2 b, float r) {
 vec3 tap(vec2 px, float lod) {
   return textureLod(uSrc, clamp(px / uRes, vec2(.5) / uRes, 1. - vec2(.5) / uRes), lod).rgb;
 }
+// Three taps round a texel of the mip, averaged.
+vec3 round3(vec2 px, float tx, float lod) {
+  return (tap(px + vec2(0., tx), lod) + tap(px + vec2(-.866, -.5) * tx, lod) + tap(px + vec2(.866, -.5) * tx, lod)) / 3.;
+}
 
 void main() {
   vec2 p = gl_FragCoord.xy;
@@ -131,10 +135,22 @@ void main() {
       // Spotlight's.
       float matte = step(.5, fr);
       float tx = exp2(lod) * .62;
+      if (fr > .01 && fr < .5) {
+        // (2026-12-26) A little frost (the notifications') still splits the
+        // light, so each colour takes its own three taps round a texel: one
+        // alone left coloured stairs along the wallpaper's lines.
+        float fine = lod - .9; // a finer mip, the taps doing its blur
+        vec3 split = vec3(
+          round3(base + n * disp * .9, tx, fine).r,
+          round3(base, tx, fine).g,
+          round3(base - n * disp * 1.1, tx, fine).b);
+        g = mix(g, split, clear);
+      } else {
       vec3 c0 = tap(base + mix(n * disp * .9, vec2(0., tx), matte), lod);
       vec3 c1 = tap(base + mix(vec2(0.), vec2(-.866, -.5) * tx, matte), lod);
       vec3 c2 = tap(base + mix(-n * disp * 1.1, vec2(.866, -.5) * tx, matte), lod);
       g = mix(g, mix(vec3(c0.r, c1.g, c2.b), (c0 + c1 + c2) / 3., matte), clear);
+      }
     }
 
     // The glass's own body: a whisper of milk by day, smoke by night.

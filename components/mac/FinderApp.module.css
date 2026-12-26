@@ -448,6 +448,7 @@
   margin: calc(var(--mm) * 1.8) 0 0;
   padding: calc(var(--mm) * 1.4);
   overflow-x: auto;
+  overscroll-behavior-x: contain;
   border-radius: calc(var(--mm) * 1.2);
   font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
   letter-spacing: 0;

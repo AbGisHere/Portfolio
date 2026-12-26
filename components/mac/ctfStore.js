@@ -31,6 +31,10 @@ function load() {
   try {
     const saved = JSON.parse(localStorage.getItem(STORE));
     if (saved?.keys?.length === 4) state = { ...EMPTY, ...saved };
+    // (2026-12-26) Solved before eggs were added or reworded: the list again.
+    if (state.reward && state.reward.v !== SEALED.v && state.keys.every(Boolean)) {
+      open('reward', state.keys.map(norm).join(' ')).then(p => p && state.reward && emit({ ...state, reward: p }));
+    }
   } catch {
     // A private window or a cleared store: start fresh.
   }
@@ -144,7 +148,7 @@ export async function unlock(words) {
   if (state.reward) return state.reward;
   const p = await open('reward', words.map(norm).join(' '));
   if (!p) return null;
-  emit({ ...state, reward: p, done: Date.now(), started: state.started || Date.now() });
+  emit({ ...state, keys: words.map(norm), reward: p, done: Date.now(), started: state.started || Date.now() });
   return p;
 }
 
@@ -160,4 +164,19 @@ export function ctfTime(s = state) {
   const h = Math.floor(sec / 3600);
   const m = Math.floor((sec % 3600) / 60);
   return `${h ? `${h}h ` : ''}${m ? `${m}m ` : ''}${sec % 60}s`;
+}
+
+/** The unlocked EasterEggs.md, as the Finder and the Terminal show it. */
+export function eggList({ eggs }) {
+  // (A list saved by an older version, whose keys weren't kept, is plain lines.)
+  if (typeof eggs[0] === 'string') return ['EASTER EGGS', '', ...eggs.map(e => `· ${e}`)].join('\n');
+  const n = eggs.reduce((sum, [, list]) => sum + list.length, 0);
+  return [
+    `EASTER EGGS: all ${n} of them`,
+    'You found the four keys, so here’s where everything is hidden.',
+    ...eggs.flatMap(([section, list]) => ['', '', section.toUpperCase(), ...list.flatMap(([title, text]) => ['', `◆ ${title}`, text])]),
+    '',
+    '',
+    'And the one you’ve already solved: the four keys that opened this file.',
+  ].join('\n');
 }
