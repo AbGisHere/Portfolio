@@ -25,6 +25,7 @@ import './desk-subsystem-test.mjs';
 import './resume-test.mjs';
 import './settings-test.mjs';
 import './spotlight-test.mjs';
+import './notes-test.mjs';
 import './quad-test.mjs';
 import './ctf-eggs-test.mjs';
 import { fromOklab, hexToLms, hexToRgb, lmsToHex, mix, oklab, rgbToHex } from '../components/gradient/colour.js';

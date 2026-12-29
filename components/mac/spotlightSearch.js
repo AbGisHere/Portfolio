@@ -1,3 +1,4 @@
+import { DEVLOG, dayText, noteText } from '../../app/devlog';
 import { RESUME, RESUME_SKILLS } from '../../app/resume';
 import { SITES } from './browserSites.mjs';
 import { HOME } from './homeFolder';
@@ -16,7 +17,7 @@ import { SCOPES } from './spotlightModes';
  *   app   the app it belongs to, for searching within one
  *   quick its quick keys (actions)
  */
-const CHIP = { app: 'Applications', project: 'Projects', file: 'Files', settings: 'Settings', resume: 'Résumé', action: 'Actions' };
+const CHIP = { app: 'Applications', project: 'Projects', file: 'Files', settings: 'Settings', resume: 'Résumé', note: 'Notes', action: 'Actions' };
 export const chipName = kind => CHIP[kind];
 
 const bare = key => key.replace(/\/$/, '');
@@ -124,6 +125,13 @@ const resumeItems = () => [
   }),
 ];
 
+const noteItems = () =>
+  DEVLOG.map(n => ({ id: `note-${n.id}`, kind: 'note', title: n.title, sub: `Dev log · ${dayText(n.date)}`, icon: { app: 'notes' }, words: `dev log ${noteText(n)}`, open: ['note', n.id], app: 'notes' }));
+
+/** The visitor's own notes (notesStore.js), as they are when it's asked. */
+export const ownNoteItems = (mine, titleOf) =>
+  mine.filter(n => n.text.trim()).map(n => ({ id: `note-${n.id}`, kind: 'note', title: titleOf(n), sub: 'Your note', icon: { app: 'notes' }, words: n.text, open: ['note', n.id], app: 'notes' }));
+
 /** `now`: what's on, so an action says what it will do. */
 export function actionItems(now = {}) {
   const flip = (id, name, on, quick, words) => ({ id: `act-${id}`, title: `Turn ${name} ${on ? 'Off' : 'On'}`, icon: { glyph: id }, quick, words, open: ['do', id] });
@@ -147,7 +155,7 @@ export function actionItems(now = {}) {
 
 /** Everything that doesn't change while the page is open. */
 export function buildIndex({ apps, dock, duo = false }) {
-  return [...appItems(apps, dock), ...projectItems(), ...paneItems(duo), ...resumeItems(), ...fileItems()];
+  return [...appItems(apps, dock), ...projectItems(), ...paneItems(duo), ...resumeItems(), ...noteItems(), ...fileItems()];
 }
 
 /** Lower case, no accents: "resume" finds the résumé. */
@@ -158,7 +166,7 @@ export const plain = s =>
     .replace(/[’']/g, '')
     .toLowerCase();
 
-const KIND_LIFT = { app: 9, project: 6, action: 3, settings: 2, resume: 1, file: 0 };
+const KIND_LIFT = { app: 9, project: 6, action: 3, settings: 2, resume: 1, note: 0, file: 0 };
 
 /** How well one word of the query fits an item: 0 is not at all. */
 function fit(word, title, words) {

@@ -5,6 +5,7 @@ import { SITE } from '../../app/site';
 import { launchApp, whenOpen } from './appControls';
 import { copyText } from './clipStore';
 import { openProject } from './homeFolder';
+import { openNote } from './notesStore';
 import { islandShow } from './islandStore';
 import { flipBluetooth, flipFocus, flipReduceMotion, flipWifi, setSystem } from './systemStore';
 import { closeApp, getWindows } from './windowStore';
@@ -51,6 +52,10 @@ const OPEN = {
   pane: id => {
     setSystem({ pane: id });
     launchApp('settings');
+  },
+  note: id => {
+    openNote(id);
+    launchApp('notes');
   },
   copy: text => copied(text),
   do: (what, env) => DO[what](env),

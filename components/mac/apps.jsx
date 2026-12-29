@@ -422,7 +422,7 @@ export const APPS = {
   finder: { name: 'Finder', title: 'Projects', size: { w: 760, h: 480 }, menus: ['File', 'Edit', 'View', 'Go', 'Window', 'Help'], note: 'Every project, file and app in one place.' },
   about: { name: 'About', title: 'About me', size: { w: 740, h: 580 }, menus: ['File', 'Edit', 'View', 'Go', 'Window', 'Help'], note: 'The résumé as a document, with a download.' },
   mail: { name: 'Mail', title: 'New message', size: { w: 600, h: 460 }, menus: ['File', 'Edit', 'View', 'Message', 'Window', 'Help'], note: 'A message that really sends.' },
-  notes: { name: 'Notes', title: 'Dev log', size: { w: 640, h: 460 }, menus: COMMON, note: "The dev log: the site's own changelog." },
+  notes: { name: 'Notes', title: 'Notes', size: { w: 740, h: 520 }, menus: ['File', 'Edit', 'View', 'Go', 'Window', 'Help'], note: 'The dev log: how this site was built. And room for your own.' },
   terminal: { name: 'Terminal', title: 'abg — zsh', size: { w: 620, h: 380 }, menus: ['Shell', 'Edit', 'View', 'Window', 'Help'], note: 'Real commands, and most of the easter eggs.' },
   browser: { name: 'Browser', title: 'Browser', size: { w: 820, h: 540, max: true }, menus: ['File', 'Edit', 'View', 'History', 'Bookmarks', 'Window', 'Help'], note: 'Live previews of the deployed projects.' },
   photos: { name: 'Photos', title: 'Photos', size: { w: 760, h: 500 }, menus: COMMON, note: 'The scene you flew through, as renders.' },

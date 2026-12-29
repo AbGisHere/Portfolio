@@ -60,6 +60,7 @@ const KEPT = [
   { id: 'abg-os', name: 'These settings', note: 'The ones you’ve changed' },
   { id: 'abg-lamp', name: 'The desk lamp’s pose', note: 'Where you dragged it' },
   { id: 'abg-trees', name: 'The trees', note: 'Which ones grow in your meadow' },
+  { id: 'abg-notes', name: 'Your notes', note: 'What you’ve written in Notes' },
   { id: 'abg-ctf', name: 'The locked file', note: 'The keys you’ve found' },
   { id: 'abg-intro-seen', name: 'The opening', note: 'That you’ve seen it, until this tab closes', session: true },
   { id: 'portfolio-house', name: 'The house', note: 'Built once, so it loads faster next time', db: true },

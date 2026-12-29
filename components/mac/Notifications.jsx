@@ -26,7 +26,7 @@ import styles from './Notifications.module.css';
  */
 const SEED = [
   { id: 'welcome', app: 'finder', title: 'Welcome', body: 'The projects live in Finder. Open it from the dock.', when: 'now' },
-  { id: 'notes', app: 'notes', title: 'Dev log', body: 'Every release of this site, written up in Notes.', when: '5m ago' },
+  { id: 'notes', app: 'notes', title: 'Dev log', body: 'How this site was built, layer by layer. It’s in Notes.', when: '5m ago' },
   { id: 'terminal', app: 'terminal', title: 'Terminal', body: 'Try a command or two. Some of them do more than you think.', when: '1h ago' },
 ];
 

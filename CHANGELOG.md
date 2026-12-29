@@ -6,6 +6,26 @@ in `CLAUDE.md` and `docs/parts/`. Measurements are production builds on an Apple
 Chromium unless noted. "GPU ms" is `?bench` (median of interleaved runs,
 budget 8.33 ms at 120 Hz); "idle" is main-thread ms per second at rest.
 
+## 0.6.76 — 2026-12-29
+
+Notes is built, so Photos is the last placeholder in the dock.
+
+- **The dev log** (`app/devlog.js`), in the owner's voice, opens with "How the
+  versions work". Spotlight finds its notes and answers for them, and the
+  welcome notification points there.
+- **The visitor's own notes** sit beside it: up to 30, kept in their browser
+  alone (`abg-notes`) and sent nowhere. Settings › Privacy lists and removes
+  them. A deleted note can be put back. In a narrow window (the Duo) the list
+  comes first, then the note.
+- **Three easter eggs:** a note of exactly 42 words, one that says to hire
+  Abhinav, and deleting the dev log, which returns once Notes is reopened. The
+  CTF's list holds 37.
+- **The résumé's two PDFs** carry abgupta.me in their contact line.
+
+Checked: Notes in both layouts in Chromium and Playwright's WebKit; screen
+4/4, unit 122/122, hygiene, and a first load no bigger than `0.6.75`'s. Not
+tried on a real phone. Pushed without `qa` (the owner's call).
+
 ## 0.6.75 — 2026-12-26
 
 - **Sound to 11 reads 110%.** Pushed against its end twice, the slider read a

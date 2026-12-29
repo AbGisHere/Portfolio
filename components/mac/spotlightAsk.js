@@ -1,3 +1,4 @@
+import { DEVLOG } from '../../app/devlog';
 import { RESUME, RESUME_SKILLS } from '../../app/resume';
 import { SITE } from '../../app/site';
 import { SITES } from './browserSites.mjs';
@@ -79,6 +80,7 @@ const RULES = [
     /\b(hire|hiring|available|availability|open to|looking for|freelance|opportunit\w*)\b/,
     () => ({ text: [`The résumé doesn’t say what Abhinav is open to right now, so it’s best to ask. Graduation is in ${SITE.education.graduates}.`], links: [mail, { label: 'Download the résumé', open: ['do', 'resume'] }] }),
   ],
+  [/\b(dev ?log|changelog|blog|notes|bugs?)\b/, () => ({ text: ['There’s a dev log in Notes: how this site was built, layer by layer.'], links: DEVLOG.map(n => ({ label: n.title, open: ['note', n.id] })) })],
   [/\b(resume|cv|curriculum)\b/, () => ({ text: ['It’s in About, with two PDFs: the full one, and one condensed to a page.'], links: [cv, { label: 'Download it', open: ['do', 'resume'] }, { label: 'One page', open: ['do', 'condensed'] }] })],
   [
     /\b(how (was|is|did|do).*(site|portfolio|website|laptop|os|this) .*(built|made|work|build|make)|(built|made|build) (this|the) (site|portfolio|website|os|laptop)|this (site|portfolio|website) )\b|\bwhat is this\b|\bstack of this\b/,

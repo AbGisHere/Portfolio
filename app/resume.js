@@ -24,6 +24,8 @@ export const RESUME = {
   name: SITE.name,
   role: `${SITE.role} from ${SITE.home.city}, studying at ${SITE.education.schoolShort}`,
   email: SITE.email,
+  // On the PDFs alone: in the app, the reader is already here. Written out, as SITE.url is localhost on a dev machine.
+  site: { text: 'abgupta.me', url: 'https://abgupta.me' },
   links: [
     { label: 'GitHub', text: 'github.com/AbGisHere', url: SITE.github },
     { label: 'LinkedIn', text: 'linkedin.com/in/abhinav-gupta', url: SITE.linkedin },

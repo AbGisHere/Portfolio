@@ -104,6 +104,19 @@ Click a Wi-Fi or Bluetooth card past its icon and it grows into its menu.
   "Tails: also interview."
   > **Flip the seal** Click the round AbG seal on the résumé. Heads or tails, the answer is much the same.
 
+## Notes (`components/mac/NotesApp.jsx`)
+
+- **42 words:** the line under a note of your own counts its words, and at
+  exactly 42 says "42 words. That's the answer, so stop there."
+  > **Write 42 words** Start a note of your own in Notes and stop at exactly 42 words. The word count approves.
+- **"Hire Abhinav":** a note that says so gets "Good note. It works better
+  as an email." and a button that opens Mail.
+  > **Make a note to hire Abhinav** Write "hire Abhinav" in a note of your own. The laptop suggests a better place for it.
+- **Deleting the dev log:** its notes have a delete button too. "Deleted.
+  That's how this site started, too." Again: "Again? It only comes back."
+  It does, once Notes is closed and opened (or by Put it back).
+  > **Delete the dev log** Open "How the versions work" in Notes and press delete. The laptop takes it well.
+
 ## Settings (`components/mac/SettingsApp.jsx`)
 
 - **Wi-Fi, off:** "You're still online, but don't tell the laptop."

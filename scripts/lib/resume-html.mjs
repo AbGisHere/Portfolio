@@ -58,7 +58,7 @@ h3 small{margin-left:6pt;font-size:8.2pt;font-weight:400;color:#5b5145}
 ul{padding-left:10pt;margin-top:1pt}li{margin-top:.8pt}li::marker{color:#80540f}
 ${short ? '' : FULL}</style></head><body>
 <header><h1>${esc(RESUME.name)}</h1><div><p class="role">${esc(RESUME.role)}</p>
-<p class="contact">${[a(`mailto:${RESUME.email}`, RESUME.email), ...RESUME.links.map(l => a(l.url, l.text))].join(' · ')}</p></div></header>
+<p class="contact">${[a(RESUME.site.url, RESUME.site.text), a(`mailto:${RESUME.email}`, RESUME.email), ...RESUME.links.map(l => a(l.url, l.text))].join(' · ')}</p></div></header>
 ${resume.sections.map(s => `<h2>${esc(s.title)}</h2><section${s.named ? ' class="named"' : ''}>${s.entries.map(entry).join('')}</section>`).join('\n')}
 </body></html>`;
 };

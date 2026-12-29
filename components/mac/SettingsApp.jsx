@@ -25,6 +25,7 @@ import {
   useSystem,
 } from './systemStore';
 import { PANES } from './settingsPanes';
+import { resetNotes } from './notesStore';
 import styles from './SettingsApp.module.css';
 
 /**
@@ -364,9 +365,10 @@ function PrivacyPane() {
   }, [read]);
   const remove = async items => {
     for (const it of items) {
-      // These two are held in memory as well, and would write themselves back.
+      // These are held in memory as well, and would write themselves back.
       if (it.id === 'abg-os') resetSystem();
       if (it.id === 'abg-ctf') resetCtf();
+      if (it.id === 'abg-notes') resetNotes();
       await forget(it);
     }
     setSure(false);

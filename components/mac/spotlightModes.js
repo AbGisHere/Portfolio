@@ -8,4 +8,4 @@ export const MODES = [
   { id: 'clips', title: 'Clipboard', glyph: 'clips', key: '4' },
 ];
 
-export const SCOPES = { browser: 'Browser', finder: 'Finder', settings: 'Settings', about: 'About' };
+export const SCOPES = { browser: 'Browser', finder: 'Finder', settings: 'Settings', about: 'About', notes: 'Notes' };

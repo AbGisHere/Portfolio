@@ -3,6 +3,7 @@ import { RESUME_PDF, RESUME_SHORT_PDF } from '../../app/resumePdf';
 import { copyText } from './clipStore';
 import { launchApp } from './appControls';
 import { SITES } from './browserSites.mjs';
+import { setSystem } from './systemStore';
 import { closeApp, minimiseApp, toggleZoom } from './windowStore';
 import { zoomItems } from './zoomStore';
 
@@ -315,6 +316,57 @@ function settingsItems(menu, s, windows) {
   }
 }
 
-export const OWN_MENUS = { about: aboutItems, settings: settingsItems, browser: browserItems, mail: mailItems, terminal: terminalItems, finder: finderItems };
+/** Notes' own menus (NotesApp.jsx). */
+function notesItems(menu, n, windows) {
+  switch (menu) {
+    case 'File':
+      return [
+        { label: 'New Note', disabled: n.full, run: n.write },
+        '-',
+        { label: 'Delete Note', disabled: !n.at, run: n.remove },
+        { label: 'Put Back Deleted Note', disabled: !n.gone, run: n.putBack },
+        '-',
+        { label: 'Close Window', run: () => closeApp('notes') },
+      ];
+    case 'Edit':
+      return [
+        { label: 'Copy Note', disabled: !n.at, run: n.copy },
+        '-',
+        { label: 'Find in Notes…', run: n.find },
+      ];
+    case 'View':
+      return [
+        ...zoomItems('notes'),
+        '-',
+        {
+          label: windows.find(w => w.app === 'notes')?.max ? 'Exit Full Screen' : 'Enter Full Screen',
+          run: () => toggleZoom('notes'),
+        },
+      ];
+    case 'Go':
+      return [
+        { label: 'Previous Note', disabled: !n.canPrev, run: n.prev },
+        { label: 'Next Note', disabled: !n.canNext, run: n.next },
+        '-',
+        ...n.notes.map(x => ({ key: x.id, label: x.title, checked: n.at === x.id, run: () => n.show(x.id) })),
+      ];
+    case 'Help':
+      return [
+        { label: 'The dev log is Abhinav’s', disabled: true },
+        { label: 'Your own notes stay in this browser', disabled: true },
+        '-',
+        { label: 'What This Site Keeps', run: () => runPrivacy() },
+        { label: 'Write to Abhinav', run: () => launchApp('mail') },
+      ];
+    default:
+      return null;
+  }
+}
+const runPrivacy = () => {
+  setSystem({ pane: 'privacy' });
+  launchApp('settings');
+};
+
+export const OWN_MENUS = { notes: notesItems, about: aboutItems, settings: settingsItems, browser: browserItems, mail: mailItems, terminal: terminalItems, finder: finderItems };
 
 

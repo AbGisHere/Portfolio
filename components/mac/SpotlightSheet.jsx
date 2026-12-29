@@ -5,12 +5,13 @@ import { useTheme } from '../ThemeProvider';
 import { APPS, DOCK } from './apps';
 import { useClips } from './clipStore';
 import { glassLiveFor, useGlass } from './glassStore';
+import { titleOf, useNotes } from './notesStore';
 import { answer, TRY } from './spotlightAsk';
 import { SpotIcon } from './SpotlightIcons';
 import { workOut } from './spotlightMath';
 import { MODES, SCOPES } from './spotlightModes';
 import { runOpen } from './spotlightRun';
-import { actionItems, buildIndex, chipName, find, isQuestion } from './spotlightSearch';
+import { actionItems, buildIndex, chipName, find, isQuestion, ownNoteItems } from './spotlightSearch';
 import { closeSpotlight, remember, setSpotlight, setSpotlightKeys, useSpotlight } from './spotlightStore';
 import { useSystem } from './systemStore';
 import { overWindow, useWindows } from './windowStore';
@@ -33,7 +34,7 @@ const opened = id => {
   recent = [id, ...recent.filter(x => x !== id)].slice(0, 8);
 };
 
-const VERB = { app: 'Open', project: 'Open', file: 'Open', settings: 'Open', resume: 'Show', action: 'Run' };
+const VERB = { app: 'Open', project: 'Open', file: 'Open', settings: 'Open', resume: 'Show', note: 'Open', action: 'Run' };
 
 export default function SpotlightSheet({ leaving, duo }) {
   const now = useSpotlight();
@@ -112,6 +113,7 @@ function Results({ at, duo, night, windows, run, ask, live }) {
   const { q, mode, scope } = at;
   const { focus, wifi, bluetooth, reduceMotion } = useSystem();
   const clips = useClips();
+  const { mine } = useNotes();
   const [sel, setSel] = useState(0);
   const [chip, setChip] = useState(null);
   const text = q.trim();
@@ -126,7 +128,7 @@ function Results({ at, duo, night, windows, run, ask, live }) {
 
   const open = windows.filter(w => !w.closing).length;
   const items = useMemo(
-    () => [...indexFor(duo), ...actionItems({ night, focus, wifi, bluetooth, reduceMotion, windows: open })],
+    () => [...indexFor(duo), ...ownNoteItems(mine, titleOf), ...actionItems({ night, focus, wifi, bluetooth, reduceMotion, windows: open })],
     [duo, night, focus, wifi, bluetooth, reduceMotion, open],
   );
 
