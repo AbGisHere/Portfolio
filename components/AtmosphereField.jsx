@@ -193,7 +193,7 @@ export default function AtmosphereField() {
     // The backdrop (SKY_VARS) is painted behind the renderer: what shows
     // before its chunk arrives, and in any frame it drops, instead of the
     // page's near-black.
-    <aside className={styles.field} style={SKY_VARS} aria-label="Time of day">
+    <aside className={styles.field} style={SKY_VARS} data-lift="" aria-label="Time of day">
       <Suspense fallback={null}>
         <RendererPreload />
       </Suspense>

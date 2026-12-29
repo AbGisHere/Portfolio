@@ -4,6 +4,7 @@ import { SITES } from './browserSites.mjs';
 import { HOME } from './homeFolder';
 import { PANES } from './settingsPanes';
 import { SCOPES } from './spotlightModes';
+import { asTyped } from './typed';
 
 /**
  * (2026-12-25) What Spotlight finds: the OS's apps, the projects, the files
@@ -160,7 +161,7 @@ export function buildIndex({ apps, dock, duo = false }) {
 
 /** Lower case, no accents: "resume" finds the résumé. */
 export const plain = s =>
-  String(s)
+  asTyped(String(s))
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
     .replace(/[’']/g, '')

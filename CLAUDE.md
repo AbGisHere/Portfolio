@@ -24,13 +24,16 @@ dropped). `CHANGELOG.md` holds what each release changed and measured.
 
 ## Current release and follow-up
 
-**0.6.76** (2026-12-29) is current: Notes, with the dev log
-(`app/devlog.js`, one note so far) and the visitor's own notes, kept in their
-browser; and abgupta.me on the résumé's PDFs. Pushed without `qa`; Notes
-hasn't been tried on a real phone. Waiting on the owner: a "why the site is
-like this" note, and which URLs Search Console lists as Soft 404 (its email of
-2026-12-28; likely Product Explorer's, or the home page, whose text is all
-visually hidden). `0.6.75` passed the full `qa`, narrowly on perf (118.4 fps,
+**0.6.77** (2026-12-29) is current: the visitor's own keyboard no longer
+covers what's being typed in the OS (`components/mac/keyboard.js`), typed text
+is handled safely everywhere (`components/mac/typed.js`), and the traffic
+lights and menus grow for a finger. Pushed without `qa`; typed on Chrome's
+real keyboard in an Android emulator only, so no real phone or iPad yet, and
+iPhone's zoom into small fields is fixed but unconfirmed. Notes (`0.6.76`)
+hasn't been tried on a real phone either. Waiting on the owner: a "why the
+site is like this" note, and which URLs Search Console lists as Soft 404 (its
+email of 2026-12-28; likely Product Explorer's, or the home page, whose text
+is all visually hidden). `0.6.75` passed the full `qa`, narrowly on perf (118.4 fps,
 floor 118) and the switch (×2.9, limit ×3). Still open from `0.6.74`: the first openings on the
 Galaxy M32 can still hold a frame for about 230 ms, scrolling on the Moto G71
 (36 fps by finger, one short test), and the house is ready later on a slow
@@ -111,6 +114,12 @@ Things the code relies on that are easy to break:
   shown (`DuoScreen.jsx`, `?duolay=1` off), and a bare px would stay large.
   Set the devices' matrix3d through `setQuad`, and never lift it to measure:
   Safari repaints the whole OS (`docs/parts/atmosphere.md`).
+- **Typed text goes through `typed.js`** (`0.6.77`): cut it with `cut`, never
+  `slice` (half an emoji is "�"); look a typed word up in an object with `own`
+  (`cat __proto__` crashed the Terminal); skip a key press while `composing`.
+- **A phone's keyboard** (`0.6.77`, `keyboard.js`) slides the scene up
+  (`[data-lift]`, `AtmosphereField.jsx`) and takes what it still covers off
+  the windows' area: never `scrollIntoView` in the OS, which moves the page.
 - **`overscroll-behavior` goes on boxes that scroll, never on `*`**
   (2026-12-26): newer Chrome applies it to any `overflow: hidden` box, so a
   swipe starting on a name cut off with "…" went nowhere. Sideways strips
@@ -140,7 +149,7 @@ Things the code relies on that are easy to break:
   listed in `machine.js`'s `KEPT`, so Settings › Privacy shows it and can
   remove it.
 - **Pushes without `qa`** have been the owner's call release by release
-  (`0.6.12`–`0.6.67`, `0.6.69`–`0.6.71`, `0.6.73`–`0.6.74`, `0.6.76`); ask before each one ("Pre-push checks").
+  (`0.6.12`–`0.6.67`, `0.6.69`–`0.6.71`, `0.6.73`–`0.6.74`, `0.6.76`–`0.6.77`); ask before each one ("Pre-push checks").
 
 **Next:** the `0.6.x` device screen goes on (`ROADMAP.md`, "The device
 screen"): Photos, the last placeholder. Still open from
@@ -446,7 +455,7 @@ components/
   LampToggle.jsx       — the desk lamp as a control: click to switch day/night, drag its top half (0.3.11)
   SmoothScroll.jsx     — the scroll layer: the glide between viewpoints, publishes the descent's progress
   HouseExplorer.jsx    — the /house route's free camera view (dev only)
-  mac/                 — (0.6) the device's OS: MacDesktop (also /mac and /duo, dev only; MacStandaloneCanvas draws its wallpaper there; `duo` its Duo layout), LaptopScreen and DuoScreen (laid on the desk laptop and the Duo, through quadMatrix.js), MenuBar, DynamicIsland, Dock (`side="right"` on the Duo), Window, Notifications, ControlCentre; apps.jsx (the apps' names, menus, icons); SpotlightBar (the search field the island turns into) and SpotlightSheet (its results and answers), on spotlightStore.js, with spotlightSearch.js (what it finds; pure), spotlightAsk.js (its answers, written from the résumé), spotlightMath.js (sums and units; pure) and spotlightRun.js (what a result does); rehearsal.js (the first openings painted unseen, 0.6.73); AboutApp (the résumé, from app/resume.js); SettingsApp, on systemStore.js (the OS's settings, one copy for it, Control Centre, the menu bar and the dock) with connections.js (networks and devices, Ask.jsx their password and PIN), status.js (clock, battery) and machine.js (the visitor's device, what the site keeps in their browser); GlassButton (a button of the real glass in a window); NotesApp (the dev log, from app/devlog.js, and the visitor's own notes), on notesStore.js; MailApp, BrowserApp and browserSites.mjs (0.6.26: the Browser's sites, also read by next.config.mjs for the CSP); appControls.js and appMenus.js (each app's state and its own menus, 0.6.28); stores (window, island, glass, motion, panel); wallpaperShader (RIBBONS for the laptop, RIBBONS_TALL for the Duo), glassShader; screen.js (the laptop's mm)
+  mac/                 — (0.6) the device's OS: MacDesktop (also /mac and /duo, dev only; MacStandaloneCanvas draws its wallpaper there; `duo` its Duo layout), LaptopScreen and DuoScreen (laid on the desk laptop and the Duo, through quadMatrix.js), MenuBar, DynamicIsland, Dock (`side="right"` on the Duo), Window, Notifications, ControlCentre; apps.jsx (the apps' names, menus, icons); SpotlightBar (the search field the island turns into) and SpotlightSheet (its results and answers), on spotlightStore.js, with spotlightSearch.js (what it finds; pure), spotlightAsk.js (its answers, written from the résumé), spotlightMath.js (sums and units; pure) and spotlightRun.js (what a result does); rehearsal.js (the first openings painted unseen, 0.6.73); AboutApp (the résumé, from app/resume.js); SettingsApp, on systemStore.js (the OS's settings, one copy for it, Control Centre, the menu bar and the dock) with connections.js (networks and devices, Ask.jsx their password and PIN), status.js (clock, battery) and machine.js (the visitor's device, what the site keeps in their browser); GlassButton (a button of the real glass in a window); NotesApp (the dev log, from app/devlog.js, and the visitor's own notes), on notesStore.js; keyboard.js (room for a phone's keyboard) and typed.js (what's typed, cut and cleaned safely; pure, also used by api/mail); MailApp, BrowserApp and browserSites.mjs (0.6.26: the Browser's sites, also read by next.config.mjs for the CSP); appControls.js and appMenus.js (each app's state and its own menus, 0.6.28); stores (window, island, glass, motion, panel); wallpaperShader (RIBBONS for the laptop, RIBBONS_TALL for the Duo), glassShader; screen.js (the laptop's mm)
   scroll/descent.js    — the progress store (`about`, `desk`, `contact`), outside React; `?scroll=`, `?desk=`, `?contact=` pin it
   scroll/intro.js      — the opening's intro: hold in the sky, tilt down, the scroll lock (0.5.38)
   scroll/houseReadiness.js — the house's preparation status and the scroll's holds for it (0.4.37)

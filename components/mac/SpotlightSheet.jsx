@@ -15,6 +15,7 @@ import { actionItems, buildIndex, chipName, find, isQuestion, ownNoteItems } fro
 import { closeSpotlight, remember, setSpotlight, setSpotlightKeys, useSpotlight } from './spotlightStore';
 import { useSystem } from './systemStore';
 import { overWindow, useWindows } from './windowStore';
+import { composing, cut, oneLine } from './typed';
 import styles from './Spotlight.module.css';
 
 /**
@@ -139,7 +140,7 @@ function Results({ at, duo, night, windows, run, ask, live }) {
     if (!mode && !scope && text[0] === '/') return { rows: modes(MODES.filter(m => m.title.toLowerCase().startsWith(text.slice(1).toLowerCase()))), kinds: [] };
     if (mode === 'clips') {
       const some = clips.filter(c => c.text.toLowerCase().includes(text.toLowerCase()));
-      return { rows: some.map(c => ({ id: c.id, title: c.text.trim().replace(/\s+/g, ' ').slice(0, 120), sub: 'Copied here', icon: { glyph: 'text' }, open: ['copy', c.text], verb: 'Copy' })), kinds: [] };
+      return { rows: some.map(c => ({ id: c.id, title: cut(oneLine(c.text), 120), sub: 'Copied here', icon: { glyph: 'text' }, open: ['copy', c.text], verb: 'Copy' })), kinds: [] };
     }
     const found = find(items, text, { mode, scope, recent });
     if (mode || scope) return { rows: found, kinds: [] };
@@ -306,7 +307,7 @@ function Asked({ thread, ask, run }) {
           value={text}
           onChange={e => setText(e.target.value)}
           onKeyDown={e => {
-            if (e.key !== 'Escape') return;
+            if (composing(e) || e.key !== 'Escape') return;
             e.preventDefault();
             closeSpotlight();
           }}

@@ -61,7 +61,10 @@ export function openApp(app, size, area) {
   const n = state.windows.length;
   const w = Math.min(size.w, area.w - 32);
   const h = Math.min(size.h, area.h - 32);
-  const x = Math.round(area.x + (area.w - w) / 2 + ((n % 6) - 2.5) * 28);
+  // Inside the area: on the Duo the stagger alone put the window's buttons
+  // off the left edge (2026-12-29).
+  const gap = area.gap ?? 0;
+  const x = Math.round(Math.max(area.x + gap, Math.min(area.x + area.w - gap - w, area.x + (area.w - w) / 2 + ((n % 6) - 2.5) * 28)));
   const y = Math.round(area.y + Math.max(8, (area.h - h) / 2 - 40) + (n % 6) * 22);
   emit({
     // (0.6.27) An app can open zoomed (the Browser); its w/h stay the size
@@ -132,7 +135,8 @@ export function boxIn(w, area) {
   const bh = Math.min(w.h, area.h);
   // Shrunk to fit: inside the area. Otherwise the drag's own limits (a
   // window may hang off the side, as on the laptop, but not out of reach).
-  const fit = bw < w.w || bh < w.h;
+  // `snug`: a keyboard is up over the rest (keyboard.js), so all of it is.
+  const fit = area.snug || bw < w.w || bh < w.h;
   const x = fit
     ? Math.min(Math.max(w.x, area.x + area.gap), area.x + area.w - area.gap - bw)
     : Math.min(area.x + area.w - 80, Math.max(area.x + 80 - bw, w.x));

@@ -1,3 +1,5 @@
+import { asTyped } from './typed';
+
 /**
  * (2026-12-25) Spotlight's sums and conversions: "15% of 85", "120 × 1.08",
  * "√144", "32°F in Celsius", "5 miles in km". A small parser of its own,
@@ -6,13 +8,15 @@
 const OPS = { '+': 1, '-': 1, '*': 2, '/': 2, '^': 4 };
 
 function tokens(text) {
-  const s = text
+  const s = asTyped(text)
     .toLowerCase()
+    .replace(/²/g, '^2')
+    .replace(/³/g, '^3')
     .replace(/(\d),(?=\d{2,3}\b)/g, '$1')
     .replace(/\bof\b/g, '*')
     .replace(/[×x](?=\s*[\d.(√])/g, '*')
     .replace(/÷/g, '/')
-    .replace(/[−–]/g, '-')
+    .replace(/[−–—]/g, '-')
     .replace(/\bsqrt\b/g, '√')
     .replace(/\bpi\b/g, 'π')
     .replace(/=\s*$/, '');

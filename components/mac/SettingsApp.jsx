@@ -26,6 +26,7 @@ import {
 } from './systemStore';
 import { PANES } from './settingsPanes';
 import { resetNotes } from './notesStore';
+import { composing } from './typed';
 import styles from './SettingsApp.module.css';
 
 /**
@@ -544,7 +545,11 @@ export default memo(function SettingsApp() {
           aria-label="Search settings"
           spellCheck={false}
           onChange={e => setQuery(e.target.value)}
+          enterKeyHint="search"
+          autoCapitalize="off"
+          autoCorrect="off"
           onKeyDown={e => {
+            if (composing(e)) return;
             if (e.key === 'Escape') setQuery('');
             if (e.key === 'Enter' && shown[0]?.[0]) go(shown[0][0].id);
           }}

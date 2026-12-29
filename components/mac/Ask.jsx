@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import GlassButton, { WindowGlass } from './GlassButton';
+import { asTyped } from './typed';
 import styles from './Ask.module.css';
 
 /**
@@ -25,9 +26,13 @@ export default function Ask({ ask, glass }) {
         className={styles.askField}
         type={ask.pin ? 'text' : 'password'}
         inputMode={ask.pin ? 'numeric' : undefined}
-        maxLength={ask.pin ? 4 : 64}
+        maxLength={ask.pin ? undefined : 64}
         value={value}
-        onChange={e => setValue(e.target.value)}
+        // Four digits, however they came: ٤, ４, or pasted with a space.
+        onChange={e => setValue(ask.pin ? asTyped(e.target.value).replace(/\D/g, '').slice(0, 4) : e.target.value)}
+        enterKeyHint="go"
+        autoCapitalize="off"
+        autoCorrect="off"
         placeholder={ask.placeholder}
         aria-label={ask.placeholder}
         aria-invalid={ask.error ? true : undefined}

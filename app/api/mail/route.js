@@ -9,6 +9,8 @@
  * MAIL_FROM (a sender on a domain verified in Resend).
  */
 
+import { clean, shows } from '../../../components/mac/typed';
+
 const TO = process.env.MAIL_TO || 'hello@abgupta.me';
 const FROM = process.env.MAIL_FROM || 'Portfolio Mail <mail@abgupta.me>';
 const LIMIT = 5; // messages per IP per window
@@ -36,7 +38,8 @@ function limited(ip, now) {
 }
 
 const json = (body, status = 200) => Response.json(body, { status, headers: { 'Cache-Control': 'no-store' } });
-const clean = (v, max) => (typeof v === 'string' ? v.replace(/\r\n?/g, '\n').trim().slice(0, max + 1) : '');
+// Cut one over, so what's too long is still seen to be.
+const take = (v, max) => (typeof v === 'string' ? clean(v).trim().slice(0, max + 1) : '');
 
 export async function POST(request) {
   const origin = request.headers.get('origin');
@@ -61,12 +64,12 @@ export async function POST(request) {
   // Bots: pretend it went, so they don't retry.
   if (data.website || !(Number(data.elapsed) >= MIN_FILL_MS)) return json({ ok: true });
 
-  const name = clean(data.name, MAX.name).replace(/\n/g, ' ');
-  const email = clean(data.email, MAX.email);
-  const subject = clean(data.subject, MAX.subject).replace(/\n/g, ' ');
-  const message = clean(data.message, MAX.message);
+  const name = take(data.name, MAX.name).replace(/\s+/g, ' ');
+  const email = take(data.email, MAX.email);
+  const subject = take(data.subject, MAX.subject).replace(/\s+/g, ' ');
+  const message = take(data.message, MAX.message);
   if (!EMAIL.test(email) || email.length > MAX.email) return json({ error: 'email' }, 422);
-  if (!message) return json({ error: 'message' }, 422);
+  if (!shows(message)) return json({ error: 'message' }, 422);
   if (message.length > MAX.message || name.length > MAX.name || subject.length > MAX.subject) return json({ error: 'too-long' }, 422);
 
   const ip = (request.headers.get('x-forwarded-for') || '').split(',')[0].trim() || request.headers.get('x-real-ip') || 'local';

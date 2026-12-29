@@ -1,6 +1,7 @@
 'use client';
 
 import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { SITE } from '../../app/site';
 import { copyText } from './clipStore';
 import { HOME, openProject, projectBy, slug } from './homeFolder';
@@ -10,6 +11,7 @@ import { APPS } from './apps';
 import { launchApp, setControls } from './appControls';
 import { closeApp } from './windowStore';
 import { useTheme } from '../ThemeProvider';
+import { columns, composing, letters, own, wordsOf, wrap } from './typed';
 import styles from './TerminalApp.module.css';
 
 /**
@@ -39,7 +41,7 @@ function resolve(cwd, arg = '') {
   let node = HOME;
   for (const [i, p] of parts.entries()) {
     const dir = node && typeof node === 'object' ? node : null;
-    const key = dir && (dir[`${p}/`] !== undefined ? `${p}/` : dir[p] !== undefined ? p : null);
+    const key = dir && (own(dir, `${p}/`) !== undefined ? `${p}/` : own(dir, p) !== undefined ? p : null);
     if (!key) return { path: parts.join('/'), missing: true };
     node = dir[key];
     if (key.endsWith('/') && i === parts.length - 1) return { path: parts.join('/'), dir: true, node, key };
@@ -137,7 +139,8 @@ const COMMANDS = [
 
 /** Runs one line: returns { out, err, clear, cwd }. */
 function run(line, ctx) {
-  const [cmd = '', ...args] = line.trim().split(/\s+/);
+  const [typed = '', ...args] = wordsOf(line);
+  const cmd = typed.toLowerCase(); // a phone's keyboard starts a line with a capital
   const arg = args.join(' ');
   const { cwd } = ctx;
   const cat = name => {
@@ -167,7 +170,7 @@ function run(line, ctx) {
       return { out: HELP };
     case 'man':
       if (!arg) return { out: HELP };
-      return MAN[arg] ? { out: `${arg}: ${MAN[arg]}` } : { err: `man: no entry for ${arg}. (Some things are better found than read about.)` };
+      return own(MAN, arg) ? { out: `${arg}: ${MAN[arg]}` } : { err: `man: no entry for ${arg}. (Some things are better found than read about.)` };
     case 'ls': {
       const all = args.includes('-a') || args.includes('-la') || args.includes('-al');
       const target = args.find(a => !a.startsWith('-')) || '';
@@ -208,9 +211,9 @@ function run(line, ctx) {
     case 'open': {
       if (!arg) return { err: 'open: what? An app (mail, browser), a project, or a file.' };
       const name = arg.toLowerCase();
-      const app = APP_ALIASES[name];
+      const app = own(APP_ALIASES, name);
       if (app === 'terminal') return { out: 'You’re already here.' };
-      const ext = { github: SITE.github, linkedin: SITE.linkedin }[name];
+      const ext = own({ github: SITE.github, linkedin: SITE.linkedin }, name);
       if (ext) {
         window.open(ext, '_blank', 'noopener,noreferrer');
         return { out: `Opening ${ext} in a new tab…` };
@@ -380,7 +383,7 @@ function run(line, ctx) {
     }
     case 'rev':
       if (!arg) return { err: 'rev: some text to reverse' };
-      return { out: [...arg].reverse().join('') };
+      return { out: letters(arg).reverse().join('') };
     case 'base64': {
       const decode = args[0] === '-d' || args[0] === '--decode';
       const text = (decode ? args.slice(1) : args).join(' ');
@@ -402,9 +405,10 @@ function run(line, ctx) {
       return arg === 'grass' ? { out: 'Done. It’s just outside the laptop. Scroll a little and look.' } : { out: '' };
     case 'cowsay':
     case 'lampsay': {
-      const text = arg || 'moo? I’m a lamp.';
-      const bar = '─'.repeat(text.length + 2);
-      return { out: [`╭${bar}╮`, `│ ${text} │`, `╰${bar}╯`, '      \\', '       \\   ___', '          /   \\', '         /_____\\', '            |', '            |', '         ___|___'].join('\n') };
+      const said = wrap(arg || 'moo? I’m a lamp.', 32);
+      const wide = Math.max(...said.map(columns));
+      const bar = '─'.repeat(wide + 2);
+      return { out: [`╭${bar}╮`, ...said.map(l => `│ ${l}${' '.repeat(wide - columns(l))} │`), `╰${bar}╯`, '      \\', '       \\   ___', '          /   \\', '         /_____\\', '            |', '            |', '         ___|___'].join('\n') };
     }
     case 'hire':
     case 'hire-me':
@@ -491,6 +495,8 @@ export default memo(function TerminalApp() {
   const [input, setInput] = useState('');
   const history = useRef([]);
   const at = useRef(-1);
+  // What was being typed, for ↓ to come back to.
+  const draft = useRef('');
   const nextId = useRef(1);
   const scroller = useRef(null);
   const field = useRef(null);
@@ -544,35 +550,63 @@ export default memo(function TerminalApp() {
     setInput('');
   };
 
+  const tab = () => {
+    const { line, choices } = complete(input, cwd);
+    setInput(line);
+    if (choices) push([{ kind: 'cmd', cwd, text: input }, { kind: 'out', text: choices.map(c => c.split('/').pop()).join('    ') }]);
+  };
+  const recall = by => {
+    const h = history.current;
+    if (at.current === -1) {
+      if (by > 0 || !h.length) return;
+      draft.current = input;
+    }
+    const i = at.current === -1 ? h.length - 1 : Math.max(0, at.current + by);
+    at.current = i < h.length ? i : -1;
+    setInput(i < h.length ? h[i] : draft.current);
+  };
+  const stop = () => {
+    push([{ kind: 'cmd', cwd, text: `${input}^C` }]);
+    setInput('');
+  };
+  const type = c => {
+    const f = field.current;
+    const caret = f.selectionStart + c.length;
+    flushSync(() => setInput(input.slice(0, f.selectionStart) + c + input.slice(f.selectionEnd)));
+    f.setSelectionRange(caret, caret);
+  };
+  // The keys a phone's keyboard hasn't got, or keeps two layers down.
+  const KEYS = [
+    ['tab', 'Complete', tab],
+    ['↑', 'Earlier command', () => recall(-1)],
+    ['↓', 'Later command', () => recall(1)],
+    ['^C', 'Cancel the line', stop],
+    ...['/', '-', '~', '.'].map(c => [c, c, () => type(c)]),
+  ];
+
   const onKey = e => {
+    if (composing(e)) return;
     if (e.key === 'Enter') {
       e.preventDefault();
       submit(input);
     } else if (e.key === 'Tab') {
       e.preventDefault();
-      const { line, choices } = complete(input, cwd);
-      setInput(line);
-      if (choices) push([{ kind: 'cmd', cwd, text: input }, { kind: 'out', text: choices.map(c => c.split('/').pop()).join('    ') }]);
+      tab();
     } else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
-      const h = history.current;
-      if (!h.length) return;
+      if (!history.current.length) return;
       e.preventDefault();
-      let i = at.current === -1 ? h.length : at.current;
-      i = e.key === 'ArrowUp' ? Math.max(0, i - 1) : i + 1;
-      if (i >= h.length) {
-        at.current = -1;
-        setInput('');
-      } else {
-        at.current = i;
-        setInput(h[i]);
-      }
+      recall(e.key === 'ArrowUp' ? -1 : 1);
     } else if ((e.key === 'k' && (e.metaKey || e.ctrlKey)) || (e.key === 'l' && e.ctrlKey)) {
       e.preventDefault();
       clear();
-    } else if (e.key === 'c' && e.ctrlKey) {
+    } else if (e.key === 'u' && e.ctrlKey) {
       e.preventDefault();
-      push([{ kind: 'cmd', cwd, text: `${input}^C` }]);
       setInput('');
+    } else if (e.key === 'c' && e.ctrlKey) {
+      // With some of the line selected, it's a PC's Copy.
+      if (field.current.selectionEnd > field.current.selectionStart) return;
+      e.preventDefault();
+      stop();
     }
   };
 
@@ -591,6 +625,12 @@ export default memo(function TerminalApp() {
     });
   });
   useEffect(() => () => setControls('terminal', null), []);
+
+  // Opened with a mouse there's a real keyboard, so it's ready to type in. A
+  // finger's tap would bring a phone's keyboard up over the welcome.
+  useEffect(() => {
+    if (window.matchMedia('(pointer: fine)').matches) field.current?.focus({ preventScroll: true });
+  }, []);
 
   const copySelection = () => {
     const f = field.current;
@@ -635,6 +675,25 @@ export default memo(function TerminalApp() {
             aria-label={`Command, in ${show(cwd)}`}
           />
         </label>
+      </div>
+      <div className={styles.keys} role="toolbar" aria-label="Terminal keys">
+        {KEYS.map(([label, name, run]) => (
+          <button
+            key={label}
+            type="button"
+            tabIndex={-1}
+            aria-label={name}
+            // The line keeps the focus, or the keyboard would go.
+            onPointerDown={e => e.preventDefault()}
+            onMouseDown={e => e.preventDefault()}
+            onClick={e => {
+              e.stopPropagation();
+              run();
+            }}
+          >
+            {label}
+          </button>
+        ))}
       </div>
     </div>
   );

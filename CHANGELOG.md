@@ -6,6 +6,39 @@ in `CLAUDE.md` and `docs/parts/`. Measurements are production builds on an Apple
 Chromium unless noted. "GPU ms" is `?bench` (median of interleaved runs,
 budget 8.33 ms at 120 Hz); "idle" is main-thread ms per second at rest.
 
+## 0.6.77 — 2026-12-29
+
+Typing in the OS, on phones, iPads and laptops.
+
+- **A phone's keyboard no longer covers the field** (`components/mac/keyboard.js`).
+  The scene slides up until the device clears it; what it still covers (an
+  iPad's laptop, a small phone) comes off the windows' area; a long note keeps
+  the line being written in view. Safari on iPhone is told not to zoom into
+  small fields.
+- **The Terminal** has a row of keys for touch (tab, ↑, ↓, ^C, `/`, `-`, `~`,
+  `.`), takes the focus when opened with a mouse, clears its line with Ctrl+U,
+  copies a selection with Ctrl+C, and ↓ brings back an unfinished line.
+- **Mail:** Return goes to the next field, and ⌘ or Ctrl+Return sends.
+- **Awkward text** (`components/mac/typed.js`): emoji, flags and accents are
+  never cut in half; `cat __proto__` no longer crashes the Terminal; curly
+  quotes, long dashes, full-width letters and other scripts' digits read as
+  plain ones in commands, sums and the PIN; hidden control characters are
+  stripped from mail.
+- **Notes** open in two tabs no longer overwrite each other, and say when the
+  browser can't keep them or they've reached their full length.
+- **The Browser's address** keeps a link's capitals. Four CTF keys pasted
+  together fill the four fields.
+- **Traffic lights and menus for a finger:** the lights grow on the first tap
+  and act on the second (always on the Duo; by touch on the laptop), and a
+  menu opened by touch has bigger rows. Zoom works in split view, and a
+  restored window no longer hangs off the Duo's left edge.
+
+Checked: unit 130/130, adaptive 14/14, hygiene 33/33, screen 4/4; Chrome's
+own keyboard in an Android emulator (which can't draw the scene properly); a
+simulated keyboard at iPad and small-phone sizes in Chromium, and at iPad size
+in Playwright's WebKit. Not tried on a real phone or iPad. Pushed without `qa`
+(the owner's call).
+
 ## 0.6.76 — 2026-12-29
 
 Notes is built, so Photos is the last placeholder in the dock.

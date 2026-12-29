@@ -4,6 +4,7 @@ import { useLayoutEffect, useRef } from 'react';
 import { SpotIcon } from './SpotlightIcons';
 import { MODES, SCOPES } from './spotlightModes';
 import { closeSpotlight, earlier, setSpotlight, setSpotlightField, spotlightKey, useSpotlight } from './spotlightStore';
+import { composing } from './typed';
 import styles from './Spotlight.module.css';
 
 /**
@@ -34,7 +35,7 @@ export default function SpotlightBar({ leaving, duo }) {
   const tail = !hit || !q || !room ? null : hit.tail ? { rest: '', note: hit.tail } : { rest: starts ? hit.title.slice(q.length) : '', note: ` — ${starts ? hit.verb : hit.title}` };
 
   const onKeyDown = e => {
-    if (e.nativeEvent.isComposing) return;
+    if (composing(e)) return;
     const used = () => {
       e.preventDefault();
       e.stopPropagation();

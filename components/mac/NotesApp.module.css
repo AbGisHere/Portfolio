@@ -207,6 +207,7 @@
 }
 
 .notes .none {
+  overflow-wrap: anywhere;
   padding: calc(var(--mm) * 3) calc(var(--mm) * 1.4);
   color: var(--os-ink-dim);
 }

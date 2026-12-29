@@ -2,6 +2,7 @@
 
 import { useSyncExternalStore } from 'react';
 import { SEALED } from './ctfSealed';
+import { asTyped } from './typed';
 
 /**
  * (0.6.46) "The locked file": the OS's CTF (EasterEggs.md). Four keys, each
@@ -68,7 +69,7 @@ export function useCtf() {
 export const keysFound = s => s.keys.filter(Boolean).length;
 
 const unb64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
-const norm = s => String(s ?? '').trim().toLowerCase();
+const norm = s => asTyped(String(s ?? '')).trim().toLowerCase();
 
 /** One sealed stage, opened with its answer: the payload, or null if wrong. */
 async function open(stage, secret) {

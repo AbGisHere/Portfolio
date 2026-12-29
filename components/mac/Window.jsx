@@ -12,6 +12,7 @@ import NotesApp from './NotesApp';
 import SettingsApp from './SettingsApp';
 import { clearGlassLive, glassLiveFor, kickGlass, setGlassDragOffset, setGlassLiveBox, setOsDragging, useGlass } from './glassStore';
 import { closeApp, focusApp, minimiseApp, moveApp, resizeApp, toggleZoom, boxIn } from './windowStore';
+import { fillScreen } from './splitStore';
 import { useAppZoom } from './zoomStore';
 import styles from './Window.module.css';
 
@@ -60,7 +61,80 @@ function AppPlaceholder({ app }) {
   );
 }
 
-export default memo(function Window({ win, focused, area, over, slot = null, covered = false }) {
+/**
+ * The three window buttons. A click or a key acts. For a finger
+ * (2026-12-29) they work as iPadOS's and the touchscreen MacBook's do: too
+ * small to hit, so the first tap, anywhere on the three, grows them into
+ * buttons with their glyphs showing and the next one acts; a touch anywhere
+ * else shrinks them back. On the Duo a mouse over them grows them too.
+ */
+function Lights({ app, max, filled, duo, onZoom }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef(null);
+  // What pressed last: Safari's click doesn't always say.
+  const by = useRef('');
+  useEffect(() => {
+    if (!open) return undefined;
+    const away = e => {
+      if (!ref.current?.contains(e.target)) setOpen(false);
+    };
+    // A touch inside a framed site only shows here as the page losing focus.
+    const blur = () => setOpen(false);
+    document.addEventListener('pointerdown', away, true);
+    window.addEventListener('blur', blur);
+    return () => {
+      document.removeEventListener('pointerdown', away, true);
+      window.removeEventListener('blur', blur);
+    };
+  }, [open]);
+  const { name } = APPS[app];
+  const growing = e => !open && e.detail !== 0 && (duo || by.current === 'touch'); // `detail` 0: a key
+  const press = act => e => {
+    // The tap that grows them is the group's (below).
+    if (growing(e)) return;
+    e.stopPropagation();
+    setOpen(false);
+    act(app);
+  };
+  const hover = on => e => {
+    if (e.pointerType === 'mouse') setOpen(on);
+  };
+  return (
+    <div
+      ref={ref}
+      className={styles.lights}
+      data-lights
+      data-duo={duo || undefined}
+      data-open={open || undefined}
+      onPointerDown={e => {
+        by.current = e.pointerType;
+      }}
+      onClick={e => growing(e) && setOpen(true)}
+      onPointerEnter={duo ? hover(true) : undefined}
+      onPointerLeave={duo ? hover(false) : undefined}
+      // Two quick taps here are the buttons', not the title bar's zoom.
+      onDoubleClick={e => e.stopPropagation()}
+    >
+      <button type="button" className={styles.light} data-kind="close" aria-label={`Close ${name}`} onClick={press(closeApp)}>
+        <svg viewBox="-2.35 -2.35 14.7 14.7" aria-hidden="true">
+          <path d="M3 3l4 4M7 3l-4 4" />
+        </svg>
+      </button>
+      <button type="button" className={styles.light} data-kind="min" aria-label={`Minimise ${name}`} onClick={press(minimiseApp)}>
+        <svg viewBox="-2.35 -2.35 14.7 14.7" aria-hidden="true">
+          <path d="M2.5 5h5" />
+        </svg>
+      </button>
+      <button type="button" className={styles.light} data-kind="zoom" aria-label={max && !filled ? `Restore ${name}` : `Zoom ${name}`} onClick={press(onZoom)}>
+        <svg viewBox="-2.35 -2.35 14.7 14.7" aria-hidden="true">
+          <path d="M3 7V3.6L6.4 7zM7 3v3.4L3.6 3z" />
+        </svg>
+      </button>
+    </div>
+  );
+}
+
+export default memo(function Window({ win, focused, area, over, slot = null, covered = false, duo = false }) {
   const { app } = win;
   const zoom = useAppZoom(app);
   const ref = useRef(null);
@@ -91,7 +165,7 @@ export default memo(function Window({ win, focused, area, over, slot = null, cov
   // Keep the glass on the box while it eases somewhere new.
   useEffect(() => {
     glassLiveFor(SETTLE_MS);
-  }, [win.x, win.y, win.w, win.h, win.max, win.min, onGlass, slot?.y, slot?.h]);
+  }, [win.x, win.y, win.w, win.h, win.max, win.min, onGlass, slot?.y, slot?.h, area.h, area.fh, area.snug]);
 
   // Where the dock's icon is, so opening grows the window out of it and
   // minimising or closing (0.6.28) shrinks it back in.
@@ -114,6 +188,8 @@ export default memo(function Window({ win, focused, area, over, slot = null, cov
   // Unzoomed, the box is kept inside the area (boxIn).
   // (0.6.40) On the Duo's split view, its half of the screen.
   const rect = slot ?? boxIn(win, area);
+  // There, zooming fills the screen: the other side goes into the dock.
+  const zoomIt = slot ? fillScreen : toggleZoom;
 
   const screenScale = () => {
     const sc = ref.current?.closest('[data-screen]');
@@ -123,7 +199,7 @@ export default memo(function Window({ win, focused, area, over, slot = null, cov
   };
 
   const startDrag = e => {
-    if (e.button !== 0 || e.target.closest('button') || win.max) return;
+    if (e.button !== 0 || e.target.closest('button, [data-lights]') || win.max) return;
     e.preventDefault();
     focusApp(app);
     const sx = e.clientX;
@@ -334,30 +410,8 @@ export default memo(function Window({ win, focused, area, over, slot = null, cov
       }}
       onPointerDown={() => focusApp(app)}
     >
-      <div className={styles.titlebar} onPointerDown={startDrag} onDoubleClick={() => toggleZoom(app)}>
-        <div className={styles.lights}>
-          <button type="button" className={styles.light} data-kind="close" aria-label={`Close ${APPS[app].name}`} onClick={() => closeApp(app)}>
-            <svg viewBox="0 0 10 10" aria-hidden="true">
-              <path d="M3 3l4 4M7 3l-4 4" />
-            </svg>
-          </button>
-          <button type="button" className={styles.light} data-kind="min" aria-label={`Minimise ${APPS[app].name}`} onClick={() => minimiseApp(app)}>
-            <svg viewBox="0 0 10 10" aria-hidden="true">
-              <path d="M2.5 5h5" />
-            </svg>
-          </button>
-          <button
-            type="button"
-            className={styles.light}
-            data-kind="zoom"
-            aria-label={win.max ? `Restore ${APPS[app].name}` : `Zoom ${APPS[app].name}`}
-            onClick={() => toggleZoom(app)}
-          >
-            <svg viewBox="0 0 10 10" aria-hidden="true">
-              <path d="M3 7V3.6L6.4 7zM7 3v3.4L3.6 3z" />
-            </svg>
-          </button>
-        </div>
+      <div className={styles.titlebar} onPointerDown={startDrag} onDoubleClick={() => zoomIt(app)}>
+        <Lights app={app} max={win.max} filled={Boolean(slot)} duo={duo} onZoom={zoomIt} />
         <h2 className={styles.title}>{APPS[app].title}</h2>
       </div>
       <div className={styles.body} style={zoom !== 1 ? { zoom } : undefined}>

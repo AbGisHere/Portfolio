@@ -1,6 +1,7 @@
 'use client';
 
 import { useSyncExternalStore } from 'react';
+import { cut } from './typed';
 
 /**
  * (2026-12-25) What's been copied inside the OS, newest first, for
@@ -15,7 +16,7 @@ const subs = new Set();
 const NONE = [];
 
 export function recordClip(text) {
-  const t = String(text ?? '').slice(0, LONGEST);
+  const t = cut(String(text ?? ''), LONGEST);
   if (!t.trim()) return;
   clips = [{ id: `clip-${++seq}`, text: t }, ...clips.filter(c => c.text !== t)].slice(0, MAX);
   subs.forEach(fn => fn());

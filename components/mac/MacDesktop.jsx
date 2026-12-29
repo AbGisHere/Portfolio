@@ -24,6 +24,7 @@ import { lightsOff } from './ctfStore';
 import { useSystem } from './systemStore';
 import { recordClip } from './clipStore';
 import { closeSpotlight, installSpotlightKey } from './spotlightStore';
+import { installKeyboard, useKeyboardCover } from './keyboard';
 import styles from './MacDesktop.module.css';
 
 // Dev-only standalone WebGL canvas & interactive windows loaded only when needed.
@@ -135,6 +136,7 @@ const DuoWindows = memo(function DuoWindows({ area, height }) {
           win={w}
           focused={focus === w.app}
           area={area}
+          duo
           slot={slots?.[w.app]}
           covered={covered.has(w.app)}
           over={overAnother(windows, w, rectOf, covered)}
@@ -158,7 +160,7 @@ const DuoSurface = memo(function DuoSurface({ area, height, rehearse }) {
       <DuoWindows area={area} height={height} />
       {rehearse && (
         <div data-rehearsal inert aria-hidden="true" className={styles.rehearsal}>
-          <Window win={REHEARSED} focused area={area} over={false} />
+          <Window win={REHEARSED} focused area={area} over={false} duo />
         </div>
       )}
     </div>
@@ -189,6 +191,11 @@ export default function MacDesktop({ embed = null, paused = false, duo = false }
   const screenRef = useRef(null);
   useEffect(() => installZoomKeys(!embed), [embed]);
   useEffect(() => installSpotlightKey(!embed), [embed]);
+  useEffect(() => installKeyboard(), []);
+  // (2026-12-29) What a phone's or an iPad's keyboard covers of the screen
+  // (keyboard.js): the windows end above it.
+  const cover = useKeyboardCover();
+  const tall = box.h - cover;
   // Scrolled off the desk: Spotlight shuts, and a copy made in here is kept
   // for its Clipboard.
   useEffect(() => {
@@ -217,9 +224,9 @@ export default function MacDesktop({ embed = null, paused = false, duo = false }
     // the status ring, the dock), so windows fill the screen left of it.
     () =>
       duo
-        ? { x: 0, y: bar, w: box.w - DUO_COLUMN_MM * box.mm, h: Math.max(200 * scale, box.h - bar - 1.6 * box.mm), fh: Math.max(200 * scale, box.h - bar - 1.6 * box.mm), gap: 1.6 * box.mm }
-        : { x: 0, y: bar, w: box.w, h: Math.max(200 * scale, box.h - bar - DOCK_MM * box.mm), fh: Math.max(200 * scale, box.h - bar - 1.6 * box.mm), gap: 1.6 * box.mm },
-    [bar, box.w, box.h, box.mm, duo, scale],
+        ? { x: 0, y: bar, w: box.w - DUO_COLUMN_MM * box.mm, h: Math.max(200 * scale, tall - bar - 1.6 * box.mm), fh: Math.max(200 * scale, tall - bar - 1.6 * box.mm), gap: 1.6 * box.mm, snug: cover > 0 }
+        : { x: 0, y: bar, w: box.w, h: Math.max(200 * scale, Math.min(box.h - DOCK_MM * box.mm, tall - 1.6 * box.mm) - bar), fh: Math.max(200 * scale, tall - bar - 1.6 * box.mm), gap: 1.6 * box.mm, snug: cover > 0 },
+    [bar, box.w, box.h, box.mm, duo, scale, tall, cover],
   );
 
   // (0.6.30) On the Duo (DuoScreen.jsx) every app opens full screen, as a
@@ -372,7 +379,7 @@ export default function MacDesktop({ embed = null, paused = false, duo = false }
         onPointerLeave={onEmbedLeave}
       >
         {!embed && <MacStandaloneCanvas theme={theme} paused={paused} screenRef={screenRef} />}
-        {duo ? <DuoSurface area={area} height={box.h} rehearse={rehearsal === 'window'} /> : <LaptopSurface area={area} />}
+        {duo ? <DuoSurface area={area} height={tall} rehearse={rehearsal === 'window'} /> : <LaptopSurface area={area} />}
         <MenuBar embedded={Boolean(embed)} onLaunch={launch} duo={duo} rehearse={rehearsal === 'cc'} />
         <DesktopDock onLaunch={launch} duo={duo} />
         <div data-dim-veil className={styles.dimVeil} aria-hidden="true" />

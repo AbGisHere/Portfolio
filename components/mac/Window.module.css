@@ -204,9 +204,12 @@
   box-shadow: inset 0 0 0 calc(var(--px) * 0.5) color-mix(in srgb, var(--os-ink) 10%, transparent);
 }
 
+/* The glyph's box is the disc's own (its margin is in the viewBox), so the
+   two land on the same pixels, grown or not. */
 .light svg {
-  width: calc(var(--win-light) * 0.68);
-  height: calc(var(--win-light) * 0.68);
+  display: block;
+  width: 100%;
+  height: 100%;
   stroke: rgb(52 32 8 / 82%);
   stroke-width: 1.4;
   stroke-linecap: round;
@@ -227,6 +230,78 @@
 
 .light:active {
   filter: brightness(0.86);
+}
+
+/* (2026-12-29) For a finger, as iPadOS and the touchscreen MacBook have them:
+   small at rest, grown by the first tap (Window.jsx, `Lights`). The first
+   disc grows about its own centre, still concentric in the corner, and the
+   other two move along to make room. 7.6 mm discs, 10 mm apart: the bar's
+   height, near enough, is each one's target. */
+.lights {
+  --grown: 2.375;
+  --apart: calc(var(--mm) * 10 - var(--win-light) * 1.62);
+}
+
+/* What a tap can land on: the corner, the bar's whole height. */
+.lights:is([data-duo], [data-open])::before {
+  content: '';
+  position: absolute;
+  inset: calc(var(--win-light) / 2 - var(--win-c));
+  right: calc(var(--mm) * -3.4);
+}
+
+@media (any-pointer: coarse) {
+  .lights::before {
+    content: '';
+    position: absolute;
+    inset: calc(var(--win-light) / 2 - var(--win-c));
+    right: calc(var(--mm) * -3.4);
+  }
+}
+
+.lights[data-open][data-lights]::before {
+  right: auto;
+  width: calc(var(--win-c) + var(--mm) * 25);
+}
+
+.lights .light {
+  position: relative;
+  transition:
+    transform 0.34s cubic-bezier(0.3, 1.35, 0.5, 1),
+    background-color 0.2s ease;
+}
+
+.lights[data-open] .light {
+  transform: scale(var(--grown));
+}
+
+.lights[data-open] .light:nth-child(2) {
+  transform: translateX(var(--apart)) scale(var(--grown));
+}
+
+.lights[data-open] .light:nth-child(3) {
+  transform: translateX(calc(var(--apart) * 2)) scale(var(--grown));
+}
+
+.lights[data-open] .light::after {
+  content: '';
+  position: absolute;
+  inset: calc(var(--mm) * -0.5);
+}
+
+.lights[data-open] .light svg {
+  opacity: 1;
+}
+
+/* A tap leaves :hover behind: shrunk back, no glyphs. */
+.lights[data-duo]:not([data-open]) .light:not(:focus-visible) svg {
+  opacity: 0;
+}
+
+@media (hover: none) {
+  .lights:not([data-open]) .light:not(:focus-visible) svg {
+    opacity: 0;
+  }
 }
 
 .light:focus-visible {
@@ -319,6 +394,10 @@
   .window {
     transition: none;
     animation: none;
+  }
+
+  .lights .light {
+    transition: background-color 0.2s ease;
   }
 }
 

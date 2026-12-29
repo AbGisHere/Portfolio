@@ -2,6 +2,7 @@
 
 import { useSyncExternalStore } from 'react';
 import { DEVLOG } from '../../app/devlog';
+import { cut as cutText, oneLine, shows, whole } from './typed';
 
 /**
  * Notes' state (2026-12-26): the note that's open, and the visitor's own,
@@ -12,8 +13,9 @@ import { DEVLOG } from '../../app/devlog';
 export const NOTES_STORE = 'abg-notes';
 export const MOST = 30;
 export const LONGEST = 8000;
-/** `cut`: the dev log's notes deleted until Notes is closed; `cuts`: how many times (EasterEggs.md). */
-const FRESH = { open: null, mine: [], gone: null, cut: [], cuts: 0 };
+/** `unsaved`: the browser wouldn't keep them (full, or blocked).
+ * `cut`: the dev log's notes deleted until Notes is closed; `cuts`: how many times (EasterEggs.md). */
+const FRESH = { open: null, mine: [], gone: null, cut: [], cuts: 0, unsaved: false };
 
 let state = FRESH;
 let read = false;
@@ -24,7 +26,7 @@ const isNote = n => n && typeof n.id === 'string' && typeof n.text === 'string' 
 export function parseNotes(raw) {
   try {
     const all = JSON.parse(raw);
-    return Array.isArray(all) ? all.filter(isNote).slice(0, MOST).map(({ id, text, at }) => ({ id, text: text.slice(0, LONGEST), at })) : [];
+    return Array.isArray(all) ? all.filter(isNote).slice(0, MOST).map(({ id, text, at }) => ({ id, text: cutText(whole(text), LONGEST), at })) : [];
   } catch {
     return [];
   }
@@ -38,21 +40,31 @@ function load() {
   } catch {
     // Storage blocked: the notes last the visit.
   }
+  // Another tab wrote to them: take its notes, so this one's next change
+  // doesn't put the old ones back over them.
+  window.addEventListener('storage', e => {
+    if (e.key !== NOTES_STORE && e.key !== null) return;
+    const mine = [...state.mine.filter(n => !written(n)), ...parseNotes(e.newValue)].slice(0, MOST);
+    state = { ...state, mine, open: state.open?.startsWith('mine-') && !mine.some(n => n.id === state.open) ? null : state.open };
+    subs.forEach(fn => fn());
+  });
 }
 
-const written = n => n.text.trim() !== '';
+const written = n => shows(n.text);
 function set(next) {
   const mine = next.mine ?? state.mine;
+  let { unsaved } = state;
   if (mine !== state.mine) {
+    unsaved = false;
     try {
       const keep = mine.filter(written);
       if (keep.length) localStorage.setItem(NOTES_STORE, JSON.stringify(keep));
       else localStorage.removeItem(NOTES_STORE);
     } catch {
-      // As above.
+      unsaved = true;
     }
   }
-  state = { ...state, ...next };
+  state = { ...state, ...next, unsaved };
   // Nothing left, and nothing to put back: the dev log returns.
   if (!state.mine.length && !state.gone && state.cut.length === DEVLOG.length) state = { ...state, cut: [] };
   subs.forEach(fn => fn());
@@ -82,7 +94,7 @@ export function writeNote(id, text) {
   const was = state.mine.find(n => n.id === id);
   if (!was) return;
   // The one being written is the newest, so it goes to the top.
-  set({ mine: [{ ...was, text: text.slice(0, LONGEST), at: Date.now() }, ...state.mine.filter(n => n.id !== id)], gone: null });
+  set({ mine: [{ ...was, text: cutText(text, LONGEST), at: Date.now() }, ...state.mine.filter(n => n.id !== id)], gone: null });
 }
 
 /** Deletes one of the visitor's; `gone` holds it until something else is done. */
@@ -110,7 +122,7 @@ export function putBack() {
 /** Settings › Privacy removed them: the ones in memory go too. */
 export const resetNotes = () => set({ ...FRESH, mine: [] });
 
-export const titleOf = n => n.title ?? (n.text.trim().split('\n')[0].trim().slice(0, 80) || 'New note');
+export const titleOf = n => n.title ?? (cutText(oneLine(n.text.split('\n').find(shows) ?? ''), 80) || 'New note');
 export const wordsIn = text => text.trim().split(/\s+/).filter(Boolean).length;
 export const logNote = id => DEVLOG.find(n => n.id === id);
 

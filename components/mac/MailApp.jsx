@@ -3,6 +3,7 @@
 import { memo, useEffect, useRef, useState } from 'react';
 import { setControls } from './appControls';
 import GlassButton from './GlassButton';
+import { composing } from './typed';
 import styles from './MailApp.module.css';
 
 /**
@@ -91,8 +92,22 @@ export default memo(function MailApp() {
   }
 
   const busy = state === 'sending';
+  // Return goes to the next field, as in a mail app, rather than sending what
+  // isn't written yet; ⌘ or Ctrl with it sends, from anywhere.
+  const onKey = e => {
+    if (e.key !== 'Enter' || composing(e)) return;
+    if (e.metaKey || e.ctrlKey) {
+      e.preventDefault();
+      form.current.requestSubmit();
+      return;
+    }
+    const next = { email: 'name', name: 'subject', subject: 'message' }[e.target.name];
+    if (!next) return;
+    e.preventDefault();
+    field(next)();
+  };
   return (
-    <form ref={form} className={styles.form} onSubmit={send} aria-label="New message to Abhinav">
+    <form ref={form} className={styles.form} onSubmit={send} onKeyDown={onKey} aria-label="New message to Abhinav">
       <div className={styles.row}>
         <span className={styles.label}>To:</span>
         <a className={styles.to} href={`mailto:${ADDRESS}`} title={`Email ${ADDRESS} directly`}>
@@ -102,20 +117,20 @@ export default memo(function MailApp() {
       </div>
       <label className={styles.row}>
         <span className={styles.label}>From:</span>
-        <input name="email" type="email" required maxLength={254} autoComplete="email" placeholder="you@example.com" disabled={busy} />
+        <input name="email" type="email" required maxLength={254} autoComplete="email" enterKeyHint="next" placeholder="you@example.com" disabled={busy} />
       </label>
       <label className={styles.row}>
         <span className={styles.label}>Name:</span>
-        <input name="name" maxLength={100} autoComplete="name" placeholder="Optional" disabled={busy} />
+        <input name="name" maxLength={100} autoComplete="name" autoCapitalize="words" enterKeyHint="next" dir="auto" placeholder="Optional" disabled={busy} />
       </label>
       <label className={styles.row}>
         <span className={styles.label}>Subject:</span>
-        <input name="subject" maxLength={150} placeholder="Optional" disabled={busy} />
+        <input name="subject" maxLength={150} enterKeyHint="next" dir="auto" placeholder="Optional" disabled={busy} />
       </label>
       <div className={styles.trap} aria-hidden="true">
         <input name="website" tabIndex={-1} autoComplete="off" />
       </div>
-      <textarea name="message" className={styles.message} required maxLength={5000} aria-label="Message" placeholder="Say hello…" disabled={busy} />
+      <textarea name="message" className={styles.message} required maxLength={5000} dir="auto" aria-label="Message" placeholder="Say hello…" disabled={busy} />
       <div className={styles.foot}>
         <p className={styles.note}>
           {error ? (

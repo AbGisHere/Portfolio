@@ -9,6 +9,7 @@ import { copyText } from './clipStore';
 import { deleteLog, deleteNote, leaveNotes, logNote, LONGEST, MOST, newNote, openNote, putBack, titleOf, useNotes, wordsIn, writeNote } from './notesStore';
 import { runOpen } from './spotlightRun';
 import { plain } from './spotlightSearch';
+import { composing } from './typed';
 import styles from './NotesApp.module.css';
 
 /**
@@ -77,7 +78,7 @@ function LogNote({ note }) {
 }
 
 /** One of the visitor's. Its foot counts the words, and has opinions (EasterEggs.md). */
-function OwnNote({ note, field }) {
+function OwnNote({ note, field, unsaved }) {
   const words = wordsIn(note.text);
   return (
     <>
@@ -86,6 +87,7 @@ function OwnNote({ note, field }) {
         className={styles.page}
         value={note.text}
         maxLength={LONGEST}
+        dir="auto"
         placeholder="Write something…"
         aria-label="Your note"
         onChange={e => writeNote(note.id, e.target.value)}
@@ -98,6 +100,10 @@ function OwnNote({ note, field }) {
               Open Mail
             </button>
           </>
+        ) : unsaved ? (
+          'This browser won’t keep it, so copy it before you go.'
+        ) : note.text.length >= LONGEST - 1 ? (
+          'That’s as long as a note gets.'
         ) : words === 42 ? (
           '42 words. That’s the answer, so stop there.'
         ) : (
@@ -115,7 +121,7 @@ export default memo(function NotesApp() {
   const sheet = useRef(null);
   const [narrow, setNarrow] = useState(false);
   const [query, setQuery] = useState('');
-  const { open, mine, gone, cut, cuts } = useNotes();
+  const { open, mine, gone, cut, cuts, unsaved } = useNotes();
 
   // Narrow is measured in the screen's millimetres, as About's.
   useLayoutEffect(() => {
@@ -234,7 +240,11 @@ export default memo(function NotesApp() {
             aria-label="Search notes"
             spellCheck={false}
             onChange={e => setQuery(e.target.value)}
+            enterKeyHint="search"
+            autoCapitalize="off"
+            autoCorrect="off"
             onKeyDown={e => {
+              if (composing(e)) return;
               if (e.key === 'Escape') setQuery('');
               const first = yours[0] ?? log[0];
               if (e.key === 'Enter' && first) openNote(first.id);
@@ -282,7 +292,7 @@ export default memo(function NotesApp() {
             </button>
           </div>
           {own ? (
-            <OwnNote key={own.id} note={own} field={page} />
+            <OwnNote key={own.id} note={own} field={page} unsaved={unsaved} />
           ) : (
             <div ref={sheet} className={styles.sheet} tabIndex={0} role="region" aria-label={note.title}>
               <LogNote note={note} />

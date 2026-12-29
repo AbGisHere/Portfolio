@@ -8,6 +8,7 @@ import { openProject } from './homeFolder';
 import { openNote } from './notesStore';
 import { islandShow } from './islandStore';
 import { flipBluetooth, flipFocus, flipReduceMotion, flipWifi, setSystem } from './systemStore';
+import { cut, oneLine } from './typed';
 import { closeApp, getWindows } from './windowStore';
 
 /** What a Spotlight result does when it's opened (`open`, spotlightSearch.js). */
@@ -38,7 +39,7 @@ const DO = {
 
 function copied(text) {
   copyText(text);
-  islandShow({ glyph: '⧉', title: 'Copied', sub: text.replace(/\s+/g, ' ').slice(0, 48) }, 1800);
+  islandShow({ glyph: '⧉', title: 'Copied', sub: cut(oneLine(text), 48) }, 1800);
 }
 
 const OPEN = {

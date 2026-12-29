@@ -5,6 +5,7 @@ import { SITES } from './browserSites.mjs';
 import { setControls } from './appControls';
 import { isOsScrollLocked } from './osLive';
 import GlassButton from './GlassButton';
+import { asTyped, oneLine } from './typed';
 import styles from './BrowserApp.module.css';
 
 /**
@@ -25,11 +26,13 @@ const host = url => new URL(url).host.replace(/^www\./, '');
 const siteOf = page => (page.kind === 'site' ? SITES.find(s => s.id === page.id) : null);
 
 function pageFor(input) {
-  const q = input.trim().toLowerCase();
+  // A phone's keyboard ends a word with a space, and two with a full stop.
+  const raw = oneLine(asTyped(input)).replace(/[\s.]+$/, '');
+  const q = raw.toLowerCase();
   if (!q) return START;
   const site = SITES.find(s => s.id === q || s.title.toLowerCase() === q || (s.url && (host(s.url).startsWith(q) || s.url.toLowerCase().startsWith(q))));
   if (site) return { kind: 'site', id: site.id };
-  const url = /^https?:\/\//.test(q) ? q : `https://${q}`;
+  const url = /^https?:\/\//i.test(raw) ? raw : `https://${raw}`;
   try {
     new URL(url);
     return { kind: 'outside', url };
@@ -271,6 +274,8 @@ export default memo(function BrowserApp() {
     }
     return fn;
   };
+  // The press that focuses the address selects it; Safari's mouse-up undid that.
+  const fresh = useRef(false);
   const address = useRef(null);
   const tab = tabs.find(t => t.id === active) || tabs[0];
   const page = tab.stack[tab.at];
@@ -395,9 +400,17 @@ export default memo(function BrowserApp() {
                       placeholder="Search projects or type an address"
                       spellCheck={false}
                       autoComplete="off"
+                      autoCapitalize="off"
+                      autoCorrect="off"
+                      enterKeyHint="go"
                       onFocus={e => {
                         setTyped(addressOf(page));
                         e.currentTarget.select();
+                        fresh.current = true;
+                      }}
+                      onMouseUp={e => {
+                        if (fresh.current) e.preventDefault();
+                        fresh.current = false;
                       }}
                       onBlur={() => setTyped(null)}
                       onChange={e => setTyped(e.target.value)}

@@ -1,7 +1,7 @@
 'use client';
 
 import { useSyncExternalStore } from 'react';
-import { closeApp, getWindows, minimiseApp } from './windowStore';
+import { closeApp, focusApp, getWindows, minimiseApp, toggleZoom } from './windowStore';
 
 /**
  * (0.6.40) The Duo's split view: two apps, one each side of the fold.
@@ -112,6 +112,17 @@ export function closeSide(side) {
   if (!split) return;
   emit({ ...state, split: null, at: 0.5 });
   closeApp(split[side]);
+}
+
+/** (2026-12-29) Zoom in the split: this app fills the screen, the other goes
+ * into the dock. */
+export function fillScreen(app) {
+  const { windows } = getWindows();
+  const split = shownSplit(windows, state.split);
+  if (!split) return;
+  minimiseApp(split.top === app ? split.bottom : split.top);
+  if (windows.find(w => w.app === app).max) focusApp(app);
+  else toggleZoom(app);
 }
 
 /** A swipe up on the home bar: every app put away, the home screen shown. */

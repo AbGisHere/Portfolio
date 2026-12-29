@@ -337,6 +337,59 @@
   border-radius: calc(var(--mm) * 2);
 }
 
+/* (2026-12-29) Opened by a finger (MenuBar.jsx, `byTouch`): rows half as tall
+   again, their text a little larger. Still pills (3.9 mm) inset 1 mm, so the
+   menu's corners grow with them. */
+.bar[data-touch] .dropdown {
+  min-width: calc(var(--mm) * 54);
+  font-size: 1.12em;
+  border-radius: calc(var(--mm) * 4.9);
+}
+
+.bar[data-touch] .item {
+  height: calc(var(--mm) * 7.8);
+  padding: 0 calc(var(--mm) * 3.2) 0 calc(var(--mm) * 1.4);
+  border-radius: calc(var(--mm) * 3.9);
+}
+
+.bar[data-touch] .check {
+  width: calc(var(--mm) * 4.6);
+}
+
+.bar[data-touch] .panelRight {
+  min-width: calc(var(--mm) * 64);
+}
+
+.bar[data-touch] .toSettings {
+  padding-left: calc(var(--mm) * 0.9);
+}
+
+.bar[data-touch] .modeIcon {
+  width: calc(var(--mm) * 6.6);
+  height: calc(var(--mm) * 6.6);
+}
+
+/* A finger's row lights while it's pressed; :hover stays behind after. */
+@media (hover: none) {
+  .item:not(:disabled):hover:not(:active) {
+    background: none;
+    color: inherit;
+  }
+}
+
+/* The titles take a tap over the bar's whole height. */
+@media (any-pointer: coarse) {
+  .menus .title {
+    position: relative;
+  }
+
+  .menus .title::after {
+    content: '';
+    position: absolute;
+    inset: calc(var(--mm) * -1.85) 0;
+  }
+}
+
 .clock {
   white-space: pre;
   font-variant-numeric: tabular-nums;

@@ -2,6 +2,8 @@
    white), monospace in the OS's ink, the prompt in its gold. The font is the
    system's monospace, as the OS uses the system's UI face. */
 .term {
+  display: flex;
+  flex-direction: column;
   height: 100%;
   cursor: text;
 
@@ -9,7 +11,8 @@
 }
 
 .scroll {
-  height: 100%;
+  flex: 1;
+  min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
   padding: calc(var(--mm) * 1) calc(var(--mm) * 2.4) calc(var(--mm) * 2.4);
@@ -63,4 +66,35 @@
   font: inherit;
   color: inherit;
   caret-color: var(--os-gold);
+}
+
+/* (2026-12-29) Tab, the arrows and ^C over a phone's keyboard, which has
+   none of them: only for a finger, and only while the line's being typed. */
+.keys {
+  display: none;
+}
+
+@media (hover: none) and (pointer: coarse) {
+  .term:focus-within .keys {
+    display: flex;
+    flex: none;
+    gap: calc(var(--mm) * 1);
+    padding: calc(var(--mm) * 1) calc(var(--mm) * 2) calc(var(--mm) * 2);
+  }
+}
+
+.keys button {
+  flex: 1;
+  height: calc(var(--mm) * 8);
+  padding: 0;
+  color: var(--os-ink);
+  font: 500 calc(var(--mm) * 3) / 1 ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  background: color-mix(in srgb, var(--os-ink) 10%, transparent);
+  border: 0;
+  border-radius: calc(var(--mm) * 2);
+}
+
+.keys button:active {
+  color: #120e09;
+  background: var(--os-gold);
 }

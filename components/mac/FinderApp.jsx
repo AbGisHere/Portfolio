@@ -10,6 +10,7 @@ import { ctfTime, eggList, keysFound, unlock, useCtf } from './ctfStore';
 import { DRAG_TYPE, dropProps, onDropped, setDragging } from './dragStore';
 import GlassButton, { WindowGlass } from './GlassButton';
 import { osScale } from './screen';
+import { clean, composing } from './typed';
 import styles from './FinderApp.module.css';
 
 /**
@@ -196,11 +197,19 @@ function Unlock() {
               value={v}
               onChange={e => {
                 const next = [...vals];
-                next[i] = e.target.value.replace(/\s+/g, '');
+                // A space ends a key: on a phone it only shows up here, and
+                // the four pasted together fill the four.
+                const words = clean(e.target.value).trim().split(/\s+/);
+                const last = Math.min(3, i + words.length - 1);
+                for (let k = i; k <= last; k += 1) next[k] = words[k - i];
                 setVals(next);
                 setError(null);
+                const go = words[0] && /\s$/.test(e.target.value) ? Math.min(3, last + 1) : last;
+                if (go !== i) fields.current[go]?.focus();
               }}
+              enterKeyHint={i < 3 ? 'next' : 'go'}
               onKeyDown={e => {
+                if (composing(e)) return;
                 if ((e.key === ' ' || e.key === 'Enter') && i < 3) {
                   e.preventDefault();
                   fields.current[i + 1]?.focus();
@@ -211,6 +220,7 @@ function Unlock() {
               aria-invalid={error ? true : undefined}
               autoComplete="off"
               autoCapitalize="off"
+              autoCorrect="off"
               spellCheck={false}
             />
           </label>
@@ -530,7 +540,10 @@ export default memo(function FinderApp() {
               }}
               placeholder="Search"
               aria-label="Search files, projects and apps"
+              enterKeyHint="search"
               autoComplete="off"
+              autoCapitalize="off"
+              autoCorrect="off"
               spellCheck={false}
             />
           </label>

@@ -16,6 +16,8 @@
   z-index: 0;
   pointer-events: none;
   overflow: hidden;
+  /* (2026-12-29) Slid up from under an on-screen keyboard (mac/keyboard.js). */
+  transition: transform 0.28s cubic-bezier(0.2, 0.8, 0.2, 1);
   /* cqh = the scene's height, which the renderers size the sun by. */
   container-type: size;
   /* Backdrop: each recipe's sky as CSS, behind the renderer. It shows before
@@ -80,6 +82,10 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .field {
+    transition: none;
+  }
+
   .loadingFill {
     transition: none;
   }

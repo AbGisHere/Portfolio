@@ -328,6 +328,13 @@ export default memo(function MenuBar({ embedded = false, onLaunch, duo = false, 
     };
   }, [saver]);
   const [open, setOpen] = useState(null);
+  // (2026-12-29) A menu opened by a finger has bigger rows, as on the
+  // touchscreen MacBook; by a pointer, a Mac's. Settled by the press that
+  // opens it: one inside an open menu mustn't move the rows under it.
+  const [byTouch, setByTouch] = useState(false);
+  const pressed = e => {
+    if (!e.target.closest('[role="menu"]')) setByTouch(e.pointerType === 'touch');
+  };
   const barRef = useRef(null);
   // (0.6.31) On the Duo, Control Centre stays a moment after it's closed, to
   // fold back into the ring (none with Reduce Motion, the OS's or the
@@ -435,7 +442,7 @@ export default memo(function MenuBar({ embedded = false, onLaunch, duo = false, 
   }, [open]);
 
   return (
-    <header className={styles.bar} ref={barRef} data-duo={duo || undefined} data-away={(duo && spotlight) || undefined} onPointerDown={duo ? swipe : undefined}>
+    <header className={styles.bar} ref={barRef} data-duo={duo || undefined} data-away={(duo && spotlight) || undefined} data-touch={byTouch || undefined} onPointerDownCapture={pressed} onPointerDown={duo ? swipe : undefined}>
       {duo && <div className={styles.swipe} aria-hidden="true" />}
       <nav className={styles.menus} aria-label="Menu bar">
         {menus.map(menu => {
@@ -449,7 +456,7 @@ export default memo(function MenuBar({ embedded = false, onLaunch, duo = false, 
                 aria-haspopup="menu"
                 aria-expanded={isOpen}
                 onClick={() => setOpen(isOpen ? null : menu)}
-                onPointerEnter={() => open && setOpen(menu)}
+                onPointerEnter={e => open && e.pointerType === 'mouse' && setOpen(menu)}
               >
                 {label}
               </GlassButton>
@@ -589,7 +596,7 @@ export default memo(function MenuBar({ embedded = false, onLaunch, duo = false, 
               tapBattery();
               setOpen(open === '@battery' ? null : '@battery');
             }}
-            onPointerEnter={() => open && open !== '@notes' && open !== '@cc' && setOpen('@battery')}
+            onPointerEnter={e => open && e.pointerType === 'mouse' && open !== '@notes' && open !== '@cc' && setOpen('@battery')}
           >
             <Battery bat={bat} saver={saver} over={over} />
           </GlassButton>
