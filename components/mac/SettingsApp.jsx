@@ -29,6 +29,7 @@ import {
 import { PANES } from './settingsPanes';
 import { resetNotes } from './notesStore';
 import { composing } from './typed';
+import { useBaseSteps } from './zoomStore';
 import styles from './SettingsApp.module.css';
 
 /**
@@ -294,7 +295,7 @@ function Brightness() {
 }
 
 function DisplayPane({ duo }) {
-  const text = useSystem('textSize');
+  const text = useBaseSteps();
   return (
     <>
       <Group>

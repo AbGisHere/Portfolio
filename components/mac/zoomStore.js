@@ -13,9 +13,12 @@ import { isOsLive } from './osLive';
 const STEPS = [0.67, 0.75, 0.85, 1, 1.15, 1.3, 1.5, 1.75, 2];
 const ONE = STEPS.indexOf(1);
 let levels = {};
-// Settings' Text Size (systemStore.js): where every app starts from, and
-// what Actual Size goes back to.
+// Where every app starts from, and what Actual Size goes back to: the size
+// picked in Settings (systemStore.js), or, until one is, the one that suits
+// how large the screen is shown.
 let base = ONE;
+let chosen = null;
+let auto = ONE;
 const subs = new Set();
 
 const subscribe = fn => {
@@ -35,14 +38,39 @@ export function stepAppZoom(app, dir) {
   subs.forEach(fn => fn());
 }
 
-/** Every app's text size, in steps from 100%; an app's own zoom is dropped. */
+/** Every app's text size, in steps from 100% (null: whatever suits the
+ * screen); an app's own zoom is dropped. */
 export function setBaseZoom(steps) {
-  const next = Math.max(0, Math.min(STEPS.length - 1, ONE + steps));
+  chosen = steps == null ? null : Math.max(0, Math.min(STEPS.length - 1, ONE + steps));
+  const next = chosen ?? auto;
   if (next === base) return;
   base = next;
   levels = {};
   subs.forEach(fn => fn());
 }
+
+/**
+ * (2026-12-29) The OS is drawn in the device's millimetres, so on a small
+ * laptop its text was shown at 8.5–10 px, and on a phone at 6–9. From how many
+ * px a millimetre is shown at: the size that brings an app's ordinary text
+ * (2.6 mm) nearest 11 px, from 100% to Settings' largest, 150%.
+ */
+const TEXT_MM = 2.6;
+const TEXT_PX = 11;
+export function fitText(pxPerMm) {
+  if (!(pxPerMm > 0)) return;
+  const want = TEXT_PX / (TEXT_MM * pxPerMm);
+  let next = ONE;
+  for (let i = ONE; i <= ONE + 3; i++) if (Math.abs(STEPS[i] - want) < Math.abs(STEPS[next] - want)) next = i;
+  if (next === auto) return;
+  auto = next;
+  if (chosen != null) return;
+  base = next;
+  subs.forEach(fn => fn());
+}
+
+/** The size every app is at, in steps from 100%, for Settings. */
+export const useBaseSteps = () => useSyncExternalStore(subscribe, () => base - ONE, () => 0);
 
 export function useAppZoom(app) {
   return useSyncExternalStore(subscribe, () => appZoom(app), () => 1);

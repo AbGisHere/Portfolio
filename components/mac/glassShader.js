@@ -406,7 +406,9 @@ export function createGlass(gl, invalidate = true, pre = null) {
         gl.generateMipmap(gl.TEXTURE_2D);
         mipped = true;
       }
-      const useScissor = n > 0 && boxCount > 0 && totalArea < W * H * 0.75;
+      // Onto the page's own canvas (/mac alone) it is drawn whole: Safari drops
+      // the copy below on a frame that didn't redraw the wallpaper, leaving black.
+      const useScissor = target && n > 0 && boxCount > 0 && totalArea < W * H * 0.75;
       if (useScissor) {
         gl.bindFramebuffer(gl.READ_FRAMEBUFFER, fb);
         gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, target);

@@ -1,11 +1,12 @@
 'use client';
 
-import { memo, useEffect, useRef, useState } from 'react';
+import { memo, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { SITES } from './browserSites.mjs';
 import { setControls } from './appControls';
 import { isOsScrollLocked } from './osLive';
 import GlassButton from './GlassButton';
 import { asTyped, oneLine } from './typed';
+import { osReduceMotion } from './motionStore';
 import styles from './BrowserApp.module.css';
 
 /**
@@ -61,11 +62,51 @@ function Badge({ site, className }) {
   );
 }
 
-function Tile({ site, onOpen, small }) {
+function Bookmark({ site, onOpen }) {
   return (
-    <button type="button" className={small ? styles.mark : styles.tile} onClick={() => onOpen(site.id)}>
+    <button type="button" className={styles.mark} onClick={() => onOpen(site.id)}>
       <Badge site={site} className={styles.badge} />
       <span className={styles.tileTitle}>{site.title}</span>
+    </button>
+  );
+}
+
+/** (2026-12-29) A project on the start page: its site as it looks, with what
+ * it is underneath. `open` (StartPage) widens it into a card. */
+function Project({ site, open, x = 0, onOpen, ...rest }) {
+  const words = useRef(null);
+  const [grow, setGrow] = useState(1);
+  // In large text the longest blurb needs more than the poster's height: the
+  // card grows into the room under it. A ratio, so the text's zoom is no matter.
+  useLayoutEffect(() => {
+    if (!open) return;
+    const box = words.current;
+    const [more, address] = [box.querySelector('[data-more]'), box.querySelector('[data-host]')];
+    const poster = box.parentElement.querySelector('[data-shot]').offsetHeight;
+    const need = more.offsetTop + more.offsetHeight + address.offsetHeight * 1.6;
+    if (poster) setGrow(Math.max(1, Math.ceil((need / poster) * 100) / 100));
+  }, [open]);
+  return (
+    <button type="button" style={{ '--grow': grow, '--x': `calc(var(--mm) * ${x})` }} className={styles.project} data-open={open || undefined} onClick={() => onOpen(site.id)} {...rest}>
+      <span className={styles.stage}>
+        <span className={styles.panel} aria-hidden="true" />
+        <span className={styles.shot} data-shot="" style={{ '--tint': site.tint }} aria-hidden="true">
+          {site.native ? <Badge site={site} className={styles.badgeLarge} /> : <img src={`/browser/previews/${site.id}.jpg`} alt="" loading="lazy" decoding="async" draggable={false} />}
+        </span>
+        <span ref={words} className={styles.words}>
+          <span className={styles.name}>
+            <Badge site={site} className={styles.badge} />
+            <span className={styles.tileTitle}>{site.title}</span>
+          </span>
+          <span className={styles.line}>{site.line}</span>
+          <span className={styles.more} data-more="" aria-hidden="true">
+            {site.blurb}
+          </span>
+          <span className={styles.host} data-host="" aria-hidden="true">
+            {host(site.url)}
+          </span>
+        </span>
+      </span>
     </button>
   );
 }
@@ -231,19 +272,101 @@ function GitHubPage({ site, fresh = false }) {
   );
 }
 
-function View({ page, reloads, onOpen, onLoading }) {
-  if (page.kind === 'start') {
-    return (
-      <div className={styles.start}>
-        <p className={styles.startTitle}>Favourites</p>
-        <div className={styles.grid}>
-          {SITES.map(s => (
-            <Tile key={s.id} site={s} onOpen={onOpen} />
-          ))}
+/**
+ * The projects as posters, after Netflix's rows: with a mouse (or the Tab key)
+ * the one pointed at widens, its poster on the left, and its words move from
+ * underneath to beside it. The rest of its row narrows to make the room, so
+ * none is ever covered and the pointer can go straight on to the next. Under
+ * a finger, or in a window too narrow for three, they're a plain grid.
+ */
+const INTENT_MS = 110; // so crossing the page doesn't open every one passed
+const SWITCH_MS = 50; // from one that's open to the next
+const LEAVE_MS = 140; // longer than both: the row goes straight to the next, not shut first
+const GAP = 4; // mm; BrowserApp.module.css, `.row`
+const LEAST = 34; // mm: a poster, at rest
+function StartPage({ onOpen }) {
+  const ref = useRef(null);
+  const ruler = useRef(null);
+  const [row, setRow] = useState(null); // { n, w }: posters in a row, their width in mm
+  const [open, setOpen] = useState(null);
+  const timer = useRef(0);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (el.closest('[data-duo]') || !window.matchMedia('(hover: hover)').matches || typeof ResizeObserver === 'undefined') return undefined;
+    // In mm, against a box of 100: the text size zooms both alike.
+    const measure = () => {
+      const all = (el.clientWidth / (ruler.current.offsetWidth || 1)) * 100;
+      if (!all) return; // in a tab that isn't showing
+      const n = Math.min(5, Math.floor((all + GAP) / (LEAST + GAP)));
+      setRow(n < 3 ? null : { n, w: Math.round(((all - GAP * (n - 1)) / n) * 100) / 100 });
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => {
+      ro.disconnect();
+      clearTimeout(timer.current);
+    };
+  }, []);
+  const widen = (id, wait) => {
+    clearTimeout(timer.current);
+    if (wait) timer.current = setTimeout(() => setOpen(id), wait);
+    else setOpen(id);
+  };
+  const close = (id, wait) => {
+    clearTimeout(timer.current);
+    const shut = () => setOpen(o => (o === id || wait ? null : o));
+    if (wait) timer.current = setTimeout(shut, wait);
+    else shut();
+  };
+  const project = (s, x) => (
+    <Project
+      key={s.id}
+      site={s}
+      open={Boolean(row) && open === s.id}
+      x={x}
+      onOpen={onOpen}
+      onPointerEnter={row ? e => e.pointerType === 'mouse' && widen(s.id, open ? SWITCH_MS : INTENT_MS) : undefined}
+      onPointerLeave={row ? () => close(s.id, LEAVE_MS) : undefined}
+      onFocus={row ? e => e.currentTarget.matches(':focus-visible') && widen(s.id, 0) : undefined}
+      onBlur={row ? () => close(s.id, 0) : undefined}
+    />
+  );
+  let body = <div className={styles.grid}>{SITES.map(s => project(s))}</div>;
+  if (row) {
+    const { n, w } = row;
+    // The open one takes two posters and the gap between; the others share the
+    // rest, each cropped by `crop` at either side.
+    const crop = (w - ((n - 2) * w - GAP) / (n - 1)) / 2;
+    body = Array.from({ length: Math.ceil(SITES.length / n) }, (_, r) => {
+      const sites = SITES.slice(r * n, (r + 1) * n);
+      const at = sites.findIndex(s => s.id === open);
+      // How far each slides (mm), for its visible part to stand in its new place.
+      const slide = i => {
+        if (at < 0) return 0;
+        if (i === at) return -2 * crop * i;
+        return i < at ? -crop * (2 * i + 1) : w + GAP - crop * (2 * i - 1);
+      };
+      return (
+        <div key={r} className={styles.row} data-busy={at >= 0 || undefined} data-still={osReduceMotion() || undefined} style={{ '--w': `calc(var(--mm) * ${w})`, '--crop': `calc(var(--mm) * ${crop.toFixed(3)})` }}>
+          {sites.map((s, i) => project(s, Number(slide(i).toFixed(3))))}
         </div>
-      </div>
-    );
+      );
+    });
   }
+  return (
+    <div className={styles.start}>
+      <p className={styles.startTitle}>Projects</p>
+      <div ref={ref}>
+        <span ref={ruler} className={styles.ruler} aria-hidden="true" />
+        {body}
+      </div>
+    </div>
+  );
+}
+
+function View({ page, reloads, onOpen, onLoading }) {
+  if (page.kind === 'start') return <StartPage onOpen={onOpen} />;
   if (page.kind === 'outside') {
     return <Card site={{ title: page.url ? host(page.url) : 'Not a site', tint: '#5a5248' }} note="This browser only opens Abhinav’s projects." href={page.url} />;
   }
@@ -397,7 +520,7 @@ export default memo(function BrowserApp() {
                       ref={address}
                       aria-label="Address"
                       value={typed ?? addressOf(page)}
-                      placeholder="Search projects or type an address"
+                      placeholder="Search projects"
                       spellCheck={false}
                       autoComplete="off"
                       autoCapitalize="off"
@@ -416,7 +539,7 @@ export default memo(function BrowserApp() {
                       onChange={e => setTyped(e.target.value)}
                     />
                     <Progress loading={!!loading[t.id]} />
-                    <button type="button" className={styles.reload} aria-label="Reload" disabled={!site?.url} onClick={() => update(t => ({ ...t, reloads: t.reloads + 1 }))}>
+                    <button type="button" className={styles.reload} aria-label="Reload" hidden={page.kind === 'start'} disabled={!site?.url} onClick={() => update(t => ({ ...t, reloads: t.reloads + 1 }))}>
                       <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M13 8a5 5 0 1 1-1.5-3.6M13 2.5v2.8h-2.8" /></svg>
                     </button>
                   </form>
@@ -460,7 +583,7 @@ export default memo(function BrowserApp() {
       {showBar && (
         <nav className={styles.bookmarks} aria-label="Bookmarks">
           {SITES.map(s => (
-            <Tile key={s.id} site={s} onOpen={open} small />
+            <Bookmark key={s.id} site={s} onOpen={open} />
           ))}
         </nav>
       )}

@@ -6,6 +6,40 @@ in `CLAUDE.md` and `docs/parts/`. Measurements are production builds on an Apple
 Chromium unless noted. "GPU ms" is `?bench` (median of interleaved runs,
 budget 8.33 ms at 120 Hz); "idle" is main-thread ms per second at rest.
 
+## 0.6.80 — 2026-12-29
+
+The projects up front, and six fixes from a design critique.
+
+- **Browser:** its start page is the projects as posters, each a picture of its
+  site with a line about it. With a mouse or the Tab key the one pointed at
+  widens, its words moving from underneath to beside it, and its row makes
+  room; from one to the next the row never shuts. The card grows with its words
+  at large text sizes. On the Duo they're a plain grid. The pictures are 9
+  files, about 265 KB, fetched when the Browser opens
+  (`scripts/browser-previews.mjs`).
+- **A welcome** slides in once per load and opens About. It leaves by itself
+  after 9 s, and stays away in Focus or over an open window.
+- **Text starts at the size that suits the screen:** 115% on a 1440×900
+  laptop, 150% on a phone. A size picked in Settings is kept.
+- **Faint text is darker:** every app passes 4.5:1 by day and night.
+- **The Duo's dock** has larger icons and tap areas (29×28 → 43×37 px on a
+  390 px phone).
+- **Page Down, the arrows and the other scroll keys** work after a click on the
+  sun or the lamp; in the OS they scroll the app.
+- **`/mac`** (dev only) no longer flashes black in Safari while glass moves.
+
+Measured: moving along a row in Chrome at 1440×900@2, 8.3 ms median and 16.6 ms
+at the 95th percentile. Black frames on `/mac` in WebKit as the welcome slides
+in: 8 → 0. Not settled: in the owner's Safari the posters doubled for a moment
+as they slid. They were rebuilt so nothing changes size, but WebKit recordings
+of the tilted laptop still caught leftovers now and then (none on the flat
+`/mac`), so it needs a look in real Safari. Not tried on a real phone.
+Full `qa`: perf 119.3 fps at its lowest (floor 118), switch ×2.9 (limit ×3),
+parity 47/47, and intro, startup, screen, hygiene and both suites passed.
+`regress` 35/39: the four views at rest on the device differ from the
+22 December baseline where the welcome and the Duo's larger dock are, and in
+fewer than 100 pixels anywhere else.
+
 ## 0.6.79 — 2026-12-29
 
 Text size, in every app.

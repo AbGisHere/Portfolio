@@ -33,8 +33,10 @@
   --os-n: 1;
   --os-k: calc(var(--os-n) * 100%);
   --os-ink: color-mix(in srgb, #f3e9d6 var(--os-k), #1d170f);
-  --os-ink-dim: color-mix(in srgb, rgb(243 233 214 / 62%) var(--os-k), rgb(29 23 15 / 58%));
+  --os-ink-dim: color-mix(in srgb, rgb(243 233 214 / 62%) var(--os-k), rgb(29 23 15 / 70%));
   --os-gold: color-mix(in srgb, #d9ae62 var(--os-k), #a8782f);
+  /* Gold words: darker by day, to read (4.5:1, on a gold chip too). */
+  --os-gold-ink: color-mix(in srgb, #d9ae62 var(--os-k), #765012);
   /* Solid gold: a picked chip, and gold glass's stand-in over a window. */
   --os-gold-fill: #dcb46c;
   --os-gold-soft: color-mix(in srgb, rgb(217 174 98 / 22%) var(--os-k), rgb(168 120 47 / 18%));
@@ -72,6 +74,7 @@
     --os-ink: #f3e9d6;
     --os-ink-dim: rgb(243 233 214 / 62%);
     --os-gold: #d9ae62;
+    --os-gold-ink: #d9ae62;
     --os-gold-soft: rgb(217 174 98 / 22%);
     --os-glass-strong: rgb(18 14 10 / 72%);
     --os-line: rgb(232 200 140 / 16%);
@@ -87,8 +90,9 @@
   .desktop[data-tone='day'],
   .embedded[data-tone='day'] {
     --os-ink: #1d170f;
-    --os-ink-dim: rgb(29 23 15 / 58%);
+    --os-ink-dim: rgb(29 23 15 / 70%);
     --os-gold: #a8782f;
+    --os-gold-ink: #765012;
     --os-gold-soft: rgb(168 120 47 / 18%);
     --os-glass-strong: rgb(255 251 243 / 70%);
     --os-line: rgb(120 88 40 / 18%);

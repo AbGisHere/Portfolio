@@ -27,7 +27,7 @@
   align-items: baseline;
   min-width: 0;
   padding: calc(var(--mm) * 0.3) calc(var(--mm) * 1.6);
-  color: var(--os-gold);
+  color: var(--os-gold-ink);
   font-weight: 550;
   text-decoration: none;
   background: var(--os-gold-soft);
@@ -83,11 +83,12 @@
 
 .row input::placeholder,
 .message::placeholder {
-  color: color-mix(in srgb, var(--os-ink-dim) 60%, transparent);
+  color: var(--os-ink-dim);
+  opacity: 1;
 }
 
 .row:focus-within .label {
-  color: var(--os-gold);
+  color: var(--os-gold-ink);
 }
 
 .trap {

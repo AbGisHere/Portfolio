@@ -50,7 +50,7 @@
 }
 
 .typed input::placeholder {
-  color: rgb(247 240 226 / 46%);
+  color: rgb(247 240 226 / 56%);
   opacity: 1;
 }
 
@@ -492,7 +492,7 @@
 }
 
 .again input::placeholder {
-  color: rgb(247 240 226 / 50%);
+  color: rgb(247 240 226 / 56%);
   opacity: 1;
 }
 

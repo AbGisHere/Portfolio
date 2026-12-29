@@ -298,8 +298,22 @@ export default function SmoothScroll() {
       let dir = GLIDE_KEYS[e.key];
       if (e.key === ' ' && e.shiftKey) dir = -1;
       if (!dir) return;
-      const t = e.target;
-      if (t instanceof Element && (t.isContentEditable || t.closest('button, a[href], input, textarea, select, [role="button"], [role="slider"]'))) return;
+      // Used already: the lamp's arrows, a list in the OS.
+      if (e.defaultPrevented) return;
+      const t = e.target instanceof Element ? e.target : null;
+      if (t && (t.isContentEditable || t.closest('input, textarea, select, [role="slider"]'))) return;
+      // (2026-12-29) A button keeps only the key that presses it. The rest used
+      // to scroll the page natively, which then snapped back: after a click on
+      // the sun, Page Down and the arrows went nowhere.
+      if (t?.closest('button, a[href], [role="button"]')) {
+        if (e.key === ' ') return;
+        const screen = t.closest('[data-screen]');
+        if (screen) {
+          // In the OS they scroll the app's own box, or do nothing.
+          if (!canScroll(findScrollable(t, screen), dir)) e.preventDefault();
+          return;
+        }
+      }
       e.preventDefault();
       lastInput = 0;
       intent(dir, e.key === 'Home' ? 'first' : e.key === 'End' ? 'last' : null);

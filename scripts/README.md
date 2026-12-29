@@ -14,6 +14,9 @@ hand. They drive Playwright's Chromium only; WebKit is checked by hand. Two
 without a browser, and `hygiene` checks the served site. Each check lives in
 exactly one script; `qa` only runs them.
 
+`node scripts/browser-previews.mjs [ids]` is a tool, not a check: it saves the
+Browser's posters, each project's live front page, to `public/browser/previews/`.
+
 ## `npm run qa`
 
 Every check before a push, in one command, against one production server:

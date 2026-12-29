@@ -369,7 +369,7 @@
 .placeholderSoon {
   margin: calc(var(--mm) * 4) 0 0;
   padding: calc(var(--mm) * 0.9) calc(var(--mm) * 2.6);
-  color: var(--os-gold);
+  color: var(--os-gold-ink);
   font-size: calc(var(--mm) * 2.35);
   font-weight: 550;
   letter-spacing: calc(var(--os-track, 0em) + 0.01em);

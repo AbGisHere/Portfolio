@@ -6,7 +6,7 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTheme } from '../ThemeProvider';
 import { osReduceMotion } from './motionStore';
 import { isOsDragging, kickGlass } from './glassStore';
-import { setEmbedScreenEl, setScreenPointer } from '../gradient/screenSpot';
+import { getDuoRest, setEmbedScreenEl, setScreenPointer, subscribeDuoRest } from '../gradient/screenSpot';
 import { APPS } from './apps';
 import { arrived, loadWindow, prefetchAppsIdle, prefetchWindow } from './appLoaders';
 import { SITES } from './browserSites.mjs';
@@ -20,7 +20,7 @@ import { getHouseReadiness, subscribeHouseReadiness } from '../scroll/houseReadi
 import { MM } from './screen';
 import MenuBar from './MenuBar';
 import Dock from './Dock';
-import { installZoomKeys } from './zoomStore';
+import { fitText, installZoomKeys } from './zoomStore';
 import { lightsOff } from './ctfStore';
 import { useSystem } from './systemStore';
 import { recordClip } from './clipStore';
@@ -30,6 +30,7 @@ import styles from './MacDesktop.module.css';
 
 // Dev-only standalone WebGL canvas & interactive windows loaded only when needed.
 const MacStandaloneCanvas = dynamic(loadRetry(() => import('./MacStandaloneCanvas')), { ssr: false });
+const Welcome = dynamic(loadRetry(() => import('./Welcome')), { ssr: false });
 const LazyWindow = dynamic(loadRetry(loadWindow), { ssr: false });
 // Straight away once its code is in (appLoaders.js); chosen once per window.
 function Window(props) {
@@ -234,13 +235,43 @@ export default function MacDesktop({ embed = null, paused = false, duo = false }
     [bar, box.w, box.h, box.mm, duo, scale, tall, cover],
   );
 
+  // (2026-12-29) How large the screen is really shown sets the apps' text
+  // size, until the visitor picks one (zoomStore.js). The Duo's is known
+  // before it's reached; the laptop's is read as an app opens, at rest.
+  const fit = useCallback(() => {
+    const q = duo && embed ? getDuoRest() : null;
+    const mm = duo ? DUO_MM.w : MM.w;
+    if (q) fitText((Math.hypot(q[2] - q[0], q[3] - q[1]) + Math.hypot(q[4] - q[6], q[5] - q[7])) / 2 / mm);
+    else fitText((screenRef.current?.getBoundingClientRect().width ?? 0) / mm);
+  }, [duo, embed]);
+  useEffect(() => {
+    if (duo && embed) {
+      fit();
+      return subscribeDuoRest(fit);
+    }
+    if (paused) return undefined;
+    let timer = 0;
+    const later = () => {
+      clearTimeout(timer);
+      timer = setTimeout(fit, 500);
+    };
+    window.addEventListener('resize', later);
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener('resize', later);
+    };
+  }, [duo, embed, paused, fit]);
+
   // (0.6.30) On the Duo (DuoScreen.jsx) every app opens full screen, as a
   // phone's do, beside the right column where the dock stands.
   // (0.6.40) There a second app takes the other side of the fold
   // (splitStore.js).
   const launch = useCallback(
-    app => (duo ? duoLaunch(app, a => openApp(a, { ...APPS[a].size, max: true }, area)) : openApp(app, APPS[app].size, area)),
-    [area, duo],
+    app => {
+      fit();
+      return duo ? duoLaunch(app, a => openApp(a, { ...APPS[a].size, max: true }, area)) : openApp(app, APPS[app].size, area);
+    },
+    [area, duo, fit],
   );
 
   // (0.6.40) Apps opened from inside another (the Terminal's `open`).
@@ -398,6 +429,7 @@ export default function MacDesktop({ embed = null, paused = false, duo = false }
         {duo ? <DuoSurface area={area} height={tall} rehearse={rehearsal === 'window'} /> : <LaptopSurface area={area} />}
         <MenuBar embedded={Boolean(embed)} onLaunch={launch} duo={duo} rehearse={rehearsal === 'cc'} />
         <DesktopDock onLaunch={launch} duo={duo} />
+        {!paused && <Welcome duo={duo} onOpenApp={launch} />}
         <div data-dim-veil className={styles.dimVeil} aria-hidden="true" />
       </div>
     </div>

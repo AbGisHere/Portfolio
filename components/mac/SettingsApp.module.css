@@ -182,7 +182,7 @@
 }
 
 .place[aria-current] .glyph {
-  color: var(--os-gold);
+  color: var(--os-gold-ink);
 }
 
 .none {
@@ -280,6 +280,7 @@
 }
 
 .settings .prose {
+  color: var(--os-ink-dim);
   padding: calc(var(--mm) * 1.8) calc(var(--mm) * 2.2);
   text-wrap: pretty;
 }
@@ -478,7 +479,7 @@
 }
 
 .settings .tick {
-  color: var(--os-gold);
+  color: var(--os-gold-ink);
   stroke-width: 2.4;
 }
 
@@ -675,7 +676,7 @@
 }
 
 .settings[data-narrow] .glyph {
-  color: var(--os-gold);
+  color: var(--os-gold-ink);
 }
 
 .chev {
@@ -695,7 +696,7 @@
   align-items: center;
   margin: 0 0 calc(var(--mm) * 0.8) calc(var(--mm) * -1);
   padding: calc(var(--mm) * 1) calc(var(--mm) * 1.6) calc(var(--mm) * 1) calc(var(--mm) * 0.4);
-  color: var(--os-gold);
+  color: var(--os-gold-ink);
   font-weight: 600;
   background: none;
   border: 0;

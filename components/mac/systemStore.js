@@ -30,7 +30,7 @@ const DEFAULTS = {
   overclock: false,
   reduceMotion: false,
   liveWallpaper: true,
-  textSize: 0, // steps from 100% (zoomStore.js)
+  textSize: null, // steps from 100%; null suits the screen (zoomStore.js)
   magnify: 'large', // 'off' | 'small' | 'large'
   hideDock: false,
   clock: 'auto', // 'auto' | '12' | '24'

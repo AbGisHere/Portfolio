@@ -134,7 +134,7 @@
 }
 
 .notes .tool:not(:disabled) {
-  color: var(--os-gold);
+  color: var(--os-gold-ink);
 }
 
 .tool:not(:disabled):hover {
@@ -228,7 +228,7 @@
 .notes .gone button,
 .notes .foot button,
 .notes .links button {
-  color: var(--os-gold);
+  color: var(--os-gold-ink);
   font-weight: 600;
 }
 
@@ -287,7 +287,7 @@
 }
 
 .notes .back {
-  color: var(--os-gold);
+  color: var(--os-gold-ink);
 }
 
 .back svg {
@@ -353,7 +353,7 @@
 .lines dt {
   flex: none;
   width: calc(var(--mm) * 6);
-  color: var(--os-gold);
+  color: var(--os-gold-ink);
   font-weight: 650;
   font-variant-numeric: tabular-nums;
 }

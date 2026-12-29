@@ -252,7 +252,7 @@
 /* Overclocked: the level glows gold, the only colour in the menu. */
 .panelLevel[data-over] {
   font-weight: 700;
-  color: var(--os-gold);
+  color: var(--os-gold-ink);
 }
 
 .panelDim,
@@ -559,7 +559,7 @@
   padding: calc(var(--mm) * 0.3) calc(var(--mm) * 1.4);
   border: 0;
   border-radius: 999px;
-  color: var(--os-gold);
+  color: var(--os-gold-ink);
   font: inherit;
   font-weight: 600;
   background: var(--os-gold-soft);

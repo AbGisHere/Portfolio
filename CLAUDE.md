@@ -24,9 +24,17 @@ dropped). `CHANGELOG.md` holds what each release changed and measured.
 
 ## Current release and follow-up
 
-**0.6.79** (2026-12-29) is current: Settings' pickers are one piece of gold
-glass that slides, and every app holds up from 85% to 200% text size. Pushed
-without `qa`, as `0.6.77` and `0.6.78` were. `0.6.77`'s keyboard was tried
+**0.6.80** (2026-12-29) is current: the Browser opens on the projects as
+posters that widen under the pointer, a welcome points to About, text starts
+larger on small screens, and faint text is darker. Full `qa`
+passed (perf 119.3 fps, switch ×2.9) but for `regress`, 35/39: the baseline
+(2026-12-22) has neither the welcome nor the Duo's larger dock, so the four
+views at rest on the device differ there until a new one is saved.
+Not settled: the posters doubled for a moment as they slid in the owner's
+Safari; they were rebuilt so that nothing changes size, but Playwright's
+WebKit recordings still showed leftovers now and then on the tilted laptop,
+so it needs a look in real Safari. None of it was tried on a real phone.
+`0.6.79`, `0.6.78` and `0.6.77` went without `qa`. `0.6.77`'s keyboard was tried
 live on BrowserStack: Mail stays clear of the real one on a Moto G71, a
 Galaxy S25, an iPhone 15 (no zoom into its fields) and an iPad held upright.
 Not yet: an iPad on its side, the page scrolled by hand to the desk on an iPhone (Safari scrolls
@@ -125,6 +133,12 @@ Things the code relies on that are easy to break:
   so everything in it grows, spacing too: what belongs to the window divides
   by `--zoom` (`0.6.79`, `Window.module.css`). A row's label keeps a basis
   and lets its control wrap under it. Check a new app at 150% on the Duo.
+- **Text size starts from the screen** (`0.6.80`, `fitText` in `zoomStore.js`):
+  `textSize` is `null` until the visitor picks one, then 100–150% by how
+  large the device is shown.
+- **What moves in the OS slides or is cropped, and never changes size**
+  (`0.6.80`, the Browser's `.row`): Safari repaints a surface that shrinks a
+  strip at a time, and the old card shows beside the new one.
 - **Typed text goes through `typed.js`** (`0.6.77`): cut it with `cut`, never
   `slice` (half an emoji is "�"); look a typed word up in an object with `own`
   (`cat __proto__` crashed the Terminal); skip a key press while `composing`.
@@ -329,16 +343,21 @@ takes all of these in the same change, not just the entry:
    `'self'` only). If the site has none, design one in its own palette
    and add it to the project's repo as well, so the site and the tile
    match.
-3. **Framing:** check the site's `X-Frame-Options` and `frame-ancestors`.
+3. **A line and a picture** for its card on the start page: `line` (the
+   blurb in a few words), and `node scripts/browser-previews.mjs <id>`, which
+   saves its front page to `public/browser/previews/`. Look at it before
+   committing. The laptop's rows are five across (`StartPage`): with an
+   eleventh project the last row stands mostly empty, so look at it.
+4. **Framing:** check the site's `X-Frame-Options` and `frame-ancestors`.
    If it refuses, fix that in the project's repo (allow `'self'` and
    abgupta.me, nothing wider) rather than leaving a card; `FRAME_ORIGINS`
    then puts it in the CSP's `frame-src` by itself.
-4. **`llms.txt`, the page's HTML and the JSON-LD** need nothing: they list
+5. **`llms.txt`, the page's HTML and the JSON-LD** need nothing: they list
    `PROJECTS` (`app/site.js`), built from `SITES` (`llms.txt` takes its
    detail from `app/resume.js`, where the project has an entry).
-5. **The repo's GitHub homepage** set to the same URL (the GitHub page's
+6. **The repo's GitHub homepage** set to the same URL (the GitHub page's
    Live link reads it).
-6. The menus need nothing: Bookmarks and History read `SITES`.
+7. The menus need nothing: Bookmarks and History read `SITES`.
 
 **Every app gets real menus.** An app publishes its state and commands
 with `setControls(app, …)` (`components/mac/appControls.js`), and
@@ -466,7 +485,7 @@ components/
   LampToggle.jsx       — the desk lamp as a control: click to switch day/night, drag its top half (0.3.11)
   SmoothScroll.jsx     — the scroll layer: the glide between viewpoints, publishes the descent's progress
   HouseExplorer.jsx    — the /house route's free camera view (dev only)
-  mac/                 — (0.6) the device's OS: MacDesktop (also /mac and /duo, dev only; MacStandaloneCanvas draws its wallpaper there; `duo` its Duo layout), LaptopScreen and DuoScreen (laid on the desk laptop and the Duo, through quadMatrix.js), MenuBar, DynamicIsland, Dock (`side="right"` on the Duo), Window, Notifications, ControlCentre; apps.jsx (the apps' names, menus, icons); SpotlightBar (the search field the island turns into) and SpotlightSheet (its results and answers), on spotlightStore.js, with spotlightSearch.js (what it finds; pure), spotlightAsk.js (its answers, written from the résumé), spotlightMath.js (sums and units; pure) and spotlightRun.js (what a result does); rehearsal.js (the first openings painted unseen, 0.6.73); AboutApp (the résumé, from app/resume.js); SettingsApp, on systemStore.js (the OS's settings, one copy for it, Control Centre, the menu bar and the dock) with connections.js (networks and devices, Ask.jsx their password and PIN), status.js (clock, battery) and machine.js (the visitor's device, what the site keeps in their browser); GlassButton (a button of the real glass in a window); NotesApp (the dev log, from app/devlog.js, and the visitor's own notes), on notesStore.js; keyboard.js (room for a phone's keyboard) and typed.js (what's typed, cut and cleaned safely; pure, also used by api/mail); MailApp, BrowserApp and browserSites.mjs (0.6.26: the Browser's sites, also read by next.config.mjs for the CSP); appControls.js and appMenus.js (each app's state and its own menus, 0.6.28); stores (window, island, glass, motion, panel); wallpaperShader (RIBBONS for the laptop, RIBBONS_TALL for the Duo), glassShader; screen.js (the laptop's mm)
+  mac/                 — (0.6) the device's OS: MacDesktop (also /mac and /duo, dev only; MacStandaloneCanvas draws its wallpaper there; `duo` its Duo layout), LaptopScreen and DuoScreen (laid on the desk laptop and the Duo, through quadMatrix.js), MenuBar, DynamicIsland, Dock (`side="right"` on the Duo), Window, Notifications, ControlCentre; apps.jsx (the apps' names, menus, icons); SpotlightBar (the search field the island turns into) and SpotlightSheet (its results and answers), on spotlightStore.js, with spotlightSearch.js (what it finds; pure), spotlightAsk.js (its answers, written from the résumé), spotlightMath.js (sums and units; pure) and spotlightRun.js (what a result does); rehearsal.js (the first openings painted unseen, 0.6.73); AboutApp (the résumé, from app/resume.js); Welcome (0.6.80: a notification that opens About, once per load); SettingsApp, on systemStore.js (the OS's settings, one copy for it, Control Centre, the menu bar and the dock) with connections.js (networks and devices, Ask.jsx their password and PIN), status.js (clock, battery) and machine.js (the visitor's device, what the site keeps in their browser); GlassButton (a button of the real glass in a window); NotesApp (the dev log, from app/devlog.js, and the visitor's own notes), on notesStore.js; keyboard.js (room for a phone's keyboard) and typed.js (what's typed, cut and cleaned safely; pure, also used by api/mail); MailApp, BrowserApp and browserSites.mjs (0.6.26: the Browser's sites, also read by next.config.mjs for the CSP); appControls.js and appMenus.js (each app's state and its own menus, 0.6.28); stores (window, island, glass, motion, panel); wallpaperShader (RIBBONS for the laptop, RIBBONS_TALL for the Duo), glassShader; screen.js (the laptop's mm)
   scroll/descent.js    — the progress store (`about`, `desk`, `contact`), outside React; `?scroll=`, `?desk=`, `?contact=` pin it
   scroll/intro.js      — the opening's intro: hold in the sky, tilt down, the scroll lock (0.5.38)
   scroll/houseReadiness.js — the house's preparation status and the scroll's holds for it (0.4.37)
@@ -540,6 +559,7 @@ scripts/          — qa (runs the rest), parity, perf, switch, intro, startup, 
                     device-profile (real phones; devices before it), adaptive-test, unit-test and the other *-test files;
                     the house's offline steps: house-prebuild (run by build), house-pvs, lightmap-bake, house-parity;
                     glsl-strip-loader (shaders without comments in production); strip-empty-maps (postbuild: the worker's empty source maps);
+                    browser-previews (the Browser's posters, into public/browser/previews/);
                     diagnostics: house-mesh-stats, pool-profile, pool-sweep, house-readiness-browser, prepare-house-reference;
                     lib/: console (shared console check), dropout (tile dropout), programs (every shader), harness, resolve-js
 instrumentation-client.js — polyfills for older Safari (iOS 13 on; `browserslist` in package.json)

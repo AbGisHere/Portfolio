@@ -122,7 +122,7 @@
 }
 
 .tool[aria-pressed='true'] {
-  color: var(--os-gold);
+  color: var(--os-gold-ink);
   background: var(--os-gold-soft);
 }
 
@@ -335,6 +335,10 @@
   padding-top: calc(var(--mm) * 12);
   color: var(--os-ink-dim);
   text-align: center;
+}
+
+.previewEmpty p {
+  color: inherit; /* not the page's own grey */
 }
 
 /* ── Icons ───────────────────────────────────────────────────────────── */
@@ -572,7 +576,7 @@
   }
 
   .chip[aria-current='page'] {
-    color: var(--os-gold);
+    color: var(--os-gold-ink);
     font-weight: 600;
     background: var(--os-gold-soft);
   }
@@ -625,7 +629,7 @@
 .unlockNum {
   flex: none;
   width: calc(var(--mm) * 2.4);
-  color: var(--os-gold);
+  color: var(--os-gold-ink);
   font-size: 0.86em;
   font-weight: 650;
   text-align: right;
@@ -677,7 +681,7 @@
 }
 
 .eye[aria-pressed='true'] {
-  color: var(--os-gold);
+  color: var(--os-gold-ink);
   background: var(--os-gold-soft);
 }
 

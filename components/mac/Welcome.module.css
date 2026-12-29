@@ -1,0 +1,51 @@
+/* The welcome (Welcome.jsx): where macOS's banners come in, at the top right
+   under the menu bar; on the Duo from the top, as a phone's do, clear of the
+   dock it points to. */
+.place {
+  position: absolute;
+  top: calc(var(--bar) + var(--mm) * 1.6);
+  right: calc(var(--mm) * 1.6);
+  z-index: 99998;
+  width: calc(var(--mm) * 74);
+  color: var(--os-ink);
+  pointer-events: none;
+}
+
+.place[data-duo] {
+  right: calc(var(--mm) * 17.6);
+  left: calc(var(--mm) * 1.6);
+  width: auto;
+}
+
+.banner {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  pointer-events: auto;
+  transform: translateX(calc(100% + var(--mm) * 4));
+  transition: transform 0.48s cubic-bezier(0.32, 0.72, 0, 1); /* SLIDE_MS */
+}
+
+.place[data-duo] .banner {
+  transform: translateY(calc(-100% - var(--mm) * 20));
+}
+
+.place .banner[data-in] {
+  transform: none;
+}
+
+.banner[data-still] {
+  transition: none;
+}
+
+/* A little body under its words, over the brightest and busiest of the wallpaper. */
+.banner > li {
+  background: rgb(255 251 243 / 46%);
+  background: color-mix(in srgb, rgb(18 14 10 / 40%) var(--os-k), rgb(255 251 243 / 46%));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .banner {
+    transition: none;
+  }
+}

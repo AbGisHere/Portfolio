@@ -46,7 +46,7 @@
 }
 
 .nav:focus-visible,
-.tile:focus-visible,
+.project:focus-visible,
 .mark:focus-visible {
   outline: calc(var(--px) * 2) solid var(--os-gold);
   outline-offset: calc(var(--px) * 1);
@@ -141,6 +141,10 @@
   cursor: pointer;
 }
 
+.reload[hidden] {
+  display: none;
+}
+
 .reload svg {
   width: calc(var(--mm) * 2.6);
   height: calc(var(--mm) * 2.6);
@@ -183,13 +187,20 @@
   text-overflow: ellipsis;
 }
 
+/* The start page has no icon or reload to leave room for. */
+.address input:placeholder-shown {
+  padding-right: calc(var(--mm) * 1.6);
+  padding-left: calc(var(--mm) * 1.6);
+}
+
 .address input:focus {
   text-align: left;
   box-shadow: inset 0 0 0 calc(var(--px) * 1.5) var(--os-gold);
 }
 
 .address input::placeholder {
-  color: color-mix(in srgb, var(--os-ink-dim) 70%, transparent);
+  color: var(--os-ink-dim);
+  opacity: 1;
 }
 
 .bookmarks {
@@ -264,44 +275,378 @@
 }
 
 .start {
-  padding: calc(var(--mm) * 6) calc(var(--mm) * 6);
+  padding: calc(var(--mm) * 5) calc(var(--mm) * 6) calc(var(--mm) * 6);
 }
 
 .startTitle {
   margin: 0 0 calc(var(--mm) * 3);
   color: var(--os-ink);
-  font-size: calc(var(--mm) * 3.4);
+  font-size: calc(var(--mm) * 3.6);
   font-weight: 650;
 }
 
+/* Under a finger: two or three across. */
 .grid {
+  --min: 34;
+  --gap: calc(var(--mm) * 4);
+
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(calc(var(--mm) * 16), 1fr));
-  gap: calc(var(--mm) * 3);
+  grid-template-columns: repeat(2, 1fr);
+  grid-template-columns: repeat(auto-fill, minmax(max(min(calc(var(--mm) * var(--min)), calc(50% - var(--gap) / 2)), calc(20% - var(--gap) * 0.8)), 1fr));
+  gap: calc(var(--mm) * 5) var(--gap);
+  align-items: start;
 }
 
-.tile {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: calc(var(--mm) * 1.4);
-  padding: calc(var(--mm) * 1.6) 0;
+.ruler {
+  position: absolute;
+  width: calc(var(--mm) * 100);
+  height: 0;
+  visibility: hidden;
+}
+
+.project {
+  position: relative;
+  display: block;
+  min-width: 0;
+  padding: 0;
   color: var(--os-ink);
   font: inherit;
+  text-align: left;
   background: none;
   border: 0;
-  border-radius: calc(var(--mm) * 2);
+  border-radius: calc(var(--mm) * 2.4);
   cursor: pointer;
 }
 
-.tile:hover {
-  background: color-mix(in srgb, var(--os-ink) 7%, transparent);
+.stage {
+  position: relative;
+  display: block;
 }
 
-.tile .badge {
-  width: calc(var(--mm) * 11);
-  height: calc(var(--mm) * 11);
-  font-size: calc(var(--mm) * 5);
+.panel,
+.more,
+.host {
+  display: none;
+}
+
+/* The site's own front page (4:3), on its tint until it's here. */
+.shot {
+  position: relative;
+  display: block;
+  width: 100%;
+  padding-top: 75%;
+  overflow: hidden;
+  background: linear-gradient(to bottom, rgb(255 255 255 / 0.16), transparent 60%), var(--tint);
+  border-radius: calc(var(--mm) * 2.4);
+  box-shadow: 0 0 0 calc(var(--px) * 0.75) color-mix(in srgb, var(--os-ink) 14%, transparent), 0 calc(var(--mm) * 0.5) calc(var(--mm) * 1.6) rgb(0 0 0 / 0.1);
+}
+
+.shot img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: top;
+}
+
+.shot .badgeLarge {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: calc(var(--mm) * 12);
+  height: calc(var(--mm) * 12);
+  margin: calc(var(--mm) * -6) 0 0 calc(var(--mm) * -6);
+}
+
+.shot .badgeLarge img {
+  position: static;
+  width: 64%;
+  height: 64%;
+}
+
+.words {
+  display: block;
+  padding-top: calc(var(--mm) * 2);
+}
+
+.name {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--mm) * 1.3);
+}
+
+.name .badge {
+  flex: none;
+  width: calc(var(--mm) * 4);
+  height: calc(var(--mm) * 4);
+  font-size: calc(var(--mm) * 2.2);
+}
+
+.name .tileTitle {
+  font-size: calc(var(--mm) * 2.8);
+  font-weight: 650;
+}
+
+.line,
+.more {
+  margin-top: calc(var(--mm) * 0.8);
+  color: var(--os-ink-dim);
+  font-size: calc(var(--mm) * 2.4);
+  line-height: 1.36;
+}
+
+.line {
+  display: block;
+  text-wrap: pretty;
+}
+
+/*
+ * With something to point with: rows that make room (StartPage). Nothing here
+ * changes size as it moves: posters slide (`--x`) and are cropped, and the
+ * card fades in under them. Every part that moves keeps a layer of its own
+ * (`will-change`): moved in and out of the window's, that one is repainted at
+ * each end of the slide, and Safari left strips of the last card standing.
+ */
+.start {
+  overflow: hidden; /* the last one's card, unseen, stands past the edge */
+}
+
+.row {
+  --slide: 0.6s cubic-bezier(0.3, 0.6, 0.1, 1);
+  --gap: calc(var(--mm) * 4); /* GAP */
+  --pad: calc(var(--mm) * 2);
+  --under: calc(var(--mm) * 13.6);
+  --h: calc(var(--w) * 0.75);
+  --round: calc(var(--mm) * 2.4);
+
+  display: flex;
+  gap: var(--gap);
+}
+
+.row + .row {
+  margin-top: calc(var(--mm) * 5);
+}
+
+/* Only what's seen of it can be pointed at: cropped, their boxes overlap. */
+.row > .project {
+  flex: none;
+  width: var(--w);
+  height: calc(var(--h) + var(--under));
+  pointer-events: none;
+  transform: translateX(var(--x));
+  transition: transform var(--slide);
+}
+
+/* A button centres what's shorter than it. */
+.row .stage {
+  height: 100%;
+}
+
+/* Under its neighbours, which slide off it. */
+.row > .project[data-open] {
+  z-index: -1;
+}
+
+.row {
+  position: relative;
+  z-index: 0;
+}
+
+.row .shot {
+  z-index: 2;
+  height: var(--h);
+  padding: 0;
+  border-radius: 0;
+  box-shadow: none;
+  pointer-events: auto;
+  clip-path: inset(0 0 round var(--round));
+  transition: clip-path var(--slide);
+}
+
+.row .shot::after {
+  position: absolute;
+  inset: 0;
+  border-radius: var(--round);
+  box-shadow: inset 0 0 0 calc(var(--px) * 0.75) color-mix(in srgb, var(--os-ink) 14%, transparent);
+  content: '';
+}
+
+.row .words {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 1;
+  width: 100%;
+  height: calc(var(--h) * var(--grow));
+  padding: 0;
+  transform: translate(0, calc(var(--h) + var(--mm) * 2));
+  transition: transform var(--slide);
+}
+
+.row .name,
+.row .line {
+  pointer-events: auto;
+}
+
+.row .line {
+  transition: opacity 0.2s ease 0.12s;
+}
+
+.row[data-busy] .project:not([data-open]) .shot {
+  clip-path: inset(0 var(--crop) round var(--round));
+}
+
+.row[data-busy] .project:not([data-open]) .words {
+  transform: translate(var(--crop), calc(var(--h) + var(--mm) * 2));
+}
+
+.row[data-busy] .project:not([data-open]) .name {
+  max-width: calc(var(--w) - var(--crop) * 2);
+}
+
+.row > .project,
+.row .words {
+  will-change: transform;
+}
+
+.row .shot {
+  will-change: clip-path;
+}
+
+.row .panel,
+.row .line,
+.row .more,
+.row .host {
+  will-change: opacity;
+}
+
+/* The card: a solid body in a lit glass rim, as the windows are, so the
+   wallpaper doesn't show through. */
+.row .panel {
+  position: absolute;
+  top: calc(var(--pad) * -1);
+  left: calc(var(--pad) * -1);
+  display: block;
+  width: calc(var(--w) * 2 + var(--gap) + var(--pad) * 2);
+  height: calc(var(--h) * var(--grow) + var(--pad) * 2);
+  background: linear-gradient(to bottom, rgb(255 255 255 / 7%), transparent 45%), color-mix(in srgb, #302f2e var(--os-k), #fff);
+  border-radius: calc(var(--mm) * 4.4);
+  box-shadow:
+    inset calc(var(--px) * 0.6) calc(var(--px) * 1) calc(var(--px) * 0.6) color-mix(in srgb, rgb(255 255 255 / 34%) var(--os-k), #fff),
+    inset calc(var(--px) * -0.6) calc(var(--px) * -0.8) calc(var(--px) * 0.6) color-mix(in srgb, rgb(255 255 255 / 14%) var(--os-k), rgb(255 255 255 / 80%)),
+    0 0 0 calc(var(--px) * 0.75) color-mix(in srgb, rgb(0 0 0 / 55%) var(--os-k), rgb(60 44 20 / 14%)),
+    0 calc(var(--mm) * 1) calc(var(--mm) * 4) color-mix(in srgb, rgb(0 0 0 / 40%) var(--os-k), rgb(70 50 20 / 20%));
+  opacity: 0;
+  transition: opacity 0.24s ease;
+}
+
+/* The room its words left still counts as the card: opened from there, it
+   would otherwise close under the pointer and open again. */
+.row .panel::after {
+  position: absolute;
+  top: 100%;
+  right: 0;
+  left: 0;
+  height: var(--under);
+  content: '';
+}
+
+.row .project[data-open] .panel {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.row .more {
+  position: absolute;
+  top: calc(var(--mm) * 4.6);
+  right: 0;
+  left: 0;
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-line-clamp: 9;
+  -webkit-box-orient: vertical;
+  opacity: 0;
+  transition: opacity 0.14s ease;
+}
+
+.row .host {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  display: block;
+  overflow: hidden;
+  color: var(--os-gold-ink);
+  font-size: calc(var(--mm) * 2.2);
+  font-weight: 560;
+  line-height: 1.2;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  opacity: 0;
+  transition: opacity 0.14s ease;
+}
+
+.row .project[data-open] .words {
+  transform: translate(calc(var(--w) + var(--gap)), 0);
+}
+
+/* The ring goes round the card, not the room kept under it. */
+.row .project:focus-visible {
+  outline: none;
+}
+
+.row .project:focus-visible .panel {
+  outline: calc(var(--px) * 2) solid var(--os-gold);
+  outline-offset: calc(var(--px) * 1);
+}
+
+/* While one is open its neighbours, narrower, keep just their names. */
+.row[data-busy] .line {
+  opacity: 0;
+  transition: opacity 0.12s ease;
+}
+
+.row .project[data-open] .more,
+.row .project[data-open] .host {
+  opacity: 1;
+  transition: opacity 0.24s ease 0.14s;
+}
+
+.row[data-still] *,
+.row[data-still] > .project {
+  transition: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .row *,
+  .row > .project {
+    transition: none !important;
+  }
+}
+
+:global([data-duo]) .start {
+  padding: calc(var(--mm) * 3) calc(var(--mm) * 3.4) calc(var(--mm) * 5);
+}
+
+:global([data-duo]) .grid {
+  --min: 24;
+  --gap: calc(var(--mm) * 3);
+
+  row-gap: calc(var(--mm) * 4);
+}
+
+:global([data-duo]) .name {
+  gap: calc(var(--mm) * 1);
+}
+
+:global([data-duo]) .name .badge {
+  width: calc(var(--mm) * 3.5);
+  height: calc(var(--mm) * 3.5);
+}
+
+:global([data-duo]) .name .tileTitle {
+  font-size: calc(var(--mm) * 2.65);
 }
 
 .badge,
@@ -629,7 +974,7 @@
   top: calc(var(--mm) * 2.2);
   right: calc(var(--mm) * 2.4);
   padding: calc(var(--mm) * 0.4) calc(var(--mm) * 1.6);
-  color: var(--os-gold);
+  color: var(--os-gold-ink);
   font-size: calc(var(--mm) * 2.1);
   font-weight: 600;
   text-decoration: none;
@@ -664,7 +1009,7 @@
 }
 
 .repoName {
-  color: var(--os-gold);
+  color: var(--os-gold-ink);
   font-weight: 600;
   overflow-wrap: anywhere;
   padding-right: calc(var(--mm) * 12);

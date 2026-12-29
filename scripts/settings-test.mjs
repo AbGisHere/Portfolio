@@ -22,16 +22,19 @@ test('settings: only what should last is kept, and a bad value is dropped', asyn
     localStorage.setItem('abg-os', JSON.stringify({ clock: '24', magnify: 'huge', textSize: 9, wifi: false }));
     const { getSystem, resetSystem, setSystem, systemChanged } = await import('../components/mac/systemStore.js');
     const { osReduceMotion, wallpaperCalm } = await import('../components/mac/motionStore.js');
-    const { appZoom } = await import('../components/mac/zoomStore.js');
+    const { appZoom, fitText } = await import('../components/mac/zoomStore.js');
     assert.equal(getSystem().clock, '24');
     assert.equal(getSystem().magnify, 'large');
-    assert.equal(getSystem().textSize, 0);
+    assert.equal(getSystem().textSize, null, 'none picked: whatever suits the screen');
     assert.equal(getSystem().wifi, true, 'Wi-Fi lasts the visit only');
 
     setSystem({ liveWallpaper: false, brightness: 0, textSize: 2 });
     assert.equal(wallpaperCalm(), true);
     assert.equal(osReduceMotion(), false, 'a still wallpaper leaves the OS moving');
     assert.equal(appZoom('mail'), 1.3);
+    fitText(2.9);
+    assert.equal(appZoom('mail'), 1.3, 'a size picked is kept on any screen');
+    fitText(5);
     assert.deepEqual(JSON.parse(localStorage.getItem('abg-os')), { liveWallpaper: false, textSize: 2, clock: '24' }, 'never the brightness: a dark screen must not outlast the visit');
 
     resetSystem();
@@ -59,6 +62,20 @@ test('settings: graphics and browser names, as a person would say them', () => {
   assert.equal(browserName('Mozilla/5.0 (iPhone) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.1 Mobile/15E148 Safari/604.1'), 'Safari 26.1');
   assert.equal(browserName('Mozilla/5.0 (iPhone) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/148.0 Mobile/15E148 Safari/604.1'), 'Chrome 148');
   assert.equal(browserName('Mozilla/5.0 (X11; Linux; rv:150.0) Gecko/20100101 Firefox/150.0'), 'Firefox 150');
+});
+
+test('settings: until a text size is picked, it suits how large the screen is shown', async () => {
+  const { appZoom, fitText, setBaseZoom, stepAppZoom } = await import('../components/mac/zoomStore.js');
+  setBaseZoom(null);
+  // px per mm of the device: a phone, a 1440 × 900 laptop, a large monitor.
+  for (const [k, size] of [[2.93, 1.5], [3.71, 1.15], [5, 1], [1.5, 1.5]]) {
+    fitText(k);
+    assert.equal(appZoom('notes'), size, `${k} px/mm`);
+  }
+  stepAppZoom('mail', -1);
+  fitText(3.71);
+  assert.equal(appZoom('mail'), 1.3, "an app's own zoom outlasts a resize");
+  assert.equal(appZoom('notes'), 1.15);
 });
 
 test('settings: the clock and India’s distance from it', () => {

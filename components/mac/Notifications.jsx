@@ -24,8 +24,10 @@ import styles from './Notifications.module.css';
  * The notifications are the OS's own (no facts about the owner; content
  * comes last, CLAUDE.md): pointers into the apps until they're built.
  */
+export const WELCOME = { id: 'welcome', app: 'about', title: 'Welcome', body: 'Yes, this screen works. Open About for my résumé, or look around.', when: 'now' };
 const SEED = [
-  { id: 'welcome', app: 'finder', title: 'Welcome', body: 'The projects live in Finder. Open it from the dock.', when: 'now' },
+  WELCOME,
+  { id: 'projects', app: 'browser', title: 'Projects', body: 'Every one of them runs, live, in the Browser.', when: 'now' },
   { id: 'notes', app: 'notes', title: 'Dev log', body: 'How this site was built, layer by layer. It’s in Notes.', when: '5m ago' },
   { id: 'terminal', app: 'terminal', title: 'Terminal', body: 'Try a command or two. Some of them do more than you think.', when: '1h ago' },
 ];
@@ -54,7 +56,7 @@ function FrostButton({ over, className, children, ...rest }) {
   );
 }
 
-function Card({ n, over, onOpen, onDismiss }) {
+export function Card({ n, over, onOpen, onDismiss }) {
   const ref = useGlass({ refract: 0.7, frost: 0.35 }, !over);
   // The × on its corner: clear glass like the card's, over it.
   const [hot, setHot] = useState(false);

@@ -247,10 +247,14 @@
 /* (0.6.30) On the Duo: upright along the right edge, as the Duo's dock
    stands. The same glass and icons; no magnifying (it's touch), the names
    to the left, the run dots on the screen's side. */
+/* (2026-12-29) As tall as the room under the status ring lets it be, for a
+   finger: larger icons, further apart, in the same width. */
 .wrap[data-side='right'] {
-  top: 0;
+  --base: calc(var(--mm) * 11.2);
+
+  top: calc(var(--mm) * 25);
   right: calc(var(--mm) * 1.6);
-  bottom: 0;
+  bottom: calc(var(--mm) * 1.6);
   left: auto;
   align-items: center;
 }
@@ -258,8 +262,25 @@
 .wrap[data-side='right'] .dock {
   flex-direction: column;
   align-items: center;
+  gap: calc(var(--mm) * 2);
   height: auto;
-  padding: calc(var(--mm) * 2.2);
+  padding: calc(var(--mm) * 1.6);
+}
+
+/* What takes the tap is the whole of an icon's share of the dock: up to its
+   neighbours, and out to the screen's edge. */
+.wrap[data-side='right'] .button::before {
+  position: absolute;
+  inset: calc(var(--mm) * -1) calc(var(--mm) * -3.2) calc(var(--mm) * -1) calc(var(--mm) * -1.6);
+  content: '';
+}
+
+@media (hover: none) {
+  .wrap:not([data-side='right']) .button::before {
+    position: absolute;
+    inset: calc(var(--mm) * -2.2) calc(var(--mm) * -0.45);
+    content: '';
+  }
 }
 
 .wrap[data-side='right'] .slot,
