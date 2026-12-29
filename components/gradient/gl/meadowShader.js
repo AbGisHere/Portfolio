@@ -22,6 +22,8 @@
  * averages out with distance instead of shimmering.
  */
 
+import { FOOT_MIST } from './deskConstants';
+export { FOOT_MIST };
 import { WORLD_M, YAW_OFF } from '../deskCamera';
 import { LIFE, MAX_PRINTS } from './footsteps';
 import { BOOT_GLSL } from './bootPrint';
@@ -30,11 +32,6 @@ import { CAMERA_GLSL, PROJECT_GLSL } from './deskShader';
 import { RIM_GLSL, SHELF } from '../peaks';
 
 const f = v => v.toFixed(6);
-
-/** The mist at the mountains' foot (MEADOW_FOOT): its top over the foot, a
- * share of the frame's height (least, plus as much again where it rises),
- * the ground-depth ratio it's thinned out by across the plain, its density. */
-export const FOOT_MIST = { up: [0.012, 0.07], plain: 0.4, a: 0.78 };
 
 export const MEADOW_VERTEX = `#version 300 es
 void main() {

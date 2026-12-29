@@ -8,6 +8,7 @@ import { osReduceMotion } from './motionStore';
 import { isOsDragging, kickGlass } from './glassStore';
 import { setEmbedScreenEl, setScreenPointer } from '../gradient/screenSpot';
 import { APPS } from './apps';
+import { arrived, loadWindow, prefetchAppsIdle, prefetchWindow } from './appLoaders';
 import { SITES } from './browserSites.mjs';
 import { blurAll, boxIn, openApp, useWindows } from './windowStore';
 import { usePanel } from './panelStore';
@@ -29,8 +30,12 @@ import styles from './MacDesktop.module.css';
 
 // Dev-only standalone WebGL canvas & interactive windows loaded only when needed.
 const MacStandaloneCanvas = dynamic(loadRetry(() => import('./MacStandaloneCanvas')), { ssr: false });
-const loadWindow = () => import('./Window');
-const Window = dynamic(loadRetry(loadWindow), { ssr: false });
+const LazyWindow = dynamic(loadRetry(loadWindow), { ssr: false });
+// Straight away once its code is in (appLoaders.js); chosen once per window.
+function Window(props) {
+  const [Shell] = useState(() => arrived('window') ?? LazyWindow);
+  return <Shell {...props} />;
+}
 
 const warmedOrigins = new Set();
 let iconsWarmed = false;
@@ -260,31 +265,27 @@ export default function MacDesktop({ embed = null, paused = false, duo = false }
     };
   }, [embed, paused]);
 
-  // Load the Window chunk as soon as MacDesktop mounts (it only mounts once
-  // the laptop/Duo screen wakes), so tapping any dock icon opens the window
-  // immediately instead of waiting behind requestIdleCallback on slow phones.
+  // Load the Window shell as soon as MacDesktop mounts (it only mounts once
+  // the laptop/Duo screen wakes), then warm each app one by one in idle time
+  // so phones never wait on the network for a first tap or parse all seven at once.
   useEffect(() => {
-    loadWindow().catch(() => {});
+    let stop = null;
+    let alive = true;
+    prefetchWindow()
+      .then(() => {
+        if (alive) stop = prefetchAppsIdle();
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+      stop?.();
+    };
   }, []);
 
-  // In idle time once the OS is up: the Browser's favicons, fetched and
-  // decoded, so its start page doesn't open on blank tiles; and deduplicated
-  // preconnects to each framed project once the house isn't actively downloading.
+  // In idle time once the OS is up: Control Centre, Spotlight, and the
+  // Browser's favicons so its start page doesn't open on blank tiles.
   useEffect(() => {
     let done = false;
-    let offHouse = null;
-    const preconnectSites = () => {
-      for (const { url, frame } of SITES) {
-        if (!url || !frame) continue;
-        const origin = new URL(url).origin;
-        if (warmedOrigins.has(origin)) continue;
-        warmedOrigins.add(origin);
-        const link = document.createElement('link');
-        link.rel = 'preconnect';
-        link.href = origin;
-        document.head.appendChild(link);
-      }
-    };
     const warm = () => {
       if (done) return;
       done = true;
@@ -301,32 +302,47 @@ export default function MacDesktop({ embed = null, paused = false, duo = false }
           img.decode?.().catch(() => {});
         }
       }
-      const st = getHouseReadiness();
-      if (st === 'loading' || st === 'mesh-ready') {
-        offHouse = subscribeHouseReadiness(next => {
-          if (next === 'ready' || next === 'failed') {
-            offHouse?.();
-            offHouse = null;
-            preconnectSites();
-          }
-        });
-      } else {
-        preconnectSites();
-      }
     };
     if (typeof requestIdleCallback === 'function') {
       const id = requestIdleCallback(warm, { timeout: 4000 });
-      return () => {
-        cancelIdleCallback(id);
-        offHouse?.();
-      };
+      return () => cancelIdleCallback(id);
     }
     const id = setTimeout(warm, 1500);
-    return () => {
-      clearTimeout(id);
-      offHouse?.();
-    };
+    return () => clearTimeout(id);
   }, []);
+
+  // Preconnect to framed project origins only once the OS is actually visible
+  // (!paused) and the house isn't actively downloading, avoiding 9 external TLS
+  // handshakes while parked at scroll 0.
+  useEffect(() => {
+    if (paused) return undefined;
+    let offHouse = null;
+    const preconnectSites = () => {
+      for (const { url, frame } of SITES) {
+        if (!url || !frame) continue;
+        const origin = new URL(url).origin;
+        if (warmedOrigins.has(origin)) continue;
+        warmedOrigins.add(origin);
+        const link = document.createElement('link');
+        link.rel = 'preconnect';
+        link.href = origin;
+        document.head.appendChild(link);
+      }
+    };
+    const st = getHouseReadiness();
+    if (st === 'loading' || st === 'mesh-ready') {
+      offHouse = subscribeHouseReadiness(next => {
+        if (next === 'ready' || next === 'failed') {
+          offHouse?.();
+          offHouse = null;
+          preconnectSites();
+        }
+      });
+    } else {
+      preconnectSites();
+    }
+    return () => offHouse?.();
+  }, [paused]);
 
   // (2026-12-26) What the first taps open, painted once before them.
   const rehearsal = useRehearsal(Boolean(embed) && duo && !paused);

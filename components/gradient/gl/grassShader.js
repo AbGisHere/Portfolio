@@ -23,6 +23,8 @@
  *   hazed with distance into the painted meadow, grain on top.
  */
 
+import { GRASS, GRASS_HAZE } from './deskConstants';
+export { GRASS, GRASS_HAZE };
 import { BOOT_GLSL } from './bootPrint';
 import { TREE_SHADE_GLSL } from './treeShader';
 import { DESK_SHADE_GLSL } from './deskShader';
@@ -30,25 +32,6 @@ import { MOUND, MOUND_GLSL, moundY } from './houseShape';
 import { RIM_GLSL, SHELF } from '../peaks';
 
 const f = v => v.toFixed(6);
-
-export const GRASS = {
-  // (0.4.16) Six rings, out to 51 m: the house's hill grows as full as the
-  // desk's meadow from the approach. (0.5.6) Seven, out to 102 m: on the
-  // plateau the blades run all the way to its edge (~90 m in front).
-  rings: 7,
-  // Cells per ring side, and the innermost ring's cell size (metres).
-  side: 32,
-  cell: 0.1,
-  blades: 32,
-  segments: 4,
-  // Target blades per m² near the camera, and the fall-off (DENSITY / d²).
-  cap: 600,
-  density: 5000,
-  // Metres from the camera past which the grass has faded out, and the
-  // camera's height past which no blade is drawn at all.
-  reach: 104,
-  over: 32,
-};
 
 export const GRASS_INSTANCES = GRASS.rings * GRASS.side * GRASS.side * GRASS.blades;
 export const GRASS_VERTS = GRASS.segments * 2 + 1;
@@ -502,10 +485,6 @@ void main() {
   outColor = vec4(col, 1.0);
 }
 `;
-
-/** The grass's haze, metres: whole by the time the 0.2 meadow is all there
- * is (the camera starts the descent ~64 m up). */
-export const GRASS_HAZE = [8, 58];
 
 /** The live passes' fragment stage: never run (the rasterizer is off). */
 export const LIVE_FRAGMENT = `#version 300 es

@@ -2,6 +2,7 @@
 
 import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { APPS, AppIcon, DOCK } from "./apps";
+import { prefetchApp } from "./appLoaders";
 import { glassLiveFor, kickGlass, useGlass } from "./glassStore";
 import { osReduceMotion } from "./motionStore";
 import { usePanel } from "./panelStore";
@@ -269,6 +270,9 @@ export default memo(function Dock({ onLaunch, windows, autoHide = false, side = 
         type="button"
         className={styles.button}
         onClick={onClick}
+        onPointerEnter={app !== "trash" ? () => prefetchApp(app) : undefined}
+        onPointerDown={app !== "trash" ? () => prefetchApp(app) : undefined}
+        onFocus={app !== "trash" ? () => prefetchApp(app) : undefined}
         aria-label={label}
         data-dock={app}
       >

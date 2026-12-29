@@ -6,6 +6,34 @@ in `CLAUDE.md` and `docs/parts/`. Measurements are production builds on an Apple
 Chromium unless noted. "GPU ms" is `?bench` (median of interleaved runs,
 budget 8.33 ms at 120 Hz); "idle" is main-thread ms per second at rest.
 
+## 0.6.78 — 2026-12-29
+
+Lighter downloads. Nothing drawn changes.
+
+- **The desk's shaders are out of the opening's download**: the constants the
+  renderer needs moved to `deskConstants.js`. Its chunks go from 126.5 to
+  108.8 KB gz.
+- **Each OS app is its own chunk** (`components/mac/appLoaders.js`), fetched one
+  by one in idle time once the OS is up, or at once when its dock icon is
+  pressed. The window's own chunk goes from 32.1 to 3.7 KB gz. A command from
+  Spotlight waits for the app to load, however slow the link.
+- **Windows open sooner.** A part that has loaded is drawn directly: through
+  `dynamic()` React held it back about 300 ms. The first window, with the CPU
+  slowed ×4: 346 → 66 ms on the laptop, 379 → 120 ms on the Duo.
+- **The house and the lightmap ship as Brotli** (1,396 → 1,186 KB, 279 →
+  236 KB), unpacked by the browser itself; the gzipped files stay as the
+  fallback. Older Safari, without `DecompressionStream`, can now use them too.
+- The connections to the projects' sites wait until the OS is in view.
+- Fixed: the lightmap's address carried an old bake's hash; a test keeps the
+  two in step.
+- **Safari 13 stays the floor**: 15.4 would save 0.8 KB gz on first load.
+
+Checked: unit 130/130, adaptive 14/14, hygiene 33/33, startup (147.2 KB gz on
+first load), screen 4/4; each app's first opening timed on both layouts, none
+with an empty frame; both Brotli files on a Vercel preview, in Safari: sent as
+`br`, unpacked to their full size. Not tried on a real phone. Pushed without
+`qa` (the owner's call).
+
 ## 0.6.77 — 2026-12-29
 
 Typing in the OS, on phones, iPads and laptops.

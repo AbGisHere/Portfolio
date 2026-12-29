@@ -10,7 +10,7 @@
  *   node --import ./scripts/lib/resolve-js.mjs scripts/lightmap-bake.mjs
  */
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { gzipSync } from 'node:zlib';
+import { brotliCompressSync, constants, gzipSync } from 'node:zlib';
 import { chromium } from 'playwright';
 import { parseArgs } from './lib/harness.mjs';
 import { bakedLightmapHash } from '../components/gradient/gl/lightmapBaked.js';
@@ -46,13 +46,18 @@ try {
   const raw = Buffer.from(b64, 'base64');
   const [W, H] = LIGHTMAP_BOUNDS.size;
   if (raw.length !== W * H * 4 * 2) throw new Error(`bake is ${raw.length} bytes, expected ${W * H * 8}`);
-  const gz = gzipSync(encodeLightmapR11(raw, W, H), { level: 9 });
+  const encoded = encodeLightmapR11(raw, W, H);
+  const gz = gzipSync(encoded, { level: 9 });
+  const br = brotliCompressSync(encoded, { params: { [constants.BROTLI_PARAM_QUALITY]: 11 } });
   mkdirSync('public/lightmap', { recursive: true });
   writeFileSync('public/lightmap/lightmap.bin.gz', gz);
+  writeFileSync('public/lightmap/lightmap.bin.br', br);
   const hash = bakedLightmapHash();
   const file = 'components/gradient/gl/lightmapBaked.js';
   writeFileSync(file, readFileSync(file, 'utf8').replace(/export const LIGHTMAP_BAKED = \{[^}]*\};/, `export const LIGHTMAP_BAKED = { hash: '${hash}' };`));
-  console.log(`lightmap-bake: ${(raw.length / 1e6).toFixed(1)} MB → ${(gz.length / 1e6).toFixed(2)} MB gzipped · hash ${hash}`);
+  const meta = 'components/gradient/gl/lightmapBakedMeta.js';
+  writeFileSync(meta, readFileSync(meta, 'utf8').replace(/export const LIGHTMAP_BAKED_HASH = '[^']*';/, `export const LIGHTMAP_BAKED_HASH = '${hash}';`));
+  console.log(`lightmap-bake: ${(raw.length / 1e6).toFixed(1)} MB → ${(gz.length / 1e6).toFixed(2)} MB gzipped, ${(br.length / 1e6).toFixed(2)} MB brotli · hash ${hash}`);
 } finally {
   await browser.close();
 }

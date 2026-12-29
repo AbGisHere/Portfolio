@@ -66,19 +66,40 @@ const write = (db, key, value) => {
 // this worker's own URL (its content hash), so a new house is fetched
 // fresh past any HTTP cache.
 const canPrebuilt = () => {
-  if (process.env.NODE_ENV !== 'production' || typeof DecompressionStream === 'undefined') return false;
+  if (process.env.NODE_ENV !== 'production') return false;
   const c = self.navigator?.connection;
   if (c && (c.saveData || (c.effectiveType && c.effectiveType !== '4g'))) return false;
   return true;
 };
 
+const validHouseMeshes = meshes =>
+  meshes?.house?.vertices && meshes.house.tables && meshes.house.leaves && meshes.curtains?.vertices ? meshes : null;
+
 const prebuilt = async () => {
   if (!canPrebuilt()) return null;
-  const res = await fetch(`/house/house.bin.gz?w=${encodeURIComponent(self.location.pathname)}`);
+  const q = `w=${encodeURIComponent(self.location.pathname)}`;
+  // Prefer max-level precompressed Brotli (decompressed natively in the
+  // browser's network stack via Content-Encoding: br, no DecompressionStream).
+  // Abort immediately if the host dropped Content-Encoding: br or the first
+  // chunk's magic bytes fail, so we never finish downloading an unusable blob
+  // before falling back to house.bin.gz.
+  const ac = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  try {
+    const res = await fetch(`/house/house.bin.br?${q}`, ac ? { signal: ac.signal } : undefined);
+    const ce = res.headers.get('content-encoding');
+    if (res.ok && res.body && (!ce || /\bbr\b/i.test(ce))) {
+      const meshes = validHouseMeshes(await decodeHouseStream(res.body));
+      if (meshes) return meshes;
+    }
+    ac?.abort();
+  } catch {
+    ac?.abort();
+  }
+  if (typeof DecompressionStream === 'undefined') return null;
+  const res = await fetch(`/house/house.bin.gz?${q}`);
   if (!res.ok || !res.body) return null;
   // (0.6.7) Decoded as it unzips, into each array's own buffer.
-  const meshes = await decodeHouseStream(res.body.pipeThrough(new DecompressionStream('gzip')));
-  return meshes?.house?.vertices && meshes.house.tables && meshes.house.leaves && meshes.curtains?.vertices ? meshes : null;
+  return validHouseMeshes(await decodeHouseStream(res.body.pipeThrough(new DecompressionStream('gzip'))));
 };
 
 const build = async () => {
@@ -95,10 +116,28 @@ const send = ({ house, curtains }, cached, key, lightmapData, lights) => {
   );
 };
 
+const LM_MAGICS = new Set([0x31424d4c, 0x32424d4c, 0x33424d4c]);
+const hasLightmapMagic = buf => buf && buf.byteLength >= 8 && LM_MAGICS.has(new DataView(buf).getUint32(0, true));
+
 const shippedLightmap = async (url, signal) => {
-  if (!url || typeof DecompressionStream === 'undefined') return null;
+  if (!url) return null;
+  const opts = signal ? { signal } : undefined;
+  const brUrl = url.replace(/\.bin\.gz(?=\?|$)/, '.bin.br');
+  if (brUrl !== url) {
+    try {
+      const res = await fetch(brUrl, opts);
+      if (res.ok) {
+        const buf = await res.arrayBuffer();
+        if (signal?.aborted) return null;
+        if (hasLightmapMagic(buf)) return decodeLightmapR11(buf);
+      }
+    } catch {
+      if (signal?.aborted) return null;
+    }
+  }
+  if (typeof DecompressionStream === 'undefined') return null;
   try {
-    const res = await fetch(url, signal ? { signal } : undefined);
+    const res = await fetch(url, opts);
     if (!res.ok || !res.body) return null;
     const buf = await new Response(res.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
     if (signal?.aborted) return null;

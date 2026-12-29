@@ -58,9 +58,12 @@ test('hashParts moves with every part and is stable', () => {
 // (0.5.16, H1) The shipped bake must be the bake of what the house is now.
 test('the shipped lightmap matches its inputs (else: npm run lightmap-bake)', async () => {
   const { LIGHTMAP_BAKED, bakedLightmapHash } = await import('../components/gradient/gl/lightmapBaked.js');
+  const { LIGHTMAP_BAKED_HASH } = await import('../components/gradient/gl/lightmapBakedMeta.js');
   const { existsSync } = await import('node:fs');
   assert.equal(LIGHTMAP_BAKED.hash, bakedLightmapHash());
+  assert.equal(LIGHTMAP_BAKED_HASH, LIGHTMAP_BAKED.hash);
   assert.ok(existsSync('public/lightmap/lightmap.bin.gz'));
+  assert.ok(existsSync('public/lightmap/lightmap.bin.br'));
 });
 
 // (0.6.7) The worker hashes the lights itself (`lightmapHashOf`, with what
@@ -88,7 +91,7 @@ test('the lights\' data from the worker stands in for the page\'s', () => {
 // the shipped public/lightmap/lightmap.bin.gz valid.
 test('encodeLightmap/decodeLightmap round-trips bit for bit and shipped lightmap decodes', async () => {
   const { readFileSync } = await import('node:fs');
-  const { gunzipSync } = await import('node:zlib');
+  const { brotliDecompressSync, gunzipSync } = await import('node:zlib');
   const { encodeLightmap, encodeLightmapR11, decodeLightmap, decodeLightmapR11 } = await import('../components/gradient/gl/houseBlob.js');
   const { LIGHTMAP_BOUNDS } = await import('../components/gradient/gl/houseShader.js');
   const sample = new Uint16Array([0, 0x3c00, 0x3800, 0x3c00, 0x1234, 0x5678, 0x9abc, 0x3c00, 0xffff, 0x0001, 0x4000, 0x3c00]);
@@ -135,6 +138,8 @@ test('encodeLightmap/decodeLightmap round-trips bit for bit and shipped lightmap
   assert.deepEqual(r11From3, r11);
   assert.equal(validLightmap(decodeLightmap(enc3.buffer.slice(enc3.byteOffset, enc3.byteOffset + enc3.byteLength)), 16, 32), true);
   const raw = gunzipSync(readFileSync('public/lightmap/lightmap.bin.gz'));
+  const rawBr = brotliDecompressSync(readFileSync('public/lightmap/lightmap.bin.br'));
+  assert.equal(Buffer.compare(raw, rawBr), 0);
   const shipped = decodeLightmap(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.byteLength));
   const [W, H] = LIGHTMAP_BOUNDS.size;
   assert.equal(validLightmap(shipped, W, H), true);

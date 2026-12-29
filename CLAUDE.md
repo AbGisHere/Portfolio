@@ -24,12 +24,14 @@ dropped). `CHANGELOG.md` holds what each release changed and measured.
 
 ## Current release and follow-up
 
-**0.6.77** (2026-12-29) is current: the visitor's own keyboard no longer
-covers what's being typed in the OS (`components/mac/keyboard.js`), typed text
-is handled safely everywhere (`components/mac/typed.js`), and the traffic
-lights and menus grow for a finger. Pushed without `qa`; typed on Chrome's
-real keyboard in an Android emulator only, so no real phone or iPad yet, and
-iPhone's zoom into small fields is fixed but unconfirmed. Notes (`0.6.76`)
+**0.6.78** (2026-12-29) is current: the desk's shaders are out of the
+opening's download, each OS app is its own chunk, and the house and the
+lightmap ship as Brotli with the gzip kept as a fallback. Pushed without
+`qa`, as `0.6.77` was. `0.6.77` keeps the
+OS clear of a phone's keyboard (`keyboard.js`), handles any typed text
+(`typed.js`) and grows the traffic lights and menus for a finger; it was typed
+on Chrome's real keyboard in an Android emulator only, so no real phone or
+iPad yet, and iPhone's zoom into small fields is fixed but unconfirmed. Notes (`0.6.76`)
 hasn't been tried on a real phone either. Waiting on the owner: a "why the
 site is like this" note, and which URLs Search Console lists as Soft 404 (its
 email of 2026-12-28; likely Product Explorer's, or the home page, whose text
@@ -106,6 +108,11 @@ Things the code relies on that are easy to break:
 - **Every house material has a group in `HOUSE_SPLIT`** (`0.6.65`,
   `houseShape.js`; the unit test checks): one left out isn't drawn on phones
   without parallel compiles.
+- **A lazy part that has loaded is drawn directly** (`0.6.78`, `arrived` in
+  `appLoaders.js`): through `dynamic()` React holds it back about 300 ms even
+  when its code is in, and each app's first window stood empty that long.
+- **The opening's renderer imports constants from `deskConstants.js`**, never
+  from a shader's file: one import brings the whole shader into its download.
 - **A lazy part loads through `loadRetry`** (`0.6.64`): a bare
   `dynamic(() => import(…))` whose file fails to arrive replaces the whole
   site with the error page.
@@ -149,7 +156,7 @@ Things the code relies on that are easy to break:
   listed in `machine.js`'s `KEPT`, so Settings › Privacy shows it and can
   remove it.
 - **Pushes without `qa`** have been the owner's call release by release
-  (`0.6.12`–`0.6.67`, `0.6.69`–`0.6.71`, `0.6.73`–`0.6.74`, `0.6.76`–`0.6.77`); ask before each one ("Pre-push checks").
+  (`0.6.12`–`0.6.67`, `0.6.69`–`0.6.71`, `0.6.73`–`0.6.74`, `0.6.76`–`0.6.78`); ask before each one ("Pre-push checks").
 
 **Next:** the `0.6.x` device screen goes on (`ROADMAP.md`, "The device
 screen"): Photos, the last placeholder. Still open from

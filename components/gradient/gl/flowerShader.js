@@ -23,30 +23,14 @@
  *   through from behind), hazed with distance, grain on top.
  */
 
+import { FLOWERS } from './deskConstants';
+export { FLOWERS };
 import { PRINTS_GLSL, PUSH_SUM, ringRanges } from './grassShader';
 import { TREE_SHADE_GLSL } from './treeShader';
 import { DESK_SHADE_GLSL } from './deskShader';
 import { MOUND_GLSL } from './houseShape';
 
 const f = v => v.toFixed(6);
-
-export const FLOWERS = {
-  // (0.4.16) Six rings, out to 64 m: the flowers run the whole way from the
-  // desk to the house (they stopped at 13 m, the bottom of the approach).
-  rings: 6,
-  // Cells per ring side, and the innermost ring's cell size (metres).
-  side: 16,
-  cell: 0.5,
-  slots: 10,
-  // Flowers per m² in a drift, and between drifts.
-  drift: 7,
-  stray: 0.5,
-  // Metres from the camera over which they fade out (the painted flowers
-  // fade in over the same).
-  fade: [52, 64],
-  // The drifts' scale (metres) in the meadow's texture: MEADOW_FLOWERS's.
-  driftScale: 30,
-};
 
 export const FLOWER_INSTANCES = FLOWERS.rings * FLOWERS.side * FLOWERS.side * FLOWERS.slots;
 // Three stem segments (two triangles each), then the head's two.

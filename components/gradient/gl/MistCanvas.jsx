@@ -37,10 +37,9 @@ import { MOON_SIZE, moonFace } from '../moonFace';
 import { GEO, beginOrbit, ease, orbitScene } from '../orbit';
 import { sceneAt } from '../scene';
 import { DEPTH, DESK_BOX as DESK_TOP, boxSeen, cameraMetres, deskWidest, groundAt, pitchSpan, planeAt, toVirtual } from '../deskCamera';
-import { GRASS, GRASS_HAZE } from './grassShader';
+import { FLOWERS, FOOT_MIST, GRASS, GRASS_HAZE } from './deskConstants';
 import { MAX_PRINTS, REACH, createWalker } from './footsteps';
 import { bootOf, seeded } from './bootPrint';
-import { FLOWERS } from './flowerShader';
 import { LAPTOP } from './laptopShape';
 import { TABLET, duoPose } from './tabletShape';
 import { LAMP, LAMP_POSE, lampAt, lampClear, lampHitOn, lampSegments, makeFlicker } from './lampShape';
@@ -55,7 +54,6 @@ const MOUND_BOX = [[MOUND.at[0] - MOUND.r[0] * 1.12, 0, MOUND.at[1] - MOUND.r[1]
 const DESK_BOX = [[-1.4, -0.1, -1.2], [1.4, 1.8, 1.2]];
 const STEAM_BOX = [[0.18, 0.72, -0.32], [0.48, 1.25, -0.02]];
 import { initDeviceGpu, isBudgetGpu, wantsShippedLightmap } from './deviceProfile';
-import { FOOT_MIST } from './meadowShader';
 import {
   DESCENT_VEIL,
   DRIFT_GAIN_MAX,
