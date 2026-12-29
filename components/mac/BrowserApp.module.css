@@ -180,6 +180,7 @@
     inset 0 calc(var(--px) * -0.5) 0 rgb(0 0 0 / 0.08),
     inset 0 0 0 calc(var(--px) * 0.5) color-mix(in srgb, var(--os-ink) 14%, transparent),
     inset 0 calc(var(--mm) * 0.5) calc(var(--mm) * 1.2) rgb(0 0 0 / 0.06);
+  text-overflow: ellipsis;
 }
 
 .address input:focus {
@@ -578,6 +579,7 @@
 
 .ghHead {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: calc(var(--mm) * 3);
   margin-bottom: calc(var(--mm) * 4);
@@ -588,8 +590,9 @@
   height: calc(var(--mm) * 11);
 }
 
+/* Room for the words: Open on GitHub goes under them when it doesn't fit. */
 .ghHead > div {
-  flex: 1;
+  flex: 1 1 calc(var(--mm) * 30);
   min-width: 0;
 }
 
@@ -609,6 +612,7 @@
 .repos {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(calc(var(--mm) * 56), 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(calc(var(--mm) * 56), 100%), 1fr)); /* never wider than the window */
   gap: calc(var(--mm) * 2);
   margin: 0;
   padding: 0;

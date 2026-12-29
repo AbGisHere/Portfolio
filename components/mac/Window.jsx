@@ -426,7 +426,7 @@ export default memo(function Window({ win, focused, area, over, slot = null, cov
         <Lights app={app} max={win.max} filled={Boolean(slot)} duo={duo} onZoom={zoomIt} />
         <h2 className={styles.title}>{APPS[app].title}</h2>
       </div>
-      <div className={styles.body} style={zoom !== 1 ? { zoom } : undefined}>
+      <div className={styles.body} style={zoom !== 1 ? { zoom, '--zoom': zoom } : undefined}>
         <WindowGlass.Provider value={onGlass}>
           <AppBody app={app} />
         </WindowGlass.Provider>

@@ -3,6 +3,11 @@
    (the Duo's rule, CLAUDE.md). The switches and buttons are panes of the
    real glass (GlassButton.jsx). */
 .settings {
+  /* The lip of a groove cut in the card: shaded above, lit below. */
+  --groove:
+    inset 0 calc(var(--px) * 0.7) calc(var(--px) * 1.2) rgb(0 0 0 / 22%),
+    0 calc(var(--px) * 0.6) 0 rgb(255 255 255 / 12%);
+
   --ask-in: calc(var(--mm) * 6.4);
   position: relative;
   display: flex;
@@ -224,7 +229,8 @@
 
 .row {
   display: flex;
-  gap: calc(var(--mm) * 3);
+  flex-wrap: wrap;
+  gap: calc(var(--mm) * 1.4) calc(var(--mm) * 3);
   align-items: center;
   justify-content: space-between;
   min-height: calc(var(--mm) * 7.6);
@@ -237,12 +243,19 @@
   border-top: calc(var(--px) * 0.5) solid var(--os-line);
 }
 
+/* The words keep room to read: when the control beside them doesn't fit too
+   (a row of sizes, at a larger text size), it goes under them, full width. */
 .what {
   display: flex;
-  flex: 1;
+  flex: 999 1 9em;
   flex-direction: column;
   min-width: 0;
   text-wrap: pretty;
+}
+
+/* A fact is short: beside its label wherever both fit. */
+.row[data-fact] .what {
+  flex-basis: auto;
 }
 
 .sub,
@@ -301,33 +314,58 @@
   transform: translateX(calc(var(--mm) * 3.5));
 }
 
-/* One of a few: a track with the picked one in gold. */
+/* One of a few: a groove, and in it a piece of gold glass (GlassButton.jsx)
+   that slides under the picked one, the same gap all round. The columns are
+   equal, so where it goes is a count, never a measurement. */
 .choice {
-  display: flex;
-  flex: none;
-  gap: calc(var(--mm) * 0.3);
-  padding: calc(var(--mm) * 0.4);
+  --gap: calc(var(--mm) * 0.75);
+  position: relative;
+  display: grid;
+  flex: 1 0 auto;
+  grid-auto-columns: 1fr;
+  grid-auto-flow: column;
+  padding: var(--gap);
   background: color-mix(in srgb, var(--os-ink) 8%, transparent);
   border-radius: 999px;
+  box-shadow: var(--groove);
+}
+
+.choice .picked {
+  position: absolute;
+  top: var(--gap);
+  bottom: var(--gap);
+  left: var(--gap);
+  width: calc((100% - var(--gap) * 2) / var(--n));
+  padding: 0;
+  transform: translateX(calc(var(--at) * 100%));
+  transition: transform 0.38s cubic-bezier(0.32, 0.72, 0, 1); /* SLIDE_MS */
+  pointer-events: none;
+}
+
+.choice[data-still] .picked {
+  transition: none;
 }
 
 .choice button {
+  position: relative; /* over the glass */
   padding: calc(var(--mm) * 0.5) calc(var(--mm) * 1.7);
   color: inherit;
   font-size: 0.94em;
+  font-weight: 560;
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
   background: none;
   border: 0;
   border-radius: 999px;
+  transition: color 0.25s;
 }
 
-.choice button:hover {
+.choice button:not([aria-pressed='true']):hover {
   background: color-mix(in srgb, var(--os-ink) 9%, transparent);
 }
 
 .choice button[aria-pressed='true'] {
-  color: #1d1508;
-  background: var(--os-gold-fill);
+  color: #18120a;
 }
 
 .plain {
@@ -357,12 +395,11 @@
   min-width: calc(var(--mm) * 30);
 }
 
-/* A slider, filled in gold up to its knob. */
+/* A slider: a groove filled in gold up to its knob. */
 .range {
   --knob: calc(var(--mm) * 3.8);
-  flex: none;
-  width: calc(var(--mm) * 40);
-  max-width: 60%;
+  flex: 1 0 calc(var(--mm) * 40);
+  min-width: 0;
   height: var(--knob);
   margin: 0;
   background: none;
@@ -374,12 +411,14 @@
   height: calc(var(--mm) * 1.1);
   background: linear-gradient(var(--os-gold-fill), var(--os-gold-fill)) 0 0 / calc(var(--knob) / 2 + (100% - var(--knob)) * var(--v)) 100% no-repeat color-mix(in srgb, var(--os-ink) 16%, transparent);
   border-radius: 999px;
+  box-shadow: var(--groove);
 }
 
 .range::-moz-range-track {
   height: calc(var(--mm) * 1.1);
   background: linear-gradient(var(--os-gold-fill), var(--os-gold-fill)) 0 0 / calc(var(--knob) / 2 + (100% - var(--knob)) * var(--v)) 100% no-repeat color-mix(in srgb, var(--os-ink) 16%, transparent);
   border-radius: 999px;
+  box-shadow: var(--groove);
 }
 
 .range::-webkit-slider-thumb {
@@ -685,13 +724,15 @@
   max-width: none;
 }
 
+/* The row can't get any wider here, so its words stop growing at 120%. */
 .settings[data-narrow] .choice button {
-  flex: 1;
   padding: calc(var(--mm) * 1) 0;
+  font-size: calc(0.94em / max(1, var(--zoom, 1) / 1.2));
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .switch > span {
+  .switch > span,
+  .choice .picked {
     transition: none;
   }
 }

@@ -6,6 +6,30 @@ in `CLAUDE.md` and `docs/parts/`. Measurements are production builds on an Apple
 Chromium unless noted. "GPU ms" is `?bench` (median of interleaved runs,
 budget 8.33 ms at 120 Hz); "idle" is main-thread ms per second at rest.
 
+## 0.6.79 — 2026-12-29
+
+Text size, in every app.
+
+- **Settings' pickers** (Text size, Clock, Magnification) are one piece of the
+  window's gold glass in a groove, the same gap all round, that slides to the
+  one picked (0.38 s; with Reduce Motion it jumps).
+- **A label is never crushed by its control.** At 115% the Text size row's
+  words ran one to a line; now the control goes under them when both don't fit.
+- **The space under the title bar stays the title bar's height** at any text
+  size: it was inside the part that zooms, so it grew at 150% and shrank at 85%.
+- **Browser:** the GitHub page's cards no longer run off the Duo's window at
+  150%, and its button goes under the words; a long address ends in "…".
+- **Mail:** the address goes under the name when it doesn't fit beside it.
+- **About and Finder** at 200% on the Duo: the mark sits above the name instead
+  of over it, and the folder's name keeps its room.
+
+Checked: every app at 85, 100, 115, 150 and 200% on both layouts, and Settings,
+About and Mail in WebKit; unit 130/130, adaptive 14/14, hygiene passed, screen 4/4.
+On real phones (BrowserStack, on `0.6.78`): the keyboard leaves Mail's field in
+view on a Moto G71, a Galaxy S25, an iPhone 15 and an iPad held upright, and
+emoji, Hindi and Arabic arrive whole. This release itself wasn't tried on a real phone. Pushed without
+`qa` (the owner's call).
+
 ## 0.6.78 — 2026-12-29
 
 Lighter downloads. Nothing drawn changes.

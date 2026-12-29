@@ -309,15 +309,19 @@
   outline-offset: calc(var(--px) * 2);
 }
 
+/* What's the window's, not the app's (the title bar over the first lines),
+   stays its size whatever the text size: undone from the body's own zoom. */
 .body {
+  --under: calc(var(--win-bar) / var(--zoom, 1));
+  --mm-win: calc(var(--mm) / var(--zoom, 1));
   position: absolute;
   inset: 0;
-  padding-top: var(--win-bar);
+  padding-top: var(--under);
   overflow: auto;
   overscroll-behavior: contain;
   border-radius: inherit;
-  -webkit-mask-image: linear-gradient(to bottom, transparent calc(var(--win-bar) - var(--mm) * 1.2), #000 calc(var(--win-bar) + var(--mm) * 2.4));
-  mask-image: linear-gradient(to bottom, transparent calc(var(--win-bar) - var(--mm) * 1.2), #000 calc(var(--win-bar) + var(--mm) * 2.4));
+  -webkit-mask-image: linear-gradient(to bottom, transparent calc(var(--under) - var(--mm-win) * 1.2), #000 calc(var(--under) + var(--mm-win) * 2.4));
+  mask-image: linear-gradient(to bottom, transparent calc(var(--under) - var(--mm-win) * 1.2), #000 calc(var(--under) + var(--mm-win) * 2.4));
   scrollbar-color: color-mix(in srgb, var(--os-ink) 26%, transparent) transparent;
   scrollbar-width: thin;
   user-select: text;

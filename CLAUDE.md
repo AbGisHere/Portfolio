@@ -24,14 +24,14 @@ dropped). `CHANGELOG.md` holds what each release changed and measured.
 
 ## Current release and follow-up
 
-**0.6.78** (2026-12-29) is current: the desk's shaders are out of the
-opening's download, each OS app is its own chunk, and the house and the
-lightmap ship as Brotli with the gzip kept as a fallback. Pushed without
-`qa`, as `0.6.77` was. `0.6.77` keeps the
-OS clear of a phone's keyboard (`keyboard.js`), handles any typed text
-(`typed.js`) and grows the traffic lights and menus for a finger; it was typed
-on Chrome's real keyboard in an Android emulator only, so no real phone or
-iPad yet, and iPhone's zoom into small fields is fixed but unconfirmed. Notes (`0.6.76`)
+**0.6.79** (2026-12-29) is current: Settings' pickers are one piece of gold
+glass that slides, and every app holds up from 85% to 200% text size. Pushed
+without `qa`, as `0.6.77` and `0.6.78` were. `0.6.77`'s keyboard was tried
+live on BrowserStack: Mail stays clear of the real one on a Moto G71, a
+Galaxy S25, an iPhone 15 (no zoom into its fields) and an iPad held upright.
+Not yet: an iPad on its side, the page scrolled by hand to the desk on an iPhone (Safari scrolls
+the page under the keyboard; tested with the scroll pinned), and an iPhone 13
+that hung once while loading and not the next time. Notes (`0.6.76`)
 hasn't been tried on a real phone either. Waiting on the owner: a "why the
 site is like this" note, and which URLs Search Console lists as Soft 404 (its
 email of 2026-12-28; likely Product Explorer's, or the home page, whose text
@@ -121,6 +121,10 @@ Things the code relies on that are easy to break:
   shown (`DuoScreen.jsx`, `?duolay=1` off), and a bare px would stay large.
   Set the devices' matrix3d through `setQuad`, and never lift it to measure:
   Safari repaints the whole OS (`docs/parts/atmosphere.md`).
+- **An app's text size is CSS `zoom` on the window's body** (`zoomStore.js`),
+  so everything in it grows, spacing too: what belongs to the window divides
+  by `--zoom` (`0.6.79`, `Window.module.css`). A row's label keeps a basis
+  and lets its control wrap under it. Check a new app at 150% on the Duo.
 - **Typed text goes through `typed.js`** (`0.6.77`): cut it with `cut`, never
   `slice` (half an emoji is "�"); look a typed word up in an object with `own`
   (`cat __proto__` crashed the Terminal); skip a key press while `composing`.
@@ -156,7 +160,7 @@ Things the code relies on that are easy to break:
   listed in `machine.js`'s `KEPT`, so Settings › Privacy shows it and can
   remove it.
 - **Pushes without `qa`** have been the owner's call release by release
-  (`0.6.12`–`0.6.67`, `0.6.69`–`0.6.71`, `0.6.73`–`0.6.74`, `0.6.76`–`0.6.78`); ask before each one ("Pre-push checks").
+  (`0.6.12`–`0.6.67`, `0.6.69`–`0.6.71`, `0.6.73`–`0.6.74`, `0.6.76`–`0.6.79`); ask before each one ("Pre-push checks").
 
 **Next:** the `0.6.x` device screen goes on (`ROADMAP.md`, "The device
 screen"): Photos, the last placeholder. Still open from

@@ -9,8 +9,10 @@ import { copyText } from './clipStore';
 import { useConnections } from './connections';
 import { resetCtf } from './ctfStore';
 import GlassButton, { WindowGlass } from './GlassButton';
+import { glassLiveFor, kickGlass } from './glassStore';
 import { islandLive } from './islandStore';
 import { aheadText, forget, keptHere, machineFacts, screenText, sizeText } from './machine';
+import { osReduceMotion } from './motionStore';
 import { batteryNote, batteryPct, POWER_SOURCE, timeText, useBattery, useClock } from './status';
 import {
   flipBluetooth,
@@ -71,8 +73,8 @@ function Group({ title, note, children }) {
   );
 }
 
-const Row = ({ label, sub, children }) => (
-  <div className={styles.row}>
+const Row = ({ label, sub, fact, children }) => (
+  <div className={styles.row} data-fact={fact || undefined}>
     <div className={styles.what}>
       <span>{label}</span>
       {sub && <span className={styles.sub}>{sub}</span>}
@@ -82,7 +84,7 @@ const Row = ({ label, sub, children }) => (
 );
 
 const Fact = ({ label, children }) => (
-  <Row label={label}>
+  <Row label={label} fact>
     <span className={styles.value}>{children}</span>
   </Row>
 );
@@ -93,15 +95,28 @@ const Switch = ({ label, on, onFlip }) => (
   </GlassButton>
 );
 
-const Choice = ({ label, options, value, onPick }) => (
-  <div className={styles.choice} role="group" aria-label={label}>
-    {options.map(([id, name]) => (
-      <button key={id} type="button" aria-pressed={value === id} onClick={() => onPick(id)}>
-        {name}
-      </button>
-    ))}
-  </div>
-);
+/** One of a few: a piece of gold glass under the picked one, that slides. */
+const SLIDE_MS = 380; // SettingsApp.module.css, `.picked`
+function Choice({ label, options, value, onPick }) {
+  const at = options.findIndex(([id]) => id === value);
+  const was = useRef(at);
+  useLayoutEffect(() => {
+    if (was.current === at) return;
+    was.current = at;
+    // The WebGL glass follows it all the way (glassStore.js).
+    glassLiveFor(osReduceMotion() ? 0 : SLIDE_MS + 80);
+  }, [at]);
+  return (
+    <div className={styles.choice} role="group" aria-label={label} data-still={osReduceMotion() || undefined} style={{ '--n': options.length, '--at': at }}>
+      <GlassButton as="span" gold className={styles.picked} aria-hidden="true" onTransitionEnd={() => kickGlass()} />
+      {options.map(([id, name]) => (
+        <button key={id} type="button" aria-pressed={value === id} onClick={() => onPick(id)}>
+          {name}
+        </button>
+      ))}
+    </div>
+  );
+}
 
 /** Networks or devices: a row each, a tick on the ones in use. */
 function Picks({ sections, onPick, ask }) {

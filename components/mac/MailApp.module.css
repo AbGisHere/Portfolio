@@ -23,13 +23,15 @@
 
 .to {
   display: inline-flex;
+  flex-wrap: wrap; /* at a large text size the address goes under the name */
   align-items: baseline;
+  min-width: 0;
   padding: calc(var(--mm) * 0.3) calc(var(--mm) * 1.6);
   color: var(--os-gold);
   font-weight: 550;
   text-decoration: none;
   background: var(--os-gold-soft);
-  border-radius: 999px;
+  border-radius: calc(var(--mm) * 2.2);
 }
 
 .to:focus-visible {
@@ -56,9 +58,13 @@
 }
 
 @media (hover: none) {
+  .to {
+    column-gap: 0.6em;
+  }
+
   .address {
-    max-width: 30ch;
-    margin-left: 0.6em;
+    max-width: 100%;
+    text-overflow: ellipsis;
     opacity: 0.85;
   }
 }

@@ -173,14 +173,18 @@
   text-wrap: balance;
 }
 
+/* When the name and the mark don't fit side by side (a phone, at a large text
+   size), the mark goes above it: wrap-reverse, so "end" is the top. */
 .head {
   display: flex;
+  flex-wrap: wrap-reverse;
   gap: calc(var(--mm) * 4);
-  align-items: flex-start;
+  align-items: flex-end;
   justify-content: space-between;
 }
 
 .head > div:first-child {
+  flex: 1 1 calc(var(--mm) * 26);
   min-width: 0;
 }
 

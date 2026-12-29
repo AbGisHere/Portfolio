@@ -128,7 +128,7 @@
 
 .where {
   flex: 1;
-  min-width: 0;
+  min-width: 4.5em;
   margin: 0;
   overflow: hidden;
   font-size: 1.08em;
@@ -141,6 +141,7 @@
   display: flex;
   align-items: center;
   gap: calc(var(--mm) * 0.8);
+  min-width: 0;
   width: calc(var(--mm) * 24);
   padding: calc(var(--mm) * 0.7) calc(var(--mm) * 1.2);
   border-radius: calc(var(--mm) * 1.2);
@@ -551,9 +552,17 @@
     flex: none;
     gap: calc(var(--mm) * 0.8);
     padding: calc(var(--mm) * 1.2) calc(var(--mm) * 2) 0;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .chips::-webkit-scrollbar {
+    display: none;
   }
 
   .chip {
+    flex: none;
+    white-space: nowrap;
     padding: calc(var(--mm) * 0.7) calc(var(--mm) * 1.8);
     border: 0;
     border-radius: 999px;
