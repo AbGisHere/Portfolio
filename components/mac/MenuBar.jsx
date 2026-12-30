@@ -15,15 +15,24 @@ import { batteryNote, batteryPct, POWER_SOURCE, timeText, useBattery, useClock }
 import { addVeil, flipReduceMotion, setSystem, useSystem } from './systemStore';
 import { DUO_MORPH_MS, setPanel } from './panelStore';
 import DynamicIsland from './DynamicIsland';
+import { arrived, PANEL_LOADERS } from './appLoaders';
 import { openSpotlight, refocusSpotlight, useSpotlight } from './spotlightStore';
 import TapAway from './TapAway';
 import { islandLive } from './islandStore';
 import styles from './MenuBar.module.css';
 
 const DUO_INLINE = 3;
+const PANEL_OUT_MS = 200; // ControlCentre's and Notifications' `away`, in their CSS
 
-const Notifications = dynamic(loadRetry(() => import('./Notifications')), { ssr: false });
-const ControlCentre = dynamic(loadRetry(() => import('./ControlCentre')), { ssr: false });
+const LAZY = {
+  notices: dynamic(loadRetry(PANEL_LOADERS.notices), { ssr: false }),
+  cc: dynamic(loadRetry(PANEL_LOADERS.cc), { ssr: false }),
+};
+/** A panel, drawn straight away once its code is in (appLoaders.js, `arrived`). */
+function Panel({ part, ...rest }) {
+  const [Body] = useState(() => arrived(part) ?? LAZY[part]);
+  return <Body {...rest} />;
+}
 
 /**
  * (0.6.1) The menu bar: no bar at all (the owner's call), just the front
@@ -283,7 +292,7 @@ function GlassButton({ active, className, children, ...rest }) {
   );
 }
 
-export default memo(function MenuBar({ embedded = false, onLaunch, duo = false, rehearse = false }) {
+export default memo(function MenuBar({ embedded = false, onLaunch, duo = false, rehearse = null }) {
   const { windows, focus } = useWindows();
   const bat = useBattery();
   // (0.6.49) Plugging in shows in the Dynamic Island, as on a Mac.
@@ -343,18 +352,20 @@ export default memo(function MenuBar({ embedded = false, onLaunch, duo = false, 
   // fold back into the ring (none with Reduce Motion, the OS's or the
   // visitor's). Worked out as `open` changes, in the same render, so it
   // never unmounts for a frame first.
-  const [ccLeaving, setCcLeaving] = useState(false);
+  // (0.6.85) Notification Centre, and Control Centre on the laptop, fade out.
+  const [leaving, setLeaving] = useState(null);
+  const ccLeaving = leaving === '@cc';
   const [lastOpen, setLastOpen] = useState(open);
   if (lastOpen !== open) {
     setLastOpen(open);
-    const fold = duo && lastOpen === '@cc' && !saver && !matchMedia('(prefers-reduced-motion: reduce)').matches;
-    setCcLeaving(fold && open !== '@cc');
+    const lingers = (duo && lastOpen === '@cc') || (['@cc', '@notes'].includes(lastOpen) && !open);
+    setLeaving(lingers && !saver && !matchMedia('(prefers-reduced-motion: reduce)').matches ? lastOpen : null);
   }
   useEffect(() => {
-    if (!ccLeaving) return undefined;
-    const t = setTimeout(() => setCcLeaving(false), DUO_MORPH_MS);
+    if (!leaving) return undefined;
+    const t = setTimeout(() => setLeaving(null), leaving === '@cc' && duo ? DUO_MORPH_MS : PANEL_OUT_MS);
     return () => clearTimeout(t);
-  }, [ccLeaving]);
+  }, [leaving, duo]);
   // Spotlight and the bar's panels take turns.
   const spotlight = useSpotlight('view');
   useEffect(() => {
@@ -363,9 +374,9 @@ export default memo(function MenuBar({ embedded = false, onLaunch, duo = false, 
   // The dock and the app's blur wait for the fold to finish (the Duo's; on the
   // laptop only the welcome note listens, 2026-12-30).
   useLayoutEffect(() => {
-    setPanel(open ?? (ccLeaving ? '@cc' : spotlight ? '@spotlight' : null));
+    setPanel(open ?? (duo && ccLeaving ? '@cc' : spotlight ? '@spotlight' : null));
     return () => setPanel(null);
-  }, [open, ccLeaving, spotlight]);
+  }, [open, duo, ccLeaving, spotlight]);
   // (0.6.4) The screen's veil, which Display dims it with (systemStore.js).
   useEffect(() => addVeil(barRef.current?.closest('[data-screen]')?.querySelector('[data-dim-veil]')), []);
   // Settings, open at one of its panes.
@@ -672,20 +683,24 @@ export default memo(function MenuBar({ embedded = false, onLaunch, duo = false, 
       </div>
       )}
       {(open === '@cc' || ccLeaving) && (
-        <ControlCentre
+        <Panel
+          part="cc"
           duo={duo}
           leaving={open !== '@cc'}
           bat={bat}
           onSettings={openSettings}
         />
       )}
-      {rehearse && !open && !ccLeaving && (
+      {(rehearse === 'cc' || rehearse === 'notices') && !open && !leaving && (
         <div data-rehearsal inert aria-hidden="true" className={styles.rehearsal}>
-          <ControlCentre duo={duo} bat={bat} onSettings={openSettings} />
+          {rehearse === 'cc' ? <Panel part="cc" duo={duo} bat={bat} onSettings={openSettings} /> : <Panel part="notices" duo={duo} />}
         </div>
       )}
-      {open === '@notes' && (
-        <Notifications
+      {(open === '@notes' || leaving === '@notes') && (
+        <Panel
+          part="notices"
+          duo={duo}
+          leaving={open !== '@notes'}
           onClose={() => setOpen(null)}
           onOpenApp={a => {
             setOpen(null);

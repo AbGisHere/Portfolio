@@ -1,5 +1,6 @@
 'use client';
 
+import { arrived, PANEL_LOADERS } from './appLoaders';
 import dynamic from 'next/dynamic';
 import { memo, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { loadRetry } from '../loadRetry';
@@ -16,7 +17,12 @@ import { isTouchScreen } from './touch';
 import { getWindows } from './windowStore';
 import styles from './DynamicIsland.module.css';
 
-const SpotlightSheet = dynamic(loadRetry(() => import('./SpotlightSheet')), { ssr: false });
+const LazySheet = dynamic(loadRetry(PANEL_LOADERS.sheet), { ssr: false });
+/** Drawn straight away once its code is in (appLoaders.js, `arrived`). */
+function SpotlightSheet(props) {
+  const [Sheet] = useState(() => arrived('sheet') ?? LazySheet);
+  return <Sheet {...props} />;
+}
 
 /** How far down a pull on the island opens Spotlight, in the screen's mm. */
 const PULL_MM = 7;

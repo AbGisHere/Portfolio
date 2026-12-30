@@ -103,16 +103,17 @@ function GoldGlass({ as: Tag = 'span', over, on, show = true, className, childre
   );
 }
 
-function Detail({ over, from, to, closing, leaving = false, title, on, onToggle, onBack, off, sections, onPick, icon, ask = null, onSettings }) {
+function Detail({ over, from, to, closing, leaving = false, folds = true, title, on, onToggle, onBack, off, sections, onPick, icon, ask = null, onSettings }) {
   // (2026-12-30) Control Centre folding away with this open: it folds into the
-  // Duo's status ring too (useDuoMorph), its glass gone as it gets there.
+  // Duo's status ring too (useDuoMorph), its glass gone as it gets there. On
+  // the laptop (`folds` false) it fades, its glass gone at once.
   const [faded, setFaded] = useState(false);
   useEffect(() => {
     if (!leaving) return setFaded(false);
     const t = setTimeout(() => setFaded(true), DUO_MORPH_MS * 0.55);
     return () => clearTimeout(t);
   }, [leaving]);
-  const ref = useCCGlass({ refract: 0.7, frost: 0 }, !over && !faded);
+  const ref = useCCGlass({ refract: 0.7, frost: 0 }, !over && !faded && (folds || !leaving));
   const box = useRef(null);
   const inner = useRef(null);
   // (0.6.5) It grows out of the card that opened it: its box starts on the
@@ -633,7 +634,8 @@ export default function ControlCentre({ duo = false, leaving = false, bat, onSet
   };
   // Sound to 11: push the slider against its end twice and it reads a gold 110%.
   const atMax = useRef(0);
-  const [overWin, setOver] = useState(false);
+  // (0.6.85) Over any open window until it's measured (Notifications.jsx).
+  const [overWin, setOver] = useState(() => windows.some(w => !w.min));
   const flat = useGlassFlat();
   const over = overWin || flat;
   const ref = useRef(null);
@@ -676,7 +678,7 @@ export default function ControlCentre({ duo = false, leaving = false, bat, onSet
   }, [windows]);
 
   return (
-    <section ref={ref} className={styles.panel} data-leaving={leaving || undefined} data-folding={(leaving && !!view) || undefined} aria-label="Control Centre" data-owns-scroll>
+    <section ref={ref} className={styles.panel} data-leaving={leaving || undefined} data-folding={(duo && leaving && !!view) || undefined} inert={leaving || undefined} aria-label="Control Centre" data-owns-scroll>
       {duo && (
         // (0.6.31) As a phone's: the network and the battery, which the
         // status ring opens into (useDuoMorph).
@@ -715,6 +717,7 @@ export default function ControlCentre({ duo = false, leaving = false, bat, onSet
           to={morph.to}
           closing={morph.closing}
           leaving={leaving}
+          folds={duo}
           over={over}
           title="Wi-Fi"
           on={wifi}
@@ -734,6 +737,7 @@ export default function ControlCentre({ duo = false, leaving = false, bat, onSet
           to={morph.to}
           closing={morph.closing}
           leaving={leaving}
+          folds={duo}
           over={over}
           title="Bluetooth"
           on={bt}

@@ -70,6 +70,7 @@ import { CONTACT_STOPS } from '../../scroll/stops';
 import { getFreeCam, setFreeCam, subscribeFreeCam } from '../freeCam';
 import { publishSunSpot } from '../sunSpot';
 import { publishLampSpot } from '../lampSpot';
+import { footWanted, giveFoot, setFootKick } from '../sceneFoot';
 import { duoScreenQuad, getDuoLayWidth, getEmbedScreenEl, getLaptopLayWidth, getScreenPointer, laptopScreenQuad, publishDuoRest, publishDuoSpot, publishLaptopRest, publishScreenSpot, requestOsPrepaint, sceneSlidesTill } from '../screenSpot';
 import { glassPanes, subscribeGlassKick, easeTint, paneRadius, glassLive, beginLayoutReads, layoutBoxIn, endLayoutReads, isOsDragging } from '../../mac/glassStore';
 import { getLampPose, subscribeLampPose } from '../lampPose';
@@ -6468,6 +6469,13 @@ export default function MistCanvas({ recipe, onFail }) {
     };
     let screenGlassDirty = false;
     let screenGlassLiveDirty = false;
+    // (0.6.85) The panes' boxes to be read again: 1 once the camera rests
+    // (read while it moved), 2 on the next draw (one couldn't be read).
+    // Coming back from the house the first read fell on the glide's first
+    // frame, the device far off and steep, and failed for every window; with
+    // nothing changing after it, they stood with no body, the wallpaper
+    // showing through, until something else moved.
+    let screenPaneLate = 0;
     let screenLayoutReads = 0;
     let screenWpDraws = 0;
     let screenFailed = false;
@@ -6679,7 +6687,8 @@ export default function MistCanvas({ recipe, onFail }) {
       // at rest on the laptop ran every draw.
       const layoutKeyChanged = embedEl !== screenPaneKey.el || screenDpr !== screenPaneKey.dpr;
       const sameKey = !layoutKeyChanged && screenUi === screenPaneKey.ui;
-      const sameScreen = !screenGlassDirty && !screenGlassLiveDirty && !screenFading && !moving && sameKey;
+      const readAgain = screenPaneLate === 2 || (screenPaneLate === 1 && !camMoving());
+      const sameScreen = !readAgain && !screenGlassDirty && !screenGlassLiveDirty && !screenFading && !moving && sameKey;
       screenPaneKey.el = embedEl;
       screenPaneKey.ui = screenUi;
       screenPaneKey.dpr = screenDpr;
@@ -6689,7 +6698,7 @@ export default function MistCanvas({ recipe, onFail }) {
         // Ease opacity/tint purely in JS first so we never lift .screen's
         // matrix3d when zero panes are visible or when only opacity/tint/drag
         // changed and every visible pane already has a cached layout box.
-        const needDomLayout = screenGlassDirty || liveCss || layoutKeyChanged;
+        const needDomLayout = screenGlassDirty || liveCss || layoutKeyChanged || readAgain;
         let anyVisible = false;
         let allHaveBox = true;
         for (let i = 0; i < panes.length; i++) {
@@ -6737,13 +6746,21 @@ export default function MistCanvas({ recipe, onFail }) {
           } else {
             screenLayoutReads++;
             const reads = beginLayoutReads(embedEl);
+            const readMoving = camMoving();
+            screenPaneLate = readMoving ? 1 : 0;
             for (let i = 0; i < panes.length; i++) {
               const pane = panes[i];
               if (!pane.el?.isConnected) continue;
               const amt = pane.amt * screenUi;
               if (amt <= 0.001) continue;
-              const r = layoutBoxIn(pane.el, reads);
-              if (!r || r.width <= 0) continue;
+              let r = layoutBoxIn(pane.el, reads);
+              if (!r || !(r.width > 0)) {
+                if (readMoving) screenPaneLate = 2;
+                // Where it last was, until it can be read.
+                const b = pane.box;
+                if (!b || !(b.width > 0)) continue;
+                r = { left: b.left + (pane.dragDx || 0), top: b.top + (pane.dragDy || 0), width: b.width, height: b.height };
+              }
               // Cache resting box (subtracting any live drag offset) for fast-path updates.
               pane.box = pane.liveBox
                 ? pane.box || r
@@ -9242,7 +9259,15 @@ export default function MistCanvas({ recipe, onFail }) {
       // its screen alone. (Its first frame, with none kept, is drawn whole.)
       const screenOnlyOk = !noScreenOnly && restBarScreen && !frozen && !motion.matches && !houseSeen && !poolSeen && (noHouse || housePipelinesWarmed || !houseBuilt || osHeld);
       if (osHeld && screenOnlyOk && keptFrame) slowRest = true;
-      if (slowRest && screenBusy) slowRest = screenOnlyOk && !!keptFrame && drawScreenOnly();
+      // (0.6.85) The scene's last strip, for under it (sceneFoot.js): from the
+      // kept frame if there is one, or from a whole frame drawn for it.
+      const forFoot = footWanted();
+      let footDrawn = false;
+      if (forFoot && screenOnlyOk && keptFrame) {
+        keptScreenGen = -1; // (the canvas itself keeps nothing between frames)
+        footDrawn = slowRest = drawScreenOnly(true);
+      } else if (forFoot) slowRest = false;
+      if (!footDrawn && slowRest && screenBusy) slowRest = screenOnlyOk && !!keptFrame && drawScreenOnly();
       if (rehearsed >= REHEARSE.length && !rehearsedHouse && houseComplete && housePipelinesWarmed) {
         rehearsedHouse = true;
         rehearsed = 0;
@@ -9276,7 +9301,7 @@ export default function MistCanvas({ recipe, onFail }) {
         lastPeaksAt = now;
         lastRestDrawAt = now;
         draw(vs);
-      } else if (!slowRest && (busy || crestMoved || windMoved || living || probing || peaksWork || screenBusy || (tick && changed(vs)))) {
+      } else if (!slowRest && (busy || crestMoved || windMoved || living || probing || peaksWork || screenBusy || forFoot || (tick && changed(vs)))) {
         if (peaksAlone) lastPeaksAt = now;
         lastRestDrawAt = now;
         restFrame = !busy && !frozen;
@@ -9288,6 +9313,7 @@ export default function MistCanvas({ recipe, onFail }) {
         restFrame = false;
         grabFrame?.(now);
       }
+      if (forFoot) giveFoot(canvas);
 
       syncHouseReadiness();
       if (screenOut && !deskSeen && performance.now() - screenDrawnAt > 1500) releaseDeviceScreen();
@@ -9450,6 +9476,7 @@ export default function MistCanvas({ recipe, onFail }) {
       kick();
     });
     // (0.6.1) OS glass panes (dock, hover pills) asking for a fresh screen pass.
+    setFootKick(() => kick());
     const unsubscribeGlass = subscribeGlassKick(liveOnly => {
       if (liveOnly) screenGlassLiveDirty = true;
       else screenGlassDirty = true;
@@ -9555,6 +9582,7 @@ export default function MistCanvas({ recipe, onFail }) {
       unsubscribe();
       unsubscribeLamp();
       unsubscribeGlass();
+      setFootKick(null);
       unsubscribeFree();
       canvas.removeEventListener('webglcontextlost', onLost);
       gl.deleteTexture(skyTex);

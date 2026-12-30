@@ -8,7 +8,7 @@ import { osReduceMotion } from './motionStore';
 import { isOsDragging, kickGlass } from './glassStore';
 import { getDuoRest, getLaptopRest, setEmbedScreenEl, setScreenPointer, subscribeDuoRest, subscribeLaptopRest } from '../gradient/screenSpot';
 import { APPS } from './apps';
-import { arrived, loadWindow, prefetchAppsIdle, prefetchWindow } from './appLoaders';
+import { arrived, loadWindow, PANEL_LOADERS, prefetchAppsIdle, prefetchWindow } from './appLoaders';
 import { SITES } from './browserSites.mjs';
 import { blurAll, boxIn, layOutAt, openApp, useWindows } from './windowStore';
 import { isTouchScreen } from './touch';
@@ -352,7 +352,7 @@ export default function MacDesktop({ embed = null, paused = false, duo = false }
     };
   }, []);
 
-  // In idle time once the OS is up: Control Centre, Spotlight, and the
+  // In idle time once the OS is up: Control Centre, Notification Centre, Spotlight, and the
   // Browser's favicons so its start page doesn't open on blank tiles.
   useEffect(() => {
     let done = false;
@@ -361,8 +361,7 @@ export default function MacDesktop({ embed = null, paused = false, duo = false }
       done = true;
       // (0.6.50) Control Centre's chunk (MenuBar loads it lazily), so its
       // first open doesn't wait on the network: the S21's slower switch.
-      import('./ControlCentre').catch(() => {});
-      import('./SpotlightSheet').catch(() => {});
+      for (const load of Object.values(PANEL_LOADERS)) load().catch(() => {});
       if (!iconsWarmed) {
         iconsWarmed = true;
         for (const { icon } of SITES) {
@@ -468,7 +467,7 @@ export default function MacDesktop({ embed = null, paused = false, duo = false }
       >
         {!embed && <MacStandaloneCanvas theme={theme} paused={paused} screenRef={screenRef} />}
         {duo ? <DuoSurface area={area} height={tall} rehearse={rehearsal === 'window'} /> : <LaptopSurface area={area} rehearse={rehearsal === 'window'} />}
-        <MenuBar embedded={Boolean(embed)} onLaunch={launch} duo={duo} rehearse={rehearsal === 'cc'} />
+        <MenuBar embedded={Boolean(embed)} onLaunch={launch} duo={duo} rehearse={rehearsal} />
         <DesktopDock onLaunch={launch} duo={duo} foot={foot} />
         {!paused && <Welcome duo={duo} onOpenApp={launch} />}
         <div data-dim-veil className={styles.dimVeil} aria-hidden="true" />

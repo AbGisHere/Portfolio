@@ -236,9 +236,12 @@ export default function AtmosphereField() {
   useEffect(() => () => clearTimeout(retry.current), []);
 
   return (
-    // The backdrop (SKY_VARS) is painted behind the renderer: what shows
-    // before its chunk arrives, and in any frame it drops, instead of the
-    // page's near-black.
+    <>
+    {/* Under the scene's foot, while a keyboard has it slid up (sceneFoot.js). */}
+    <canvas className={styles.foot} data-foot="" width="48" height="24" aria-hidden="true" />
+    {/* The backdrop (SKY_VARS) is painted behind the renderer: what shows
+        before its chunk arrives, and in any frame it drops, instead of the
+        page's near-black. */}
     <aside className={styles.field} style={SKY_VARS} data-lift="" aria-label="Time of day">
       <Suspense fallback={null}>
         <RendererPreload />
@@ -260,5 +263,6 @@ export default function AtmosphereField() {
       {hasDevice && device === 'laptop' && <LaptopScreen />}
       {hasDevice && device === 'duo' && <DuoScreen />}
     </aside>
+    </>
   );
 }

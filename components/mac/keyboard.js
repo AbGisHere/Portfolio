@@ -1,6 +1,7 @@
 'use client';
 
 import { useSyncExternalStore } from 'react';
+import { askFoot, slideFoot } from '../gradient/sceneFoot';
 import { slideScene } from '../gradient/screenSpot';
 import { isTouchScreen } from './touch';
 
@@ -172,6 +173,7 @@ function slide(scene, px) {
   if (px === at && (px === 0 || lifted === scene)) return;
   slideScene(SLIDE_MS);
   scene.style.transform = px ? `translateY(${-px}px)` : '';
+  slideFoot(px, SLIDE_MS);
   at = px;
   lifted = px ? scene : null;
 }
@@ -271,7 +273,10 @@ const onFocus = e => {
     clearTimeout(guessId);
     guessId = setTimeout(read, GUESS_MS + 20);
   }
-  if (typing()) holdSize(); // before the browser's toolbar goes
+  if (typing()) {
+    holdSize(); // before the browser's toolbar goes
+    if (isTouchScreen()) askFoot();
+  }
   later();
 };
 /** The device has come to rest in view. */

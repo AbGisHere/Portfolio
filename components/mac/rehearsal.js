@@ -12,9 +12,10 @@ import { getPanel } from './panelStore';
  * was smooth. As `requestOsPrepaint` (screenSpot.js) does for the OS itself.
  * One after the other, each for its own opening, and dropped at the first
  * touch. Its elements stand under `[data-rehearsal]`, where glassStore.js
- * registers no glass. Returns 'cc', 'window' or null.
+ * registers no glass. (0.6.85) Notification Centre too. Returns 'cc',
+ * 'notices', 'window' or null.
  */
-const STEPS = [['cc', 700], ['window', 500]];
+const STEPS = [['cc', 700], ['notices', 500], ['window', 500]];
 const REST_MS = 600;
 let done = false;
 

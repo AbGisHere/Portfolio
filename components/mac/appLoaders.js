@@ -34,6 +34,14 @@ export const APP_LOADERS = {
   settings: keep('settings', () => import('./SettingsApp')),
 };
 
+// (0.6.85) The bar's panels and Spotlight's sheet too: Notification Centre's
+// first opening showed the app blurred with no cards on it for that long.
+export const PANEL_LOADERS = {
+  cc: keep('cc', () => import('./ControlCentre')),
+  notices: keep('notices', () => import('./Notifications')),
+  sheet: keep('sheet', () => import('./SpotlightSheet')),
+};
+
 const ORDER = Object.keys(APP_LOADERS);
 const loaded = new Set();
 const inFlight = new Map();

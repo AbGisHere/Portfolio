@@ -16,7 +16,28 @@
   color: var(--os-ink);
   pointer-events: auto;
   isolation: isolate;
-  animation: fade 0.25s ease;
+}
+
+.panel[data-leaving] {
+  pointer-events: none;
+}
+
+/* Closing, each part fades by itself, never the panel: inside a box that isn't
+   fully opaque a backdrop filter can't see past the box, so the blur was gone
+   at once (ControlCentre.module.css). A card still arriving goes on from there. */
+.panel[data-leaving] .blur,
+.panel[data-leaving] .heading,
+.panel[data-leaving] .round,
+.panel[data-leaving] .empty {
+  animation:
+    fade 0.25s ease,
+    away 0.2s ease both;
+}
+
+.panel[data-leaving] .card {
+  animation:
+    arrive 0.44s cubic-bezier(0.22, 1, 0.36, 1) var(--at) backwards,
+    away 0.2s ease both;
 }
 
 /*
@@ -31,6 +52,7 @@
 }
 
 .blur[data-over] {
+  animation: fade 0.25s ease; /* it used to be there whole on the first frame */
   backdrop-filter: blur(calc(var(--px) * 10));
   mask-image:
     linear-gradient(to left, #000 70%, transparent),
@@ -44,6 +66,11 @@
   align-items: center;
   justify-content: space-between;
   padding: calc(var(--mm) * 0.8) 0 calc(var(--mm) * 1.6) calc(var(--mm) * 0.6);
+}
+
+.heading,
+.round {
+  animation: fade 0.25s ease;
 }
 
 .heading {
@@ -161,6 +188,12 @@
   position: relative;
   border-radius: var(--os-r-dock);
   text-shadow: var(--os-text-shadow);
+  touch-action: pan-y; /* sideways it's thrown off (Notifications.jsx) */
+}
+
+/* Down from the bar, each a moment after the one above (`--at`). */
+.card[data-in] {
+  animation: arrive 0.44s cubic-bezier(0.22, 1, 0.36, 1) var(--at) backwards;
 }
 
 /* A window under the cards: CSS frosting, which can see it. */
@@ -272,17 +305,34 @@
   font-weight: 600;
   text-align: center;
   text-shadow: var(--os-text-shadow);
+  animation: fade 0.3s ease;
 }
 
-/* A fade, not a slide: the WebGL glass reads the cards' layout boxes. */
 @keyframes fade {
   from {
     opacity: 0;
   }
 }
 
+@keyframes arrive {
+  from {
+    opacity: 0;
+    transform: translateY(calc(var(--mm) * -7));
+  }
+}
+
+@keyframes away {
+  to {
+    opacity: 0;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .panel {
+  .heading,
+  .round,
+  .blur[data-over],
+  .empty,
+  .card[data-in] {
     animation: none;
   }
 
@@ -300,9 +350,10 @@
   left: calc(var(--mm) * 1.6);
 }
 
-/* (0.6.30) On the Duo, over a full-screen app: clear glass (ControlCentre's). */
+/* (0.6.30) On the Duo, over a full-screen app: clear glass (ControlCentre's),
+   (0.6.85) smoked enough to read on over a white picture. */
 :global(header[data-duo]) .card[data-over] {
-  background: color-mix(in srgb, rgb(28 22 16 / 34%) var(--os-k), rgb(255 255 255 / 24%));
+  background: color-mix(in srgb, rgb(28 22 16 / 60%) var(--os-k), rgb(255 255 255 / 52%));
   box-shadow:
     inset calc(var(--px) * 1) calc(var(--px) * 1) 0 rgb(255 255 255 / 50%),
     inset calc(var(--px) * -1) calc(var(--px) * -1) 0 rgb(255 255 255 / 14%),
@@ -322,4 +373,26 @@
 
 :global([data-duo]) .when {
   font-size: calc(var(--mm) * 3);
+}
+
+/* (0.6.85) By touch nothing hovers: the button says what it does. */
+:global(header[data-duo]) .round[data-clear] .clearLabel,
+:global(header[data-touch]) .round[data-clear] .clearLabel {
+  grid-template-columns: 1fr;
+  padding: 0 calc(var(--mm) * 2.4);
+  opacity: 1;
+  filter: none;
+  transform: none;
+}
+
+:global(header[data-duo]) .round[data-clear] svg,
+:global(header[data-touch]) .round[data-clear] svg {
+  opacity: 0;
+  filter: none;
+}
+
+:global(header[data-duo]) .round {
+  height: calc(var(--mm) * 6.4);
+  min-width: calc(var(--mm) * 6.4);
+  font-size: calc(var(--mm) * 3.2);
 }

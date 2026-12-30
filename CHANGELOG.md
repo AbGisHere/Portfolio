@@ -6,6 +6,50 @@ in `CLAUDE.md` and `docs/parts/`. Measurements are production builds on an Apple
 Chromium unless noted. "GPU ms" is `?bench` (median of interleaved runs,
 budget 8.33 ms at 120 Hz); "idle" is main-thread ms per second at rest.
 
+## 0.6.85 — 2026-12-30
+
+Notification Centre, and two things the owner saw on their phone.
+
+- **Notification Centre opens with its cards.** React held the panel's first
+  draw back for about 0.3 s even with its code in, so it opened empty and the
+  cards came in after. It's now drawn at once, as the apps are, and painted once
+  unseen beforehand. The cards slide in one after another, and the wallpaper no
+  longer flashes through an open window. Spotlight's results are drawn the same
+  way (not timed).
+- **No flicker as Control Centre opens over an app** on the laptop (the owner's
+  recording, Safari). Its glass showed the bright wallpaper for its first frames,
+  then the app behind stayed sharp until the fade ended and its blur snapped on:
+  a backdrop filter can't see past a box that is itself fading. Each card
+  now fades by itself, in both centres, and Control Centre fades out, where it was
+  gone in one frame. Notification Centre keeps its blur as it closes.
+- **Clearing is seen.** Clear all sweeps the cards off the side one by one, and
+  by touch the centre then shuts. A card can be swiped away with a finger, and those
+  under it close up. What's cleared stays cleared until the page is loaded
+  again (the puzzle's clues come back). On touch screens the button says "Clear all".
+- **The cards on the Duo are darker over a window** (lighter by day), to read
+  over a white picture.
+- **Windows keep their bodies after a trip to the house.** With apps open, the
+  glass was measured on the first frame of the way back, when the device is far
+  off, and that could fail for every window: they stood clear, the wallpaper
+  showing through. The boxes are read again once the camera rests.
+- **No black under the keyboard.** The scene slides up for a phone's keyboard,
+  and the page's black showed under it as the two moved apart. A soft
+  copy of the desk's last strip now lies there (`sceneFoot.js`).
+
+Measured on a real Moto G71, three fresh visits each, from the tap to the cards:
+335–345 ms on `0.6.84`, 37–66 ms now. The longest frame is no shorter (109–120 ms, now
+129–136): the browser repainting the OS. In Chromium, 7 of 9 trips to the house
+and back lost the windows' bodies before, 0 of 9 after; they also held on a
+Moto G71 and an iPhone 15. The strip was seen on the G71; the
+keyboard couldn't be opened by script on the iPhone.
+
+Checked: the full `qa`: parity 47/47, perf 6/6 (lowest 119.6 fps; run again on the
+charger, after 113.3 in Low Power Mode), switch 12/12, intro 4/4, startup,
+screen 7/7. `regress` 37/39, accepted by the owner: the Welcome note was caught
+at another moment than in the baseline, and outside its corner the pictures match. The
+two centres' fades came after that run, and were checked with unit 136/136, hygiene
+and screen 7/7, and filmed in Chromium.
+
 ## 0.6.84 — 2026-12-30
 
 Smoother in the hand on phones, and one search field for the whole OS. Most of it

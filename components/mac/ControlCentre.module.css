@@ -17,7 +17,24 @@
   color: var(--os-ink);
   pointer-events: auto;
   isolation: isolate;
+}
+
+/* (0.6.85) Each card fades by itself, never the panel or the grid: inside a
+   box that isn't fully opaque a backdrop filter can't see past the box, so
+   the app behind stayed sharp and its blur snapped on as the fade ended.
+   (The Duo's grow out of its status ring instead, ControlCentre.jsx.) */
+:global(header:not([data-duo])) .grid > * {
   animation: fade 0.25s ease;
+}
+
+:global(header:not([data-duo])) .panel[data-leaving] .grid > * {
+  animation:
+    fade 0.25s ease,
+    away 0.2s ease both;
+}
+
+:global(header:not([data-duo])) .panel[data-leaving] .detail {
+  animation: away 0.2s ease both;
 }
 
 /*
@@ -548,6 +565,15 @@
   pointer-events: none;
 }
 
+:global(header:not([data-duo])) .grid[data-away] {
+  opacity: 1;
+}
+
+:global(header:not([data-duo])) .grid[data-away] > * {
+  opacity: 0;
+  transition: opacity 0.22s ease;
+}
+
 /* (2026-12-30) Folding into the ring with a menu open: of the grid only the
    Wi-Fi glyph shows, on its way to the ring (useDuoMorph). */
 .panel[data-folding] .grid {
@@ -739,8 +765,14 @@
   }
 }
 
+@keyframes away {
+  to {
+    opacity: 0;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .panel {
+  :global(header:not([data-duo])) .grid > * {
     animation: none;
   }
 }
@@ -805,13 +837,7 @@
   text-shadow: none;
 }
 
-/* (0.6.31) The Duo's Control Centre grows out of its status ring
-   (ControlCentre.jsx, useDuoMorph), so the panel's own fade steps aside;
-   folding back, it takes no clicks. */
-:global(header[data-duo]) .panel {
-  animation: none;
-}
-
+/* Closing, it takes no clicks. */
 .panel[data-leaving] {
   pointer-events: none;
 }
