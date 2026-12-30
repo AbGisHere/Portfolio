@@ -19,7 +19,7 @@
   z-index: 3;
   left: max(24px, env(safe-area-inset-left), 6vw);
   right: max(24px, env(safe-area-inset-right));
-  bottom: max(28px, env(safe-area-inset-bottom), 8svh);
+  bottom: max(28px, env(safe-area-inset-bottom), 8vh);
   display: grid;
   justify-items: start;
   gap: 12px;
@@ -54,8 +54,24 @@
   );
 }
 
+/* (0.6.81) Asked for, not just written after: a value with `env()` in it fails
+   too late to fall back to the line before, and Safari before 15.4 put the
+   words under its address bar. */
+@supports not (height: 1svh) {
+  .copy {
+    position: fixed; /* its 100vh runs on under the toolbar */
+  }
+}
+
+@supports (height: 1svh) {
+  .copy {
+    bottom: max(28px, env(safe-area-inset-bottom), 8svh);
+  }
+}
+
 .title {
   /* Height-bound too, so a letterbox-short frame doesn't push it into the sun. */
+  font-size: clamp(1.75rem, min(1.2rem + 5vw, 13vh), 5.5rem);
   font-size: clamp(1.75rem, min(1.2rem + 5vw, 13svh), 5.5rem);
   letter-spacing: -0.02em;
   text-wrap: balance;
@@ -69,8 +85,12 @@
 .actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px 28px;
-  margin-top: 8px;
+  /* Margins, not `gap`: Safari has it on a flex row only from 14.1. */
+  margin: 8px -28px 0 0;
+}
+
+.actions > * {
+  margin: 0 28px 8px 0;
 }
 
 /* Links and buttons share one look: underlined text, no chrome. */

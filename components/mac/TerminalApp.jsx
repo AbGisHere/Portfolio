@@ -588,7 +588,9 @@ export default memo(function TerminalApp() {
     if (composing(e)) return;
     if (e.key === 'Enter') {
       e.preventDefault();
-      submit(input);
+      // (0.6.81) The field's own text: a return right behind the last letter can
+      // come before `input` has it.
+      submit(e.currentTarget.value);
     } else if (e.key === 'Tab') {
       e.preventDefault();
       tab();

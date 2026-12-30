@@ -36,6 +36,7 @@
  *        [--base URL] [--only <name,…>] [--theme night|day]
  *        [--seed 42] [--adapt 0|1] [--skip-shots] [--out file.json]
  *        [--query k=v&k=v] (extra URL flags, for an A/B)
+ *        [--all] (every device in lib/deviceList.mjs, not the ten) [--landscape]
  *
  * Mobile browsers generally omit EXT_disjoint_timer_query_webgl2, so GPU
  * saturation is inferred from frame gaps (p50/p95/p99/budgetPct) vs main-thread
@@ -48,21 +49,8 @@ import { Builder } from 'selenium-webdriver';
 import { Local } from 'browserstack-local';
 import { glideEase, glideSeconds } from '../components/scroll/viewpoints.js';
 import { CONTACT_STOPS, DESK_STOPS } from '../components/scroll/stops.js';
+import { DEVICES } from './lib/deviceList.mjs';
 
-// A spread: budget, mid and flagship Adreno; Mali (Samsung, Tensor); PowerVR;
-// a budget tablet; Apple old and new. Names match `devices`' list.
-const DEVICES = [
-  { chip: 'Adreno 619 (budget)', deviceName: 'Motorola Moto G71 5G', osVersion: '11.0', browserName: 'chrome' },
-  { chip: 'Adreno 730 (120 Hz)', deviceName: 'OnePlus 11R', osVersion: '13.0', browserName: 'chrome' },
-  { chip: 'Adreno 830 (flagship)', deviceName: 'Samsung Galaxy S25', osVersion: '15.0', browserName: 'chrome' },
-  { chip: 'Mali-G78 or Adreno 660', deviceName: 'Samsung Galaxy S21', osVersion: '11.0', browserName: 'chrome' },
-  { chip: 'Mali-G710 (Tensor G2)', deviceName: 'Google Pixel 7', osVersion: '13.0', browserName: 'chrome' },
-  { chip: 'Mali-G52 (old budget)', deviceName: 'Samsung Galaxy M32', osVersion: '11.0', browserName: 'chrome' },
-  { chip: 'PowerVR (Tensor G5)', deviceName: 'Google Pixel 10', osVersion: '16.0', browserName: 'chrome' },
-  { chip: 'Adreno 619 (budget tablet)', deviceName: 'Samsung Galaxy Tab A9 Plus', osVersion: '14.0', browserName: 'chrome' },
-  { chip: 'Apple A15 (iOS 16)', deviceName: 'iPhone 13', osVersion: '16', browserName: 'safari' },
-  { chip: 'Apple A16 (iOS 26)', deviceName: 'iPhone 15', osVersion: '26', browserName: 'safari' },
-];
 
 const args = {};
 for (let i = 2; i < process.argv.length; i++) {
@@ -319,7 +307,10 @@ function stats(m, hz, moving = false) {
   };
 }
 
-const devices = DEVICES.filter(d => !ONLY || ONLY.some(o => d.deviceName.toLowerCase().includes(o) || d.chip.toLowerCase().includes(o)));
+// The default ten, `--all` for every device with WebGL2, `--only` for any of them;
+// `--landscape` holds the device on its side (the laptop, not the Duo).
+const LAND = Boolean(args.landscape);
+const devices = DEVICES.filter(d => d.expect !== 'stills' && (ONLY || args.all || (LAND ? d.side : d.profile))).filter(d => !ONLY || ONLY.some(o => d.deviceName.toLowerCase().includes(o) || d.chip.toLowerCase().includes(o)));
 const local = /^https?:\/\/(localhost|127\.0\.0\.1)/.test(BASE);
 const localIdentifier = local ? `portfolio-${randomUUID().slice(0, 8)}` : undefined;
 mkdirSync(OUT, { recursive: true });
@@ -331,7 +322,7 @@ if (local) {
 }
 const version = JSON.parse(readFileSync('package.json', 'utf8')).version;
 const build = `device-profile v${version} ${new Date().toISOString().slice(0, 16)}`;
-const outPath = OUT_FILE ? (OUT_FILE.includes('/') ? OUT_FILE : join(OUT, OUT_FILE)) : join(OUT, `profile-${version}-${THEME}.json`);
+const outPath = OUT_FILE ? (OUT_FILE.includes('/') ? OUT_FILE : join(OUT, OUT_FILE)) : join(OUT, `profile-${version}-${THEME}${LAND ? '-side' : ''}.json`);
 
 const results = [];
 try {
@@ -343,7 +334,7 @@ try {
         browserName: d.browserName,
         'bstack:options': {
           deviceName: d.deviceName, osVersion: d.osVersion, realMobile: 'true', userName: USER, accessKey: KEY,
-          projectName: 'portfolio', buildName: build, sessionName: d.chip, ...(local ? { local: 'true', localIdentifier } : {}),
+          projectName: 'portfolio', buildName: build, sessionName: d.chip, ...(LAND ? { deviceOrientation: 'landscape' } : {}), ...(local ? { local: 'true', localIdentifier } : {}),
         },
       }).build();
     } catch (err) {

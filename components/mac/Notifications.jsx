@@ -3,7 +3,7 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { AppIcon } from './apps';
 import { copyText } from './clipStore';
-import { glassLiveFor, useGlass } from './glassStore';
+import { glassLiveFor, useGlass, useGlassFlat } from './glassStore';
 import { overWindow, useWindows } from './windowStore';
 import { useCtf } from './ctfStore';
 import styles from './Notifications.module.css';
@@ -104,7 +104,9 @@ export default function Notifications({ onOpenApp, onClose }) {
     ctf.notes.firefly && { id: 'ctf-firefly', app: 'settings', title: 'Firefly Guest', body: ctf.notes.firefly, when: 'now' },
     ctf.notes.battery && { id: 'ctf-battery', app: 'settings', title: 'Battery', body: ctf.notes.battery, when: 'tap to copy' },
   ].filter(n => n && !gone.has(n.id));
-  const [over, setOver] = useState(false);
+  const [overWin, setOver] = useState(false);
+  const flat = useGlassFlat();
+  const over = overWin || flat;
   const blurRef = useGlass({ frost: 2, layer: -1, refract: 0 }, !over);
   const ref = useRef(null);
   const all = [...clues, ...items];

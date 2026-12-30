@@ -25,7 +25,7 @@ import { lightsOff } from './ctfStore';
 import { useSystem } from './systemStore';
 import { recordClip } from './clipStore';
 import { closeSpotlight, installSpotlightKey } from './spotlightStore';
-import { installKeyboard, useKeyboardCover } from './keyboard';
+import { deviceShown, installKeyboard, useBarCover, useKeyboardCover } from './keyboard';
 import styles from './MacDesktop.module.css';
 
 // Dev-only standalone WebGL canvas & interactive windows loaded only when needed.
@@ -173,11 +173,11 @@ const DuoSurface = memo(function DuoSurface({ area, height, rehearse }) {
   );
 });
 
-const DesktopDock = memo(function DesktopDock({ onLaunch, duo }) {
+const DesktopDock = memo(function DesktopDock({ onLaunch, duo, foot }) {
   const { windows } = useWindows();
   const hideDock = useSystem('hideDock');
   const autoHide = !duo && (hideDock || windows.some(w => w.max && !w.min));
-  return <Dock onLaunch={onLaunch} windows={windows} autoHide={autoHide} side={duo ? 'right' : 'bottom'} />;
+  return <Dock onLaunch={onLaunch} windows={windows} autoHide={autoHide} side={duo ? 'right' : 'bottom'} foot={foot} />;
 });
 
 /**
@@ -201,7 +201,11 @@ export default function MacDesktop({ embed = null, paused = false, duo = false }
   // (2026-12-29) What a phone's or an iPad's keyboard covers of the screen
   // (keyboard.js): the windows end above it.
   const cover = useKeyboardCover();
-  const tall = box.h - cover;
+  // (0.6.81) And what the browser's own bar covers, on a phone on its side.
+  const barred = useBarCover();
+  const foot = embed && !duo ? barred : 0;
+  useEffect(() => (embed && !paused ? deviceShown() : undefined), [embed, paused]);
+  const tall = box.h - Math.max(cover, foot);
   // Scrolled off the desk: Spotlight shuts, and a copy made in here is kept
   // for its Clipboard.
   useEffect(() => {
@@ -231,9 +235,27 @@ export default function MacDesktop({ embed = null, paused = false, duo = false }
     () =>
       duo
         ? { x: 0, y: bar, w: box.w - DUO_COLUMN_MM * box.mm, h: Math.max(200 * scale, tall - bar - 1.6 * box.mm), fh: Math.max(200 * scale, tall - bar - 1.6 * box.mm), gap: 1.6 * box.mm, snug: cover > 0 }
-        : { x: 0, y: bar, w: box.w, h: Math.max(200 * scale, Math.min(box.h - DOCK_MM * box.mm, tall - 1.6 * box.mm) - bar), fh: Math.max(200 * scale, tall - bar - 1.6 * box.mm), gap: 1.6 * box.mm, snug: cover > 0 },
-    [bar, box.w, box.h, box.mm, duo, scale, tall, cover],
+        : { x: 0, y: bar, w: box.w, h: Math.max(200 * scale, Math.min(box.h - foot - DOCK_MM * box.mm, tall - 1.6 * box.mm) - bar), fh: Math.max(200 * scale, tall - bar - 1.6 * box.mm), gap: 1.6 * box.mm, snug: cover > 0 },
+    [bar, box.w, box.h, box.mm, duo, scale, tall, cover, foot],
   );
+
+  // (0.6.81) Safari before 16.2 has no `color-mix()`, which most of the OS's
+  // fills are written with (`?oldcolours=1` tries its stand-in anywhere).
+  useEffect(() => {
+    if (window.CSS?.supports?.('color', 'color-mix(in srgb, red, blue)') && !/[?&]oldcolours=1/.test(window.location.search)) return undefined;
+    let stop = null;
+    let gone = false;
+    import('./oldColours').then(
+      m => {
+        if (!gone) stop = m.mixColours(screenRef.current.parentElement);
+      },
+      () => {}, // the tokens alone, then
+    );
+    return () => {
+      gone = true;
+      stop?.();
+    };
+  }, []);
 
   // (2026-12-29) How large the screen is really shown sets the apps' text
   // size, until the visitor picks one (zoomStore.js). The Duo's is known
@@ -421,14 +443,14 @@ export default function MacDesktop({ embed = null, paused = false, duo = false }
         data-screen
         data-duo={duo ? '' : undefined}
         className={styles.screen}
-        style={{ width: box.w, height: box.h, '--mm': `${box.mm}px`, '--bar': `${bar}px` }}
+        style={{ width: box.w, height: box.h, '--mm': `${box.mm}px`, '--bar': `${bar}px`, '--foot': `${foot}px` }}
         onPointerMove={onEmbedMove}
         onPointerLeave={onEmbedLeave}
       >
         {!embed && <MacStandaloneCanvas theme={theme} paused={paused} screenRef={screenRef} />}
         {duo ? <DuoSurface area={area} height={tall} rehearse={rehearsal === 'window'} /> : <LaptopSurface area={area} />}
         <MenuBar embedded={Boolean(embed)} onLaunch={launch} duo={duo} rehearse={rehearsal === 'cc'} />
-        <DesktopDock onLaunch={launch} duo={duo} />
+        <DesktopDock onLaunch={launch} duo={duo} foot={foot} />
         {!paused && <Welcome duo={duo} onOpenApp={launch} />}
         <div data-dim-veil className={styles.dimVeil} aria-hidden="true" />
       </div>

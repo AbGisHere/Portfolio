@@ -23,10 +23,16 @@ const EDGE = 12; // px left around the device's screen
 const NOT_TYPED = /^(range|checkbox|radio|button|submit|reset|color|file)$/;
 
 let cover = 0; // how much of the OS is covered, in its own px
+let foot = 0; // the same, by the browser's own bar
 const subs = new Set();
 const setCover = next => {
   if (next === cover) return;
   cover = next;
+  subs.forEach(fn => fn());
+};
+const setFoot = next => {
+  if (next === foot) return;
+  foot = next;
   subs.forEach(fn => fn());
 };
 const subscribe = fn => {
@@ -34,6 +40,23 @@ const subscribe = fn => {
   return () => subs.delete(fn);
 };
 export const useKeyboardCover = () => useSyncExternalStore(subscribe, () => cover, () => 0);
+export const useBarCover = () => useSyncExternalStore(subscribe, () => foot, () => 0);
+
+/**
+ * (0.6.81) The scene is as tall as the page gets with the browser's bar away
+ * (`lvh`), so while the bar shows, its foot is out of view. On a phone on its
+ * side that's the bottom of the laptop's screen, with the dock on it: the dock
+ * and the windows end above it instead. The Duo's bottom is always in view.
+ */
+function readBar() {
+  if ((window.visualViewport?.scale ?? 1) > 1.01) return; // pinched in: as it was
+  const os = document.querySelector('[data-embed-screen] > [data-screen]:not([data-duo])');
+  const scene = os?.closest('[data-lift]');
+  const box = os?.getBoundingClientRect();
+  if (!scene || !box.height) return;
+  const out = Math.min(box.bottom - window.innerHeight, scene.offsetHeight - window.innerHeight);
+  setFoot(out > 2 ? Math.round((out * os.offsetHeight) / box.height) : 0);
+}
 
 /** The field being typed in, and the OS it's in; a framed site counts. */
 function typing() {
@@ -71,6 +94,7 @@ function read() {
     if (lifted) lifted.style.transform = '';
     lifted = null;
     setCover(0);
+    if (!at) readBar();
     return;
   }
   const scene = at.os.closest('[data-lift]');
@@ -144,6 +168,12 @@ const later = () => {
   clearTimeout(soon);
   soon = setTimeout(read, 60);
 };
+/** The device has come to rest in view. */
+export function deviceShown() {
+  later();
+  const t = setTimeout(later, 700); // once more, when it has settled
+  return () => clearTimeout(t);
+}
 export function installKeyboard() {
   const v = window.visualViewport;
   if (installs++ === 0) {

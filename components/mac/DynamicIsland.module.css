@@ -810,6 +810,13 @@
   --w: 100;
 }
 
+/* (0.6.81) With no WebGL to draw the foot's glass, it's dark, as the rest of
+   the island: its text is white by day too. */
+.island .glassFoot[data-flat] {
+  background: rgb(10 8 6 / 92%);
+  box-shadow: none;
+}
+
 .island[data-mode='spotlight'][data-glass] {
   background: linear-gradient(to bottom, #000 38%, rgb(0 0 0 / 80%) 72%, rgb(0 0 0 / 66%) 100%);
 }

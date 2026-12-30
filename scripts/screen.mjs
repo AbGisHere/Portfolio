@@ -13,6 +13,11 @@
  *    over 3 s; 0.6.6);
  *  - no console errors or warnings.
  *
+ * And (0.6.81) what a visitor gets without the 3D scene: the stills
+ * (`?renderer=stills`), their pictures loaded and lying under the OS, an app
+ * opened on them; and a lost WebGL context, covered by them until the 3D
+ * scene is back.
+ *
  * Usage: node scripts/screen.mjs [--base http://localhost:3001]
  *        [--themes day,night] [--quiet]
  */
@@ -56,6 +61,56 @@ async function spread(page) {
 }
 
 const browser = await chromium.launch({ args: gpuArgs({}) });
+
+/** One page of its own, its problems collected into a row. */
+async function alone(name, dv, theme, url, run) {
+  const fails = [];
+  const context = await browser.newContext({ viewport: { width: dv.width, height: dv.height }, deviceScaleFactor: dv.dpr });
+  await seedTheme(context, theme);
+  const page = await context.newPage();
+  const problems = watchConsole(page);
+  try {
+    await page.goto(`${BASE}/${url}`, { waitUntil: 'load' });
+    await run(page, fails, problems);
+  } catch (e) {
+    fails.push(String(e.message ?? e).split('\n')[0]);
+  }
+  fails.push(...problems);
+  await context.close();
+  if (!QUIET || fails.length) console.log(`${fails.length ? 'FAIL' : 'ok  '} ${name}${fails.length ? ` — ${fails.join('; ')}` : ''}`);
+  return { name, fails };
+}
+
+const picture = () => {
+  const img = document.querySelector('[data-still="screen"] img[data-on]');
+  const r = img?.getBoundingClientRect();
+  return img?.naturalWidth > 0 && r.width >= innerWidth - 1 && r.height >= innerHeight - 1;
+};
+
+const stills = (dv, theme) =>
+  alone(`stills-${dv.name}-${theme}`, dv, theme, '?renderer=stills&desk=1&contact=0.02', async (page, fails) => {
+    if (!(await page.waitForFunction(picture, null, { timeout: 20000 }).then(() => true, () => false))) return void fails.push('no picture filling the frame');
+    const dock = page.locator('[data-dock="mail"]');
+    await dock.waitFor({ state: 'attached', timeout: 15000 });
+    await sleep(1500);
+    const out = await page.evaluate(() => {
+      const r = document.querySelector('[data-embed-screen]').getBoundingClientRect();
+      return r.width < innerWidth * 0.4 || r.left < -1 || r.right > innerWidth + 1 || r.top < -1 || r.bottom > innerHeight + 1;
+    });
+    if (out) fails.push("the OS isn't on the pictured screen");
+    await dock.evaluate(el => el.click());
+    if (!(await page.locator('textarea[name="message"]').waitFor({ timeout: 8000 }).then(() => true, () => false))) fails.push("Mail didn't open");
+  });
+
+const recovery = (dv, theme) =>
+  alone(`context-lost-${dv.name}-${theme}`, dv, theme, '?adapt=0&intro=0&desk=1&contact=0.02', async (page, fails, problems) => {
+    await page.waitForFunction(() => window.__debugScreen?.().ready, null, { timeout: 60000 });
+    const before = problems.length;
+    await page.evaluate(() => document.querySelector('[data-renderer="gl"] canvas').getContext('webgl2').getExtension('WEBGL_lose_context').loseContext());
+    if (!(await page.waitForFunction(picture, null, { timeout: 10000 }).then(() => true, () => false))) fails.push('no stills over the lost scene');
+    if (!(await page.waitForFunction(() => window.__debugScreen?.().ready, null, { timeout: 60000 }).then(() => true, () => false))) fails.push('the 3D scene never came back');
+    problems.splice(before); // the browser's own words on the lost context
+  });
 const cases = [];
 try {
   for (const theme of THEMES) {
@@ -118,11 +173,16 @@ try {
       await context.close();
     }
   }
+  // Together: pictures and one context lost, nothing timed here.
+  cases.push(...(await Promise.all([
+    ...DEVICES.map((dv, i) => stills(dv, THEMES[i % THEMES.length])),
+    recovery(DEVICES[0], THEMES[0]),
+  ])));
 } finally {
   await browser.close();
 }
 
 const failed = cases.filter(c => c.fails.length).length;
-const rd = cases.map(c => `${c.name} ${c.redrawsPerSec ?? '–'}/s`).join(', ');
+const rd = cases.filter(c => 'redrawsPerSec' in c).map(c => `${c.name} ${c.redrawsPerSec ?? '–'}/s`).join(', ');
 console.log(`screen: ${cases.length - failed}/${cases.length} passed · redraws at rest ${rd}`);
 process.exit(failed ? 1 : 0);

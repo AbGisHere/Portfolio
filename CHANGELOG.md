@@ -6,6 +6,71 @@ in `CLAUDE.md` and `docs/parts/`. Measurements are production builds on an Apple
 Chromium unless noted. "GPU ms" is `?bench` (median of interleaved runs,
 budget 8.33 ms at 120 Hz); "idle" is main-thread ms per second at rest.
 
+## 0.6.81 — 2026-12-30
+
+The real scene for browsers that can't run it, and a lost scene coming back.
+
+- **Stills instead of the 2D scene.** Without WebGL2 (iOS before 15, Lockdown
+  Mode), or when the 3D scene fails, the site shows pictures of the 3D scene
+  itself: the peaks, the desk, the device and the pool, by day and night, in
+  six frame shapes, crossfading as you scroll. A visitor fetches four of the
+  48, 0.8–2 MB, the first one alone to begin with. The sun is still the switch.
+- **The OS works on them:** the same one, laid on the pictured laptop or Duo.
+  Its glass, which WebGL draws, is frosted by CSS there.
+- **A lost scene comes back.** Chrome on budget Adreno phones refuses a new
+  WebGL context until the page loads again, so the site stayed in 2D. Now the
+  stills cover, WebGL is tried three times, and then the page reloads itself
+  once, to the same place. Never while a window is open or a field is in use.
+- **Glass under enlarged text in older browsers** (Chrome before 128): Mail's
+  Send had its gold drawn up in the message. Found on a Galaxy S22 Ultra. Since
+  `0.6.80` starts phones at a larger size, it showed there by default.
+- **iOS 14 opens the site again.** Every page was "Lost the trail" on it, in
+  `0.6.80` and live too. React reads a page's data through `TextDecoder` with
+  `ignoreBOM`, and Safari before 14.1 answers that with a stray mark in the
+  text. Those browsers now get a decoder of the site's own
+  (`components/utf8.js`).
+- **Safari before 15.4** had no scroll at all, so the page opened on the pool,
+  and the crash page's words sat under the address bar: a CSS line with
+  `var()` or `env()` in it can't fall back to the line before. Both now ask
+  with `@supports`. The sun's button, which had no size there, has one.
+- **Safari before 16.2** has no `color-mix()`, so most of the OS's fills were
+  missing. They're worked out in JavaScript there (`oldColours.js`), from the
+  same rules: about 155,000 values over seven apps, day and night, came out as
+  Chrome's own do.
+- **The laptop's screen on a Galaxy S23 or S25 held sideways** was black, with
+  only the dock's icons and the windows on it. Those phones' shader compilers
+  (Adreno 740, 830) lost the screen's colour when it was written to the
+  variable the rest of the laptop uses; it has its own now (`laptopShader.js`).
+- **The dock on a phone held sideways.** It sat under the browser's own bar,
+  out of sight. The dock and the windows now end above the bar, and drop back
+  when it goes away.
+- **Text on an iPhone held sideways** keeps its sizes: Safari enlarged some
+  lines of a note and not others.
+- **Terminal:** a return pressed right behind the last letter runs the whole line.
+- **Checks:** `screen` covers the stills and a lost context; `npm run stills`
+  retakes the pictures; `npm run device-apps` opens and uses every app on 39
+  real phones and tablets.
+
+On real devices: `0.6.80` was run on 39 phones and tablets held upright and 17
+on their side. Every app opened on 37 of the 39 (the two on iOS 14 got the crash
+page) and on 16 of the 17 (an iPhone 13's page stopped answering at the
+Browser's first project), with no lost context on those. What's fixed is above. `0.6.81` was then run on an iPhone 12 and an iPad Pro (iOS 14: the
+stills, the switch, the apps, the 404), an iPhone SE (iOS 15), an iPhone 16e
+(iOS 18), a Galaxy S22 Ultra and a Moto G71; and sideways on a Pixel 7, an
+iPhone 15, an iPhone SE, and a Galaxy S25 and S23, whose screens are right
+again. The crash reload was tried only in emulation.
+
+Not fixed: an iPhone SE on iOS 15 sometimes runs out of memory in the first
+glide and Safari reloads the page. On the live site (before this release) 2 of
+17 fresh visits, both the first of a session, and 0 of 15 with `?house=0`, so
+the house's preparation is the suspect.
+
+Full `qa`: perf 119.6 fps at its lowest (floor 118), switch ×2.9 (limit ×3),
+parity 47/47, first load 148.1 KB, and intro, startup, screen (7/7), hygiene
+and both suites passed. `regress` 35/39: the same four views at rest on the
+device as in `0.6.80`, by the same amounts. The owner accepted them, both being
+meant (the welcome, the larger dock), and the baseline is retaken with this release.
+
 ## 0.6.80 — 2026-12-29
 
 The projects up front, and six fixes from a design critique.

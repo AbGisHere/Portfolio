@@ -24,39 +24,46 @@ dropped). `CHANGELOG.md` holds what each release changed and measured.
 
 ## Current release and follow-up
 
-**0.6.80** (2026-12-29) is current: the Browser opens on the projects as
-posters that widen under the pointer, a welcome points to About, text starts
-larger on small screens, and faint text is darker. Full `qa`
-passed (perf 119.3 fps, switch ×2.9) but for `regress`, 35/39: the baseline
-(2026-12-22) has neither the welcome nor the Duo's larger dock, so the four
-views at rest on the device differ there until a new one is saved.
-Not settled: the posters doubled for a moment as they slid in the owner's
-Safari; they were rebuilt so that nothing changes size, but Playwright's
-WebKit recordings still showed leftovers now and then on the tilted laptop,
-so it needs a look in real Safari. None of it was tried on a real phone.
+**0.6.81** (2026-12-30) is current: where the 3D scene can't run, stills of it
+take its place with the OS working on them; a lost WebGL context comes back,
+by one reload if it must; and glass under enlarged text sits right in Chrome
+before 128. It also opens on iOS 14 again (the live site showed the crash page
+there), shows the dock on phones held sideways, and lights the laptop's screen
+on Adreno 740 and 830. It passed the full `qa` but for `regress` (below).
+Not fixed: an iPhone SE on iOS 15 sometimes runs out of memory in the first
+glide (2 of 17 fresh visits live, 0 of 15 with `?house=0`: the house's
+preparation is the suspect). Slowest sideways, in `0.6.80`'s run of every app
+on real devices (`npm run device-apps`): Moto G71, Galaxy M32, Tab A9+,
+iPhone 13 and the 9th and 10th iPads, with single frames held up to 1 s.
+From `0.6.80`, not settled: the Browser's posters doubled for a moment as they
+slid in the owner's Safari; they were rebuilt so that nothing changes size, but
+Playwright's WebKit recordings still showed leftovers now and then on the tilted
+laptop, so it needs a look in real Safari. `regress` failed four views at rest
+on the device (the welcome, the Duo's larger dock): accepted by the owner, the
+baseline retaken on 2026-12-30.
 `0.6.79`, `0.6.78` and `0.6.77` went without `qa`. `0.6.77`'s keyboard was tried
 live on BrowserStack: Mail stays clear of the real one on a Moto G71, a
 Galaxy S25, an iPhone 15 (no zoom into its fields) and an iPad held upright.
 Not yet: an iPad on its side, the page scrolled by hand to the desk on an iPhone (Safari scrolls
 the page under the keyboard; tested with the scroll pinned), and an iPhone 13
-that hung once while loading and not the next time. Notes (`0.6.76`)
-hasn't been tried on a real phone either. Waiting on the owner: a "why the
+that hung once while loading and not the next time. Waiting on the owner: a "why the
 site is like this" note, and which URLs Search Console lists as Soft 404 (its
 email of 2026-12-28; likely Product Explorer's, or the home page, whose text
 is all visually hidden). `0.6.75` passed the full `qa`, narrowly on perf (118.4 fps,
 floor 118) and the switch (×2.9, limit ×3). Still open from `0.6.74`: the first openings on the
 Galaxy M32 can still hold a frame for about 230 ms, scrolling on the Moto G71
 (36 fps by finger, one short test), and the house is ready later on a slow
-phone whose OS is being used (M32 48 → 65 s). Not tried on a real phone by hand, nor in Safari: `0.6.71`'s
-Spotlight (by touch only in emulation), `0.6.69`'s Settings, `0.6.68`'s About
-and `0.6.67`'s island (a tap opens its card on the Duo). Playwright's WebKit
+phone whose OS is being used (M32 48 → 65 s). Opened on real phones by
+script, not yet tried by hand: Spotlight, Settings, About, Notes and `0.6.67`'s
+island (a tap opens its card on the Duo). Playwright's WebKit
 draws no backdrop blur on the tilted laptop screen, so Control Centre's and
 the notifications' glass over a window may be hard to read in Safari (not
 checked).
 Still open from recent releases: glides are still slow on budget Adreno
 phones (618, 619; the Moto G71: 13–21 frames in the first glide's 3 s, 21–39 after) with frames
 of 0.5–0.9 s as programs link; after a lost context there Chrome
-refuses a new one, so the site stays in 2D until a reload; a
+refuses a new one, so the site shows its stills and reloads itself once
+(`0.6.81`, tried only in emulation); a
 130–420 ms frame on most phones when a first-time visitor glides within a
 second or so of landing; black blobs on the Duo at rest on the Galaxy S26, and one-frame black
 specks while its OS animates there (causes not found); the Tab A9+'s
@@ -79,6 +86,11 @@ Things the code relies on that are easy to break:
   light cells (the dark garden on Adreno and Mali) and the trees' hashes.
   Check shader changes on real phones (`npm run device-profile`); the M4
   doesn't show these bugs.
+- **The laptop's screen adds its colour through `face`, not `col`**
+  (`0.6.81`, `laptopShader.js`): as one more `else if` writing `col`, Adreno
+  740 and 830 drew the whole screen black, and so does a plain `col += face`
+  without its `if (isScreen)`. Only real phones showed it, held
+  sideways: check a change to that shader on a Galaxy S25 or S23.
 - **Texture unit 9** holds the device screen's texture and the sun's
   shadow map: anything that draws with it bound must go through the guards
   (`bindScreenUnit`, `restoreShadowUnit`; `0.6.3`, `0.6.6`, `0.6.14`).
@@ -139,12 +151,32 @@ Things the code relies on that are easy to break:
 - **What moves in the OS slides or is cropped, and never changes size**
   (`0.6.80`, the Browser's `.row`): Safari repaints a surface that shrinks a
   strip at a time, and the old card shows beside the new one.
+- **The stills are pictures of the scene** (`0.6.81`, `gradient/stills/`): rerun
+  `npm run stills` when the scene's look, its camera or the device's place
+  changes, and look at them. No test knows when they're out of date, only when
+  one is missing.
+- **Anything new on WebGL glass needs a look without it** (`0.6.81`): use
+  `useGlassFlat()` as "over a window" is used, or it gets the plain `data-flat`
+  frosting. Check it with `?renderer=stills`.
+- **Inside a zoomed app, browsers disagree on `getBoundingClientRect`**
+  (`0.6.81`): before Chrome 128 it's in the element's own zoomed units.
+  `layoutBoxIn` (`glassStore.js`) corrects it; a new measurement there that
+  mixes inside and outside must too.
+- **A fallback line only works for a value without `var()` or `env()`**
+  (`0.6.81`): with one, a browser that lacks the unit after it drops both lines.
+  Put the newer value in `@supports` (`DescentTrack.module.css`).
+- **`color-mix()` in the OS's CSS has a stand-in** (`0.6.81`, `oldColours.js`,
+  Safari before 16.2): mix the OS's tokens or plain colours, never
+  `currentcolor`, which it can't work out. `?oldcolours=1` runs it anywhere.
 - **Typed text goes through `typed.js`** (`0.6.77`): cut it with `cut`, never
   `slice` (half an emoji is "�"); look a typed word up in an object with `own`
   (`cat __proto__` crashed the Terminal); skip a key press while `composing`.
 - **A phone's keyboard** (`0.6.77`, `keyboard.js`) slides the scene up
   (`[data-lift]`, `AtmosphereField.jsx`) and takes what it still covers off
   the windows' area: never `scrollIntoView` in the OS, which moves the page.
+- **The scene is `lvh` tall, so the browser's bar covers its foot** (`0.6.81`):
+  on a phone on its side that's the bottom of the laptop's screen. What sits
+  there adds `var(--foot)` (`readBar` in `keyboard.js`), as the dock does.
 - **`overscroll-behavior` goes on boxes that scroll, never on `*`**
   (2026-12-26): newer Chrome applies it to any `overflow: hidden` box, so a
   swipe starting on a name cut off with "…" went nowhere. Sideways strips
@@ -255,6 +287,7 @@ affects one of them, such as a new palette, font, route or real content.
 | Surface | Must match |
 |---|---|
 | `components/ErrorScreen` (404, `error.jsx`, `global-error.jsx`) | The current scene, type and palette. The live pages sit on the real atmosphere (from the root layout); `global-error` paints the opening's sky as a still (`public/intro/`, as the intro's backdrop). A new layer style belongs here too. |
+| `public/stills/` (the fallback, `0.6.81`) | The 3D scene's look, camera and device: `npm run stills`, then look at them. |
 | `app/opengraph-image.jpg` (+ `.alt.txt`) | The current brand mark / share card (ribbons mark since `0.6.5`). Next fills `twitter:image` and its alt from it: there's no separate Twitter card file. |
 | `app/icon.svg` / `apple-icon.png` | The current palette and mark |
 | `app/site.js` / metadata | Real role and description. No claims beyond PRODUCT.md's evidence. |
@@ -420,6 +453,8 @@ npm run intro-backdrop # renders public/intro/sky-{day,night}.jpg from a running
 npm run sharp          # 5K/6K crest and grain crops, capped vs uncapped (local, GPU; not in qa)
 npm run compare        # builds side by side: downloads, loading, rests, GPU ms per view (`-- --bases label=url,…`)
 npm run lightmap-bake  # rebake public/lightmap/ (the unit test fails when it's stale)
+npm run stills         # retake the fallback's stills (public/stills/) from a running prod server, after the scene's look changes
+npm run device-apps    # every app of the OS opened and used on 39 real devices (BrowserStack; on the owner's call)
 npm run resume-pdf     # reprint the résumé's two PDFs after editing app/resume.js (the unit test fails when they're stale)
 npm run ctf-seal       # reseal the OS's CTF (components/mac/ctfSealed.js) from the gitignored scripts/ctf/plain.json
 npm run baseline       # save regress's GL baseline (scripts/out/baseline)
@@ -435,8 +470,9 @@ npm run devices        # superseded by device-profile (2026-12-04): every shader
 - The atmosphere: a WebGL2 renderer (`components/gradient/gl/`) drawing the
   whole scene (the 3D opening peaks, the meadow and desk, the house and
   pool, the device screen's wallpaper and glass) with the palette from
-  recipe files, and a layered DOM renderer (`components/gradient/layers/`)
-  as the fallback (the 2D scene).
+  recipe files; stills of it (`components/gradient/stills/`, `0.6.81`) as the
+  fallback; and a layered DOM renderer (`components/gradient/layers/`, the 2D
+  scene) kept for the parity checks.
 - **The glide** (`components/SmoothScroll.jsx`, `scroll/viewpoints.js`,
   0.6.19): wheel, swipe and keys glide at one pace between four
   viewpoints, on a frame loop that runs only while gliding; reduced motion
@@ -485,7 +521,7 @@ components/
   LampToggle.jsx       — the desk lamp as a control: click to switch day/night, drag its top half (0.3.11)
   SmoothScroll.jsx     — the scroll layer: the glide between viewpoints, publishes the descent's progress
   HouseExplorer.jsx    — the /house route's free camera view (dev only)
-  mac/                 — (0.6) the device's OS: MacDesktop (also /mac and /duo, dev only; MacStandaloneCanvas draws its wallpaper there; `duo` its Duo layout), LaptopScreen and DuoScreen (laid on the desk laptop and the Duo, through quadMatrix.js), MenuBar, DynamicIsland, Dock (`side="right"` on the Duo), Window, Notifications, ControlCentre; apps.jsx (the apps' names, menus, icons); SpotlightBar (the search field the island turns into) and SpotlightSheet (its results and answers), on spotlightStore.js, with spotlightSearch.js (what it finds; pure), spotlightAsk.js (its answers, written from the résumé), spotlightMath.js (sums and units; pure) and spotlightRun.js (what a result does); rehearsal.js (the first openings painted unseen, 0.6.73); AboutApp (the résumé, from app/resume.js); Welcome (0.6.80: a notification that opens About, once per load); SettingsApp, on systemStore.js (the OS's settings, one copy for it, Control Centre, the menu bar and the dock) with connections.js (networks and devices, Ask.jsx their password and PIN), status.js (clock, battery) and machine.js (the visitor's device, what the site keeps in their browser); GlassButton (a button of the real glass in a window); NotesApp (the dev log, from app/devlog.js, and the visitor's own notes), on notesStore.js; keyboard.js (room for a phone's keyboard) and typed.js (what's typed, cut and cleaned safely; pure, also used by api/mail); MailApp, BrowserApp and browserSites.mjs (0.6.26: the Browser's sites, also read by next.config.mjs for the CSP); appControls.js and appMenus.js (each app's state and its own menus, 0.6.28); stores (window, island, glass, motion, panel); wallpaperShader (RIBBONS for the laptop, RIBBONS_TALL for the Duo), glassShader; screen.js (the laptop's mm)
+  mac/                 — (0.6) the device's OS: MacDesktop (also /mac and /duo, dev only; MacStandaloneCanvas draws its wallpaper there; `duo` its Duo layout), LaptopScreen and DuoScreen (laid on the desk laptop and the Duo, through quadMatrix.js), MenuBar, DynamicIsland, Dock (`side="right"` on the Duo), Window, Notifications, ControlCentre; apps.jsx (the apps' names, menus, icons); SpotlightBar (the search field the island turns into) and SpotlightSheet (its results and answers), on spotlightStore.js, with spotlightSearch.js (what it finds; pure), spotlightAsk.js (its answers, written from the résumé), spotlightMath.js (sums and units; pure) and spotlightRun.js (what a result does); rehearsal.js (the first openings painted unseen, 0.6.73); AboutApp (the résumé, from app/resume.js); Welcome (0.6.80: a notification that opens About, once per load); SettingsApp, on systemStore.js (the OS's settings, one copy for it, Control Centre, the menu bar and the dock) with connections.js (networks and devices, Ask.jsx their password and PIN), status.js (clock, battery) and machine.js (the visitor's device, what the site keeps in their browser); GlassButton (a button of the real glass in a window); NotesApp (the dev log, from app/devlog.js, and the visitor's own notes), on notesStore.js; keyboard.js (room for a phone's keyboard) and typed.js (what's typed, cut and cleaned safely; pure, also used by api/mail); oldColours.js (0.6.81: the OS's `color-mix()` for Safari before 16.2); MailApp, BrowserApp and browserSites.mjs (0.6.26: the Browser's sites, also read by next.config.mjs for the CSP); appControls.js and appMenus.js (each app's state and its own menus, 0.6.28); stores (window, island, glass, motion, panel); wallpaperShader (RIBBONS for the laptop, RIBBONS_TALL for the Duo), glassShader; screen.js (the laptop's mm)
   scroll/descent.js    — the progress store (`about`, `desk`, `contact`), outside React; `?scroll=`, `?desk=`, `?contact=` pin it
   scroll/intro.js      — the opening's intro: hold in the sky, tilt down, the scroll lock (0.5.38)
   scroll/houseReadiness.js — the house's preparation status and the scroll's holds for it (0.4.37)
@@ -504,7 +540,8 @@ components/
     gl/mistGeometry.js — the studio's MIST maths (layout, ridge paint); MAX_DPR, GRAIN_SIZE, grainTexels
     gl/mistShader.js, crestShader.js, hashTable.js — the 2D scene's shader, the GPU crest pass, its hashes
     gl/adaptiveQuality.js — the resolution step from frame intervals (pure)
-    layers/LayeredScene.jsx, ridgeMasks.js — fallback renderer: CSS layers, ridge alpha masks
+    stills/StillScene.jsx, shapes.mjs, spots.js — (0.6.81) the fallback: pictures of the 3D scene by viewpoint, theme and frame shape; spots.js generated by scripts/stills.mjs
+    layers/LayeredScene.jsx, ridgeMasks.js — the 2D scene for the parity checks: CSS layers, ridge alpha masks
     scene.js    — `sceneAt`: one frame of the scene, pure, for both renderers
     peaks.js, gl/peaksShader.js — the opening in 3D (0.5.0): its camera, the sun's and moon's paths; the terrain, mist, sky and bodies
     camera.js   — the descent (0.2): ridges, sky, ranges, meadow, palette, bodies, `ridgeLightAt`
@@ -556,13 +593,13 @@ docs/parts/       — one doc per part's internals (atmosphere.md, house.md); se
 public/           — moon.jpg, intro/ (the pre-WebGL sky backdrops); house/ (built by `npm run build`, not committed) and lightmap/ (by `npm run lightmap-bake`, committed)
 .github/workflows/ci.yml — test:adaptive, test:unit, build, hygiene (no GPU checks)
 scripts/          — qa (runs the rest), parity, perf, switch, intro, startup, screen, sharp, compare, hygiene,
-                    device-profile (real phones; devices before it), adaptive-test, unit-test and the other *-test files;
+                    device-profile and device-apps (real phones; devices before them; lib/deviceList.mjs is their list), stills, adaptive-test, unit-test and the other *-test files;
                     the house's offline steps: house-prebuild (run by build), house-pvs, lightmap-bake, house-parity;
                     glsl-strip-loader (shaders without comments in production); strip-empty-maps (postbuild: the worker's empty source maps);
                     browser-previews (the Browser's posters, into public/browser/previews/);
                     diagnostics: house-mesh-stats, pool-profile, pool-sweep, house-readiness-browser, prepare-house-reference;
                     lib/: console (shared console check), dropout (tile dropout), programs (every shader), harness, resolve-js
-instrumentation-client.js — polyfills for older Safari (iOS 13 on; `browserslist` in package.json)
+instrumentation-client.js — polyfills for older Safari (iOS 13 on; `browserslist` in package.json); its text decoder is components/utf8.js (0.6.81)
 .env.example      — optional config (SITE_URL); `.env.local` also holds the BrowserStack keys; LICENSE — all rights reserved
 EasterEggs.md     — every easter egg in the OS, with where it lives
 ```
@@ -581,7 +618,7 @@ The invariants any change must keep, whatever part it touches:
 
 - **Nothing about the look lives in a renderer.** Each scene is a recipe;
   each frame comes from one pure `sceneAt` (`scene.js`), which WebGL and
-  the layered fallback only map to uniforms or CSS. They must match
+  the layered scene only map to uniforms or CSS. They must match
   (`npm run parity`).
 - **One scene for the whole site,** mounted once in the root layout,
   `position: fixed`, click-through except its controls (the sun and lamp
@@ -605,7 +642,7 @@ The invariants any change must keep, whatever part it touches:
 | The about-me content on the pull-back: sky lanterns are the favourite, not final (`ROADMAP.md`, "0.2") |
 | `0.6.x` (current): the device screen (`ROADMAP.md`, "The device screen"): the shell is built (menu bar, island, dock, windows, Notification and Control Centres, battery) and so are Mail, the Browser, the Terminal, the Finder, About, Settings, Spotlight and Notes; Photos comes next |
 | The house and pool's remaining work: the contact form over the pool, the walker, new curtains and clothes (`ROADMAP.md`, "0.4"); the pool climb at the screen's rate on phones (`ROADMAP.md`, Planned) |
-| Carried over from `0.3`: the fallback's stills under the desk camera and the 3D opening (it holds the 2D pull-back's end; parity reports the opening as a gap), reduced motion on the 3D flight and the desk path (only the 2D pull-back shortens), and parity over those stretches |
+| Carried over from `0.3`: reduced motion on the 3D flight and the desk path (only the 2D pull-back shortens), and parity over those stretches |
 | Ship hygiene before `1.0.0`: see `ROADMAP.md` (H1, SSR content, bundle) |
 | Trust, privacy and accessibility (`ROADMAP.md`): analytics (Vercel, cookieless: shipped), `/privacy` (not built yet), form consent, keyboard, contrast, third-party audit; no fabricated facts |
 | Decide whether an admin surface is still wanted |

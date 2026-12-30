@@ -3,7 +3,7 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { APPS, AppIcon, DOCK } from "./apps";
 import { prefetchApp } from "./appLoaders";
-import { glassLiveFor, kickGlass, useGlass } from "./glassStore";
+import { glassLiveFor, kickGlass, useGlass, useGlassFlat } from "./glassStore";
 import { osReduceMotion } from "./motionStore";
 import { usePanel } from "./panelStore";
 import { getSystem } from "./systemStore";
@@ -77,7 +77,7 @@ function sameDockWindows(a, b) {
   return true;
 }
 
-export default memo(function Dock({ onLaunch, windows, autoHide = false, side = 'bottom' }) {
+export default memo(function Dock({ onLaunch, windows, autoHide = false, side = 'bottom', foot = 0 }) {
   const upright = side === 'right';
   // (0.6.30) On the Duo it steps aside for Control and Notification Centre, and Spotlight.
   const panel = usePanel();
@@ -101,7 +101,9 @@ export default memo(function Dock({ onLaunch, windows, autoHide = false, side = 
   };
   const hidden = (autoHide && !peek) || covered;
   const [bounce, setBounce] = useState({});
-  const [over, setOver] = useState(false);
+  const [overWin, setOver] = useState(false);
+  const flat = useGlassFlat();
+  const over = overWin || flat;
   // Hidden, the dock's GL glass goes too (it would stay as an empty pill).
   const glassRef = useGlass({ shadow: 1, refract: 1 }, !over && !hidden);
   // (0.6.53) The dock slides in and out by a transform, which no
@@ -109,7 +111,7 @@ export default memo(function Dock({ onLaunch, windows, autoHide = false, side = 
   // way out past the screen. Keep the glass live across the slide.
   useEffect(() => {
     glassLiveFor(450);
-  }, [hidden]);
+  }, [hidden, foot]);
 
   const dockBoxRef = useRef(null);
   const windowsRef = useRef(windows);
@@ -180,7 +182,7 @@ export default memo(function Dock({ onLaunch, windows, autoHide = false, side = 
       window.removeEventListener("resize", clearMetric);
       window.removeEventListener("scroll", clearMetric);
     };
-  }, [side, computeOver]);
+  }, [side, computeOver, foot]); // foot: it sits higher over the browser's bar
 
   // Pure JS overlap check against the cached dock box (zero DOM layout reads).
   useLayoutEffect(() => {

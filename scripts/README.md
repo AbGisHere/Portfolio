@@ -1,13 +1,14 @@
 # Renderer harness
 
 The harness checks the scene's renderers: WebGL (`gl`) and the layered
-DOM fallback (`layers`). By default parity and perf run `layers` against
+DOM one (`layers`, the 2D scene; the fallback until `0.6.81`, now stills). By default parity and perf run `layers` against
 `gl`. The owner decides before each push whether they run (`npm run qa`). Parity proves the
 look didn't move (and that no page logs an error or scrolls sideways),
 `regress` that no part broke against the last release, perf that the frames
 hold 120 fps, switch that a day/night switch has no cut, intro that the
 opening's tilt lands unchanged, startup that things load when they should,
-and screen that the device screen is drawn with its OS over it. `compare`
+and screen that the device screen is drawn with its OS over it, on the 3D
+scene and on the stills, and that a lost WebGL context comes back. `compare`
 (builds side by side), `sharp` and `device-profile` (real phones) run by
 hand. They drive Playwright's Chromium only; WebKit is checked by hand. Two
 `node --test` suites (`test:adaptive`, `test:unit`) cover the pure maths
@@ -331,8 +332,32 @@ screen per GPU in `scripts/out/device-profile/shot-*` to judge by eye. It
 replaces `devices` for checking phones (the owner, 2026-12-04).
 
 ```bash
-npm run device-profile -- --base http://localhost:3001 [--only moto,oneplus] [--theme night|day]
+npm run device-profile -- --base http://localhost:3001 [--only moto,oneplus] [--theme night|day] [--all] [--landscape]
 ```
+
+It runs ten devices; `--all` runs every one in `lib/deviceList.mjs` (39, shared
+by the three BrowserStack scripts), `--landscape` those worth holding sideways.
+
+## `npm run device-apps`
+
+(0.6.81) Every app of the OS, opened and used on those 39 real devices, twice:
+by night at the text size the screen gives, then by day at the largest. It
+types a mail (never sent), reads a note, uses the Terminal, goes through
+Settings, Control Centre, the notifications and Spotlight, and opens four
+windows at once. For each step: how long it took to open, its frames, page
+errors, a lost context, words cut off or outside their window, broken
+pictures and targets under 24 px, with a still to look at. About 3–4 minutes a
+device, one at a time.
+
+```bash
+npm run device-apps -- --base http://localhost:3001 [--only "iphone 12:14,g71"] [--landscape] [--emulate] [--out DIR]
+```
+
+## `npm run stills`
+
+(0.6.81) Takes the fallback's stills from a running production server into
+`public/stills/` and writes `components/gradient/stills/spots.js`. Run it when
+the scene's look changes, look at the pictures, and commit both.
 
 ## `npm run devices` (superseded by `device-profile`)
 
@@ -340,7 +365,7 @@ Every shader program the atmosphere builds, compiled and linked on real
 phones and tablets (BrowserStack Automate): 31 devices, old and new in
 each GPU family (Adreno, Mali, Exynos Xclipse, PowerVR, Tensor, Apple from
 iOS 13 to 27, Android tablets and iPads, Samsung Internet). Those without
-WebGL2 (iOS before 15) must get the layered fallback. Desktop GPUs and emulators
+WebGL2 (iOS before 15) must get the stills. Desktop GPUs and emulators
 don't show driver bugs; the grass that Adreno's linker rejected (0.3.1 to
 0.3.3) only showed on a real phone.
 

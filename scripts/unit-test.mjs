@@ -6,8 +6,12 @@
 // (`npm run test:unit`; the hook resolves the components' extensionless
 // imports as the bundler does.)
 import assert from 'node:assert/strict';
-import { readdirSync } from 'node:fs';
+import { existsSync, readdirSync } from 'node:fs';
 import { test } from 'node:test';
+import { SHAPES, VIEWS, cover, shapeFor, stillUrl } from '../components/gradient/stills/shapes.mjs';
+import { SPOTS } from '../components/gradient/stills/spots.js';
+import { unmix } from '../components/mac/oldColours.js';
+import { Utf8Decoder } from '../components/utf8.js';
 import './grass-ranges-test.mjs';
 import './house-fitting-test.mjs';
 import './house-pack-test.mjs';
@@ -582,6 +586,64 @@ test('the things on the desk: on its top, clear of the device, the lamp and each
     assert.ok(lampClear(poseFree(LAMP_POSE, w, 'laptop'), 'laptop'), 'a drag stops at them');
   }
   assert.ok(duskEmber.tea && !moonlit.tea, 'tea by day, coffee by night');
+});
+
+test('the stills: a picture for every shape, view and theme, and where the sun and screen are in each', () => {
+  for (const s of SHAPES) {
+    for (const v of VIEWS) for (const t of ['day', 'night']) assert.ok(existsSync(new URL(`../public${stillUrl(s.id, v.id, t)}`, import.meta.url)), `${s.id} ${v.id} ${t}: npm run stills`);
+    const at = SPOTS[s.id];
+    for (const [x, y] of [at.day, at.night]) assert.ok(x > 0 && x < s.w && y > 0 && y < s.h, `${s.id}: the sun and moon in the picture`);
+    const [x0, y0, x1, y1, x2, y2, x3, y3] = at.q;
+    assert.ok(Math.min(x0, x1, x2, x3) > 0 && Math.max(x0, x1, x2, x3) < s.w && Math.min(y0, y1, y2, y3) > 0 && Math.max(y0, y1, y2, y3) < s.h, `${s.id}: the whole screen in the picture`);
+  }
+  // The nearest shape, never across the orientations: portrait has the Duo.
+  assert.equal(shapeFor(360, 780).id, 'phone');
+  assert.equal(shapeFor(820, 1180).id, 'tablet');
+  assert.equal(shapeFor(1024, 768).id, 'square');
+  assert.equal(shapeFor(1920, 1080).id, 'laptop');
+  assert.equal(shapeFor(844, 390).id, 'wide');
+  assert.equal(shapeFor(900, 899).id, 'square');
+  // Cropped to fill, from the middle.
+  const s = SHAPES[0];
+  for (const [w, h] of [[412, 892], [500, 700], [300, 900]]) {
+    const at = cover(s, w, h);
+    const [l, t] = at(0, 0);
+    const [r, b] = at(s.w, s.h);
+    assert.ok(l <= 1e-6 && t <= 1e-6 && r >= w - 1e-6 && b >= h - 1e-6 && Math.abs(l + r - w) < 1e-6 && Math.abs(t + b - h) < 1e-6);
+  }
+});
+
+test("older Safari's text decoder: the same text as the standard one, however the bytes are cut", () => {
+  const texts = ['plain', 'résumé — “quotes” हिन्दी العربية 🏔️👩🏽‍💻', '\ufeffmarked at the start', 'marked\ufeff inside', 'x'.repeat(9000) + 'é'];
+  const all = texts.map(t => new TextEncoder().encode(t));
+  // Broken bytes too: cut short, overlong, surrogates, out of range.
+  all.push(...[[0xe2, 0x82], [0xc0, 0xaf, 0x41], [0xed, 0xa0, 0x80], [0xf4, 0x90, 0x80, 0x80], [0xf0, 0x9f, 0x41, 0x42], [0xff, 0x41], [0xe2, 0x28, 0xa1], [0xef, 0xbb]].map(b => Uint8Array.from(b)));
+  for (const bytes of all) {
+    assert.equal(new Utf8Decoder().decode(bytes), new TextDecoder().decode(bytes));
+    for (const keep of [false, true]) for (const step of [1, 2, 3, 7, 4096]) {
+      const a = new Utf8Decoder(keep);
+      const b = new TextDecoder('utf-8', { ignoreBOM: keep });
+      for (let round = 0; round < 2; round++) { // used again after its end
+        for (let i = 0; i < bytes.length; i += step) assert.equal(a.decode(bytes.subarray(i, i + step), { stream: true }), b.decode(bytes.subarray(i, i + step), { stream: true }));
+        assert.equal(a.decode(), b.decode());
+      }
+    }
+  }
+});
+
+test("older Safari's colours: a mix worked out as CSS does", () => {
+  const at = { red: [255, 0, 0, 1], blue: [0, 0, 255, 1], transparent: [0, 0, 0, 0], 'var(--os-ink)': [20, 40, 60, 1], 'rgb(0 0 0 / 30%)': [0, 0, 0, 0.3], 'rgb(70 50 20 / 10%)': [70, 50, 20, 0.1] };
+  const run = (v, night = false) => unmix(v, t => at[t] ?? (/^rgba/.test(t) ? t.match(/[\d.]+/g).map(Number) : null), night);
+  assert.equal(run('color-mix(in srgb, red, blue)'), 'rgba(128, 0, 128, 1)');
+  assert.equal(run('color-mix(in srgb, red 25%, blue)'), 'rgba(64, 0, 191, 1)');
+  assert.equal(run('color-mix(in srgb, red, blue 25%)'), 'rgba(191, 0, 64, 1)');
+  assert.equal(run('color-mix(in srgb, var(--os-ink) 9%, transparent)'), 'rgba(20, 40, 60, 0.09)');
+  assert.equal(run('color-mix(in srgb, red 30%, blue 30%)'), 'rgba(128, 0, 128, 0.6)');
+  const shadow = '0 1px 2px color-mix(in srgb, rgb(0 0 0 / 30%) var(--os-k), rgb(70 50 20 / 10%)), 0 0 0 1px red';
+  assert.equal(run(shadow, true), '0 1px 2px rgba(0, 0, 0, 0.3), 0 0 0 1px red');
+  assert.equal(run(shadow, false), '0 1px 2px rgba(70, 50, 20, 0.1), 0 0 0 1px red');
+  assert.equal(run('color-mix(in srgb, color-mix(in srgb, red, blue) 50%, transparent)'), 'rgba(128, 0, 128, 0.5)');
+  assert.equal(run('color-mix(in srgb, currentcolor 45%, transparent)'), null);
 });
 
 function geoArgs(r) {

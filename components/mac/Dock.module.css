@@ -8,7 +8,7 @@
 .wrap {
   position: absolute;
   right: 0;
-  bottom: calc(var(--mm) * 1.6);
+  bottom: calc(var(--mm) * 1.6 + var(--foot, 0px));
   left: 0;
   z-index: 99999;
   display: flex;

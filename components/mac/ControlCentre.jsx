@@ -4,7 +4,7 @@ import { createContext, memo, useCallback, useContext, useEffect, useLayoutEffec
 import { useTheme } from '../ThemeProvider';
 import Ask from './Ask';
 import { useConnections } from './connections';
-import { beginLayoutReads, endLayoutReads, glassLiveFor, layoutBoxIn, setOsDragging, useGlass } from './glassStore';
+import { beginLayoutReads, endLayoutReads, glassLiveFor, layoutBoxIn, setOsDragging, useGlass, useGlassFlat } from './glassStore';
 import { islandLive } from './islandStore';
 import { hasMusic, seekMusic, skip, toggleMusic, trackAt, useMusic } from './musicStore';
 import { DUO_MORPH_MS } from './panelStore';
@@ -604,7 +604,9 @@ export default function ControlCentre({ duo = false, leaving = false, bat, onSet
   };
   // Sound to 11: push the slider against its end twice and it reads a gold 110%.
   const atMax = useRef(0);
-  const [over, setOver] = useState(false);
+  const [overWin, setOver] = useState(false);
+  const flat = useGlassFlat();
+  const over = overWin || flat;
   const ref = useRef(null);
   useDuoMorph(ref, duo, leaving);
   // (0.6.31) The cards' glass waits on the Duo until their contents start

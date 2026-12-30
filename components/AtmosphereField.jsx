@@ -12,8 +12,9 @@ import themes from './gradient/themes';
 import { SKY_VARS } from './gradient/sky';
 import styles from './AtmosphereField.module.css';
 
-// Two renderers for the same recipe, both browser-only and kept out of the
-// initial bundle: WebGL (default) and the layered DOM fallback.
+// Browser-only and kept out of the initial bundle: the WebGL renderer, and
+// (0.6.81) pictures of its scene for where it can't run. The layered 2D scene,
+// the fallback until then, stays for the parity checks (`?renderer=layers`).
 // (0.6.60) The renderer's files named in the page's HTML, so they download
 // beside the first scripts instead of after they've run: RendererPreload is
 // rendered on the server only for the preloads next/dynamic writes; it draws
@@ -26,7 +27,7 @@ const preloads = load => {
   return () => load().then(() => () => null);
 };
 const RendererPreload = dynamic(loadRetry(preloads(() => import('./gradient/gl/MistCanvas'))));
-// (0.6.64) Never arrived: the layered scene, as when WebGL fails.
+// (0.6.64) Never arrived: the stills, as when WebGL fails.
 function NoRenderer({ onFail }) {
   useEffect(() => {
     onFail?.(new Error('the renderer failed to load'));
@@ -34,6 +35,7 @@ function NoRenderer({ onFail }) {
   return null;
 }
 const MistCanvas = dynamic(loadRetry(() => loadMistCanvas(), NoRenderer), { ssr: false });
+const StillScene = dynamic(loadRetry(() => import('./gradient/stills/StillScene')), { ssr: false });
 const LayeredScene = dynamic(loadRetry(() => import('./gradient/layers/LayeredScene')), { ssr: false });
 // (0.6.1) The OS on the laptop's screen: its own chunk, the OS itself loaded
 // only once the laptop wakes (LaptopScreen.jsx).
@@ -48,11 +50,30 @@ const LampToggle = dynamic(loadRetry(() => import('./LampToggle')), { ssr: false
 // after hydration and the renderer pick: the mountains come first.
 if (typeof window !== 'undefined' && typeof WebGL2RenderingContext !== 'undefined') loadMistCanvas().catch(() => {});
 
-const RENDERERS = ['gl', 'layers'];
+const RENDERERS = ['gl', 'stills', 'layers'];
 // After a lost WebGL context, how long to wait before trying WebGL again, and
 // how many times.
 const RETRY_MS = 2000;
 const RETRIES = 3;
+/**
+ * (0.6.81) Some phones won't give a page a new context once they've taken one
+ * away, until it's loaded again (Chrome on budget Adreno). So when the tries
+ * run out the page reloads by itself, once a tab, back to where it was. Never
+ * under someone's hands: not while a window is open or a field has the focus.
+ */
+const BACK = 'abg-back';
+const inUse = () =>
+  Boolean(document.querySelector('[data-embed-screen] [data-lights]')) || /^(INPUT|TEXTAREA|IFRAME)$/.test(document.activeElement?.tagName ?? '');
+function reloadOnce() {
+  try {
+    if (sessionStorage.getItem(BACK) !== null) return;
+    sessionStorage.setItem(BACK, String(Math.round(window.scrollY)));
+    if (sessionStorage.getItem(BACK) === null) return;
+  } catch {
+    return; // nowhere to note it: it could reload for ever
+  }
+  window.location.reload();
+}
 
 const hasWebGL2 = () => {
   try {
@@ -64,15 +85,15 @@ const hasWebGL2 = () => {
   }
 };
 
-// `?renderer=gl|layers` forces one (parity checks, debugging); otherwise
-// WebGL2 when the browser has it, else the layered fallback. (0.5.12) The
+// `?renderer=gl|stills|layers` forces one (parity checks, debugging); otherwise
+// WebGL2 when the browser has it, else the stills. (0.5.12) The
 // first pick only asks whether the browser knows WebGL2, without making a
 // throwaway context (30–100 ms on phones); where the real one then fails,
 // the renderer falls back itself (MistCanvas `onFail`).
 function pickRenderer() {
   const forced = new URLSearchParams(window.location.search).get('renderer');
   if (RENDERERS.includes(forced)) return forced;
-  return typeof WebGL2RenderingContext !== 'undefined' ? 'gl' : 'layers';
+  return typeof WebGL2RenderingContext !== 'undefined' ? 'gl' : 'stills';
 }
 
 /**
@@ -110,8 +131,9 @@ export default function AtmosphereField() {
   // Gate LaptopScreen and DuoScreen on the active device and on descent
   // starting, so scroll=0 downloads neither and only the matching device's
   // OS stays mounted across landscape ↔ portrait rotations (0.6.29).
+  const hasDevice = renderer === 'gl' || renderer === 'stills';
   useEffect(() => {
-    if (renderer !== 'gl') return undefined;
+    if (!hasDevice) return undefined;
     let offDescent = null;
     const pick = () => setDevice(window.innerHeight > window.innerWidth ? 'duo' : 'laptop');
     const onDescent = () => {
@@ -165,27 +187,48 @@ export default function AtmosphereField() {
       if (idleId !== null) (ric ? window.cancelIdleCallback(idleId) : clearTimeout(idleId));
       window.removeEventListener('resize', onResize);
     };
-  }, [renderer]);
-  useEffect(() => setRenderer(pickRenderer()), []);
+  }, [hasDevice]);
+  useEffect(() => {
+    // Back from its own reload: where it was, before the renderer looks (the
+    // intro runs only at the top).
+    try {
+      const y = Number(sessionStorage.getItem(BACK));
+      if (y > 0) {
+        sessionStorage.setItem(BACK, '0');
+        window.scrollTo(0, y);
+      }
+    } catch {}
+    setRenderer(pickRenderer());
+  }, []);
   // (0.5.40) The intro runs only in the GL renderer; the fallback ends its
   // wait (and the loading line) at once.
   useEffect(() => {
-    if (renderer === 'layers' && !document.documentElement.dataset.intro) document.documentElement.dataset.intro = 'off';
+    if (renderer && renderer !== 'gl' && !document.documentElement.dataset.intro) document.documentElement.dataset.intro = 'off';
   }, [renderer]);
-  // WebGL failed. If the context was lost (a GPU reset, a backgrounded tab),
-  // the layered fallback covers while WebGL gets a few more tries; if it
-  // never built, the fallback stays.
+  // WebGL failed. If it never built, the stills stay. If the context was lost
+  // (a GPU reset, a backgrounded tab), they cover while WebGL gets a few more
+  // tries, then a reload; each waits for the OS to be out of use, which goes
+  // on working on the picture.
   const retries = useRef(0);
   const retry = useRef(0);
   const fallBack = useCallback(err => {
     if (typeof window !== 'undefined' && Array.isArray(window.__errors) && window.__errors.length < 20) {
       window.__errors.push(`[gl-fallback] ${err?.message || 'unknown'}${err?.lost ? ` (retry ${retries.current + 1}/${RETRIES})` : ''}`);
     }
-    setRenderer('layers');
-    if (!err?.lost || retries.current >= RETRIES) return;
-    retries.current += 1;
+    setRenderer('stills');
+    if (!err?.lost) return;
+    const again = () => {
+      if (document.hidden || inUse()) {
+        retry.current = setTimeout(again, RETRY_MS);
+        return;
+      }
+      if (retries.current >= RETRIES) return void reloadOnce();
+      retries.current += 1;
+      if (hasWebGL2()) setRenderer('gl');
+      else retry.current = setTimeout(again, RETRY_MS);
+    };
     clearTimeout(retry.current);
-    retry.current = setTimeout(() => hasWebGL2() && setRenderer('gl'), RETRY_MS);
+    retry.current = setTimeout(again, RETRY_MS);
   }, []);
   useEffect(() => () => clearTimeout(retry.current), []);
 
@@ -199,6 +242,7 @@ export default function AtmosphereField() {
       </Suspense>
       <div className={styles.scene} aria-hidden="true" data-renderer={renderer ?? undefined}>
         {renderer === 'gl' && <MistCanvas recipe={recipe} onFail={fallBack} />}
+        {renderer === 'stills' && <StillScene />}
         {renderer === 'layers' && <LayeredScene recipe={recipe} />}
       </div>
 
@@ -210,8 +254,8 @@ export default function AtmosphereField() {
 
       <SunToggle recipe={recipe} />
       {lampSeen && <LampToggle recipe={recipe} />}
-      {renderer === 'gl' && device === 'laptop' && <LaptopScreen />}
-      {renderer === 'gl' && device === 'duo' && <DuoScreen />}
+      {hasDevice && device === 'laptop' && <LaptopScreen />}
+      {hasDevice && device === 'duo' && <DuoScreen />}
     </aside>
   );
 }

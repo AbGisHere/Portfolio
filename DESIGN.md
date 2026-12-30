@@ -99,7 +99,7 @@ scene (the owner, 2026-12-04).
 
 The scene carries two palettes, each a six-stop ramp from the sky down to
 the nearest ridge, defined in the recipes (`components/gradient/recipes/`)
-and never in a renderer. They are the 2D scene's (and the fallback's); the
+and never in a renderer. They are the 2D scene's; the
 3D opening lights its own sky physically (`peaksShader.js`). The interface
 sits on top with four tokens of its own (`app/globals.css`); the device
 screen's OS has its own (see "The device screen's OS" under Components).
@@ -277,7 +277,7 @@ outline offset by 4px.
 
 ### Do:
 - **Do** put every look decision in a recipe and the pure `sceneAt`; the
-  WebGL renderer and the layered fallback only map it to pixels.
+  WebGL renderer and the layered one only map it to pixels.
 - **Do** tint anything on the scene from the scene's own stops.
 - **Do** keep motion a function of scroll, and give reduced motion a calm
   alternative (no drift, instant switches), not a broken page.

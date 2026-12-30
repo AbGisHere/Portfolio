@@ -4,7 +4,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { useTheme } from '../ThemeProvider';
 import { APPS, DOCK } from './apps';
 import { useClips } from './clipStore';
-import { glassLiveFor, useGlass } from './glassStore';
+import { glassLiveFor, useGlass, useGlassFlat } from './glassStore';
 import { titleOf, useNotes } from './notesStore';
 import { answer, TRY } from './spotlightAsk';
 import { SpotIcon } from './SpotlightIcons';
@@ -73,7 +73,9 @@ export default function SpotlightSheet({ leaving, duo }) {
     return () => ro.disconnect();
   }, []);
 
-  const [over, setOver] = useState(false);
+  const [overWin, setOver] = useState(false);
+  const flat = useGlassFlat();
+  const over = overWin || flat;
   useLayoutEffect(() => {
     setOver(overWindow(box.current, windows));
   }, [windows, h, view]);

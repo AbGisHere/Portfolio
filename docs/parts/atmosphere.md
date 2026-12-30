@@ -67,8 +67,9 @@ scroll: {                           // the 0.2 camera's time of day (camera.js)
 ## Renderers
 
 Two renderers draw the same recipe; `AtmosphereField` picks one after mount
-(WebGL where WebGL2 exists, else layered), with the CSS backdrop covering
-the gap. Both are dynamically imported, so neither is in first-load JS. Each
+(WebGL where WebGL2 exists, else, from `0.6.81`, the stills below; the layered
+one only for `?renderer=layers`), with the CSS backdrop covering
+the gap. All are dynamically imported, so none is in first-load JS. Each
 frame's scene (camera, palette, ridge placement and paint, bodies, ridge
 light, meadow, sky, air) comes from one pure `sceneAt` (`scene.js`); a
 renderer only maps it to uniforms or CSS. (The studio's SVG engine that GL
@@ -168,9 +169,23 @@ where the peaks cover the frame (0.5.22).
     the switch's clock (`seedOffset()` = `orbit.drift × (1 − e)`); never
     fold it into the start seed as a bare offset (distant ranges jump).
     The fade (≤ 1.25) stays below the smallest seed advance (2.25).
-  - **Lost context:** `AtmosphereField` shows the layered fallback and
-    retries WebGL every 2s, up to 3 times.
-- **Layered (fallback)**, `components/gradient/layers/`: stacked DOM layers
+  - **Lost context** (`0.6.81`): `AtmosphereField` shows the stills and
+    retries WebGL every 2 s, up to 3 times, waiting while the page is hidden
+    or the OS is in use (a window open, a field focused). Budget Adreno phones
+    refuse a new context until the page is loaded again, so after the last try
+    it reloads itself, once a tab, back to the same scroll
+    (`sessionStorage['abg-back']`).
+- **Stills (the fallback, `0.6.81`)**, `components/gradient/stills/`: pictures
+  of the 3D scene itself, one per viewpoint, theme and frame shape (six shapes,
+  `shapes.mjs`; the nearest is cropped to fill), crossfading along the scroll
+  with a slight push in (none under reduced motion). A visitor fetches four,
+  0.8–2 MB, the opening's first. `spots.js` (generated) says where the sun, the
+  moon and the device's screen are in each, so the sun stays a button and the
+  real OS is laid on the picture. The OS's glass has no WebGL then: its parts
+  wear the CSS look they have over a window (`useGlassFlat`), and the few panes
+  with none get `data-flat`. Rerun `npm run stills` when the scene's look
+  changes; the unit test only knows whether a picture is missing.
+- **Layered (the 2D scene, for the checks)**, `components/gradient/layers/`: stacked DOM layers
   in the shader's paint order (sky, glow and disc, per ridge a fill, light
   and rim, veil, then air and grain), composited rather than repainted.
   - **Colour lives in small canvases the compositor stretches** (`0.2.9`):
@@ -213,9 +228,9 @@ where the peaks cover the frame (0.5.22).
 through a switch. `npm run parity` compares `layers` against `gl` over 7
 viewports × 2 themes × `--scrolls` 0, .5, 1 (42 cases) and fails above a
 mean of 2/255 or a p99 of 24. It held 42/42 from `0.2.9` (worst mean 0.96,
-p99 4). Since `0.5.0` the fallback still draws the 2D opening, so a case where
+p99 4). Since `0.5.0` the layered scene still draws the 2D opening, so a case where
 GL drew the 3D opening and only the mean or p99 fails is reported as a
-**gap**, not a failure, until the fallback's stills are redone
+**gap**, not a failure
 ([`scripts/README.md`](../../scripts/README.md)); console errors, overflow
 and the hit target (within .02 px of the painted body) still fail it.
 `npm run switch` checks no frame of a switch jumps (limit ×3). Both run in
@@ -236,7 +251,7 @@ blanked every ridge fill.
 
 | Hook | Meaning |
 |---|---|
-| `?renderer=gl` / `?renderer=layers` | Force a renderer (default: GL where supported, else layers) |
+| `?renderer=gl` / `stills` / `layers` | Force a renderer (default: GL where supported, else the stills) |
 | `data-renderer` on the scene wrapper | Which one actually painted (a silent fallback shows here) |
 | `?freeze=1` | Veils at rest phase (drift 0, full opacity); GL: no idle drift, no wind over the meadow |
 | `?scroll=0.5` | Pin the descent's `about` (`components/scroll/descent.js`); the scroll layer then publishes nothing |
@@ -272,7 +287,7 @@ blanked every ridge fill.
 | `?profile=1` (GL) | Time each pass (`createPassProfiler`; `?profilegpu=0` CPU only, `?profileevery=` the sampling) |
 | `?skip=<pass,…>`, `?hskip=<part,…>` (GL) | Skip whole passes (`scene`, `meadow`, `peaks-geo`, …) or parts of the house's shading, to cost them on phones; the picture is wrong on purpose |
 | `?<part>=0` (GL) | Leave a part out, to cost it: `grass`, `trees`, `table`, `laptop`, `lamp`, `props`, `house`, `glass`, `mirror`, `caustics`, `bloom`, `hao` |
-| `?<optimisation>=0` (GL) | Turn one optimisation off for an A/B, same picture expected (each is named in its `CHANGELOG.md` entry): `prebuilt`, `housecache`, `lightmap`, `lmbaked`, `lmcache`, `pvs`, `housecull`, `earlyz`, `variants`, `ucache`, `invalidate`, `bloommerge`, `bloomcache`, `still`, `stillworld`, `screenonly`, `restthrottle`, `poolruns`, `poolcopy`, `causticssync`, `meadowmesh`, `grasslist`, `flowerlist`, `deskcull`, `reproj`, `motionres`, `outer`, `lean`, `split`, `peaksprep`, `peakscull`, `pconsts`, `bearuse`; `?climbres=1` turns the climb's half-size frame back on, `?stillcheck=1` compares the still frame, and the laptop's screen drawn alone, with a full draw, `?framegrab=1` measures change per frame |
+| `?<optimisation>=0` (GL) | Turn one optimisation off for an A/B, same picture expected (each is named in its `CHANGELOG.md` entry): `prebuilt`, `housecache`, `lightmap`, `lmbaked`, `lmcache`, `pvs`, `housecull`, `earlyz`, `variants`, `ucache`, `invalidate`, `bloommerge`, `bloomcache`, `still`, `stillworld`, `screenonly`, `restthrottle`, `poolruns`, `poolcopy`, `causticssync`, `meadowmesh`, `grasslist`, `flowerlist`, `deskcull`, `reproj`, `motionres`, `outer`, `lean`, `split`, `peaksprep`, `peakscull`, `pconsts`, `bearuse`; `?climbres=1` turns the climb's half-size frame back on, `?stillcheck=1` compares the still frame, and the laptop's screen drawn alone, with a full draw, `?framegrab=1` measures change per frame, `?oldcolours=1` works the OS's `color-mix()` colours out in JavaScript, as Safari before 16.2 does |
 | `data-quality` on the scene wrapper (GL) | The current resolution step (1, .875 or .75 of the capped DPR) |
 
 **Resolution while moving** (GL, the owner's exception to full quality:
@@ -536,7 +551,7 @@ below are the 2D path's.
   the sky's pass, wandering 0.3–1.6 m up and flashing on its own rhythm
   of a few seconds; by night only (`houseNight`), none under reduced
   motion. While they show, the pool redraws on 60 Hz ticks.
-- **Known gaps:** the layered fallback ignores `desk` and `contact` (it
+- **Known gaps:** the layered scene ignores `desk` and `contact` (it
   holds the pull-back's end), and reduced motion runs the full desk path.
   Parity and switch still cover the `0.2` stretch. From `0.4.15`, perf also
   offers a house-only sweep (`--house`), informational and outside `qa`.

@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { Card, WELCOME } from './Notifications';
-import { glassLiveFor } from './glassStore';
+import { glassLiveFor, useGlassFlat } from './glassStore';
 import { osReduceMotion } from './motionStore';
 import { usePanel } from './panelStore';
 import { getSystem } from './systemStore';
@@ -26,6 +26,7 @@ export default function Welcome({ duo, onOpenApp }) {
   const { windows } = useWindows();
   const panel = usePanel();
   const busy = windows.length > 0 || Boolean(panel);
+  const flat = useGlassFlat();
   const busyRef = useRef(busy);
   busyRef.current = busy;
 
@@ -83,7 +84,7 @@ export default function Welcome({ duo, onOpenApp }) {
           onFocus={() => setHeld(true)}
           onBlur={() => setHeld(false)}
         >
-          <Card n={WELCOME} over={busy} onOpen={() => onOpenApp('about')} onDismiss={leave} />
+          <Card n={WELCOME} over={busy || flat} onOpen={() => onOpenApp('about')} onDismiss={leave} />
         </ul>
       )}
     </div>

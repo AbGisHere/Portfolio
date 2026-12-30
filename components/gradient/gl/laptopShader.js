@@ -623,7 +623,12 @@ void main() {
       col = mix(col, uMetal * 0.9 * lit + shineE(envR, N, V, L, 0.08, 0.45) * 1.15, a);
       gSat = 1.0;
     }
-  } else if (isScreen) {
+  }
+  // (0.6.81) The face's colour has a variable of its own, added once the
+  // lamp's light is in: written to \`col\` like the rest, Adreno 740 and 830
+  // (Galaxy S23, S25) lost it, and the whole screen was black.
+  vec3 face = vec3(0.0);
+  if (isScreen) {
     // The lid's face: a thin rubber rim, then black glass, the screen
     // behind it with the camera's Dynamic Island, a pill just inside its
     // top edge (0.4.52; the notch before); the glass mirrors the
@@ -656,8 +661,8 @@ void main() {
     vec3 glass = vec3(0.008) + panel * uWake * in_;
     glass = mix(glass, vec3(0.02), lens) + vec3(0.12, 0.2, 0.35) * glint;
     vec3 glassRefl = shineE(envR, N, V, L, 0.045, 0.038);
-    col = glass + glassRefl * mix(1.0, 0.72, in_ * uWake);
-    if (rim > 0.0) col = mix(col, vec3(0.012) + shineE(envR, N, V, L, 0.6, 0.04) * 0.3, rim);
+    face = glass + glassRefl * mix(1.0, 0.72, in_ * uWake);
+    if (rim > 0.0) face = mix(face, vec3(0.012) + shineE(envR, N, V, L, 0.6, 0.04) * 0.3, rim);
   }
   // (0.3.11) The lamp's light: on the black finish, and the bulb caught
   // as a highlight; the open lid shades what's behind it.
@@ -669,6 +674,7 @@ void main() {
       col += ll * (1.0 - occ) * (uMetal * 0.9 + ggx(max(dot(N, normalize(Lb + V)), 0.0), 0.3) * 0.05);
     }
   }
+  if (isScreen) col += face; // (without the \`if\` those phones still lose it)
   if (uGrainA > 0.0) {
     ivec2 g = ivec2(mod(floor(vec2(gl_FragCoord.x, uResY - gl_FragCoord.y) * uCssPerPx), 256.0));
     float gn = texelFetch(uGrain, g, 0).r;

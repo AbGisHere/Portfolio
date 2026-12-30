@@ -5,7 +5,7 @@ page of stacked sections.
 
 **Live:** [abgupta.me](https://abgupta.me)
 
-![Version 0.6.80](https://img.shields.io/badge/version-0.6.80-informational)
+![Version 0.6.81](https://img.shields.io/badge/version-0.6.81-informational)
 ![Next.js 16](https://img.shields.io/badge/Next.js-16-black?logo=next.js)
 ![License: all rights reserved](https://img.shields.io/badge/license-all%20rights%20reserved-lightgrey)
 
@@ -17,7 +17,7 @@ beat of that scene instead of paging through sections: down a valley onto a
 desk in a meadow, to a laptop running an OS of the site's own, then round to
 a house on a hill and its pool.
 
-**Where it stands (0.6.80):** the atmosphere, the camera pull-back, the desk,
+**Where it stands (0.6.81):** the atmosphere, the camera pull-back, the desk,
 the house with its pool, and the 3D opening peaks (`0.5.x`) are built. `0.6.x`
 (the device screen) is underway: the laptop on the desk runs an OS of the
 site's own (live wallpaper, real glass, menu bar, dock, windows, Notification
@@ -60,8 +60,8 @@ between them letterboxed with speed lines. Its apps, header navigation and real 
 - Click the sun or moon to switch day and night as a timelapse: the body
   going crosses the sky and sets as the other rises, the light, mist and
   clouds following.
-- Where WebGL2 is missing or fails, a layered DOM renderer draws the
-  original 2D mountain scene from stacked CSS layers.
+- Where WebGL2 is missing or fails, stills of the same 3D scene take its
+  place, crossfading as you scroll, with the device's OS working on them.
 - The theme is remembered across visits and set before first paint, so a
   night visitor never sees a day flash. The browser's toolbar tint follows
   the scene.
@@ -123,7 +123,7 @@ between them letterboxed with speed lines. Its apps, header navigation and real 
 - [Next.js 16](https://nextjs.org) (App Router) and React 19, in plain JS/JSX
   (no TypeScript)
 - A hand-written WebGL2 renderer (its own shaders and meshes built in code,
-  no three.js), with a layered DOM fallback
+  no three.js), with stills of its own scene as the fallback
 - No scroll or animation library: the glide between viewpoints is the
   site's own (Lenis went in `0.6.20`)
 - Two small server routes for the OS's apps: `app/api/mail` (Resend) and
@@ -174,10 +174,12 @@ Chromium isn't installed yet, run `npx playwright install chromium` first.
 | `npm run switch` | Steps each day/night switch frame by frame on a fake clock, per renderer and scroll position, and fails on a cut: a frame step over 3× the steps around it |
 | `npm run intro` | The opening's intro: the hold, the tilt's frames, and a landing identical to the page at rest |
 | `npm run startup` | What loads when: the first-load JS budget, the desk's chunk after the intro, the house after a first scroll |
-| `npm run screen` | The device screen: drawn on the laptop and the Duo, with the OS laid over each |
+| `npm run screen` | The device screen: drawn on the laptop and the Duo, with the OS laid over each; the stills in its place; a lost WebGL context recovering |
+| `npm run stills` | Retakes the fallback's stills (`public/stills/`) from a running production server, after the scene's look changes |
 | `npm run compare` | Builds side by side: downloads, loading on desktop and phone, frames at rest and GPU time per view (`-- --bases label=url,…`) |
 | `npm run sharp` | Renders 5K and 6K frames at 2× with the 4K pixel cap and without, and compares the crests and grain for softness (not part of `qa`) |
 | `npm run device-profile` | Real phones and tablets through BrowserStack (keys in `.env.local`): load, rests, flight, desk, climb, switch, the device screen and a still per GPU (not part of `qa`; replaces `npm run devices`) |
+| `npm run device-apps` | Real phones and tablets again: every app of the OS opened and used on each, with stills, frames, errors and cut-off text (not part of `qa`) |
 | `npm run test:adaptive` | Unit tests for the WebGL renderer's adaptive quality, fed synthetic frame timings (no GPU needed) |
 | `npm run test:unit` | Unit tests for the pure maths and data: colour, the switch palette, `sceneAt`, the cameras, the house's packing, visible set and lightmap (no GPU needed) |
 | `npm run hygiene` | Checks a running production server for the basics: `lang`, titles, descriptions, one `<h1>`, alt text, canonical, OG image, JSON-LD, the 404, the dev routes (`/mac`, `/duo`, `/house`), robots, sitemap, llms.txt and no shipped source maps |
@@ -239,7 +241,8 @@ components/
   mac/                 the device screen's OS: shell, dock, windows, menus, apps, wallpaper and glass shaders; laid on the laptop and the Duo
   gradient/
     gl/              WebGL2 renderer, shaders and meshes (peaks, desk, house, pool)
-    layers/          layered DOM fallback
+    layers/          the 2D scene in DOM layers, for the parity checks
+    stills/          the fallback: pictures of the 3D scene, the OS on them
     recipes/         the day and night scenes, as data
 styles/              global utilities
 docs/parts/          each part's internals (the atmosphere, the house)
@@ -267,9 +270,10 @@ fixed behind every page. The opening is raymarched (`peaks.js`,
 marched into float targets per view, then lit, so a day/night switch only
 relights. The meadow, desk, house and pool are real meshes built in code and
 drawn in passes (shadows, depth and AO, the frame, the glass and water, the
-night's bloom). The layered DOM renderer is the fallback, drawing the 2D
-scene from the same `sceneAt`; `npm run parity` keeps the two in step where
-they share a scene ([`docs/parts/atmosphere.md`](./docs/parts/atmosphere.md#renderers)).
+night's bloom). Where it can't run, stills of it
+(`npm run stills`) take its place. A layered DOM renderer draws the 2D scene
+from the same `sceneAt`, and `npm run parity` keeps the two in step where they
+share a scene ([`docs/parts/atmosphere.md`](./docs/parts/atmosphere.md#renderers)).
 
 **Loaded in the order it's met.** The first download carries the opening
 alone. The desk's shaders and meshes are their own chunk
@@ -357,8 +361,9 @@ scene needs WebGL2 for its full look; `requestIdleCallback` is used where it
 exists, with a timer fallback for Safari.
 
 **Renderers.** Any browser with WebGL2 gets the WebGL renderer. Without it, or
-if the shader fails to build or the GL context is lost, the layered fallback
-takes over (after a lost context, WebGL is retried a few times). The GPU crest
+if the shader fails to build or the GL context is lost, stills of the scene
+take over, with the OS still working on them. After a lost context WebGL is
+retried a few times, then the page reloads itself once, back to the same place. The GPU crest
 pass needs `EXT_color_buffer_float`, and without it the crests are computed on
 the CPU with identical output.
 

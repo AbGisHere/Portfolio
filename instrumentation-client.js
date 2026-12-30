@@ -1,7 +1,18 @@
+import { Utf8Decoder } from './components/utf8';
+
 // Runs before the app (Next's client instrumentation). Polyfills for the
 // older Safari the site supports (iOS 13 on, package.json "browserslist"):
 // Next compiles the syntax down, but built-ins it doesn't bring are added
 // here, only where missing.
+
+// (0.6.81) Text decoded with `ignoreBOM`, as React does: Safari before 14.1 adds
+// a byte-order mark of its own, which broke every page. Known by a neighbour that came with 14.1.
+if (typeof window !== 'undefined' && typeof WeakRef === 'undefined' && window.TextDecoder) {
+  const Native = window.TextDecoder;
+  window.TextDecoder = function (label = 'utf-8', options = {}) {
+    return /^utf-?8$/i.test(label) && !options.fatal ? new Utf8Decoder(!!options.ignoreBOM) : new Native(label, options);
+  };
+}
 
 // Array/String/typed-array .at(): Safari 15.4.
 for (const C of [Array, String, Object.getPrototypeOf(Int8Array)]) {

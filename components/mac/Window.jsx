@@ -6,7 +6,7 @@ import { loadRetry } from '../loadRetry';
 import { APPS, AppIcon } from './apps';
 import { APP_LOADERS, arrived } from './appLoaders';
 import { WindowGlass } from './GlassButton';
-import { clearGlassLive, glassLiveFor, kickGlass, setGlassDragOffset, setGlassLiveBox, setOsDragging, useGlass } from './glassStore';
+import { clearGlassLive, glassLiveFor, kickGlass, setGlassDragOffset, setGlassLiveBox, setOsDragging, useGlass, useGlassFlat } from './glassStore';
 import { closeApp, focusApp, minimiseApp, moveApp, resizeApp, toggleZoom, boxIn } from './windowStore';
 import { fillScreen } from './splitStore';
 import { useAppZoom } from './zoomStore';
@@ -164,7 +164,8 @@ export default memo(function Window({ win, focused, area, over, slot = null, cov
   const [liveOver, setLiveOver] = useState(null);
   // (0.6.28) Off the moment a close starts too, so the GL rim leaves with
   // the window instead of lingering where it was.
-  const onGlass = !win.min && !win.closing && !covered && !(liveOver ?? over);
+  const flat = useGlassFlat();
+  const onGlass = !flat && !win.min && !win.closing && !covered && !(liveOver ?? over);
   const glassRef = useGlass(GLASS, onGlass);
   const setRef = useCallback(
     el => {

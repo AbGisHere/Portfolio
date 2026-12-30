@@ -5,7 +5,7 @@ import { loadRetry } from '../loadRetry';
 import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { APPS, DESKTOP_MENUS } from './apps';
 import { closeApp, focusApp, minimiseApp, toggleZoom, overWindow, useWindows } from './windowStore';
-import { useGlass } from './glassStore';
+import { useGlass, useGlassFlat } from './glassStore';
 import { getControls } from './appControls';
 import { OWN_MENUS } from './appMenus';
 import { copyText } from './clipStore';
@@ -172,7 +172,9 @@ function ModeIcon({ on, children }) {
 }
 
 function GlassPanel({ windows, className, children, ...rest }) {
-  const [over, setOver] = useState(false);
+  const [overWin, setOver] = useState(false);
+  const flat = useGlassFlat();
+  const over = overWin || flat;
   // (0.6.5) Clear, as Control Centre's cards: no frost.
   const glassRef = useGlass({ refract: 0.7, frost: 0, layer: 1 }, !over);
   const box = useRef(null);

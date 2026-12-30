@@ -27,6 +27,15 @@
      the switch (see SunToggle.jsx). */
 }
 
+/* (0.6.81) Safari before 16 has no `cqh`, and before 15 no `aspect-ratio`: the
+   button was a few pixels there. The scene is a viewport tall. */
+@supports not (height: 1cqh) {
+  .toggle {
+    width: max(10.4vh, 44px);
+    height: max(10.4vh, 44px);
+  }
+}
+
 .toggle[data-busy] {
   pointer-events: none;
 }

@@ -6,5 +6,13 @@
   position: relative;
   width: 100%;
   height: calc(var(--track-lvh, 100) * 1vh);
-  height: calc(var(--track-lvh, 100) * 1lvh);
+}
+
+/* (0.6.81) Asked for, not just written after: a value with `var()` in it fails
+   too late to fall back to the line before, and Safari before 15.4 had tracks
+   of no height, so the page opened on the pool. */
+@supports (height: 1lvh) {
+  .track {
+    height: calc(var(--track-lvh, 100) * 1lvh);
+  }
 }

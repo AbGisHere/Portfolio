@@ -63,6 +63,7 @@ const KEPT = [
   { id: 'abg-notes', name: 'Your notes', note: 'What you’ve written in Notes' },
   { id: 'abg-ctf', name: 'The locked file', note: 'The keys you’ve found' },
   { id: 'abg-intro-seen', name: 'The opening', note: 'That you’ve seen it, until this tab closes', session: true },
+  { id: 'abg-back', name: 'A fresh start', note: 'That the page restarted its graphics, until this tab closes', session: true },
   { id: 'portfolio-house', name: 'The house', note: 'Built once, so it loads faster next time', db: true },
   { id: 'portfolio-house-lightmap', name: 'The house’s lamplight', note: 'Worked out once, for the same reason', db: true },
 ];

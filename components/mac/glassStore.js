@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useId, useLayoutEffect, useRef } from 'react';
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useSyncExternalStore } from 'react';
 import { homographyOf, unprojectBox } from './quadMatrix.js';
 
 /**
@@ -19,6 +19,30 @@ export function setOsDragging(on) {
 }
 export function isOsDragging() {
   return osDragging;
+}
+
+/**
+ * (0.6.81) With no WebGL to draw it (../gradient/stills/StillScene.jsx),
+ * every part wears the CSS look it has over a window (`useGlassFlat`: windows,
+ * the dock, panels, cards). The few panes with none of their own (the menu
+ * bar's pills, the island's foot) get `data-flat` (MacDesktop.module.css).
+ */
+let flat = false;
+const flatSubs = new Set();
+const subscribeFlat = fn => {
+  flatSubs.add(fn);
+  return () => flatSubs.delete(fn);
+};
+export const useGlassFlat = () => useSyncExternalStore(subscribeFlat, () => flat, () => false);
+function paintFlat(p) {
+  if (!p?.el) return;
+  if (flat && p.on !== false) p.el.setAttribute('data-flat', p.tint > 0.5 ? 'gold' : '');
+  else p.el.removeAttribute('data-flat');
+}
+export function setGlassFlat(on) {
+  flat = Boolean(on);
+  for (const p of panes.values()) paintFlat(p);
+  for (const fn of flatSubs) fn();
 }
 
 export function kickGlass(liveOnly = false) {
@@ -144,9 +168,31 @@ export function beginLayoutReads(root) {
   const R = root.getBoundingClientRect();
   return { root, host, lifted, map: null, x: R.left + root.clientLeft, y: R.top + root.clientTop };
 }
+/**
+ * (0.6.81) Inside CSS `zoom` (an app's text size, Window.jsx), browsers from
+ * before zoom was a standard (Chrome under 128, older Safari) give an
+ * element's box in its own zoomed units: Mail's Send, at 115%, had its glass
+ * drawn up in the message. Asked of the browser once, from a box.
+ */
+let oldZoom = null;
+function zoomOver(el, root) {
+  if (oldZoom === null) {
+    const box = document.createElement('div');
+    box.style.cssText = 'position:absolute;top:0;left:0;width:10px;height:10px;visibility:hidden;zoom:2';
+    document.body.append(box);
+    oldZoom = box.getBoundingClientRect().width < 15;
+    box.remove();
+  }
+  let by = 1;
+  if (oldZoom) for (let n = el; n && n !== root; n = n.parentElement) by *= parseFloat(n.style.zoom) || 1;
+  return by;
+}
+
 export function layoutBoxIn(el, ctx) {
   if (!ctx.root.contains(el)) return null;
-  const b = el.getBoundingClientRect();
+  let b = el.getBoundingClientRect();
+  const by = zoomOver(el, ctx.root);
+  if (by !== 1) b = new DOMRect(b.left * by, b.top * by, b.width * by, b.height * by);
   const r = ctx.map ? unprojectBox(b, ctx.map, ctx.ox, ctx.oy) : b;
   if (!r) return null;
   return { left: r.left - ctx.x, top: r.top - ctx.y, width: r.width, height: r.height };
@@ -241,6 +287,7 @@ export function glassSet(id, el, opts) {
     watching = watch(el);
   }
   panes.set(id, { amt: prev?.amt ?? (opts.on === false ? 0 : 1), ...prev, el, ...opts, watching });
+  if (flat) paintFlat(panes.get(id));
   ordered = null;
   kickGlass();
 }
@@ -249,6 +296,7 @@ export function glassOn(id, on) {
   const p = panes.get(id);
   if (p && p.on !== on) {
     p.on = on;
+    if (flat) paintFlat(p);
     kickGlass();
   }
 }
@@ -258,6 +306,7 @@ export function glassTint(id, tint) {
   const p = panes.get(id);
   if (p && p.tint !== tint) {
     p.tint = tint;
+    if (flat) paintFlat(p);
     kickGlass();
   }
 }
@@ -303,7 +352,9 @@ export function paneRadius(pane, w, h, now) {
   return Math.min(pane.rCss, w / 2, h / 2);
 }
 export function glassRemove(id) {
-  unwatch(panes.get(id)?.watching);
+  const was = panes.get(id);
+  unwatch(was?.watching);
+  if (flat) was?.el?.removeAttribute('data-flat');
   panes.delete(id);
   ordered = null;
   kickGlass();
