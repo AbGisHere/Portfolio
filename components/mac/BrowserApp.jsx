@@ -73,7 +73,7 @@ function Bookmark({ site, onOpen }) {
 
 /** (2026-12-29) A project on the start page: its site as it looks, with what
  * it is underneath. `open` (StartPage) widens it into a card. */
-function Project({ site, open, x = 0, onOpen, ...rest }) {
+function Project({ site, open, eager = false, x = 0, onOpen, ...rest }) {
   const words = useRef(null);
   const [grow, setGrow] = useState(1);
   // In large text the longest blurb needs more than the poster's height: the
@@ -91,7 +91,7 @@ function Project({ site, open, x = 0, onOpen, ...rest }) {
       <span className={styles.stage}>
         <span className={styles.panel} aria-hidden="true" />
         <span className={styles.shot} data-shot="" style={{ '--tint': site.tint }} aria-hidden="true">
-          {site.native ? <Badge site={site} className={styles.badgeLarge} /> : <img src={`/browser/previews/${site.id}.jpg`} alt="" loading="lazy" decoding="async" draggable={false} />}
+          {site.native ? <Badge site={site} className={styles.badgeLarge} /> : <img src={`/browser/previews/${site.id}.jpg`} width={800} height={600} alt="" loading={eager ? 'eager' : 'lazy'} fetchPriority={eager ? 'high' : 'low'} decoding="async" draggable={false} />}
         </span>
         <span ref={words} className={styles.words}>
           <span className={styles.name}>
@@ -319,11 +319,12 @@ function StartPage({ onOpen }) {
     if (wait) timer.current = setTimeout(shut, wait);
     else shut();
   };
-  const project = (s, x) => (
+  const project = (s, x, idx = 0) => (
     <Project
       key={s.id}
       site={s}
       open={Boolean(row) && open === s.id}
+      eager={idx < 4}
       x={x}
       onOpen={onOpen}
       onPointerEnter={row ? e => e.pointerType === 'mouse' && widen(s.id, open ? SWITCH_MS : INTENT_MS) : undefined}
@@ -332,7 +333,7 @@ function StartPage({ onOpen }) {
       onBlur={row ? () => close(s.id, 0) : undefined}
     />
   );
-  let body = <div className={styles.grid}>{SITES.map(s => project(s))}</div>;
+  let body = <div className={styles.grid}>{SITES.map((s, idx) => project(s, 0, idx))}</div>;
   if (row) {
     const { n, w } = row;
     // The open one takes two posters and the gap between; the others share the
@@ -349,7 +350,7 @@ function StartPage({ onOpen }) {
       };
       return (
         <div key={r} className={styles.row} data-busy={at >= 0 || undefined} data-still={osReduceMotion() || undefined} style={{ '--w': `calc(var(--mm) * ${w})`, '--crop': `calc(var(--mm) * ${crop.toFixed(3)})` }}>
-          {sites.map((s, i) => project(s, Number(slide(i).toFixed(3))))}
+          {sites.map((s, i) => project(s, Number(slide(i).toFixed(3)), r * n + i))}
         </div>
       );
     });

@@ -265,9 +265,10 @@
   border: 0;
 }
 
-/* (2026-12-26) The site keeps the Duo's own width, whatever size the OS is
-   laid out at (`--os-scale`), so it gets the same page as before. */
-:global([data-duo]) .frame {
+/* (2026-12-26) The site keeps the screen's unscaled width, whatever size the
+   OS is laid out at (`--os-scale`), so it gets the same page as before. */
+:global([data-duo]) .frame,
+:global([data-scaled]) .frame {
   width: calc(100% / var(--os-scale));
   height: calc(100% / var(--os-scale));
   transform: scale(var(--os-scale));

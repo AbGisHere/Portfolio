@@ -134,11 +134,12 @@
    it back out. A rule with letter-spacing of its own adds to --os-track;
    monospace has none to undo. */
 @supports (font: -apple-system-body) {
-  .screen[data-duo] {
+  .screen[data-duo],
+  .screen[data-scaled] {
     --os-track: calc((1 - var(--os-scale)) * -0.083em);
   }
 
-  :where(.screen[data-duo] *) {
+  :where(.screen[data-duo] *, .screen[data-scaled] *) {
     letter-spacing: var(--os-track);
   }
 }
@@ -179,15 +180,32 @@
   background-color: var(--os-gold-fill);
 }
 
-/* (0.6.31) No backdrop filters anywhere in the Duo's OS. Inside its
-   perspective layer even one at opacity 0 (the dock's hover labels) makes
-   Chrome on Android drop whole raster tiles of the layer: half the OS, or
-   all of it, went blank on real phones (Galaxy S21, Pixel 7, the owner's).
-   The WebGL glass covers the wallpaper; over an app, the app blurs. The
-   laptop keeps them (its layer draws whole). */
+/* (0.6.31) No backdrop filters anywhere in the Duo's OS, or on touch devices'
+   embedded laptop screen (sideways phones & iPads): inside the perspective
+   layer, backdrop-filter drops raster tiles on Android Chrome and stalls
+   iOS/Adreno compositing over live iframes (4 fps on iPhone 13 / iPad 9th).
+   Desktop keeps them. On touch laptop mode (no surface blur), raise
+   --os-glass-strong so panels and menus remain crisp over open windows. */
+.screen[data-touch]:not([data-duo]) {
+  --os-glass-strong: color-mix(in srgb, rgb(18 14 10 / 88%) var(--os-k), rgb(255 251 243 / 88%));
+}
+
+@supports not (color: color-mix(in srgb, red 50%, blue)) {
+  .screen[data-touch]:not([data-duo]) {
+    --os-glass-strong: rgb(18 14 10 / 88%);
+  }
+
+  .embedded[data-tone='day'] .screen[data-touch]:not([data-duo]) {
+    --os-glass-strong: rgb(255 251 243 / 88%);
+  }
+}
+
 .screen[data-duo] *,
 .screen[data-duo] *::before,
-.screen[data-duo] *::after {
+.screen[data-duo] *::after,
+.screen[data-touch] *,
+.screen[data-touch] *::before,
+.screen[data-touch] *::after {
   -webkit-backdrop-filter: none !important;
   backdrop-filter: none !important;
 }

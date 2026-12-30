@@ -6,6 +6,33 @@ in `CLAUDE.md` and `docs/parts/`. Measurements are production builds on an Apple
 Chromium unless noted. "GPU ms" is `?bench` (median of interleaved runs,
 budget 8.33 ms at 120 Hz); "idle" is main-thread ms per second at rest.
 
+## 0.6.82 — 2026-12-30
+
+A lighter laptop on phones and tablets held sideways.
+
+- **Laid out at the size it's shown.** A phone on its side painted the laptop's
+  OS at its full 1512 px and showed it at a third of that or so. On phones and
+  tablets it's now laid out at the size it's shown, as the Duo's has been
+  (not under 0.6 on Apple's, whose system face changes when set small).
+  Desktops keep the full size, with or without a touchscreen.
+- **No background blur there.** The Duo's OS has none either. Menus and panels
+  over a window are more solid instead (88%).
+- **The first openings are rehearsed** on the laptop too, as on the Duo:
+  Control Centre and a window are painted once, unseen, before the first tap.
+- **Turning the phone keeps the windows right.** A window has a place on the Duo
+  and one on the laptop. Before, one opened upright came out tiny on the laptop
+  once it left full screen.
+- **Browser:** the first four posters load first, and start as the pointer or
+  finger reaches the Browser in the dock.
+- **Checks:** `device-apps` says so when a page stops answering, rather than
+  failing itself.
+
+Checked: unit 135/135 (one new, for turning the phone), adaptive 14/14. In
+Chromium as a phone: turned sideways and back, menus and Control Centre over
+windows by day and night; and as a laptop with a touchscreen, still at full size. Pushed
+without `qa`, and before its run on the slowest real devices held sideways was
+done, so what it gains isn't measured yet.
+
 ## 0.6.81 — 2026-12-30
 
 The real scene for browsers that can't run it, and a lost scene coming back.

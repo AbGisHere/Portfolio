@@ -2,15 +2,16 @@
 
 import dynamic from 'next/dynamic';
 import { loadRetry } from '../loadRetry';
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useTheme } from '../ThemeProvider';
 import { osReduceMotion } from './motionStore';
 import { isOsDragging, kickGlass } from './glassStore';
-import { getDuoRest, setEmbedScreenEl, setScreenPointer, subscribeDuoRest } from '../gradient/screenSpot';
+import { getDuoRest, getLaptopRest, setEmbedScreenEl, setScreenPointer, subscribeDuoRest, subscribeLaptopRest } from '../gradient/screenSpot';
 import { APPS } from './apps';
 import { arrived, loadWindow, prefetchAppsIdle, prefetchWindow } from './appLoaders';
 import { SITES } from './browserSites.mjs';
-import { blurAll, boxIn, openApp, useWindows } from './windowStore';
+import { blurAll, boxIn, layOutAt, openApp, useWindows } from './windowStore';
+import { isTouchScreen } from './touch';
 import { usePanel } from './panelStore';
 import { useRehearsal } from './rehearsal';
 import { setLauncher } from './appControls';
@@ -95,7 +96,7 @@ const onSurfaceDown = e => {
   if (e.target === e.currentTarget) blurAll();
 };
 
-const LaptopSurface = memo(function LaptopSurface({ area }) {
+const LaptopSurface = memo(function LaptopSurface({ area, rehearse }) {
   const { windows, focus } = useWindows();
   const rectOf = w => boxIn(w, area);
   const covered = new Set(windows.filter(w => coveredBy(windows, w, rectOf)).map(w => w.app));
@@ -111,6 +112,11 @@ const LaptopSurface = memo(function LaptopSurface({ area }) {
           over={overAnother(windows, w, rectOf, covered)}
         />
       ))}
+      {rehearse && (
+        <div data-rehearsal inert aria-hidden="true" className={styles.rehearsal}>
+          <Window win={REHEARSED} focused area={area} over={false} />
+        </div>
+      )}
     </div>
   );
 });
@@ -153,6 +159,12 @@ const DuoWindows = memo(function DuoWindows({ area, height }) {
     </>
   );
 });
+
+/** An app's opening size, in the px the OS is laid out in. */
+const sizeAt = (app, scale) => {
+  const { size } = APPS[app];
+  return scale === 1 ? size : { ...size, w: Math.round(size.w * scale), h: Math.round(size.h * scale) };
+};
 
 const REHEARSED = { app: 'about', x: 0, y: 0, w: 0, h: 0, z: 0, max: true };
 
@@ -226,7 +238,8 @@ export default function MacDesktop({ embed = null, paused = false, duo = false }
   }, [theme]);
 
   const bar = MM.bar * box.mm;
-  const scale = box.scale ?? 1; // (2026-12-26) the Duo's (DuoScreen.jsx)
+  const scale = box.scale ?? 1; // (2026-12-26) DuoScreen.jsx & touch LaptopScreen.jsx
+  const touch = isTouchScreen();
   const area = useMemo(
     // (0.6.28) fh: a zoomed window's height, down to the screen's bottom gap,
     // since the dock hides while an app is full screen.
@@ -234,8 +247,8 @@ export default function MacDesktop({ embed = null, paused = false, duo = false }
     // the status ring, the dock), so windows fill the screen left of it.
     () =>
       duo
-        ? { x: 0, y: bar, w: box.w - DUO_COLUMN_MM * box.mm, h: Math.max(200 * scale, tall - bar - 1.6 * box.mm), fh: Math.max(200 * scale, tall - bar - 1.6 * box.mm), gap: 1.6 * box.mm, snug: cover > 0 }
-        : { x: 0, y: bar, w: box.w, h: Math.max(200 * scale, Math.min(box.h - foot - DOCK_MM * box.mm, tall - 1.6 * box.mm) - bar), fh: Math.max(200 * scale, tall - bar - 1.6 * box.mm), gap: 1.6 * box.mm, snug: cover > 0 },
+        ? { x: 0, y: bar, w: box.w - DUO_COLUMN_MM * box.mm, h: Math.max(200 * scale, tall - bar - 1.6 * box.mm), fh: Math.max(200 * scale, tall - bar - 1.6 * box.mm), gap: 1.6 * box.mm, snug: cover > 0, scale }
+        : { x: 0, y: bar, w: box.w, h: Math.max(200 * scale, Math.min(box.h - foot - DOCK_MM * box.mm, tall - 1.6 * box.mm) - bar), fh: Math.max(200 * scale, tall - bar - 1.6 * box.mm), gap: 1.6 * box.mm, snug: cover > 0, scale },
     [bar, box.w, box.h, box.mm, duo, scale, tall, cover, foot],
   );
 
@@ -258,18 +271,20 @@ export default function MacDesktop({ embed = null, paused = false, duo = false }
   }, []);
 
   // (2026-12-29) How large the screen is really shown sets the apps' text
-  // size, until the visitor picks one (zoomStore.js). The Duo's is known
-  // before it's reached; the laptop's is read as an app opens, at rest.
+  // size, until the visitor picks one (zoomStore.js). On the Duo and on phones
+  // and tablets it's known before it's reached; elsewhere the laptop's is read
+  // as an app opens, at rest.
+  const known = Boolean(embed) && (duo || touch);
   const fit = useCallback(() => {
-    const q = duo && embed ? getDuoRest() : null;
+    const q = known ? (duo ? getDuoRest() : getLaptopRest()) : null;
     const mm = duo ? DUO_MM.w : MM.w;
     if (q) fitText((Math.hypot(q[2] - q[0], q[3] - q[1]) + Math.hypot(q[4] - q[6], q[5] - q[7])) / 2 / mm);
     else fitText((screenRef.current?.getBoundingClientRect().width ?? 0) / mm);
-  }, [duo, embed]);
+  }, [duo, known]);
   useEffect(() => {
-    if (duo && embed) {
+    if (known) {
       fit();
-      return subscribeDuoRest(fit);
+      return duo ? subscribeDuoRest(fit) : subscribeLaptopRest(fit);
     }
     if (paused) return undefined;
     let timer = 0;
@@ -282,7 +297,7 @@ export default function MacDesktop({ embed = null, paused = false, duo = false }
       clearTimeout(timer);
       window.removeEventListener('resize', later);
     };
-  }, [duo, embed, paused, fit]);
+  }, [duo, known, paused, fit]);
 
   // (0.6.30) On the Duo (DuoScreen.jsx) every app opens full screen, as a
   // phone's do, beside the right column where the dock stands.
@@ -291,10 +306,12 @@ export default function MacDesktop({ embed = null, paused = false, duo = false }
   const launch = useCallback(
     app => {
       fit();
-      return duo ? duoLaunch(app, a => openApp(a, { ...APPS[a].size, max: true }, area)) : openApp(app, APPS[app].size, area);
+      if (duo) return duoLaunch(app, a => openApp(a, { ...APPS[a].size, max: true }, area));
+      return openApp(app, sizeAt(app, scale), area);
     },
-    [area, duo, fit],
+    [area, duo, fit, scale],
   );
+  useLayoutEffect(() => layOutAt(duo ? 'duo' : 'laptop', scale, area, app => sizeAt(app, scale)), [duo, scale, area]);
 
   // (0.6.40) Apps opened from inside another (the Terminal's `open`).
   useEffect(() => {
@@ -397,8 +414,8 @@ export default function MacDesktop({ embed = null, paused = false, duo = false }
     return () => offHouse?.();
   }, [paused]);
 
-  // (2026-12-26) What the first taps open, painted once before them.
-  const rehearsal = useRehearsal(Boolean(embed) && duo && !paused);
+  // (2026-12-26) What the first taps open, painted once before them (touch devices only).
+  const rehearsal = useRehearsal(known && !paused);
 
   const screenRectRef = useRef(null);
   useEffect(() => {
@@ -442,13 +459,15 @@ export default function MacDesktop({ embed = null, paused = false, duo = false }
         ref={screenRef}
         data-screen
         data-duo={duo ? '' : undefined}
+        data-scaled={scale < 1 ? '' : undefined}
+        data-touch={embed && touch ? '' : undefined}
         className={styles.screen}
         style={{ width: box.w, height: box.h, '--mm': `${box.mm}px`, '--bar': `${bar}px`, '--foot': `${foot}px` }}
         onPointerMove={onEmbedMove}
         onPointerLeave={onEmbedLeave}
       >
         {!embed && <MacStandaloneCanvas theme={theme} paused={paused} screenRef={screenRef} />}
-        {duo ? <DuoSurface area={area} height={tall} rehearse={rehearsal === 'window'} /> : <LaptopSurface area={area} />}
+        {duo ? <DuoSurface area={area} height={tall} rehearse={rehearsal === 'window'} /> : <LaptopSurface area={area} rehearse={rehearsal === 'window'} />}
         <MenuBar embedded={Boolean(embed)} onLaunch={launch} duo={duo} rehearse={rehearsal === 'cc'} />
         <DesktopDock onLaunch={launch} duo={duo} foot={foot} />
         {!paused && <Welcome duo={duo} onOpenApp={launch} />}

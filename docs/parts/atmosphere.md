@@ -604,7 +604,10 @@ it while there's grass, so `0.2` frames are untouched).
   paints a 3D layer at its laid-out size, so at 626 it painted up to six
   times the pixels shown. Sizes in the OS are in `--mm` or `--px`, never bare
   px. `?duolay=` sets the scale (1: as before). A desktop, and a desktop's
-  phone emulation, keep 626.
+  phone emulation, keep 626. The laptop's OS is too (0.6.82, `LaptopScreen.jsx`,
+  `publishLaptopRest`, `?laptoplay=`), on phones and tablets held sideways; a
+  desktop keeps its 1512, with or without a touchscreen (`mac/touch.js`). Each
+  window keeps a box per device, so turning the phone keeps both (`layOutAt`).
 - **The glass's boxes** are read through the device's transform and undone in
   numbers (`quadMatrix.js` `unprojectBox`): lifting the transform for the
   read made Safari repaint the OS every frame.

@@ -2,7 +2,7 @@
 
 import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { APPS, AppIcon, DOCK } from "./apps";
-import { prefetchApp } from "./appLoaders";
+import { prefetchApp, warmBrowserPreviews } from "./appLoaders";
 import { glassLiveFor, kickGlass, useGlass, useGlassFlat } from "./glassStore";
 import { osReduceMotion } from "./motionStore";
 import { usePanel } from "./panelStore";
@@ -257,6 +257,10 @@ export default memo(function Dock({ onLaunch, windows, autoHide = false, side = 
     if (fresh) setBounce((b) => ({ ...b, [app]: (b[app] ?? 0) + 1 }));
   };
 
+  const warm = (app) => {
+    prefetchApp(app);
+    if (app === "browser") warmBrowserPreviews();
+  };
   // (0.6.48) The Trash takes a file dragged from the Finder (dragStore.js),
   // which then explains why it can't go.
   const [trashOver, setTrashOver] = useState(false);
@@ -272,9 +276,9 @@ export default memo(function Dock({ onLaunch, windows, autoHide = false, side = 
         type="button"
         className={styles.button}
         onClick={onClick}
-        onPointerEnter={app !== "trash" ? () => prefetchApp(app) : undefined}
-        onPointerDown={app !== "trash" ? () => prefetchApp(app) : undefined}
-        onFocus={app !== "trash" ? () => prefetchApp(app) : undefined}
+        onPointerEnter={app !== "trash" ? () => warm(app) : undefined}
+        onPointerDown={app !== "trash" ? () => warm(app) : undefined}
+        onFocus={app !== "trash" ? () => warm(app) : undefined}
         aria-label={label}
         data-dock={app}
       >

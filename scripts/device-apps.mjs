@@ -137,7 +137,7 @@ async function phone(d) {
     // A page that has died answers with the driver's own error, as a value.
     js: async (f, ...a) => {
       const v = await driver.executeScript(`return (${f}).apply(null, arguments);`, ...a);
-      if (v && typeof v === 'object' && typeof v.error === 'string' && typeof v.message === 'string') throw new Error(`the page didn't answer: ${v.message.slice(0, 120)}`);
+      if (v && typeof v === 'object' && typeof v.error === 'string') throw new Error(`the page didn't answer: ${String(v.message || v.error).slice(0, 120)}`);
       return v;
     },
     wait: (f, ...a) => driver.executeAsyncScript(`(${f}).apply(null, arguments);`, ...a),
@@ -191,7 +191,8 @@ for (const d of devices) {
       const m = String(e.message).split('\n')[0].replace(/(<[^>]{0,60})[^>]*>/g, '$1>').slice(0, 320); row.notes.push(`${k}: ${m}`);
       if (/session|terminated|not reachable|disconnected/i.test(m)) throw e;
     }
-    const errs = await t.js(() => { const e = window.__errs?.splice(0) ?? ['page reloaded']; if (window.__ctxLost) e.push('CONTEXT LOST'); return e; }).catch(() => ['no answer']);
+    const rawErrs = await t.js(() => { const e = window.__errs?.splice(0) ?? ['page reloaded']; if (window.__ctxLost) e.push('CONTEXT LOST'); return e; }).catch(() => ['no answer']);
+    const errs = Array.isArray(rawErrs) ? rawErrs : [String(rawErrs)];
     if (errs.length) row.steps[k] = { ...row.steps[k], errs: errs.slice(0, 6) };
     if (errs.includes('page reloaded')) throw new Error(`${k}: the page reloaded itself`);
   };
@@ -280,8 +281,8 @@ for (const d of devices) {
         });
       }
       await shut();
-      const left = await t.js(() => document.querySelectorAll('section[data-owns-scroll][data-glass]').length);
-      if (left) row.notes.push(`${app}: ${left} window(s) still open after closing`);
+      const left = await t.js(() => document.querySelectorAll('section[data-owns-scroll][data-glass]').length).catch(e => String(e.message).slice(0, 120));
+      if (left) row.notes.push(typeof left === 'number' ? `${app}: ${left} window(s) still open after closing` : `${app}: couldn't count the windows left (${left})`);
     });
 
     // What isn't an app but sits over them all.

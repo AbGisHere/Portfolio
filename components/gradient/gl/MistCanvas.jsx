@@ -70,7 +70,7 @@ import { CONTACT_STOPS } from '../../scroll/stops';
 import { getFreeCam, setFreeCam, subscribeFreeCam } from '../freeCam';
 import { publishSunSpot } from '../sunSpot';
 import { publishLampSpot } from '../lampSpot';
-import { duoScreenQuad, getDuoLayWidth, getEmbedScreenEl, getScreenPointer, laptopScreenQuad, publishDuoRest, publishDuoSpot, publishScreenSpot, requestOsPrepaint } from '../screenSpot';
+import { duoScreenQuad, getDuoLayWidth, getEmbedScreenEl, getLaptopLayWidth, getScreenPointer, laptopScreenQuad, publishDuoRest, publishDuoSpot, publishLaptopRest, publishScreenSpot, requestOsPrepaint } from '../screenSpot';
 import { glassPanes, subscribeGlassKick, easeTint, paneRadius, glassLive, beginLayoutReads, layoutBoxIn, endLayoutReads, isOsDragging } from '../../mac/glassStore';
 import { getLampPose, subscribeLampPose } from '../lampPose';
 import { treeSeed } from '../treeSeed';
@@ -3134,6 +3134,7 @@ export default function MistCanvas({ recipe, onFail }) {
       duoRestFor = key;
       const at = osQuadAt(1, CONTACT_STOPS[0]);
       publishDuoRest(at?.device === 'duo' && at.hit ? at.hit.q : null);
+      publishLaptopRest(at?.device === 'laptop' && at.hit ? at.hit.q : null);
     }
     // (0.6.57) The OS painted once at rest, unseen, where the screen
     // viewpoint will put it (../screenSpot.js requestOsPrepaint): the
@@ -6413,7 +6414,6 @@ export default function MistCanvas({ recipe, onFail }) {
     // (0.6.1) The live OS wallpaper & glass rendered directly inside the
     // scene's single WebGL2 context onto TEXTURE9, so laptopShader.js and
     // tabletShader.js sample it behind real 3D cover glass, depth & grain.
-    const SCREEN_EMBED_W = 1512;
     let screenWp = null;
     let screenGlass = null;
     let screenOut = null;
@@ -6668,7 +6668,7 @@ export default function MistCanvas({ recipe, onFail }) {
       let moving = liveCss;
       // (0.6.30) The Duo's OS has the laptop's glass too (DuoScreen.jsx).
       const embedEl = screenUi > 0.001 ? getEmbedScreenEl() : null;
-      const screenDpr = sw / (isTablet ? getDuoLayWidth() : SCREEN_EMBED_W);
+      const screenDpr = sw / (isTablet ? getDuoLayWidth() : getLaptopLayWidth());
       // (0.6.20) Nothing changed since the last draw (no kick, no pane or
       // tint easing, the same screen at the same size): reuse the panes
       // as they were. Reading them forces a layout of the whole OS, which

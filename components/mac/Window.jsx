@@ -243,8 +243,9 @@ export default memo(function Window({ win, focused, area, over, slot = null, cov
       setGlassDragOffset(winEl, dx, dy);
     };
     const move = ev => {
-      lastX = Math.round(Math.min(area.x + area.w - 80, Math.max(area.x + 80 - rect.w, ox + (ev.clientX - sx) * kx)));
-      lastY = Math.round(Math.min(area.y + area.h - 40, Math.max(area.y, oy + (ev.clientY - sy) * ky)));
+      const s = area.scale ?? 1;
+      lastX = Math.round(Math.min(area.x + area.w - 80 * s, Math.max(area.x + 80 * s - rect.w, ox + (ev.clientX - sx) * kx)));
+      lastY = Math.round(Math.min(area.y + area.h - 40 * s, Math.max(area.y, oy + (ev.clientY - sy) * ky)));
       if (!rafId) rafId = requestAnimationFrame(apply);
     };
     const up = () => {
@@ -307,17 +308,20 @@ export default memo(function Window({ win, focused, area, over, slot = null, cov
       setGlassLiveBox(winEl, { left: last.x, top: last.y, width: last.w, height: last.h });
     };
     const move = ev => {
+      const s = area.scale ?? 1;
+      const minW = MIN_W * s;
+      const minH = MIN_H * s;
       const dx = (ev.clientX - sx) * kx;
       const dy = (ev.clientY - sy) * ky;
       const r = { ...o };
-      if (edge.includes('e')) r.w = Math.max(MIN_W, o.w + dx);
-      if (edge.includes('s')) r.h = Math.max(MIN_H, Math.min(area.y + area.h - o.y, o.h + dy));
+      if (edge.includes('e')) r.w = Math.max(minW, o.w + dx);
+      if (edge.includes('s')) r.h = Math.max(minH, Math.min(area.y + area.h - o.y, o.h + dy));
       if (edge.includes('w')) {
-        r.w = Math.max(MIN_W, o.w - dx);
+        r.w = Math.max(minW, o.w - dx);
         r.x = o.x + o.w - r.w;
       }
       if (edge.includes('n')) {
-        const top = Math.max(area.y, Math.min(o.y + o.h - MIN_H, o.y + dy));
+        const top = Math.max(area.y, Math.min(o.y + o.h - minH, o.y + dy));
         r.h = o.h + o.y - top;
         r.y = top;
       }

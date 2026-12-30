@@ -11,6 +11,7 @@ import { useSyncExternalStore } from 'react';
  *   min    minimised to the dock
  *   max    zoomed to fill the desktop between the menu bar and the dock
  *   opened a counter bumped on each launch, for the dock's bounce
+ *   boxes  where it was on each device ('laptop', 'duo'), at full size (layOutAt)
  */
 
 let state = { windows: [], focus: null };
@@ -58,21 +59,51 @@ export function openApp(app, size, area) {
     emit({ windows: patch(app, { min: false, z: topZ }), focus: app });
     return false;
   }
-  const n = state.windows.length;
-  const w = Math.min(size.w, area.w - 32);
-  const h = Math.min(size.h, area.h - 32);
-  // Inside the area: on the Duo the stagger alone put the window's buttons
-  // off the left edge (2026-12-29).
-  const gap = area.gap ?? 0;
-  const x = Math.round(Math.max(area.x + gap, Math.min(area.x + area.w - gap - w, area.x + (area.w - w) / 2 + ((n % 6) - 2.5) * 28)));
-  const y = Math.round(area.y + Math.max(8, (area.h - h) / 2 - 40) + (n % 6) * 22);
   emit({
     // (0.6.27) An app can open zoomed (the Browser); its w/h stay the size
     // it un-zooms to.
-    windows: [...state.windows, { app, x, y, w, h, z: topZ, min: false, max: !!size.max }],
+    windows: [...state.windows, { app, ...placed(size, area, state.windows.length), z: topZ, min: false, max: !!size.max }],
     focus: app,
   });
   return true;
+}
+
+/** Where the n-th window opens: centred, each a step on from the last. */
+function placed(size, area, n) {
+  const s = area.scale ?? 1;
+  const w = Math.min(size.w, area.w - 32 * s);
+  const h = Math.min(size.h, area.h - 32 * s);
+  // Inside the area: on the Duo the stagger alone put the window's buttons
+  // off the left edge (2026-12-29).
+  const gap = area.gap ?? 0;
+  const x = Math.round(Math.max(area.x + gap, Math.min(area.x + area.w - gap - w, area.x + (area.w - w) / 2 + ((n % 6) - 2.5) * 28 * s)));
+  const y = Math.round(area.y + Math.max(8 * s, (area.h - h) / 2 - 40 * s) + (n % 6) * 22 * s);
+  return { x, y, w, h };
+}
+
+/**
+ * (0.6.82) The OS laid out for `device` at `scale`: a phone turned on its side
+ * goes from the Duo to the laptop, each laid out at the size it's shown at
+ * (LaptopScreen.jsx, DuoScreen.jsx). Every open window goes back to where it
+ * was on that device, or where it would have opened there (`sizeOf`).
+ */
+let lay = null;
+export function layOutAt(device, scale, area, sizeOf) {
+  const was = lay;
+  if (was?.device === device && was.scale === scale) return;
+  lay = { device, scale };
+  if (!was || !state.windows.length) return;
+  const times = (b, k) => ({ x: b.x * k, y: b.y * k, w: b.w * k, h: b.h * k });
+  emit({
+    ...state,
+    windows: state.windows.map((w, n) => {
+      const here = times(w, 1 / was.scale);
+      const boxes = { ...w.boxes, [was.device]: here };
+      // The Duo fits any box to its screen (boxIn), so it takes the laptop's.
+      const box = boxes[device] ?? (device === 'duo' ? here : null);
+      return { ...w, ...(box ? times(box, scale) : placed(sizeOf(w.app), area, n)), boxes };
+    }),
+  });
 }
 
 export function focusApp(app) {
@@ -131,6 +162,7 @@ export function blurAll() {
  * its size in the store, so on the Duo's narrower screen it's fitted here. */
 export function boxIn(w, area) {
   if (w.max) return { x: area.x + area.gap, y: area.y, w: area.w - 2 * area.gap, h: area.fh };
+  const s = area.scale ?? 1;
   const bw = Math.min(w.w, area.w - 2 * area.gap);
   const bh = Math.min(w.h, area.h);
   // Shrunk to fit: inside the area. Otherwise the drag's own limits (a
@@ -139,8 +171,8 @@ export function boxIn(w, area) {
   const fit = area.snug || bw < w.w || bh < w.h;
   const x = fit
     ? Math.min(Math.max(w.x, area.x + area.gap), area.x + area.w - area.gap - bw)
-    : Math.min(area.x + area.w - 80, Math.max(area.x + 80 - bw, w.x));
-  const y = fit ? Math.min(Math.max(w.y, area.y), area.y + area.h - bh) : Math.min(area.y + area.h - 40, Math.max(area.y, w.y));
+    : Math.min(area.x + area.w - 80 * s, Math.max(area.x + 80 * s - bw, w.x));
+  const y = fit ? Math.min(Math.max(w.y, area.y), area.y + area.h - bh) : Math.min(area.y + area.h - 40 * s, Math.max(area.y, w.y));
   return { x, y, w: bw, h: bh };
 }
 

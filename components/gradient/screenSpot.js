@@ -251,3 +251,25 @@ export const getDuoLayWidth = () => duoLayWidth;
 export const setDuoLayWidth = w => {
   duoLayWidth = w;
 };
+
+/**
+ * Where the laptop's screen rests at the screen viewpoint, for this frame size
+ * (null with the Duo on the desk), and the width its OS is laid out at on
+ * touch devices (LaptopScreen.jsx), which the glass's boxes are read in.
+ */
+let laptopRest = null;
+let laptopLayWidth = 1512;
+const laptopRestListeners = new Set();
+export const getLaptopRest = () => laptopRest;
+export function publishLaptopRest(q) {
+  laptopRest = q;
+  for (const fn of laptopRestListeners) fn();
+}
+export function subscribeLaptopRest(fn) {
+  laptopRestListeners.add(fn);
+  return () => laptopRestListeners.delete(fn);
+}
+export const getLaptopLayWidth = () => laptopLayWidth;
+export const setLaptopLayWidth = w => {
+  laptopLayWidth = w;
+};

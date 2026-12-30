@@ -2,10 +2,11 @@
 
 import dynamic from 'next/dynamic';
 import { loadRetry } from '../loadRetry';
-import { useEffect, useRef, useState } from 'react';
-import { getScreenSpot, SCREEN_MM, subscribeScreenSpot, subscribeOsPrepaint } from '../gradient/screenSpot';
-import { quadMatrix, setQuad } from './quadMatrix';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { getLaptopRest, getScreenSpot, SCREEN_MM, setLaptopLayWidth, subscribeLaptopRest, subscribeOsPrepaint, subscribeScreenSpot } from '../gradient/screenSpot';
+import { homographyOf, quadMatrix, setQuad } from './quadMatrix';
 import { setOsLive } from './osLive';
+import { isTouchScreen } from './touch';
 import styles from './LaptopScreen.module.css';
 
 // The OS loads only once the laptop first wakes, in its own chunk.
@@ -13,25 +14,95 @@ const loadDesktop = () => import('./MacDesktop');
 const MacDesktop = dynamic(loadRetry(loadDesktop), { ssr: false });
 
 /**
- * The OS at the 14-inch MacBook Pro's own size in points (1512 wide), so
- * its type and controls are real-Mac sized before the camera's projection.
+ * The OS at the 14-inch MacBook Pro's own size in points (1512 wide), so its
+ * type and controls are real-Mac sized before the camera's projection. On real
+ * touch devices (sideways phones and iPads), laid out at the size it rests at
+ * on screen (matching DuoScreen.jsx) so browsers don't rasterize up to 10×
+ * more 3D-layer pixels than shown. `?laptoplay=` overrides the scale (1: full).
  */
-const W = 1512;
-const MM_PX = W / SCREEN_MM.w;
-const EMBED = { w: W, h: Math.round(SCREEN_MM.h * MM_PX), mm: MM_PX };
+const POINTS = 1512;
+function layAt(scale) {
+  const w = Math.round(POINTS * scale);
+  const mm = w / SCREEN_MM.w;
+  return { w, h: Math.round(SCREEN_MM.h * mm), mm, scale: w / POINTS };
+}
+const FULL_EMBED = layAt(1);
+
+/** The largest scale the resting screen is shown at, over its corners. */
+function restScale(q) {
+  const forced = Number(new URLSearchParams(window.location.search).get('laptoplay'));
+  if (forced > 0) return Math.min(1, forced);
+  // Phones and tablets only: a desktop, touchscreen or not, keeps all 1512.
+  if (!isTouchScreen()) return 1;
+  const w = POINTS;
+  const h = (POINTS * SCREEN_MM.h) / SCREEN_MM.w;
+  const H = homographyOf(quadMatrix(w, h, q));
+  let s = 0;
+  for (const [x, y] of [[0, 0], [w, 0], [w, h], [0, h]]) {
+    const d = H[6] * x + H[7] * y + 1;
+    const X = (H[0] * x + H[1] * y + H[2]) / d;
+    const Y = (H[3] * x + H[4] * y + H[5]) / d;
+    s = Math.max(
+      s,
+      Math.hypot(H[0] - X * H[6], H[3] - Y * H[6]) / d,
+      Math.hypot(H[1] - X * H[7], H[4] - Y * H[7]) / d,
+    );
+  }
+  // Apple's system face changes tracking below 0.6; Android scales down to shown size.
+  const least = window.CSS?.supports?.('font', '-apple-system-body') ? 0.6 : 0.2;
+  return Math.min(1, Math.max(least, s));
+}
 
 /**
- * (0.6.1) The OS on the real site: MacDesktop at the laptop's own size,
- * pinned onto the desk laptop's screen as the camera sees it (corners from
- * ../gradient/screenSpot.js, published by the renderer each rebuild), real
- * DOM so its text is crawlable and clickable. It fades in as the lid lifts
- * and the screen wakes, and pauses its frames while the laptop's out of view.
+ * (0.6.1) The OS on the real site: MacDesktop pinned onto the desk laptop's
+ * screen as the camera sees it (corners from ../gradient/screenSpot.js,
+ * published by the renderer each rebuild), real DOM so its text is crawlable
+ * and clickable. It fades in as the lid lifts and the screen wakes, and pauses
+ * its frames while the laptop's out of view.
  */
 export default function LaptopScreen() {
   const ref = useRef(null);
   const wrapRef = useRef(null);
   const [seen, setSeen] = useState(false);
   const [live, setLive] = useState(false);
+  const [embed, setEmbed] = useState(() => (isTouchScreen() ? null : FULL_EMBED));
+  const embedRef = useRef(embed);
+  const placeRef = useRef(null);
+
+  useEffect(() => {
+    const lay = () => {
+      if (!isTouchScreen() && !new URLSearchParams(window.location.search).get('laptoplay')) {
+        if (embedRef.current?.w !== FULL_EMBED.w) {
+          embedRef.current = FULL_EMBED;
+          setEmbed(FULL_EMBED);
+        }
+        return;
+      }
+      const q = getLaptopRest() ?? getScreenSpot()?.q;
+      if (!q) return;
+      const next = layAt(restScale(q));
+      const was = embedRef.current;
+      if (was && Math.abs(next.w / was.w - 1) < 0.02) return;
+      embedRef.current = next;
+      setEmbed(next);
+    };
+    lay();
+    const offRest = subscribeLaptopRest(lay);
+    const offSpot = subscribeScreenSpot(s => {
+      if (!embedRef.current && s?.q) lay();
+    });
+    return () => {
+      offRest();
+      offSpot();
+      setLaptopLayWidth(POINTS);
+    };
+  }, []);
+
+  useLayoutEffect(() => {
+    if (!embed) return;
+    setLaptopLayWidth(embed.w);
+    placeRef.current?.(getScreenSpot());
+  }, [embed]);
 
   useEffect(() => {
     let wasShown = false;
@@ -52,6 +123,8 @@ export default function LaptopScreen() {
     };
     const place = spot => {
       const el = ref.current;
+      const EMBED = embedRef.current;
+      if (!EMBED) return;
       const show = Boolean(spot && spot.ui > 0.001);
       if (show !== wasShown) {
         wasShown = show;
@@ -84,6 +157,7 @@ export default function LaptopScreen() {
       if (lastLive !== osOn) setOsLive('laptop', (lastLive = osOn));
       if (lastTf !== tf) setQuad(el, (lastTf = tf));
     };
+    placeRef.current = place;
     place(getScreenSpot());
     const off = subscribeScreenSpot(place);
     // (0.6.57) Painted once at rest, unseen (opacity 0.001 changes no pixel;
@@ -92,7 +166,8 @@ export default function LaptopScreen() {
     let prepaintTimer = null;
     const offPrepaint = subscribeOsPrepaint(req => {
       const el = ref.current;
-      if (!el || wasShown || req?.device !== 'laptop' || prepaintTimer !== null) return;
+      const EMBED = embedRef.current;
+      if (!el || !EMBED || wasShown || req?.device !== 'laptop' || prepaintTimer !== null) return;
       el.inert = true; // unseen: out of the tab order and the accessibility tree
       el.style.willChange = (lastWc = 'transform, opacity');
       el.style.pointerEvents = (lastPe = 'none');
@@ -164,8 +239,8 @@ export default function LaptopScreen() {
 
   return (
     <div ref={wrapRef} className={styles.wrap}>
-      <div ref={ref} className={styles.screen} style={{ width: EMBED.w, height: EMBED.h, visibility: 'hidden' }}>
-        {seen && <MacDesktop embed={EMBED} paused={!live} />}
+      <div ref={ref} className={styles.screen} style={{ width: embed?.w, height: embed?.h, visibility: 'hidden' }}>
+        {seen && embed && <MacDesktop embed={embed} paused={!live} />}
       </div>
     </div>
   );

@@ -1,5 +1,7 @@
 'use client';
 
+import { SITES } from './browserSites.mjs';
+
 /**
  * Lazy loaders for the Window shell and each OS app so Window.jsx does not
  * bundle all seven apps into one chunk. Once the OS is up, `prefetchAppsIdle`
@@ -51,6 +53,17 @@ export function prefetchWindow() {
       windowInFlight = null;
     });
   return windowInFlight;
+}
+
+let previewsWarmed = false;
+export function warmBrowserPreviews() {
+  if (previewsWarmed || typeof Image === 'undefined') return;
+  previewsWarmed = true;
+  for (const s of SITES.filter(x => !x.native).slice(0, 4)) {
+    const img = new Image();
+    img.src = `/browser/previews/${s.id}.jpg`;
+    img.decode?.().catch(() => {});
+  }
 }
 
 export function prefetchApp(app) {

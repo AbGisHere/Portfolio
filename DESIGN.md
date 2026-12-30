@@ -260,7 +260,9 @@ the laptop's squeezed. Where the WebGL glass can't see (over an app), the
 app itself blurs behind the open panel, as on a phone, and the panels are
 clear tinted tiles with a lit rim, never the laptop's frost. The Duo's OS
 has no CSS backdrop filters at all: Chrome on Android drops whole tiles of
-its perspective layer when one is inside (`0.6.31`). Control Centre grows
+its perspective layer when one is inside (`0.6.31`). Nor has the laptop's on
+phones and tablets (`0.6.82`), where panels over a window are more solid instead
+(88%). Control Centre grows
 out of the ring as a phone's does out of its status bar: the Wi-Fi glyph
 into the Wi-Fi card, the dots into signal bars, the ring into a battery,
 and folds back into it. The time's digits sit as far from the top edge as

@@ -24,17 +24,18 @@ dropped). `CHANGELOG.md` holds what each release changed and measured.
 
 ## Current release and follow-up
 
-**0.6.81** (2026-12-30) is current: where the 3D scene can't run, stills of it
-take its place with the OS working on them; a lost WebGL context comes back,
-by one reload if it must; and glass under enlarged text sits right in Chrome
-before 128. It also opens on iOS 14 again (the live site showed the crash page
-there), shows the dock on phones held sideways, and lights the laptop's screen
-on Adreno 740 and 830. It passed the full `qa` but for `regress` (below).
+**0.6.82** (2026-12-30) is current: on phones and tablets the laptop's OS is
+laid out at the size it's shown, as the Duo's is, without backdrop filters, and
+its first openings are rehearsed; a window keeps a place for each device. It
+was pushed without `qa`, before the check of its four slowest devices on their
+side (iPhone 13, Tab A9+, Galaxy M32, iPad 9th) was done; the full test on real
+phones comes on the live site: `npm run device-profile` and `device-apps`.
 Not fixed: an iPhone SE on iOS 15 sometimes runs out of memory in the first
 glide (2 of 17 fresh visits live, 0 of 15 with `?house=0`: the house's
 preparation is the suspect). Slowest sideways, in `0.6.80`'s run of every app
-on real devices (`npm run device-apps`): Moto G71, Galaxy M32, Tab A9+,
-iPhone 13 and the 9th and 10th iPads, with single frames held up to 1 s.
+on real devices (before `0.6.82`): Moto G71, Galaxy M32, Tab A9+, iPhone 13
+(its page died at the Browser's first project) and the 9th and 10th iPads, with
+single frames held up to 1 s.
 From `0.6.80`, not settled: the Browser's posters doubled for a moment as they
 slid in the owner's Safari; they were rebuilt so that nothing changes size, but
 Playwright's WebKit recordings still showed leftovers now and then on the tilted
@@ -137,8 +138,10 @@ Things the code relies on that are easy to break:
   `dynamic(() => import(…))` whose file fails to arrive replaces the whole
   site with the error page.
 - **Sizes in the OS are in `--mm` or `calc(var(--px) * N)`**, never bare px
-  (2026-12-26): on touch devices the Duo's OS is laid out at the size it's
-  shown (`DuoScreen.jsx`, `?duolay=1` off), and a bare px would stay large.
+  (2026-12-26): on phones and tablets the OS is laid out at the size it's
+  shown (`DuoScreen.jsx`, `?duolay=1` off; the laptop's from `0.6.82`,
+  `LaptopScreen.jsx`, `?laptoplay=1` off), and a bare px would stay large. In
+  JS, multiply by the area's `scale` (`windowStore.js`).
   Set the devices' matrix3d through `setQuad`, and never lift it to measure:
   Safari repaints the whole OS (`docs/parts/atmosphere.md`).
 - **An app's text size is CSS `zoom` on the window's body** (`zoomStore.js`),
@@ -185,7 +188,10 @@ Things the code relies on that are easy to break:
 - **Every egg in `EasterEggs.md` has the visitor's line under it** (`  > **…**`):
   the CTF's list is made of them. Run `npm run ctf-seal` after an edit (the
   unit test fails when it's stale).
-- **No backdrop filters in the Duo's OS** (`0.6.31`): inside its
+- **A touch device is `isTouchScreen()`** (`0.6.82`, `touch.js`), not
+  `maxTouchPoints` alone, which Windows laptops with a touchscreen pass too.
+- **No backdrop filters in the Duo's OS** (`0.6.31`), nor in the laptop's on
+  phones and tablets (`0.6.82`, `.screen[data-touch]`): inside its
   perspective layer, even one at opacity 0 makes Chrome on Android drop
   whole raster tiles of the layer (half the OS blank). `.screen[data-duo]`
   turns them all off; desktop Chromium never shows the bug, so check the
@@ -206,7 +212,7 @@ Things the code relies on that are easy to break:
   listed in `machine.js`'s `KEPT`, so Settings › Privacy shows it and can
   remove it.
 - **Pushes without `qa`** have been the owner's call release by release
-  (`0.6.12`–`0.6.67`, `0.6.69`–`0.6.71`, `0.6.73`–`0.6.74`, `0.6.76`–`0.6.79`); ask before each one ("Pre-push checks").
+  (`0.6.12`–`0.6.67`, `0.6.69`–`0.6.71`, `0.6.73`–`0.6.74`, `0.6.76`–`0.6.79`, `0.6.82`); ask before each one ("Pre-push checks").
 
 **Next:** the `0.6.x` device screen goes on (`ROADMAP.md`, "The device
 screen"): Photos, the last placeholder. Still open from
@@ -521,7 +527,7 @@ components/
   LampToggle.jsx       — the desk lamp as a control: click to switch day/night, drag its top half (0.3.11)
   SmoothScroll.jsx     — the scroll layer: the glide between viewpoints, publishes the descent's progress
   HouseExplorer.jsx    — the /house route's free camera view (dev only)
-  mac/                 — (0.6) the device's OS: MacDesktop (also /mac and /duo, dev only; MacStandaloneCanvas draws its wallpaper there; `duo` its Duo layout), LaptopScreen and DuoScreen (laid on the desk laptop and the Duo, through quadMatrix.js), MenuBar, DynamicIsland, Dock (`side="right"` on the Duo), Window, Notifications, ControlCentre; apps.jsx (the apps' names, menus, icons); SpotlightBar (the search field the island turns into) and SpotlightSheet (its results and answers), on spotlightStore.js, with spotlightSearch.js (what it finds; pure), spotlightAsk.js (its answers, written from the résumé), spotlightMath.js (sums and units; pure) and spotlightRun.js (what a result does); rehearsal.js (the first openings painted unseen, 0.6.73); AboutApp (the résumé, from app/resume.js); Welcome (0.6.80: a notification that opens About, once per load); SettingsApp, on systemStore.js (the OS's settings, one copy for it, Control Centre, the menu bar and the dock) with connections.js (networks and devices, Ask.jsx their password and PIN), status.js (clock, battery) and machine.js (the visitor's device, what the site keeps in their browser); GlassButton (a button of the real glass in a window); NotesApp (the dev log, from app/devlog.js, and the visitor's own notes), on notesStore.js; keyboard.js (room for a phone's keyboard) and typed.js (what's typed, cut and cleaned safely; pure, also used by api/mail); oldColours.js (0.6.81: the OS's `color-mix()` for Safari before 16.2); MailApp, BrowserApp and browserSites.mjs (0.6.26: the Browser's sites, also read by next.config.mjs for the CSP); appControls.js and appMenus.js (each app's state and its own menus, 0.6.28); stores (window, island, glass, motion, panel); wallpaperShader (RIBBONS for the laptop, RIBBONS_TALL for the Duo), glassShader; screen.js (the laptop's mm)
+  mac/                 — (0.6) the device's OS: MacDesktop (also /mac and /duo, dev only; MacStandaloneCanvas draws its wallpaper there; `duo` its Duo layout), LaptopScreen and DuoScreen (laid on the desk laptop and the Duo, through quadMatrix.js), MenuBar, DynamicIsland, Dock (`side="right"` on the Duo), Window, Notifications, ControlCentre; apps.jsx (the apps' names, menus, icons); SpotlightBar (the search field the island turns into) and SpotlightSheet (its results and answers), on spotlightStore.js, with spotlightSearch.js (what it finds; pure), spotlightAsk.js (its answers, written from the résumé), spotlightMath.js (sums and units; pure) and spotlightRun.js (what a result does); rehearsal.js (the first openings painted unseen, 0.6.73); AboutApp (the résumé, from app/resume.js); Welcome (0.6.80: a notification that opens About, once per load); SettingsApp, on systemStore.js (the OS's settings, one copy for it, Control Centre, the menu bar and the dock) with connections.js (networks and devices, Ask.jsx their password and PIN), status.js (clock, battery) and machine.js (the visitor's device, what the site keeps in their browser); GlassButton (a button of the real glass in a window); NotesApp (the dev log, from app/devlog.js, and the visitor's own notes), on notesStore.js; keyboard.js (room for a phone's keyboard) and touch.js (whether it's a phone or a tablet) and typed.js (what's typed, cut and cleaned safely; pure, also used by api/mail); oldColours.js (0.6.81: the OS's `color-mix()` for Safari before 16.2); MailApp, BrowserApp and browserSites.mjs (0.6.26: the Browser's sites, also read by next.config.mjs for the CSP); appControls.js and appMenus.js (each app's state and its own menus, 0.6.28); stores (window, island, glass, motion, panel); wallpaperShader (RIBBONS for the laptop, RIBBONS_TALL for the Duo), glassShader; screen.js (the laptop's mm)
   scroll/descent.js    — the progress store (`about`, `desk`, `contact`), outside React; `?scroll=`, `?desk=`, `?contact=` pin it
   scroll/intro.js      — the opening's intro: hold in the sky, tilt down, the scroll lock (0.5.38)
   scroll/houseReadiness.js — the house's preparation status and the scroll's holds for it (0.4.37)

@@ -194,8 +194,9 @@
     0 calc(var(--mm) * 2) calc(var(--mm) * 8) rgb(0 0 0 / 40%);
 }
 
-/* The Duo has no backdrop filters (MacDesktop.module.css). */
-.sheet[data-over][data-duo] {
+/* The Duo and touch laptop embeds have no backdrop filters (MacDesktop.module.css). */
+.sheet[data-over][data-duo],
+:global([data-touch]) .sheet[data-over] {
   background: rgb(20 17 13 / 95%);
 }
 

@@ -5,7 +5,7 @@ import { useTheme } from '../../ThemeProvider';
 import { TRACK_LVH } from '../../scroll/DescentTrack';
 import { getDescent, pinDescent, subscribeDescent } from '../../scroll/descent';
 import { setGlassFlat } from '../../mac/glassStore';
-import { publishDuoRest, publishDuoSpot, publishScreenSpot } from '../screenSpot';
+import { publishDuoRest, publishDuoSpot, publishLaptopRest, publishScreenSpot } from '../screenSpot';
 import { publishSunSpot } from '../sunSpot';
 import { cover, shapeFor, stillUrl, VIEWS } from './shapes.mjs';
 import { SPOTS } from './spots';
@@ -86,6 +86,7 @@ export default function StillScene() {
       const ui = smooth(0.65, 0.85, p - (SCREEN - 1)) * (1 - smooth(0.02, 0.12, p - SCREEN));
       const duo = h > w;
       if (duo) publishDuoRest(q);
+      else publishLaptopRest(q);
       publishDuoSpot(duo && ui > 0 ? { q, wake: 1, ui, n: themeRef.current === 'night' ? 1 : 0 } : null);
       publishScreenSpot(!duo && ui > 0 ? { q, wake: 1, ui } : null);
     };

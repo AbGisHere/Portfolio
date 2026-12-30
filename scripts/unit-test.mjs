@@ -33,6 +33,7 @@ import './notes-test.mjs';
 import './typed-test.mjs';
 import './quad-test.mjs';
 import './ctf-eggs-test.mjs';
+import './windows-test.mjs';
 import { fromOklab, hexToLms, hexToRgb, lmsToHex, mix, oklab, rgbToHex } from '../components/gradient/colour.js';
 import { paletteAt } from '../components/gradient/skyKeys.js';
 import { sceneAt } from '../components/gradient/scene.js';
