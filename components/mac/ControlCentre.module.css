@@ -61,6 +61,10 @@
     inset 0 0 0 calc(var(--px) * 1) var(--os-line);
 }
 
+.module[data-lent] {
+  text-shadow: none;
+}
+
 .half {
   grid-column: span 2;
   padding: 0 calc(var(--mm) * 2.6);
@@ -497,7 +501,10 @@
  */
 .detail {
   position: absolute;
-  z-index: 1;
+  /* (2026-12-30) Under the grid, which fades over it: on top, it dimmed the
+     button it came from until it was taken away, which showed as a jump. It
+     lands exactly on that button's own card, hidden meanwhile (`data-lent`). */
+  z-index: 0;
   align-items: flex-start;
   overflow: hidden;
   padding: calc(var(--mm) * 2.6) calc(var(--mm) * 2.6) calc(var(--mm) * 2.2);
@@ -539,6 +546,17 @@
 .grid[data-away] {
   opacity: 0;
   pointer-events: none;
+}
+
+/* (2026-12-30) Folding into the ring with a menu open: of the grid only the
+   Wi-Fi glyph shows, on its way to the ring (useDuoMorph). */
+.panel[data-folding] .grid {
+  opacity: 1;
+}
+
+.panel[data-folding] .grid > :not([data-m-to]),
+.panel[data-folding] .grid .more {
+  visibility: hidden;
 }
 
 .detailHead {

@@ -1,6 +1,8 @@
 'use client';
 
 import { useSyncExternalStore } from 'react';
+import { slideScene } from '../gradient/screenSpot';
+import { isTouchScreen } from './touch';
 
 /**
  * (2026-12-29) Room for the visitor's own on-screen keyboard. It comes up
@@ -17,9 +19,21 @@ import { useSyncExternalStore } from 'react';
  *  3. the field, or a note's line being written, is scrolled into what's left.
  *
  * With a real keyboard nothing is covered and none of this runs.
+ *
+ * (2026-12-30) One move, and only ours. Chrome on Android used to slide the
+ * page to the field as well, so the device shot off the top and came back; and
+ * its bottom toolbar going away changed `lvh`, which resized the canvas, and
+ * a resized canvas is black until it's drawn again. So there:
+ *  - the keyboard lies over the page (`overlaysContent`): Chrome moves
+ *    nothing, and says where the keyboard is (`navigator.virtualKeyboard`);
+ *  - the page's large viewport is held at its size (`--lvh`) while a field is
+ *    in use, so nothing of the scene is laid out or drawn again;
+ *  - the second time on, the scene sets off with the tap, by the height the
+ *    keyboard had last, and not once the keyboard is already up.
  */
 const LEAST = 120; // px: a keyboard, not a toolbar coming or going
 const EDGE = 12; // px left around the device's screen
+const SLIDE_MS = 460; // AtmosphereField.module.css
 const NOT_TYPED = /^(range|checkbox|radio|button|submit|reset|color|file)$/;
 
 let cover = 0; // how much of the OS is covered, in its own px
@@ -102,34 +116,95 @@ let rest = { w: 0, h: 0 }; // the window with no keyboard up
 let lifted = null;
 let revealId = 0;
 
+// ---- Chrome's and Samsung Internet's own word on the keyboard
+const board = () => (isTouchScreen() && navigator.virtualKeyboard) || null;
+const GUESS_MS = 700; // a tapped field with no keyboard by then has a real one
+let known = { w: 0, h: 0 }; // the keyboard's last height, at this width
+let guessTill = 0;
+let guessId = 0;
+let tapped = null;
+const onTap = e => {
+  tapped = { el: e.target, at: performance.now() };
+};
+const tappedField = el => tapped && performance.now() - tapped.at < 1000 && (el.contains(tapped.el) || tapped.el?.closest?.('label')?.control === el);
+
+/** The part of the window that's in view over the keyboard, or null with none. */
+function inView(v) {
+  const vk = board();
+  if (!vk) return rest.h - v.height * v.scale < LEAST ? null : { from: v.offsetTop, to: v.offsetTop + v.height };
+  const r = vk.boundingRect;
+  if (r.height >= LEAST) {
+    // (Its height alone: Chrome's `top` isn't in the page's own px.)
+    known = { w: window.innerWidth, h: r.height };
+    return { from: 0, to: window.innerHeight - r.height };
+  }
+  if (performance.now() < guessTill && known.w === window.innerWidth && known.h >= LEAST) return { from: 0, to: window.innerHeight - known.h };
+  return null;
+}
+
+// ---- The large viewport, held while a field is in use
+let heldW = 0;
+let letGoId = 0;
+function holdSize() {
+  clearTimeout(letGoId);
+  letGoId = 0;
+  if (heldW === window.innerWidth || !isTouchScreen()) return;
+  const root = document.documentElement;
+  root.style.removeProperty('--lvh'); // turned with the field in use
+  const h = document.querySelector('[data-lift]')?.offsetHeight;
+  if (!h) return;
+  root.style.setProperty('--lvh', `${h / 100}px`);
+  heldW = window.innerWidth;
+}
+function letGo(ms) {
+  if (!heldW || letGoId) return;
+  // Once the browser's toolbar is back, when its size is the same again.
+  letGoId = setTimeout(() => {
+    letGoId = 0;
+    heldW = 0;
+    document.documentElement.style.removeProperty('--lvh');
+  }, ms);
+}
+
+/** Slides the scene to `px` up, in one move. */
+let at = 0;
+function slide(scene, px) {
+  if (px === at && (px === 0 || lifted === scene)) return;
+  slideScene(SLIDE_MS);
+  scene.style.transform = px ? `translateY(${-px}px)` : '';
+  at = px;
+  lifted = px ? scene : null;
+}
+
 function read() {
   const v = window.visualViewport;
   if (!v) return;
-  const at = typing();
-  if (!at || rest.w !== window.innerWidth) rest = { w: window.innerWidth, h: at ? Math.max(window.innerHeight, rest.w === window.innerWidth ? rest.h : 0) : window.innerHeight };
-  if (!at || rest.h - v.height * v.scale < LEAST) {
-    if (lifted) lifted.style.transform = '';
-    lifted = null;
+  const now = typing();
+  if (now) holdSize();
+  if (!now || rest.w !== window.innerWidth) rest = { w: window.innerWidth, h: now ? Math.max(window.innerHeight, rest.w === window.innerWidth ? rest.h : 0) : window.innerHeight };
+  const seen = now && inView(v);
+  if (!seen) {
+    if (lifted) slide(lifted, 0);
     setCover(0);
-    if (!at) readBar();
+    if (!now) {
+      letGo(SLIDE_MS + 400);
+      if (!heldW) readBar();
+      else setTimeout(later, SLIDE_MS + 500);
+    }
     return;
   }
-  const scene = at.os.closest('[data-lift]');
-  const box = at.os.getBoundingClientRect();
+  const { from, to } = seen;
+  const scene = now.os.closest('[data-lift]');
+  const box = now.os.getBoundingClientRect();
   const home = scene?.getBoundingClientRect(); // it may still be on its way
   const by = home?.top ?? 0;
-  const from = v.offsetTop;
-  const { lift, covered } = makeRoom({ top: box.top - by, bottom: box.bottom - by, from, to: from + v.height, foot: scene ? home.height : 0 });
-  const went = scene ? Math.round(lift) : 0;
-  if (scene) {
-    scene.style.transform = went ? `translateY(${-went}px)` : '';
-    lifted = scene;
-  }
-  const left = scene ? covered : Math.max(0, box.bottom - from - v.height);
-  setCover(Math.round((left * at.os.offsetHeight) / box.height));
+  const { lift, covered } = makeRoom({ top: box.top - by, bottom: box.bottom - by, from, to, foot: scene ? home.height : 0 });
+  if (scene) slide(scene, Math.round(lift));
+  const left = scene ? covered : Math.max(0, box.bottom - to);
+  setCover(Math.round((left * now.os.offsetHeight) / box.height));
   clearTimeout(revealId);
   // Once the windows have eased to their new size (0.3 s).
-  revealId = setTimeout(() => reveal(at.el, at.os), 360);
+  revealId = setTimeout(() => reveal(now.el, now.os), 360);
 }
 
 /** How far down `el` is in the OS, laid out (nothing here reads the 3D). */
@@ -185,6 +260,20 @@ const later = () => {
   clearTimeout(soon);
   soon = setTimeout(read, 60);
 };
+const onBoard = () => {
+  // It has said for itself: up, or gone (a tap's guess ends with it).
+  guessTill = 0;
+  later();
+};
+const onFocus = e => {
+  if (board() && tappedField(e.target) && typing()) {
+    guessTill = performance.now() + GUESS_MS;
+    clearTimeout(guessId);
+    guessId = setTimeout(read, GUESS_MS + 20);
+  }
+  if (typing()) holdSize(); // before the browser's toolbar goes
+  later();
+};
 /** The device has come to rest in view. */
 export function deviceShown() {
   later();
@@ -199,7 +288,13 @@ export function installKeyboard() {
     // and stays there. Only there: it lets people pinch whatever this says.
     const meta = document.querySelector('meta[name="viewport"]');
     if (meta && window.CSS?.supports?.('-webkit-touch-callout', 'none') && !/maximum-scale/.test(meta.content)) meta.content += ', maximum-scale=1';
-    document.addEventListener('focusin', later);
+    const vk = board();
+    if (vk) {
+      vk.overlaysContent = true;
+      vk.addEventListener('geometrychange', onBoard);
+    }
+    document.addEventListener('pointerdown', onTap, { capture: true, passive: true });
+    document.addEventListener('focusin', onFocus);
     document.addEventListener('focusout', later);
     window.addEventListener('resize', later);
     v?.addEventListener('resize', later);
@@ -207,7 +302,13 @@ export function installKeyboard() {
   }
   return () => {
     if (--installs > 0) return;
-    document.removeEventListener('focusin', later);
+    const vk = board();
+    if (vk) {
+      vk.overlaysContent = false;
+      vk.removeEventListener('geometrychange', onBoard);
+    }
+    document.removeEventListener('pointerdown', onTap, { capture: true });
+    document.removeEventListener('focusin', onFocus);
     document.removeEventListener('focusout', later);
     window.removeEventListener('resize', later);
     v?.removeEventListener('resize', later);
@@ -218,8 +319,9 @@ export function installKeyboard() {
       safeProbe.remove();
       safeProbe = null;
     }
-    if (lifted) lifted.style.transform = '';
-    lifted = null;
+    clearTimeout(guessId);
+    if (lifted) slide(lifted, 0);
+    letGo(0);
     setCover(0);
   };
 }

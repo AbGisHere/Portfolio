@@ -63,14 +63,14 @@ import {
   veilAt,
 } from '../camera';
 import { getDescent, isGliding, isPinned, pinDescent, subscribeDescent } from '../../scroll/descent';
-import { letterboxShare } from '../../scroll/letterbox';
+import { sceneBarShare } from '../../scroll/letterbox';
 import { getHouseTimes, setHouseReadiness } from '../../scroll/houseReadiness';
 import { setIntroLock } from '../../scroll/intro';
 import { CONTACT_STOPS } from '../../scroll/stops';
 import { getFreeCam, setFreeCam, subscribeFreeCam } from '../freeCam';
 import { publishSunSpot } from '../sunSpot';
 import { publishLampSpot } from '../lampSpot';
-import { duoScreenQuad, getDuoLayWidth, getEmbedScreenEl, getLaptopLayWidth, getScreenPointer, laptopScreenQuad, publishDuoRest, publishDuoSpot, publishLaptopRest, publishScreenSpot, requestOsPrepaint } from '../screenSpot';
+import { duoScreenQuad, getDuoLayWidth, getEmbedScreenEl, getLaptopLayWidth, getScreenPointer, laptopScreenQuad, publishDuoRest, publishDuoSpot, publishLaptopRest, publishScreenSpot, requestOsPrepaint, sceneSlidesTill } from '../screenSpot';
 import { glassPanes, subscribeGlassKick, easeTint, paneRadius, glassLive, beginLayoutReads, layoutBoxIn, endLayoutReads, isOsDragging } from '../../mac/glassStore';
 import { getLampPose, subscribeLampPose } from '../lampPose';
 import { treeSeed } from '../treeSeed';
@@ -8441,7 +8441,7 @@ export default function MistCanvas({ recipe, onFail }) {
       const wasRequired = requiredPass;
       requiredPass = true;
       try {
-        const rawLb = frozen || onHouseRoute || restFrame ? 0 : letterboxShare(w, h, getDescent());
+        const rawLb = frozen || onHouseRoute || restFrame ? 0 : sceneBarShare(w, h, getDescent());
         lbShare = rawLb > 0.005 ? rawLb : 0;
         const dprNow = fw() / Math.max(w, 1);
         lbPadPx = houseSeen && houseNight() > 0.01 && !noBloom ? Math.ceil(24 * dprNow) : Math.ceil(6 * dprNow);
@@ -9002,6 +9002,7 @@ export default function MistCanvas({ recipe, onFail }) {
         if (osStruggles || osLate >= 10) osSlow = true;
         if (osFrames >= 40) osFrames = osLate = osSevere = 0;
       }
+      if (now < sceneSlidesTill()) return true; // sliding clear of a keyboard
       return osSlow && (inUse || now - osUsedAt < (osStruggles ? 2500 : 250));
     }
     const onOsUse = e => {

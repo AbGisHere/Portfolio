@@ -292,10 +292,12 @@ export function glassSet(id, el, opts) {
   kickGlass();
 }
 
-export function glassOn(id, on) {
+/** `snap`: at once, for a pane taking another's place (no fade between). */
+export function glassOn(id, on, snap = false) {
   const p = panes.get(id);
   if (p && p.on !== on) {
     p.on = on;
+    if (snap) p.amt = on ? 1 : 0;
     if (flat) paintFlat(p);
     kickGlass();
   }
@@ -381,7 +383,7 @@ export function useGlass(opts, on = true) {
   // turns its glass off in the same frame, not one frame late (a flash of
   // wallpaper over a full-screen app).
   useLayoutEffect(() => {
-    glassOn(id, on);
+    glassOn(id, on, optsRef.current.snap);
   }, [id, on]);
   const tint = opts.tint || 0;
   useEffect(() => {

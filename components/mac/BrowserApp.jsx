@@ -5,6 +5,7 @@ import { SITES } from './browserSites.mjs';
 import { setControls } from './appControls';
 import { isOsScrollLocked } from './osLive';
 import GlassButton from './GlassButton';
+import { Magnifier } from './SearchField';
 import { asTyped, oneLine } from './typed';
 import { osReduceMotion } from './motionStore';
 import styles from './BrowserApp.module.css';
@@ -493,12 +494,14 @@ export default memo(function BrowserApp() {
       {/* Safari's compact layout: one row, the tabs in the toolbar, and the
           active tab is the address field (its site's icon and reload inside). */}
       <div className={styles.toolbar}>
-        <button type="button" className={styles.nav} aria-label="Back" disabled={tab.at === 0} onClick={() => step(-1)}>
-          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3 5 8l5 5" /></svg>
-        </button>
-        <button type="button" className={styles.nav} aria-label="Forward" disabled={tab.at === tab.stack.length - 1} onClick={() => step(1)}>
-          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m6 3 5 5-5 5" /></svg>
-        </button>
+        <GlassButton as="div" even className={styles.navs}>
+          <button type="button" className={styles.nav} aria-label="Back" disabled={tab.at === 0} onClick={() => step(-1)}>
+            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3 5 8l5 5" /></svg>
+          </button>
+          <button type="button" className={styles.nav} aria-label="Forward" disabled={tab.at === tab.stack.length - 1} onClick={() => step(1)}>
+            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m6 3 5 5-5 5" /></svg>
+          </button>
+        </GlassButton>
         <div className={styles.tabs} role="tablist" aria-label="Tabs">
           {tabs.map(t => {
             const p = t.stack[t.at];
@@ -507,8 +510,11 @@ export default memo(function BrowserApp() {
             if (on) {
               return (
                 <div key={t.id} className={styles.tab} data-on role="tab" aria-selected="true" aria-label={titleOf(p)}>
-                  <form
+                  <GlassButton
+                    as="form"
+                    even
                     className={styles.address}
+                    data-search={(!s && page.kind === 'start') || undefined}
                     role="search"
                     onSubmit={e => {
                       e.preventDefault();
@@ -517,6 +523,7 @@ export default memo(function BrowserApp() {
                     }}
                   >
                     {s && typed == null && <Badge site={s} className={styles.addressIcon} />}
+                    {(typed != null || page.kind === 'start') && <Magnifier className={styles.lens} />}
                     <input
                       ref={address}
                       aria-label="Address"
@@ -543,7 +550,7 @@ export default memo(function BrowserApp() {
                     <button type="button" className={styles.reload} aria-label="Reload" hidden={page.kind === 'start'} disabled={!site?.url} onClick={() => update(t => ({ ...t, reloads: t.reloads + 1 }))}>
                       <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M13 8a5 5 0 1 1-1.5-3.6M13 2.5v2.8h-2.8" /></svg>
                     </button>
-                  </form>
+                  </GlassButton>
                   {tabs.length > 1 && (
                     <button type="button" className={`${styles.tabClose} ${styles.activeClose}`} aria-label={`Close ${titleOf(p)}`} onClick={() => closeTab(t.id)}>
                       <svg viewBox="0 0 10 10" aria-hidden="true"><path d="m2.5 2.5 5 5m0-5-5 5" /></svg>
@@ -574,12 +581,14 @@ export default memo(function BrowserApp() {
             );
           })}
         </div>
-        <button type="button" className={styles.nav} aria-label="Start page" onClick={() => page.kind !== 'start' && go(START)}>
-          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 7.5 8 3l5.5 4.5M4 6.5V13h8V6.5" /></svg>
-        </button>
-        <button type="button" className={styles.nav} aria-label="New tab" disabled={tabs.length >= MAX_TABS} onClick={addTab}>
-          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10" /></svg>
-        </button>
+        <GlassButton as="div" even className={styles.navs}>
+          <button type="button" className={styles.nav} aria-label="Start page" onClick={() => page.kind !== 'start' && go(START)}>
+            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 7.5 8 3l5.5 4.5M4 6.5V13h8V6.5" /></svg>
+          </button>
+          <button type="button" className={styles.nav} aria-label="New tab" disabled={tabs.length >= MAX_TABS} onClick={addTab}>
+            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10" /></svg>
+          </button>
+        </GlassButton>
       </div>
       {showBar && (
         <nav className={styles.bookmarks} aria-label="Bookmarks">

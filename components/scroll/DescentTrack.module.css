@@ -13,6 +13,6 @@
    of no height, so the page opened on the pool. */
 @supports (height: 1lvh) {
   .track {
-    height: calc(var(--track-lvh, 100) * 1lvh);
+    height: calc(var(--track-lvh, 100) * var(--lvh, 1lvh));
   }
 }

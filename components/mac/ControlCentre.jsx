@@ -32,10 +32,16 @@ function useCCGlass(opts, on) {
   return useGlass(opts, on && !away);
 }
 
-function Module({ over, className = '', wide, children, ...rest }) {
-  const ref = useCCGlass({ refract: 0.7, frost: 0 }, !over);
+/** `lent`: its menu is open or closing, and the menu's own card stands in for
+ * this one's, underneath it (2026-12-30). */
+function Module({ over, className = '', wide, lent = false, children, ...rest }) {
+  const was = useRef(lent);
+  const ref = useCCGlass({ refract: 0.7, frost: 0, snap: was.current !== lent }, !over && !lent);
+  useLayoutEffect(() => {
+    was.current = lent;
+  }, [lent]);
   return (
-    <div ref={ref} className={`${styles.module} ${className}`} data-over={over || undefined} data-wide={wide || undefined} {...rest}>
+    <div ref={ref} className={`${styles.module} ${className}`} data-over={(over && !lent) || undefined} data-lent={(over && lent) || undefined} data-wide={wide || undefined} {...rest}>
       {children}
     </div>
   );
@@ -97,8 +103,16 @@ function GoldGlass({ as: Tag = 'span', over, on, show = true, className, childre
   );
 }
 
-function Detail({ over, from, to, closing, title, on, onToggle, onBack, off, sections, onPick, icon, ask = null, onSettings }) {
-  const ref = useCCGlass({ refract: 0.7, frost: 0 }, !over);
+function Detail({ over, from, to, closing, leaving = false, title, on, onToggle, onBack, off, sections, onPick, icon, ask = null, onSettings }) {
+  // (2026-12-30) Control Centre folding away with this open: it folds into the
+  // Duo's status ring too (useDuoMorph), its glass gone as it gets there.
+  const [faded, setFaded] = useState(false);
+  useEffect(() => {
+    if (!leaving) return setFaded(false);
+    const t = setTimeout(() => setFaded(true), DUO_MORPH_MS * 0.55);
+    return () => clearTimeout(t);
+  }, [leaving]);
+  const ref = useCCGlass({ refract: 0.7, frost: 0 }, !over && !faded);
   const box = useRef(null);
   const inner = useRef(null);
   // (0.6.5) It grows out of the card that opened it: its box starts on the
@@ -147,6 +161,7 @@ function Detail({ over, from, to, closing, title, on, onToggle, onBack, off, sec
     <div
       ref={attach}
       className={`${styles.module} ${styles.detail}`}
+      data-m-detail
       data-over={over || undefined}
       data-grown={grown || undefined}
       style={{ left: at.left, top: at.top, width: at.width, height: at.height }}
@@ -159,7 +174,7 @@ function Detail({ over, from, to, closing, title, on, onToggle, onBack, off, sec
             </svg>
           </button>
           <span className={styles.detailTitle}>{title}</span>
-          <GoldGlass as="button" type="button" over={over} show={settled} on={on} className={styles.switch} role="switch" aria-checked={on} aria-label={title} onClick={onToggle}>
+          <GoldGlass as="button" type="button" over={over} show={settled && !leaving} on={on} className={styles.switch} role="switch" aria-checked={on} aria-label={title} onClick={onToggle}>
             <span />
           </GoldGlass>
         </div>
@@ -169,13 +184,13 @@ function Detail({ over, from, to, closing, title, on, onToggle, onBack, off, sec
               <p className={styles.sectionName}>{sec.name}</p>
               {sec.items.map(it => (
                 <button key={it.id} type="button" className={styles.row} aria-pressed={it.on} onClick={() => onPick(it.id)}>
-                  <GoldGlass over={over} show={settled} on={it.on} className={styles.rowDisc} aria-hidden="true">
+                  <GoldGlass over={over} show={settled && !leaving} on={it.on} className={styles.rowDisc} aria-hidden="true">
                     {icon}
                   </GoldGlass>
                   <span className={styles.rowLabel}>{it.label}</span>
                   {it.note && <span className={styles.rowNote}>{it.note}</span>}
                 </button>
-              )).flatMap((row, i) => (ask && sec.items[i].id === ask.id ? [row, <Ask key={`${ask.id}-ask`} ask={ask} glass={!over && settled} />] : [row]))}
+              )).flatMap((row, i) => (ask && sec.items[i].id === ask.id ? [row, <Ask key={`${ask.id}-ask`} ask={ask} glass={!over && settled && !leaving} />] : [row]))}
             </div>
           ))
         ) : (
@@ -448,13 +463,17 @@ function useDuoMorph(ref, on, leaving) {
       }
       return { el, kind, pinEl, style, to: box(el), pin: box(pinEl), src: box(header.querySelector(`[data-m="${kind}"]`)) };
     });
+    // A menu open over the grid (the Wi-Fi list): the whole card folds.
+    const card = panel.querySelector('[data-m-detail]');
+    const cardStyle = card && getComputedStyle(card);
+    const cardAt = card && { to: box(card), src: box(header.querySelector('[data-m="ring"]')), left: card.offsetLeft, top: card.offsetTop, pad: cardStyle.padding, radius: cardStyle.borderRadius };
     const ringFill = header.querySelector('[data-m="ringFill"]');
     const ringColour = ringFill ? getComputedStyle(ringFill).stroke : 'currentcolor';
     endLayoutReads(reads);
 
     const dur = leaving ? DUO_MORPH_MS - 40 : DUO_MORPH_MS;
     const play = (el, frames, opts = {}) => {
-      const a = el.animate(leaving ? [...frames].reverse() : frames, {
+      const a = el.animate(leaving ? frames.map(f => (f.offset == null ? f : { ...f, offset: 1 - f.offset })).reverse() : frames, {
         duration: dur,
         easing: leaving ? 'cubic-bezier(0.5, 0, 0.75, 0.2)' : MORPH_EASE,
         fill: leaving ? 'forwards' : 'backwards',
@@ -500,6 +519,16 @@ function useDuoMorph(ref, on, leaving) {
           { transformOrigin: 'center', transform: 'none' },
         ]);
       }
+    }
+    if (cardAt?.to?.width && cardAt.src?.width) {
+      // Its real box, as when it grows, so the glass follows it.
+      const { to, src, left, top, pad, radius } = cardAt;
+      const px = n => `${n}px`;
+      const small = { left: px(left + src.left - to.left), top: px(top + src.top - to.top), width: px(src.width), height: px(src.height), borderRadius: px(src.width / 2), padding: '0px' };
+      const whole = { left: px(left), top: px(top), width: px(to.width), height: px(to.height), borderRadius: radius, padding: pad };
+      play(card, [small, whole], leaving ? { easing: 'cubic-bezier(0.4, 0, 0.3, 1)' } : {});
+      play(card, [{ opacity: 0 }, { opacity: 1, offset: 0.35 }, { opacity: 1 }], leaving ? { easing: 'linear' } : {});
+      play(card.firstElementChild, [{ opacity: 0 }, { opacity: 1 }], leaving ? { duration: dur * 0.4, easing: 'ease-out' } : {});
     }
     // The rest: in behind the flight, out ahead of it.
     for (const el of panel.querySelectorAll('[data-m-fade], [data-cc-grid] > :not([data-m-to])')) {
@@ -647,7 +676,7 @@ export default function ControlCentre({ duo = false, leaving = false, bat, onSet
   }, [windows]);
 
   return (
-    <section ref={ref} className={styles.panel} data-leaving={leaving || undefined} aria-label="Control Centre" data-owns-scroll>
+    <section ref={ref} className={styles.panel} data-leaving={leaving || undefined} data-folding={(leaving && !!view) || undefined} aria-label="Control Centre" data-owns-scroll>
       {duo && (
         // (0.6.31) As a phone's: the network and the battery, which the
         // status ring opens into (useDuoMorph).
@@ -685,6 +714,7 @@ export default function ControlCentre({ duo = false, leaving = false, bat, onSet
           from={morph.from}
           to={morph.to}
           closing={morph.closing}
+          leaving={leaving}
           over={over}
           title="Wi-Fi"
           on={wifi}
@@ -703,6 +733,7 @@ export default function ControlCentre({ duo = false, leaving = false, bat, onSet
           from={morph.from}
           to={morph.to}
           closing={morph.closing}
+          leaving={leaving}
           over={over}
           title="Bluetooth"
           on={bt}
@@ -719,12 +750,12 @@ export default function ControlCentre({ duo = false, leaving = false, bat, onSet
       {
         <Away.Provider value={(!!view && !morph?.closing) || leaving || entering}>
           <div ref={grid} className={styles.grid} data-cc-grid data-away={(view && !morph?.closing) || undefined}>
-            <Module over={over} className={styles.half} data-m-to={duo ? 'wifi' : undefined} data-m-pin={duo ? 'svg' : undefined}>
+            <Module over={over} lent={view === 'wifi'} className={styles.half} data-m-to={duo ? 'wifi' : undefined} data-m-pin={duo ? 'svg' : undefined}>
               <Toggle over={over} on={wifi} onClick={flipWifi} onOpen={e => openMenu('wifi', e)} label="Wi-Fi" sub={wifi ? network : 'Off'}>
                 {ICONS.wifi}
               </Toggle>
             </Module>
-            <Module over={over} className={styles.half}>
+            <Module over={over} lent={view === 'bt'} className={styles.half}>
               <Toggle
                 over={over}
                 on={bt}

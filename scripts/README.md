@@ -328,7 +328,7 @@ start since 0.6.7), the rests (the opening, the desk, the pool, and from
 0.6.11 the open device's screen, with the rest's own state, the desk's
 chunk and the lamp's button), the moves, the switch, the errors the page
 logged, and (0.6.11) stills of the front garden, the pool and the device
-screen per GPU in `scripts/out/device-profile/shot-*` to judge by eye. It
+screen, `shot-*`, one set per device beside the results, to judge by eye. It
 replaces `devices` for checking phones (the owner, 2026-12-04).
 
 ```bash

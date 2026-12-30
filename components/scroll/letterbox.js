@@ -25,3 +25,23 @@ export function letterboxShare(w, h, descent) {
   const film = Math.max(0, (h - w / FILM) / 2 / h);
   return Math.min(film, MAX_BAR) * letterboxAt(descent);
 }
+
+/**
+ * (2026-12-30) The bars' depth for the 3D scene, as a share of its canvas. The
+ * page's bars are shares of the screen that shows; on a phone the canvas is
+ * taller by the browser's own bar (it's `lvh`), so a share of that ended the
+ * scene's black a few px below the page's, with the speed lines drawn over the
+ * strip between. Letterbox.jsx tells the screen's size (`seeScreen`); the
+ * shortest it has been counts, so the scene's black always ends under the bar.
+ */
+const BROWSER_BAR = 160; // px: a taller change is a resized window
+const screen = { w: 0, h: 0 };
+export function seeScreen(w, h) {
+  screen.h = w === screen.w && h > screen.h && h - screen.h < BROWSER_BAR ? screen.h : h;
+  screen.w = w;
+}
+export function sceneBarShare(w, h, descent) {
+  if (!h) return 0;
+  const seen = Math.min(screen.h || h, h);
+  return (letterboxShare(w, seen, descent) * seen) / h;
+}

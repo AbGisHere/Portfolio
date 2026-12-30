@@ -64,49 +64,6 @@
   border-right: calc(var(--px) * 0.5) solid var(--os-line);
 }
 
-.search {
-  display: flex;
-  flex: none;
-  gap: calc(var(--mm) * 1);
-  align-items: center;
-  padding: calc(var(--mm) * 0.8) calc(var(--mm) * 1.3);
-  background: color-mix(in srgb, var(--os-ink) 7%, transparent);
-  border-radius: calc(var(--mm) * 1.2);
-}
-
-.search svg {
-  flex: none;
-  width: calc(var(--mm) * 2.6);
-  height: calc(var(--mm) * 2.6);
-  color: var(--os-ink-dim);
-}
-
-.search input {
-  flex: 1;
-  min-width: 0;
-  padding: 0;
-  color: inherit;
-  background: none;
-  border: 0;
-  outline: none;
-  appearance: none;
-  user-select: text;
-}
-
-.search input::placeholder {
-  color: var(--os-ink-dim);
-  opacity: 1;
-}
-
-.search input::-webkit-search-decoration, /* iPhone Safari's own magnifier, beside ours */
-.search input::-webkit-search-cancel-button {
-  display: none;
-}
-
-.search:focus-within {
-  outline: calc(var(--px) * 2) solid var(--os-gold);
-}
-
 .lists {
   flex: 1;
   min-height: 0;
@@ -313,60 +270,6 @@
 
 .switch[data-gold] > span {
   transform: translateX(calc(var(--mm) * 3.5));
-}
-
-/* One of a few: a groove, and in it a piece of gold glass (GlassButton.jsx)
-   that slides under the picked one, the same gap all round. The columns are
-   equal, so where it goes is a count, never a measurement. */
-.choice {
-  --gap: calc(var(--mm) * 0.75);
-  position: relative;
-  display: grid;
-  flex: 1 0 auto;
-  grid-auto-columns: 1fr;
-  grid-auto-flow: column;
-  padding: var(--gap);
-  background: color-mix(in srgb, var(--os-ink) 8%, transparent);
-  border-radius: 999px;
-  box-shadow: var(--groove);
-}
-
-.choice .picked {
-  position: absolute;
-  top: var(--gap);
-  bottom: var(--gap);
-  left: var(--gap);
-  width: calc((100% - var(--gap) * 2) / var(--n));
-  padding: 0;
-  transform: translateX(calc(var(--at) * 100%));
-  transition: transform 0.38s cubic-bezier(0.32, 0.72, 0, 1); /* SLIDE_MS */
-  pointer-events: none;
-}
-
-.choice[data-still] .picked {
-  transition: none;
-}
-
-.choice button {
-  position: relative; /* over the glass */
-  padding: calc(var(--mm) * 0.5) calc(var(--mm) * 1.7);
-  color: inherit;
-  font-size: 0.94em;
-  font-weight: 560;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-  background: none;
-  border: 0;
-  border-radius: 999px;
-  transition: color 0.25s;
-}
-
-.choice button:not([aria-pressed='true']):hover {
-  background: color-mix(in srgb, var(--os-ink) 9%, transparent);
-}
-
-.choice button[aria-pressed='true'] {
-  color: #18120a;
 }
 
 .plain {
@@ -732,8 +635,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .switch > span,
-  .choice .picked {
+  .switch > span {
     transition: none;
   }
 }

@@ -8,7 +8,9 @@ import { copyText } from './clipStore';
 import { closeApp } from './windowStore';
 import { ctfTime, eggList, keysFound, unlock, useCtf } from './ctfStore';
 import { DRAG_TYPE, dropProps, onDropped, setDragging } from './dragStore';
+import Choice from './Choice';
 import GlassButton, { WindowGlass } from './GlassButton';
+import SearchField from './SearchField';
 import { osScale } from './screen';
 import { clean, composing } from './typed';
 import styles from './FinderApp.module.css';
@@ -100,6 +102,12 @@ function dropMessage({ target, into, item }) {
 const KIND = { folder: 'Folder', text: 'Text document', project: 'Project', app: 'Application', locked: 'Locked' };
 const placeLabel = path => (path === APPS_LOC ? 'Applications' : path.length ? nameOf(path.at(-1)) : 'Home');
 const pathLabel = at => (at === APPS_LOC ? 'Applications' : ['~', ...at.slice(0, -1).map(nameOf)].join(' › '));
+
+/** The folder as icons or as a list. */
+const VIEWS = [
+  ['icons', <svg key="i" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 2.5h4v4h-4zM9.5 2.5h4v4h-4zM2.5 9.5h4v4h-4zM9.5 9.5h4v4h-4z" /></svg>, 'as Icons'],
+  ['list', <svg key="l" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 4h11M2.5 8h11M2.5 12h11" /></svg>, 'as List'],
+];
 
 function FolderGlyph({ className }) {
   return (
@@ -511,55 +519,41 @@ export default memo(function FinderApp() {
 
       <div className={styles.main}>
         <div className={styles.toolbar}>
-          <div className={styles.nav}>
+          <GlassButton as="div" even className={styles.nav}>
             <button type="button" className={styles.tool} onClick={back} disabled={hist.at === 0} aria-label="Back">
               <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3 5 8l5 5" /></svg>
             </button>
             <button type="button" className={styles.tool} onClick={forward} disabled={hist.at >= hist.list.length - 1} aria-label="Forward">
               <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m6 3 5 5-5 5" /></svg>
             </button>
-          </div>
+          </GlassButton>
           <h3 className={styles.where}>{title}</h3>
-          <div className={styles.views} role="group" aria-label="View">
-            <button type="button" className={styles.tool} aria-pressed={view === 'icons'} onClick={() => setView('icons')} aria-label="as Icons">
-              <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 2.5h4v4h-4zM9.5 2.5h4v4h-4zM2.5 9.5h4v4h-4zM9.5 9.5h4v4h-4z" /></svg>
-            </button>
-            <button type="button" className={styles.tool} aria-pressed={view === 'list'} onClick={() => setView('list')} aria-label="as List">
-              <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 4h12M2 8h12M2 12h12" /></svg>
-            </button>
-          </div>
-          <label className={styles.search}>
-            <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.5" /><path d="m10.5 10.5 3 3" /></svg>
-            <input
-              ref={searchRef}
-              type="search"
-              value={query}
-              onChange={e => {
-                setQuery(e.target.value);
-                setSelKey(null);
-              }}
-              placeholder="Search"
-              aria-label="Search files, projects and apps"
-              enterKeyHint="search"
-              autoComplete="off"
-              autoCapitalize="off"
-              autoCorrect="off"
-              spellCheck={false}
-            />
-          </label>
+          <Choice bar className={styles.views} label="View" value={view} onPick={setView} options={VIEWS} />
+          <SearchField
+            inputRef={searchRef}
+            className={styles.search}
+            value={query}
+            onChange={q => {
+              setQuery(q);
+              setSelKey(null);
+            }}
+            label="Search files, projects and apps"
+          />
         </div>
 
         <nav className={styles.chips} aria-label="Places">
           {PLACES.map(p => (
-            <button
+            <GlassButton
               key={p.id}
+              even
               type="button"
               className={styles.chip}
+              gold={!searching && sameLoc(loc, p.path)}
               aria-current={!searching && sameLoc(loc, p.path) ? 'page' : undefined}
               onClick={() => go(p.path)}
             >
               {p.label}
-            </button>
+            </GlassButton>
           ))}
         </nav>
 

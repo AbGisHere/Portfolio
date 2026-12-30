@@ -24,10 +24,12 @@ dropped). `CHANGELOG.md` holds what each release changed and measured.
 
 ## Current release and follow-up
 
-**0.6.83** (2026-12-30) is current: a phone or tablet that struggles holds the
-view behind its OS for 2.5 s after a touch (one that's only a little late,
-250 ms), which took the iPad 9th from 8–18 fps in the apps to 44–49, and the
-laptop's dock clears an iPhone's home bar. Pushed without `qa`.
+**0.6.84** (2026-12-30) is current: a phone's keyboard moves the view once
+(Chrome on Android), Control Centre folds away whole from its Wi-Fi page, the
+film bars are one bar on phones, a tap that closes a panel does only that, and
+the OS has one search field. Pushed without `qa`.
+Not tried on a real phone yet: the keyboard (the owner's Redmi also showed the
+canvas black for ~0.1 s and a navy strip above the keyboard), the folding and the bars.
 Not fixed: the iPhone 13 on its side can lose its 3D scene while the apps are
 used (1 of 3 visits on `0.6.82`, 1 of 4 on `0.6.83`; the stills cover and the
 apps go on), probably memory, not confirmed; a page that stops answering on
@@ -177,6 +179,17 @@ Things the code relies on that are easy to break:
 - **A phone's keyboard** (`0.6.77`, `keyboard.js`) slides the scene up
   (`[data-lift]`, `AtmosphereField.jsx`) and takes what it still covers off
   the windows' area: never `scrollIntoView` in the OS, which moves the page.
+- **On Chrome for Android the keyboard lies over the page** (`0.6.84`,
+  `overlaysContent` in `keyboard.js`), so nothing resizes and the site makes the
+  one move. Use only the `height` of its `boundingRect`: its `top` isn't in the page's
+  px. While a field is in use `--lvh` is held on `<html>`; anything sized by the
+  large viewport uses `var(--lvh, 1lvh)`.
+- **The scene's film bars must end under the page's** (`0.6.84`,
+  `sceneBarShare` in `letterbox.js`): the canvas is taller than what shows.
+- **On touch, a panel that a tap elsewhere shuts needs a `TapAway` behind it**
+  (`0.6.84`): shut on the press, the phone gives the click to what's underneath.
+- **Controls side by side in an app's bar take `even`** (`0.6.84`,
+  `GlassButton.jsx`), and a search is a `SearchField`: panes in a row never match.
 - **The scene is `lvh` tall, so the browser's bar covers its foot** (`0.6.81`):
   on a phone on its side that's the bottom of the laptop's screen. What sits
   there adds `var(--foot)` (`readBar` in `keyboard.js`), as the dock does. It also
@@ -213,7 +226,7 @@ Things the code relies on that are easy to break:
   listed in `machine.js`'s `KEPT`, so Settings › Privacy shows it and can
   remove it.
 - **Pushes without `qa`** have been the owner's call release by release
-  (`0.6.12`–`0.6.67`, `0.6.69`–`0.6.71`, `0.6.73`–`0.6.74`, `0.6.76`–`0.6.79`, `0.6.82`–`0.6.83`); ask before each one ("Pre-push checks").
+  (`0.6.12`–`0.6.67`, `0.6.69`–`0.6.71`, `0.6.73`–`0.6.74`, `0.6.76`–`0.6.79`, `0.6.82`–`0.6.84`); ask before each one ("Pre-push checks").
 
 **Next:** the `0.6.x` device screen goes on (`ROADMAP.md`, "The device
 screen"): Photos, the last placeholder. Still open from
@@ -528,7 +541,7 @@ components/
   LampToggle.jsx       — the desk lamp as a control: click to switch day/night, drag its top half (0.3.11)
   SmoothScroll.jsx     — the scroll layer: the glide between viewpoints, publishes the descent's progress
   HouseExplorer.jsx    — the /house route's free camera view (dev only)
-  mac/                 — (0.6) the device's OS: MacDesktop (also /mac and /duo, dev only; MacStandaloneCanvas draws its wallpaper there; `duo` its Duo layout), LaptopScreen and DuoScreen (laid on the desk laptop and the Duo, through quadMatrix.js), MenuBar, DynamicIsland, Dock (`side="right"` on the Duo), Window, Notifications, ControlCentre; apps.jsx (the apps' names, menus, icons); SpotlightBar (the search field the island turns into) and SpotlightSheet (its results and answers), on spotlightStore.js, with spotlightSearch.js (what it finds; pure), spotlightAsk.js (its answers, written from the résumé), spotlightMath.js (sums and units; pure) and spotlightRun.js (what a result does); rehearsal.js (the first openings painted unseen, 0.6.73); AboutApp (the résumé, from app/resume.js); Welcome (0.6.80: a notification that opens About, once per load); SettingsApp, on systemStore.js (the OS's settings, one copy for it, Control Centre, the menu bar and the dock) with connections.js (networks and devices, Ask.jsx their password and PIN), status.js (clock, battery) and machine.js (the visitor's device, what the site keeps in their browser); GlassButton (a button of the real glass in a window); NotesApp (the dev log, from app/devlog.js, and the visitor's own notes), on notesStore.js; keyboard.js (room for a phone's keyboard) and touch.js (whether it's a phone or a tablet) and typed.js (what's typed, cut and cleaned safely; pure, also used by api/mail); oldColours.js (0.6.81: the OS's `color-mix()` for Safari before 16.2); MailApp, BrowserApp and browserSites.mjs (0.6.26: the Browser's sites, also read by next.config.mjs for the CSP); appControls.js and appMenus.js (each app's state and its own menus, 0.6.28); stores (window, island, glass, motion, panel); wallpaperShader (RIBBONS for the laptop, RIBBONS_TALL for the Duo), glassShader; screen.js (the laptop's mm)
+  mac/                 — (0.6) the device's OS: MacDesktop (also /mac and /duo, dev only; MacStandaloneCanvas draws its wallpaper there; `duo` its Duo layout), LaptopScreen and DuoScreen (laid on the desk laptop and the Duo, through quadMatrix.js), MenuBar, DynamicIsland, Dock (`side="right"` on the Duo), Window, Notifications, ControlCentre; apps.jsx (the apps' names, menus, icons); SpotlightBar (the search field the island turns into) and SpotlightSheet (its results and answers), on spotlightStore.js, with spotlightSearch.js (what it finds; pure), spotlightAsk.js (its answers, written from the résumé), spotlightMath.js (sums and units; pure) and spotlightRun.js (what a result does); rehearsal.js (the first openings painted unseen, 0.6.73); AboutApp (the résumé, from app/resume.js); Welcome (0.6.80: a notification that opens About, once per load); SettingsApp, on systemStore.js (the OS's settings, one copy for it, Control Centre, the menu bar and the dock) with connections.js (networks and devices, Ask.jsx their password and PIN), status.js (clock, battery) and machine.js (the visitor's device, what the site keeps in their browser); GlassButton (a button of the real glass in a window; `even` for an app's bar), SearchField (the OS's one search field), Choice (one of a few, sliding) and TapAway (0.6.84: a tap that shuts a panel goes no further); NotesApp (the dev log, from app/devlog.js, and the visitor's own notes), on notesStore.js; keyboard.js (room for a phone's keyboard) and touch.js (whether it's a phone or a tablet) and typed.js (what's typed, cut and cleaned safely; pure, also used by api/mail); oldColours.js (0.6.81: the OS's `color-mix()` for Safari before 16.2); MailApp, BrowserApp and browserSites.mjs (0.6.26: the Browser's sites, also read by next.config.mjs for the CSP); appControls.js and appMenus.js (each app's state and its own menus, 0.6.28); stores (window, island, glass, motion, panel); wallpaperShader (RIBBONS for the laptop, RIBBONS_TALL for the Duo), glassShader; screen.js (the laptop's mm)
   scroll/descent.js    — the progress store (`about`, `desk`, `contact`), outside React; `?scroll=`, `?desk=`, `?contact=` pin it
   scroll/intro.js      — the opening's intro: hold in the sky, tilt down, the scroll lock (0.5.38)
   scroll/houseReadiness.js — the house's preparation status and the scroll's holds for it (0.4.37)

@@ -12,17 +12,27 @@
   padding: 0 calc(var(--mm) * 2.4) calc(var(--mm) * 1.4);
 }
 
+/* (2026-12-30) The bar's controls in capsules of glass, as Finder's; the
+   address field the same pill as the OS's search (SearchField.jsx). */
+.toolbar .navs {
+  display: flex;
+  flex: none;
+  align-items: center;
+  padding: 0 calc(var(--mm) * 0.4);
+  cursor: default;
+}
+
 .nav {
   display: grid;
   flex: none;
   place-items: center;
-  width: calc(var(--mm) * 5.4);
-  height: calc(var(--mm) * 5.4);
+  width: calc(var(--mm) * 5);
+  height: calc(var(--mm) * 5);
   padding: 0;
   color: var(--os-ink);
   background: none;
   border: 0;
-  border-radius: calc(var(--mm) * 1.4);
+  border-radius: 999px;
   cursor: pointer;
 }
 
@@ -52,10 +62,39 @@
   outline-offset: calc(var(--px) * 1);
 }
 
-.address {
+.tab .address {
   position: relative;
   flex: 1;
   min-width: 0;
+  padding: 0;
+  font-weight: inherit;
+  cursor: text;
+}
+
+/* Searching: the magnifier, gold while it's typed in. */
+.lens {
+  position: absolute;
+  top: 50%;
+  left: calc(var(--mm) * 1.9);
+  width: calc(var(--mm) * 2.7);
+  height: calc(var(--mm) * 2.7);
+  color: var(--os-ink-dim);
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
+.address:focus-within .lens {
+  color: var(--os-gold-ink);
+}
+
+.tab .address:focus-within {
+  box-shadow:
+    inset 0 0 0 calc(var(--px) * 1.2) var(--os-gold),
+    0 0 0 calc(var(--px) * 3) color-mix(in srgb, var(--os-gold) 22%, transparent);
 }
 
 /* (0.6.58) Loading progress along the field's foot, clipped to its pill,
@@ -166,36 +205,27 @@
 
 .address input {
   width: 100%;
-  height: calc(var(--mm) * 5.6);
+  height: 100%;
   padding: 0 calc(var(--mm) * 5.6);
   color: var(--os-ink);
   font: inherit;
   text-align: center;
-  /* Glass on the window's body: a translucent fill, lit from above, a
-     fine rim and a soft inner shadow. */
-  background:
-    linear-gradient(to bottom, rgb(255 255 255 / 0.1), transparent 60%),
-    color-mix(in srgb, var(--os-ink) 6%, transparent);
+  background: none; /* the form is the glass */
   border: 0;
   border-radius: 999px;
   outline: none;
-  box-shadow:
-    inset 0 calc(var(--px) * 0.5) 0 rgb(255 255 255 / 0.22),
-    inset 0 calc(var(--px) * -0.5) 0 rgb(0 0 0 / 0.08),
-    inset 0 0 0 calc(var(--px) * 0.5) color-mix(in srgb, var(--os-ink) 14%, transparent),
-    inset 0 calc(var(--mm) * 0.5) calc(var(--mm) * 1.2) rgb(0 0 0 / 0.06);
   text-overflow: ellipsis;
 }
 
-/* The start page has no icon or reload to leave room for. */
-.address input:placeholder-shown {
-  padding-right: calc(var(--mm) * 1.6);
-  padding-left: calc(var(--mm) * 1.6);
+/* Searching, it reads from the left, after the magnifier. */
+.address[data-search] input,
+.address input:focus {
+  padding-left: calc(var(--mm) * 5.6);
+  text-align: left;
 }
 
-.address input:focus {
-  text-align: left;
-  box-shadow: inset 0 0 0 calc(var(--px) * 1.5) var(--os-gold);
+.address[data-search] input {
+  padding-right: calc(var(--mm) * 1.6);
 }
 
 .address input::placeholder {
@@ -742,7 +772,7 @@
   flex: 0 1 calc(var(--mm) * 30);
   align-items: center;
   min-width: calc(var(--mm) * 9);
-  height: calc(var(--mm) * 5.6);
+  height: 2.35em; /* the bar's (GlassButton.jsx, `even`) */
   color: var(--os-ink-dim);
   border-radius: calc(var(--mm) * 1.4);
 }

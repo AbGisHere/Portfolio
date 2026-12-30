@@ -72,6 +72,34 @@
   background-color: color-mix(in srgb, var(--os-gold-fill) 86%, #fff);
 }
 
+/* In a bar: every control the same height, the same frosting, the same rim. */
+.button[data-even] {
+  height: 2.35em;
+  padding-top: 0;
+  padding-bottom: 0;
+  /* Lit from above, a little shade at its foot: the curve of a pill of glass. */
+  background-image: linear-gradient(to bottom, rgb(255 255 255 / 11%), rgb(255 255 255 / 0%) 48%, rgb(40 28 10 / 7%));
+  background-color: color-mix(in srgb, rgb(62 57 50 / 82%) var(--os-k), rgb(255 254 251 / 84%));
+  box-shadow:
+    inset 0 calc(var(--px) * 1) calc(var(--px) * 0.7) rgb(255 255 255 / 34%),
+    inset 0 calc(var(--px) * -0.7) calc(var(--px) * 0.6) rgb(255 255 255 / 14%),
+    inset 0 0 0 calc(var(--px) * 0.6) rgb(255 255 255 / 8%),
+    0 0 0 calc(var(--px) * 0.5) rgb(60 44 20 / 14%),
+    0 calc(var(--px) * 0.6) calc(var(--px) * 1.6) rgb(0 0 0 / 12%);
+}
+
+.button[data-even][data-gold] {
+  background-color: var(--os-gold-fill);
+  box-shadow:
+    inset 0 calc(var(--px) * 0.8) calc(var(--px) * 0.6) rgb(255 246 222 / 55%),
+    0 0 0 calc(var(--px) * 0.5) rgb(60 44 20 / 14%),
+    0 calc(var(--px) * 0.6) calc(var(--px) * 1.6) rgb(0 0 0 / 14%);
+}
+
+.button[data-even]:hover:not(:disabled):not([data-gold]) {
+  background-color: color-mix(in srgb, rgb(64 60 53 / 94%) var(--os-k), rgb(255 255 255 / 98%));
+}
+
 @media (prefers-reduced-motion: reduce) {
   .button {
     transition: none;

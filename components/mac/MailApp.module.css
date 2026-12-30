@@ -23,15 +23,17 @@
 
 .to {
   display: inline-flex;
-  flex-wrap: wrap; /* at a large text size the address goes under the name */
-  align-items: baseline;
+  align-items: center;
+  gap: 0.55em;
   min-width: 0;
-  padding: calc(var(--mm) * 0.3) calc(var(--mm) * 1.6);
-  color: var(--os-gold-ink);
-  font-weight: 550;
+  margin: calc(var(--mm) * 0.7) 0;
+  padding: 0.18em 0.85em 0.18em 0.2em;
+  color: var(--os-ink);
   text-decoration: none;
-  background: var(--os-gold-soft);
-  border-radius: calc(var(--mm) * 2.2);
+  background: color-mix(in srgb, var(--os-ink) 8%, transparent);
+  border-radius: 2em;
+  box-shadow: inset 0 0 0 calc(var(--px) * 0.5) var(--os-line);
+  transition: background-color 0.2s ease;
 }
 
 .to:focus-visible {
@@ -39,12 +41,33 @@
   outline-offset: calc(var(--px) * 2);
 }
 
-/* The address slides out beside the name on hover or focus (always shown
-   where there's no hover), as a mailto link for writing directly. */
+/* Who it goes to, as a contact: the AbG seal, then the name. */
+.face {
+  flex: none;
+  width: 1.7em;
+  height: 1.7em;
+  border-radius: 50%;
+}
+
+.who {
+  display: flex;
+  align-items: baseline;
+  min-width: 0;
+}
+
+.name {
+  flex: none;
+  font-weight: 550;
+  white-space: nowrap;
+}
+
+/* The address slides out beside the name on hover or focus (always shown,
+   under the name, where there's no hover), as a mailto link for writing
+   directly. */
 .address {
   max-width: 0;
   overflow: hidden;
-  font-weight: 450;
+  color: var(--os-ink-dim);
   white-space: nowrap;
   opacity: 0;
   transition: max-width 0.28s ease, margin 0.28s ease, opacity 0.2s ease;
@@ -54,18 +77,39 @@
 .to:focus-visible .address {
   max-width: 30ch;
   margin-left: 0.6em;
-  opacity: 0.85;
+  opacity: 1;
+}
+
+@media (hover: hover) {
+  .to:hover {
+    background: color-mix(in srgb, var(--os-ink) 13%, transparent);
+  }
 }
 
 @media (hover: none) {
   .to {
-    column-gap: 0.6em;
+    gap: 0.7em;
+    padding: 0.35em 1.2em 0.35em 0.4em;
   }
 
-  .address {
+  .face {
+    width: 2.4em;
+    height: 2.4em;
+  }
+
+  .who {
+    flex-direction: column;
+    line-height: 1.25;
+  }
+
+  .address,
+  .to:hover .address,
+  .to:focus-visible .address {
     max-width: 100%;
+    margin-left: 0;
+    font-size: 0.84em;
     text-overflow: ellipsis;
-    opacity: 0.85;
+    opacity: 1;
   }
 }
 

@@ -13,6 +13,10 @@ import styles from './GlassButton.module.css';
  * covered) the pane is off and the button is frosted in CSS, as the cards
  * are. A pane is drawn under the page, so on a solid sheet (Finder's alert,
  * its preview on the Duo) wrap it in `<WindowGlass.Provider value={false}>`.
+ *
+ * `even` (2026-12-30): for the controls of an app's bar, side by side. One
+ * height and one frosting for all of them, with no pane: each pane picks up
+ * its own bit of wallpaper, so in a row they never matched (the owner).
  */
 export const WindowGlass = createContext(false);
 
@@ -44,15 +48,15 @@ function useScrolledGlass(elRef) {
     if (!box || typeof IntersectionObserver === 'undefined') return undefined;
     const io = new IntersectionObserver(es => setInView(es[es.length - 1].intersectionRatio > 0.98), { root: box, threshold: [0, 0.98, 1] });
     io.observe(el);
-    let from = box.scrollTop;
+    let from = [box.scrollLeft, box.scrollTop];
     let timer = 0;
     const settle = () => {
       timer = 0;
-      from = box.scrollTop;
+      from = [box.scrollLeft, box.scrollTop];
       clearGlassLive(el);
     };
     const onScroll = () => {
-      setGlassDragOffset(el, 0, from - box.scrollTop);
+      setGlassDragOffset(el, from[0] - box.scrollLeft, from[1] - box.scrollTop);
       clearTimeout(timer);
       timer = setTimeout(settle, 140);
     };
@@ -66,10 +70,10 @@ function useScrolledGlass(elRef) {
   return inView;
 }
 
-export default function GlassButton({ as: Tag = 'button', gold = false, className = '', children, ...rest }) {
+export default function GlassButton({ as: Tag = 'button', gold = false, even = false, className = '', children, ...rest }) {
   const elRef = useRef(null);
   const inView = useScrolledGlass(elRef);
-  const live = useContext(WindowGlass) && inView;
+  const live = useContext(WindowGlass) && inView && !even;
   const glassRef = useGlass(gold ? GOLD : CLEAR, live);
   const ref = useCallback(
     el => {
@@ -85,7 +89,8 @@ export default function GlassButton({ as: Tag = 'button', gold = false, classNam
       {...rest}
       className={`${styles.button} ${className}`}
       data-gold={gold || undefined}
-      data-over={!live || undefined}
+      data-over={(!live && !even) || undefined}
+      data-even={even || undefined}
     >
       {children}
     </Tag>

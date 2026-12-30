@@ -16,6 +16,7 @@ import { addVeil, flipReduceMotion, setSystem, useSystem } from './systemStore';
 import { DUO_MORPH_MS, setPanel } from './panelStore';
 import DynamicIsland from './DynamicIsland';
 import { openSpotlight, refocusSpotlight, useSpotlight } from './spotlightStore';
+import TapAway from './TapAway';
 import { islandLive } from './islandStore';
 import styles from './MenuBar.module.css';
 
@@ -359,12 +360,12 @@ export default memo(function MenuBar({ embedded = false, onLaunch, duo = false, 
   useEffect(() => {
     if (spotlight) setOpen(null);
   }, [spotlight]);
-  // The dock and the app's blur wait for the fold to finish.
-  useEffect(() => {
-    if (!duo) return undefined;
+  // The dock and the app's blur wait for the fold to finish (the Duo's; on the
+  // laptop only the welcome note listens, 2026-12-30).
+  useLayoutEffect(() => {
     setPanel(open ?? (ccLeaving ? '@cc' : spotlight ? '@spotlight' : null));
     return () => setPanel(null);
-  }, [duo, open, ccLeaving, spotlight]);
+  }, [open, ccLeaving, spotlight]);
   // (0.6.4) The screen's veil, which Display dims it with (systemStore.js).
   useEffect(() => addVeil(barRef.current?.closest('[data-screen]')?.querySelector('[data-dim-veil]')), []);
   // Settings, open at one of its panes.
@@ -422,6 +423,7 @@ export default memo(function MenuBar({ embedded = false, onLaunch, duo = false, 
     // so a window that stops the event can't keep the panel open.
     const onDown = e => {
       const t = e.target instanceof Element ? e.target : null;
+      if (t?.closest('[data-tap-away]')) return; // it shuts it on the click
       const inside = barRef.current?.contains(t) && t.closest('button, a, input, [role=menu], section[aria-label]');
       if (!inside) setOpen(null);
     };
@@ -445,6 +447,7 @@ export default memo(function MenuBar({ embedded = false, onLaunch, duo = false, 
 
   return (
     <header className={styles.bar} ref={barRef} data-duo={duo || undefined} data-away={(duo && spotlight) || undefined} data-touch={byTouch || undefined} onPointerDownCapture={pressed} onPointerDown={duo ? swipe : undefined}>
+      {open && (duo || byTouch) && <TapAway onAway={() => setOpen(null)} />}
       {duo && <div className={styles.swipe} aria-hidden="true" />}
       <nav className={styles.menus} aria-label="Menu bar">
         {menus.map(menu => {

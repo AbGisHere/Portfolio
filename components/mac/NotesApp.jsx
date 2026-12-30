@@ -11,6 +11,8 @@ import { runOpen } from './spotlightRun';
 import { plain } from './spotlightSearch';
 import { composing } from './typed';
 import styles from './NotesApp.module.css';
+import GlassButton from './GlassButton';
+import SearchField from './SearchField';
 
 /**
  * Notes (2026-12-26): the dev log (app/devlog.js), and the visitor's own
@@ -227,33 +229,24 @@ export default memo(function NotesApp() {
   const list = (
     <div className={styles.side}>
       <div className={styles.tools}>
-        <label className={styles.search}>
-          <svg viewBox="0 0 20 20" aria-hidden="true">
-            <circle cx="9" cy="9" r="5" />
-            <path d="M13 13l4 4" />
-          </svg>
-          <input
-            ref={field}
-            type="search"
-            value={query}
-            placeholder="Search"
-            aria-label="Search notes"
-            spellCheck={false}
-            onChange={e => setQuery(e.target.value)}
-            enterKeyHint="search"
-            autoCapitalize="off"
-            autoCorrect="off"
-            onKeyDown={e => {
-              if (composing(e)) return;
-              if (e.key === 'Escape') setQuery('');
-              const first = yours[0] ?? log[0];
-              if (e.key === 'Enter' && first) openNote(first.id);
-            }}
-          />
-        </label>
-        <button type="button" className={styles.tool} title={mine.length >= MOST ? `${MOST} notes is the most it holds` : 'New note'} aria-label="New note" disabled={mine.length >= MOST} onClick={write}>
-          <Icon d={PEN} />
-        </button>
+        <SearchField
+          inputRef={field}
+          className={styles.search}
+          value={query}
+          onChange={setQuery}
+          label="Search notes"
+          onKeyDown={e => {
+            if (composing(e)) return;
+            if (e.key === 'Escape') setQuery('');
+            const first = yours[0] ?? log[0];
+            if (e.key === 'Enter' && first) openNote(first.id);
+          }}
+        />
+        <GlassButton as="span" even className={styles.tool}>
+          <button type="button" title={mine.length >= MOST ? `${MOST} notes is the most it holds` : 'New note'} aria-label="New note" disabled={mine.length >= MOST} onClick={write}>
+            <Icon d={PEN} />
+          </button>
+        </GlassButton>
       </div>
       <nav className={styles.lists} aria-label="Notes">
         {yours.length > 0 && (
@@ -287,9 +280,11 @@ export default memo(function NotesApp() {
                 Notes
               </button>
             )}
-            <button type="button" className={styles.tool} title="Delete this note" aria-label="Delete this note" onClick={remove}>
-              <Icon d={BIN} />
-            </button>
+            <GlassButton as="span" even className={styles.tool}>
+              <button type="button" title="Delete this note" aria-label="Delete this note" onClick={remove}>
+                <Icon d={BIN} />
+              </button>
+            </GlassButton>
           </div>
           {own ? (
             <OwnNote key={own.id} note={own} field={page} unsaved={unsaved} />

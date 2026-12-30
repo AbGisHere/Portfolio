@@ -17,7 +17,7 @@
  *       drawn/s, GL draw+blit calls/draw, blits/draw, CPU ms/frame & /draw,
  *       FPS, vsync hit %, p50/p95/p99/max, late, jank (>50 ms), budget %,
  *       rest-nap state, screen redraws/s, desk chunk, lamp button;
- *   - stills (written beside the JSON, scripts/out/device-profile/shot-*):
+ *   - stills (written beside the JSON, named by device and iOS or Android version):
  *       garden (0.35), house (0.6), pool (0.96), screen (0.02), poolAlt (0.96);
  *   - moving (camera pinned along real 0.6.19 paths):
  *       flight (A→B), deskToScreen (B→C), climb (C→D→C), climbHouse (.35→.8→.35),
@@ -43,7 +43,7 @@
  * CPU ms/frame. Full detail goes to scripts/out/device-profile/.
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { Builder } from 'selenium-webdriver';
 import { Local } from 'browserstack-local';
@@ -127,7 +127,8 @@ function measure(ms, path, done) {
   // (0.6.49) The adaptive motion scale (0.6.43) per frame, where the page has the hook.
   const dm = window.__debugMotion; const scales = [];
   (function step(now) {
-    if (dm) scales.push(dm().frameScale);
+    // Its step, not `frameScale`: a frame puts that back to 1 before it ends (0.6.83).
+    if (dm) scales.push([1, 0.84, 0.72, 0.55][dm().motionTier] ?? 1);
     if (last !== undefined) gaps.push(now - last);
     last = now;
     if (p.calls > seen) { drawn++; calls += p.calls - seen; blits += p.blits - seenBlits; seen = p.calls; seenBlits = p.blits; }
@@ -324,6 +325,9 @@ const version = JSON.parse(readFileSync('package.json', 'utf8')).version;
 const build = `device-profile v${version} ${new Date().toISOString().slice(0, 16)}`;
 const outPath = OUT_FILE ? (OUT_FILE.includes('/') ? OUT_FILE : join(OUT, OUT_FILE)) : join(OUT, `profile-${version}-${THEME}${LAND ? '-side' : ''}.json`);
 
+mkdirSync(dirname(outPath), { recursive: true });
+const shotFile = (d, name) => join(dirname(outPath), `shot-${d.deviceName}-${d.osVersion}${LAND ? '-side' : ''}-${name}.png`.replace(/[^\w./-]+/g, '_'));
+
 const results = [];
 try {
   for (const d of devices) {
@@ -340,6 +344,17 @@ try {
     } catch (err) {
       row.note = `unavailable: ${String(err.message ?? err).split('\n')[0].slice(0, 140)}`;
       results.push(row); console.log(`n/a  ${d.deviceName}: ${row.note}`); continue;
+    }
+
+    // (0.6.83) A page that stops answering held the whole run up for 15 minutes:
+    // every call has a limit of its own, over the browser's.
+    for (const [m, secs] of [['executeScript', 45], ['executeAsyncScript', 135], ['get', 150], ['takeScreenshot', 60], ['quit', 30]]) {
+      const f = driver[m].bind(driver);
+      driver[m] = (...a) => {
+        let id;
+        const limit = new Promise((_, no) => { id = setTimeout(() => no(new Error(`timed out: no answer to ${m} in ${secs} s`)), secs * 1000); });
+        return Promise.race([f(...a), limit]).finally(() => clearTimeout(id));
+      };
     }
 
     const run = (fn, ...a) => driver.executeAsyncScript(`(${fn.toString()})(${a.map(x => JSON.stringify(x)).join(',')}${a.length ? ',' : ''}arguments[arguments.length - 1]);`);
@@ -522,7 +537,7 @@ try {
         for (const [name, v] of SHOTS) {
           await step(`shot ${name}`, async () => {
             await pin(v); await run(settle);
-            const file = join(OUT, `shot-${d.chip.replace(/[^\w.-]+/g, '_')}-${THEME}-${name}.png`);
+            const file = shotFile(d, `${THEME}-${name}`);
             writeFileSync(file, Buffer.from(await driver.takeScreenshot(), 'base64'));
             row.shots.push(file);
           });
@@ -571,7 +586,7 @@ try {
         await run(settle);
         row.rest.poolAlt = stats(await run(measure, 4000, null), row.hz, false);
         if (!SKIP_SHOTS) {
-          const file = join(OUT, `shot-${d.chip.replace(/[^\w.-]+/g, '_')}-${ALT_THEME}-pool.png`);
+          const file = shotFile(d, `${ALT_THEME}-pool`);
           writeFileSync(file, Buffer.from(await driver.takeScreenshot(), 'base64'));
           row.shots.push(file);
         }
@@ -622,7 +637,7 @@ try {
       if (row.rest) console.log(`  rest    ${Object.entries(row.rest).map(([k, s]) => `${k} ${fr(s)}`).join(' · ')}`);
       const sc = row.restState?.screen;
       if (sc) console.log(`  screen  ${sc.screen?.device ?? '?'} ${sc.screen?.ready ? 'drawn' : 'NOT drawn'} · ${sc.screenPerSec ?? '—'} redraws/s · desk ${sc.desk?.loaded ? 'in' : 'out'} · lamp ${sc.lamp ? 'up' : 'none'}`);
-      if (row.shots?.length) console.log(`  shots   ${row.shots.length} in ${OUT}`);
+      if (row.shots?.length) console.log(`  shots   ${row.shots.length} in ${dirname(outPath)}`);
       if (row.move) for (const [k, s] of Object.entries(row.move)) console.log(`  ${k.padEnd(13)} ${fm(s)}`);
       if (row.thermalDropPct != null) console.log(`  thermal       whole→wholeAgain FPS drop: ${row.thermalDropPct}%`);
       if (row.switch) console.log(`  ${'switch'.padEnd(13)} ${fm(row.switch)}`);

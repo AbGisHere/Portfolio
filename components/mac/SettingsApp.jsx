@@ -5,14 +5,14 @@ import { SITE } from '../../app/site';
 import { useTheme } from '../ThemeProvider';
 import { launchApp, setControls } from './appControls';
 import Ask from './Ask';
+import Choice from './Choice';
 import { copyText } from './clipStore';
 import { useConnections } from './connections';
 import { resetCtf } from './ctfStore';
 import GlassButton, { WindowGlass } from './GlassButton';
-import { glassLiveFor, kickGlass } from './glassStore';
 import { islandLive } from './islandStore';
 import { aheadText, forget, keptHere, machineFacts, screenText, sizeText } from './machine';
-import { osReduceMotion } from './motionStore';
+import SearchField from './SearchField';
 import { batteryNote, batteryPct, POWER_SOURCE, timeText, useBattery, useClock } from './status';
 import {
   flipBluetooth,
@@ -95,29 +95,6 @@ const Switch = ({ label, on, onFlip }) => (
     <span />
   </GlassButton>
 );
-
-/** One of a few: a piece of gold glass under the picked one, that slides. */
-const SLIDE_MS = 380; // SettingsApp.module.css, `.picked`
-function Choice({ label, options, value, onPick }) {
-  const at = options.findIndex(([id]) => id === value);
-  const was = useRef(at);
-  useLayoutEffect(() => {
-    if (was.current === at) return;
-    was.current = at;
-    // The WebGL glass follows it all the way (glassStore.js).
-    glassLiveFor(osReduceMotion() ? 0 : SLIDE_MS + 80);
-  }, [at]);
-  return (
-    <div className={styles.choice} role="group" aria-label={label} data-still={osReduceMotion() || undefined} style={{ '--n': options.length, '--at': at }}>
-      <GlassButton as="span" gold className={styles.picked} aria-hidden="true" onTransitionEnd={() => kickGlass()} />
-      {options.map(([id, name]) => (
-        <button key={id} type="button" aria-pressed={value === id} onClick={() => onPick(id)}>
-          {name}
-        </button>
-      ))}
-    </div>
-  );
-}
 
 /** Networks or devices: a row each, a tick on the ones in use. */
 function Picks({ sections, onPick, ask }) {
@@ -258,7 +235,7 @@ function DockPane() {
   return (
     <Group note="It always steps aside for an app in full screen. Move the pointer to the bottom edge to bring it back.">
       <Row label="Magnification" sub="How far icons swell under the pointer">
-        <Choice label="Magnification" value={magnify} onPick={v => setSystem({ magnify: v })} options={[['off', 'Off'], ['small', 'Small'], ['large', 'Large']]} />
+        <Choice className={styles.choice} label="Magnification" value={magnify} onPick={v => setSystem({ magnify: v })} options={[['off', 'Off'], ['small', 'Small'], ['large', 'Large']]} />
       </Row>
       <Row label="Hide the dock until it’s needed">
         <Switch label="Hide the dock until it’s needed" on={hide} onFlip={() => setSystem({ hideDock: !hide })} />
@@ -303,7 +280,7 @@ function DisplayPane({ duo }) {
           <Brightness />
         </Row>
         <Row label="Text size" sub={duo ? 'In every app' : 'In every app. Ctrl or ⌘ with + and − changes just the one in front.'}>
-          <Choice label="Text size" value={text} onPick={v => setSystem({ textSize: v })} options={[[-1, '85%'], [0, '100%'], [1, '115%'], [2, '130%'], [3, '150%']]} />
+          <Choice className={styles.choice} label="Text size" value={text} onPick={v => setSystem({ textSize: v })} options={[[-1, '85%'], [0, '100%'], [1, '115%'], [2, '130%'], [3, '150%']]} />
         </Row>
       </Group>
       <Group title="The screen you’re really looking at">
@@ -324,7 +301,7 @@ function ClockPane({ duo }) {
     <>
       <Group title="Menu bar">
         <Row label="Clock" sub={clock === 'auto' ? 'As your device writes it' : null}>
-          <Choice label="Clock" value={clock} onPick={v => setSystem({ clock: v })} options={[['auto', 'Automatic'], ['12', '12-hour'], ['24', '24-hour']]} />
+          <Choice className={styles.choice} label="Clock" value={clock} onPick={v => setSystem({ clock: v })} options={[['auto', 'Automatic'], ['12', '12-hour'], ['24', '24-hour']]} />
         </Row>
         {!duo && (
           <Row label="Show the date">
@@ -548,29 +525,17 @@ export default memo(function SettingsApp() {
 
   const list = (
     <div className={styles.side}>
-      <label className={styles.search}>
-        <svg viewBox="0 0 20 20" aria-hidden="true">
-          <circle cx="9" cy="9" r="5" />
-          <path d="M13 13l4 4" />
-        </svg>
-        <input
-          ref={field}
-          type="search"
-          value={query}
-          placeholder="Search"
-          aria-label="Search settings"
-          spellCheck={false}
-          onChange={e => setQuery(e.target.value)}
-          enterKeyHint="search"
-          autoCapitalize="off"
-          autoCorrect="off"
-          onKeyDown={e => {
-            if (composing(e)) return;
-            if (e.key === 'Escape') setQuery('');
-            if (e.key === 'Enter' && shown[0]?.[0]) go(shown[0][0].id);
-          }}
-        />
-      </label>
+      <SearchField
+        inputRef={field}
+        value={query}
+        onChange={setQuery}
+        label="Search settings"
+        onKeyDown={e => {
+          if (composing(e)) return;
+          if (e.key === 'Escape') setQuery('');
+          if (e.key === 'Enter' && shown[0]?.[0]) go(shown[0][0].id);
+        }}
+      />
       <div className={styles.lists}>
         {!q && (
           <button type="button" className={styles.me} onClick={() => launchApp('about')}>

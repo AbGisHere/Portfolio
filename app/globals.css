@@ -40,6 +40,18 @@ body {
   scrollbar-color: color-mix(in oklab, var(--ink) 35%, transparent) transparent;
 }
 
+/* (2026-12-30) A phone's scrollbar shows only while scrolling, as a pale line
+   down the film bars on the glides. */
+@media (hover: none) and (pointer: coarse) {
+  html {
+    scrollbar-width: none;
+  }
+
+  html::-webkit-scrollbar {
+    display: none;
+  }
+}
+
 h1 {
   font-family: var(--font-display), sans-serif;
   font-weight: 800;

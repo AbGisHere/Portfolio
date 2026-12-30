@@ -7,7 +7,13 @@
   left: 0;
   width: 0;
   height: 100vh;
-  height: 100lvh;
   visibility: hidden;
   pointer-events: none;
+}
+
+/* Held still while a field is typed in (mac/keyboard.js). */
+@supports (height: 1lvh) {
+  .probe {
+    height: calc(100 * var(--lvh, 1lvh));
+  }
 }

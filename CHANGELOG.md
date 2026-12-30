@@ -6,6 +6,49 @@ in `CLAUDE.md` and `docs/parts/`. Measurements are production builds on an Apple
 Chromium unless noted. "GPU ms" is `?bench` (median of interleaved runs,
 budget 8.33 ms at 120 Hz); "idle" is main-thread ms per second at rest.
 
+## 0.6.84 — 2026-12-30
+
+Smoother in the hand on phones, and one search field for the whole OS. Most of it
+from the owner's recordings on a Redmi and a Galaxy S25.
+
+- **A phone's keyboard moves the view once.** Chrome slid the page while the site
+  lifted the scene, so the device left the top of the screen, with a black band
+  as the keyboard closed. On Chrome for Android the site now takes the whole move
+  (the VirtualKeyboard API): one slide up and one back. From the second time on
+  it starts with the tap, guessing the last height. iPhones move the page
+  themselves, as before.
+- **Control Centre folds away whole.** Closed with its Wi-Fi or Bluetooth page
+  open on the Duo, the page stood still and was cut off at the end; it now folds into
+  the status ring too. Going back from that page no longer makes the button jump
+  as it lands.
+- **One black bar on the glides, not two.** The 3D scene sized its bars by the
+  full height, browser bar included, and the page by what shows, so on phones a
+  strip of the scene's black lay under the page's bar with the speed lines over it.
+  A phone's scrollbar, a pale line down the bars, is hidden.
+- **A tap that closes a panel only closes it.** On touch screens it also opened
+  whatever was underneath. Control Centre, Notification Centre, the menus,
+  Spotlight and the island's card.
+- **One search field** (`SearchField.jsx`) in Finder, Notes and Settings, with a
+  clear button; the Browser's address field matches it. The controls in an app's
+  bar share one height and one frosting (`GlassButton`'s `even`): with a pane
+  each, every one showed a different bit of wallpaper. Finder's view switch is
+  Settings' sliding pick (`Choice.jsx`), and its header on the Duo is no longer cut off.
+- **Mail's To** is a contact, with the AbG seal.
+- **The welcome note leaves at once** when a panel opens on the laptop; it
+  showed through the glass.
+- **Checks:** `device-profile` can no longer hang on a call, and saves its
+  pictures beside its results.
+
+Measured in Chromium with a phone's browser bar imitated: black under the page's
+bar 3 px on `0.6.83`, 0 now. On an Android emulator (Chrome 134, the stills),
+eight fields in six apps each gave one move up and one down.
+
+Not tried on a real phone yet: the keyboard, the folding and the bars. Mail's
+message field didn't open the keyboard on one try of two on the emulator.
+
+Checked: unit 136/136 (a new one for the film bars), adaptive 14/14, hygiene all
+passed, screen 7/7. Pushed without `qa`.
+
 ## 0.6.83 — 2026-12-30
 
 The slowest phones and tablets smoother in the apps.

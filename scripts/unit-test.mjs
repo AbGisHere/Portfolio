@@ -11,6 +11,7 @@ import { test } from 'node:test';
 import { SHAPES, VIEWS, cover, shapeFor, stillUrl } from '../components/gradient/stills/shapes.mjs';
 import { SPOTS } from '../components/gradient/stills/spots.js';
 import { unmix } from '../components/mac/oldColours.js';
+import { letterboxShare, sceneBarShare, seeScreen } from '../components/scroll/letterbox.js';
 import { Utf8Decoder } from '../components/utf8.js';
 import './grass-ranges-test.mjs';
 import './house-fitting-test.mjs';
@@ -651,3 +652,17 @@ function geoArgs(r) {
   const [size, horizon, haze, height, sharp, sun, seed] = targetGeo(r);
   return { size, horizon, mist: { ...mistOf(r.mist), haze, height, sharp, sun, seed }, aspect: r.aspect, crests: false };
 }
+
+test("the scene's film bars end under the page's, with a phone's browser bar out or away", () => {
+  const mid = { about: 1, desk: 0.2 };
+  const canvas = 760;
+  const page = h => letterboxShare(393, h, mid) * h;
+  for (const h of [700, 760, 700, 730]) {
+    seeScreen(393, h);
+    const scene = sceneBarShare(393, canvas, mid) * canvas;
+    assert.ok(scene > 0 && scene <= page(h) + 1e-9, `${h}: scene ${scene}, page ${page(h)}`);
+  }
+  // A turned phone or a resized window starts again.
+  seeScreen(1280, 800);
+  assert.equal(sceneBarShare(1280, 800, mid), letterboxShare(1280, 800, mid));
+});

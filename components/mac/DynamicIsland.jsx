@@ -11,6 +11,8 @@ import { islandLive, setIslandPillHidden, useIsland, useIslandLive } from './isl
 import { hasMusic, seekMusic, setOutput, skip, stopMusic, toggleMusic, trackAt, useMusic } from './musicStore';
 import SpotlightBar from './SpotlightBar';
 import { closeSpotlight, openSpotlight, refocusSpotlight, useSpotlight } from './spotlightStore';
+import TapAway from './TapAway';
+import { isTouchScreen } from './touch';
 import { getWindows } from './windowStore';
 import styles from './DynamicIsland.module.css';
 
@@ -100,7 +102,7 @@ export default memo(function DynamicIsland({ embedded = false, duo = false }) {
   useEffect(() => {
     if (!spotlight) return undefined;
     const onDown = e => {
-      if (!(e.target instanceof Element && e.target.closest('[data-spotlight]'))) closeSpotlight();
+      if (!(e.target instanceof Element && e.target.closest('[data-spotlight], [data-tap-away]'))) closeSpotlight();
     };
     const onBlur = () => {
       if (document.activeElement?.tagName === 'IFRAME') closeSpotlight();
@@ -200,7 +202,7 @@ export default memo(function DynamicIsland({ embedded = false, duo = false }) {
   useEffect(() => {
     if (!hover) return undefined;
     const away = e => {
-      if (e.pointerType === 'touch' && !islandRef.current?.contains(e.target)) setHover(false);
+      if (e.pointerType === 'touch' && !islandRef.current?.contains(e.target) && !e.target.closest?.('[data-tap-away]')) setHover(false);
     };
     window.addEventListener('pointerdown', away, true);
     return () => window.removeEventListener('pointerdown', away, true);
@@ -361,6 +363,14 @@ export default memo(function DynamicIsland({ embedded = false, duo = false }) {
       <span ref={glassRef} className={styles.glassFoot} aria-hidden="true" />
       <span className={styles.camera} aria-hidden="true" />
     </div>
+    {(spotlight || hover) && (duo || isTouchScreen()) && (
+      <TapAway
+        onAway={() => {
+          setHover(false);
+          if (spotlight) closeSpotlight();
+        }}
+      />
+    )}
     {sheet.show && <SpotlightSheet leaving={sheet.leaving} duo={duo} />}
     {bubble.show && (
       <div

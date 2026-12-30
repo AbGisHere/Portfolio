@@ -111,8 +111,13 @@ export default memo(function MailApp() {
       <div className={styles.row}>
         <span className={styles.label}>To:</span>
         <a className={styles.to} href={`mailto:${ADDRESS}`} title={`Email ${ADDRESS} directly`}>
-          Abhinav Gupta
-          <span className={styles.address}>{ADDRESS}</span>
+          {/* The AbG seal, About's. */}
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img className={styles.face} src="/apple-icon.png" alt="" draggable={false} />
+          <span className={styles.who}>
+            <span className={styles.name}>Abhinav Gupta</span>
+            <span className={styles.address}>{ADDRESS}</span>
+          </span>
         </a>
       </div>
       <label className={styles.row}>

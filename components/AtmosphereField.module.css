@@ -12,12 +12,12 @@
   left: 0;
   width: 100%;
   height: 100vh;
-  height: 100lvh;
   z-index: 0;
   pointer-events: none;
   overflow: hidden;
-  /* (2026-12-29) Slid up from under an on-screen keyboard (mac/keyboard.js). */
-  transition: transform 0.28s cubic-bezier(0.2, 0.8, 0.2, 1);
+  /* (2026-12-29) Slid up from under an on-screen keyboard (mac/keyboard.js),
+     as a camera would tilt: it eases off and it eases in (2026-12-30). */
+  transition: transform 0.46s cubic-bezier(0.35, 0, 0.15, 1);
   /* cqh = the scene's height, which the renderers size the sun by. */
   container-type: size;
   /* Backdrop: each recipe's sky as CSS, behind the renderer. It shows before
@@ -28,6 +28,14 @@
 
 :global(:root[data-theme='night']) .field {
   background: var(--sky-night);
+}
+
+/* (2026-12-30) `--lvh` is 1lvh, held still while a field is typed in
+   (mac/keyboard.js). Asked for: a value with `var()` can't fall back. */
+@supports (height: 1lvh) {
+  .field {
+    height: calc(100 * var(--lvh, 1lvh));
+  }
 }
 
 /* (0.5.38) Until the opening's intro has run (MistCanvas sets `data-intro`

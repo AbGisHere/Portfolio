@@ -25,7 +25,10 @@ export default function Welcome({ duo, onOpenApp }) {
   const [held, setHeld] = useState(false);
   const { windows } = useWindows();
   const panel = usePanel();
-  const busy = windows.length > 0 || Boolean(panel);
+  // On the laptop the bar's own menus are clear of it; what opens on the right
+  // and Spotlight aren't.
+  const under = duo ? Boolean(panel) : ['@cc', '@notes', '@battery', '@spotlight'].includes(panel);
+  const busy = windows.length > 0 || under;
   const flat = useGlassFlat();
   const busyRef = useRef(busy);
   busyRef.current = busy;
@@ -78,6 +81,7 @@ export default function Welcome({ duo, onOpenApp }) {
         <ul
           className={styles.banner}
           data-in={at === 'in' || undefined}
+          data-under={under || undefined}
           data-still={osReduceMotion() || undefined}
           onPointerEnter={() => setHeld(true)}
           onPointerLeave={() => setHeld(false)}

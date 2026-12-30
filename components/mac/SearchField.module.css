@@ -1,0 +1,105 @@
+/* The search field (SearchField.jsx). Its class is doubled where an app styles
+   its own inputs, buttons and drawings by tag. */
+.field.field {
+  display: flex;
+  gap: 0.6em;
+  align-items: center;
+  min-width: 0;
+  height: 2.35em;
+  padding: 0 0.95em 0 0.85em;
+  font-weight: inherit;
+  text-align: left;
+  cursor: text;
+  transition:
+    background-color 0.18s,
+    box-shadow 0.2s ease;
+}
+
+.field.field .lens {
+  flex: none;
+  width: 1.12em;
+  height: 1.12em;
+  color: var(--os-ink-dim);
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  transition: color 0.2s ease;
+}
+
+.field.field input {
+  flex: 1;
+  width: 0;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  color: inherit;
+  font: inherit;
+  text-overflow: ellipsis;
+  background: none;
+  border: 0;
+  border-radius: 0;
+  outline: none;
+  appearance: none;
+  user-select: text;
+}
+
+.field.field input::placeholder {
+  color: var(--os-ink-dim);
+  opacity: 1;
+}
+
+.field.field input::-webkit-search-decoration, /* iPhone Safari's own magnifier, beside ours */
+.field.field input::-webkit-search-cancel-button {
+  display: none;
+}
+
+/* Typed in: a gold line round the glass and a soft glow, the magnifier gold. */
+.field.field:focus-within {
+  box-shadow:
+    inset 0 0 0 calc(var(--px) * 1.2) var(--os-gold),
+    0 0 0 calc(var(--px) * 3) color-mix(in srgb, var(--os-gold) 22%, transparent);
+}
+
+.field.field:focus-within .lens {
+  color: var(--os-gold-ink);
+}
+
+.field.field .clear {
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 1.35em;
+  height: 1.35em;
+  margin-right: -0.35em;
+  padding: 0;
+  color: var(--os-ink);
+  background: color-mix(in srgb, var(--os-ink) 18%, transparent);
+  border: 0;
+  border-radius: 50%;
+  cursor: default;
+}
+
+/* A finger's room round a small ×. */
+.field.field .clear::after {
+  position: absolute;
+  inset: -0.5em;
+  content: '';
+}
+
+.field.field .clear svg {
+  width: 78%;
+  height: 78%;
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 1.3;
+  stroke-linecap: round;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .field.field,
+  .field.field .lens {
+    transition: none;
+  }
+}

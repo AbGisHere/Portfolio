@@ -238,6 +238,14 @@ export const DUO_MM = { w: TS.w * 1000, h: TS.h * 1000 };
 let duoRest = null;
 let duoLayWidth = 626;
 const duoRestListeners = new Set();
+/** (2026-12-30) Until when the whole scene is sliding (mac/keyboard.js): the
+    view on it holds still meanwhile, so the slide has the GPU to itself. */
+let slidesTill = 0;
+export const sceneSlidesTill = () => slidesTill;
+export const slideScene = ms => {
+  slidesTill = performance.now() + ms;
+};
+
 export const getDuoRest = () => duoRest;
 export function publishDuoRest(q) {
   duoRest = q;

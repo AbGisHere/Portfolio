@@ -2,7 +2,7 @@
 
 import { useEffect, useRef } from 'react';
 import { getDescent, subscribeDescent } from './descent';
-import { letterboxAt, letterboxShare } from './letterbox';
+import { letterboxAt, letterboxShare, seeScreen } from './letterbox';
 import styles from './Letterbox.module.css';
 import SpeedLines from './SpeedLines';
 
@@ -40,8 +40,10 @@ export default function Letterbox() {
     const onResize = () => {
       w = window.innerWidth;
       h = window.innerHeight;
+      seeScreen(w, h);
       apply();
     };
+    seeScreen(w, h);
     apply();
     const off = subscribeDescent(apply);
     window.addEventListener('resize', onResize);

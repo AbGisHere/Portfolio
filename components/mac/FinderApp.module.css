@@ -84,10 +84,36 @@
   border-bottom: calc(var(--px) * 0.5) solid var(--os-line);
 }
 
-.nav,
-.views {
+/* (2026-12-30) The header's controls are glass, as Settings' and Mail's are:
+   the arrows a capsule (GlassButton.jsx), the view a sliding pick
+   (Choice.jsx), the search the OS's own (SearchField.jsx). */
+.toolbar .nav {
   display: flex;
-  gap: calc(var(--mm) * 0.3);
+  align-items: center;
+  gap: calc(var(--mm) * 0.2);
+  padding: 0 calc(var(--mm) * 0.4);
+  cursor: default;
+}
+
+.toolbar .views {
+  flex: none;
+}
+
+.toolbar .views button {
+  display: grid;
+  place-items: center;
+  width: calc(var(--mm) * 5);
+  padding: 0;
+}
+
+.toolbar .views svg {
+  width: calc(var(--mm) * 2.6);
+  height: calc(var(--mm) * 2.6);
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
 .tool {
@@ -97,7 +123,7 @@
   height: calc(var(--mm) * 4.2);
   padding: 0;
   border: 0;
-  border-radius: calc(var(--mm) * 1);
+  border-radius: 999px;
   color: var(--os-ink);
   background: none;
   cursor: default;
@@ -137,51 +163,9 @@
   text-overflow: ellipsis;
 }
 
-.search {
-  display: flex;
-  align-items: center;
-  gap: calc(var(--mm) * 0.8);
-  min-width: 0;
+.toolbar .search {
+  flex: 0 1 auto;
   width: calc(var(--mm) * 24);
-  padding: calc(var(--mm) * 0.7) calc(var(--mm) * 1.2);
-  border-radius: calc(var(--mm) * 1.2);
-  background: color-mix(in srgb, var(--os-ink) 7%, transparent);
-}
-
-.search svg {
-  flex: none;
-  width: calc(var(--mm) * 2.4);
-  height: calc(var(--mm) * 2.4);
-  fill: none;
-  stroke: var(--os-ink-dim);
-  stroke-width: 1.6;
-  stroke-linecap: round;
-}
-
-.search input {
-  flex: 1;
-  min-width: 0;
-  padding: 0;
-  border: 0;
-  outline: none;
-  color: inherit;
-  font: inherit;
-  background: none;
-  user-select: text;
-}
-
-.search input::placeholder {
-  color: var(--os-ink-dim);
-}
-
-.search input::-webkit-search-decoration, /* iPhone Safari's own magnifier, beside ours */
-.search input::-webkit-search-cancel-button {
-  display: none;
-}
-
-.search:focus-within {
-  outline: calc(var(--px) * 2) solid var(--os-gold);
-  outline-offset: 0;
 }
 
 /* ── Content ─────────────────────────────────────────────────────────── */
@@ -484,8 +468,8 @@
 /* (2026-12-26) In em (the Finder's text, 12.75px on the laptop: 520px), so
    they hold at any size the OS is laid out at. */
 @container (max-width: 40.78em) {
-  .search {
-    width: calc(var(--mm) * 16);
+  .toolbar .search {
+    width: calc(var(--mm) * 21);
   }
 }
 
@@ -555,35 +539,41 @@
     display: flex;
     flex: none;
     gap: calc(var(--mm) * 0.8);
-    padding: calc(var(--mm) * 1.2) calc(var(--mm) * 2) 0;
+    padding: calc(var(--mm) * 0.6) calc(var(--mm) * 2) calc(var(--mm) * 0.8);
     overflow-x: auto;
     scrollbar-width: none;
+  }
+
+  /* The header is two rows here, one piece: no line between them, and what
+     scrolls under it fades out instead of being cut off. */
+  .toolbar {
+    border-bottom: 0;
+  }
+
+  /* The window's title says where this is already, so the search has the room. */
+  .where {
+    display: none;
+  }
+
+  .toolbar .search {
+    flex: 1;
+    width: 0;
+  }
+
+  .grid,
+  .list {
+    padding-top: calc(var(--mm) * 2.4);
+    -webkit-mask-image: linear-gradient(to bottom, transparent, #000 calc(var(--mm) * 3));
+    mask-image: linear-gradient(to bottom, transparent, #000 calc(var(--mm) * 3));
   }
 
   .chips::-webkit-scrollbar {
     display: none;
   }
 
-  .chip {
-    flex: none;
+  .chips .chip {
+    padding: 0 calc(var(--mm) * 1.9);
     white-space: nowrap;
-    padding: calc(var(--mm) * 0.7) calc(var(--mm) * 1.8);
-    border: 0;
-    border-radius: 999px;
-    color: inherit;
-    font: inherit;
-    background: color-mix(in srgb, var(--os-ink) 7%, transparent);
-  }
-
-  .chip[aria-current='page'] {
-    color: var(--os-gold-ink);
-    font-weight: 600;
-    background: var(--os-gold-soft);
-  }
-
-  .chip:focus-visible {
-    outline: calc(var(--px) * 2) solid var(--os-gold);
-    outline-offset: calc(var(--px) * 1);
   }
 }
 
