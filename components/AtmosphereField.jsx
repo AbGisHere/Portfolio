@@ -135,7 +135,10 @@ export default function AtmosphereField() {
   useEffect(() => {
     if (!hasDevice) return undefined;
     let offDescent = null;
-    const pick = () => setDevice(window.innerHeight > window.innerWidth ? 'duo' : 'laptop');
+    const pick = () => {
+      import('./mac/MacDesktop').catch(() => {});
+      setDevice(window.innerHeight > window.innerWidth ? 'duo' : 'laptop');
+    };
     const onDescent = () => {
       const d = getDescent();
       if (!((d.about ?? 0) > 0.001 || (d.desk ?? 0) > 0 || (d.contact ?? 0) > 0)) return;

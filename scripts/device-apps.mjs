@@ -60,6 +60,20 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 // ---- in the page ----
 function hooks() {
+  // Where the page feels a touch (`aim`, below).
+  if (!window.__box) addEventListener('touchstart', e => { window.__felt = [e.touches[0].clientX, e.touches[0].clientY]; }, { capture: true, passive: true });
+  // An element's box on the screen. Older browsers give it in the element's own
+  // zoomed units, inside an app at a larger text size (`zoomOver`, glassStore.js).
+  const probe = document.createElement('div');
+  probe.style.cssText = 'position:absolute;top:0;left:0;width:10px;height:10px;visibility:hidden;zoom:2';
+  document.body.append(probe);
+  const old = probe.getBoundingClientRect().width < 15;
+  probe.remove();
+  window.__box = el => {
+    const b = el.getBoundingClientRect(); let by = 1;
+    if (old) for (let n = el; n; n = n.parentElement) by *= parseFloat(n.style?.zoom) || 1;
+    return by === 1 ? b : new DOMRect(b.left * by, b.top * by, b.width * by, b.height * by);
+  };
   window.__errs ??= (() => {
     const e = [];
     addEventListener('error', x => e.push(`error: ${x.message || x.target?.src || x.target?.href || x.type}`.slice(0, 160)), true);
@@ -88,12 +102,12 @@ function act(sel, n, ms, readySel, done) {
 function audit(sel) {
   const root = document.querySelector(sel);
   if (!root) return { missing: sel };
-  const R = root.getBoundingClientRect();
+  const R = window.__box(root);
   const out = { size: [Math.round(R.width), Math.round(R.height)], cut: [], outside: [], broken: [], odd: [], small: [], chars: root.innerText.trim().length };
   const say = el => (el.innerText || el.getAttribute('aria-label') || el.tagName).trim().replace(/\s+/g, ' ').slice(0, 50);
   const scrolls = el => { for (let p = el.parentElement; p && p !== root.parentElement; p = p.parentElement) { const c = getComputedStyle(p); if (/auto|scroll/.test(c.overflowX + c.overflowY)) return true; } return false; };
   for (const el of root.querySelectorAll('*')) {
-    const r = el.getBoundingClientRect();
+    const r = window.__box(el);
     if (!r.width || !r.height) continue;
     const c = getComputedStyle(el);
     if (c.visibility === 'hidden' || c.opacity === '0' || el.closest('[aria-hidden="true"], .visually-hidden')) continue;
@@ -115,12 +129,12 @@ function scroller(sel) {
   const root = document.querySelector(sel);
   if (!root) return null;
   document.querySelectorAll('[data-t-scroll]').forEach(e => e.removeAttribute('data-t-scroll'));
-  const all = [...root.querySelectorAll('*')].filter(e => e.scrollHeight > e.clientHeight + 24 && /auto|scroll/.test(getComputedStyle(e).overflowY) && e.getBoundingClientRect().height > 60);
+  const all = [...root.querySelectorAll('*')].filter(e => e.scrollHeight > e.clientHeight + 24 && /auto|scroll/.test(getComputedStyle(e).overflowY) && window.__box(e).height > 60);
   const el = all.sort((a, b) => b.clientHeight * b.clientWidth - a.clientHeight * a.clientWidth)[0];
   if (!el) return null;
   el.setAttribute('data-t-scroll', '');
   if (el.scrollTop > el.scrollHeight - el.clientHeight - 4) el.scrollTop = 0; // the Terminal sits at its end
-  const r = el.getBoundingClientRect();
+  const r = window.__box(el);
   return { x: Math.round(r.left + r.width / 2), y0: Math.round(r.top + r.height * 0.75), y1: Math.round(r.top + r.height * 0.25), top: Math.round(el.scrollTop), room: el.scrollHeight - el.clientHeight };
 }
 
@@ -197,10 +211,20 @@ for (const d of devices) {
     if (errs.includes('page reloaded')) throw new Error(`${k}: the page reloaded itself`);
   };
   const tap = async (k, sel, i = 0, ms = 1500, ready = null) => { const r = await t.wait(act, sel, i, ms, ready); row.steps[k] = { ...row.steps[k], open: r }; if (r.missing) throw new Error(`nothing to tap: ${sel}`); return r; };
+  // Safari up to iOS 18 feels a scripted touch higher than asked, by the height of
+  // what's over the page (47–70 px): one tap on the wallpaper measures it.
+  let off = 0;
+  const aim = async () => {
+    const a = await t.js(() => { window.__felt = null; return { x: Math.round(innerWidth / 2), y0: Math.round(innerHeight / 2), y1: Math.round(innerHeight / 2) }; });
+    await t.swipe(a); await sleep(400);
+    const felt = await t.js(() => window.__felt);
+    off = felt ? Math.round(felt[1] - a.y0) : 0;
+    row.touchOff = felt ? off : null;
+  };
   const swipe = async k => {
     const a = await t.js(scroller, W);
     if (!a) { row.steps[k] = { ...row.steps[k], swipe: 'nothing to scroll' }; return; }
-    await t.swipe(a); await sleep(900);
+    await t.swipe({ ...a, y0: a.y0 - off, y1: a.y1 - off }); await sleep(900);
     const at = await t.js(() => Math.round(document.querySelector('[data-t-scroll]')?.scrollTop ?? -1));
     row.steps[k] = { ...row.steps[k], swipe: `${a.top}→${at} of ${a.room}` };
     await t.js(() => { const e = document.querySelector('[data-t-scroll]'); if (e) e.scrollTop = e.scrollHeight; });
@@ -232,6 +256,7 @@ for (const d of devices) {
     row.view = await t.js(() => ({ w: innerWidth, h: innerHeight, dpr: devicePixelRatio, duo: !!document.querySelector('[data-screen][data-duo]'), renderer: document.querySelector('[data-renderer]')?.dataset.renderer }));
     await step('os', () => look('os', '[data-screen]'));
     await sleep(3000); await shot('os-later');
+    await step('aim', aim);
 
     for (const app of APPS) await step(app, async () => {
       await tap(app, `[data-dock="${app}"]`, 0, 2000, W);

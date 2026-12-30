@@ -24,18 +24,18 @@ dropped). `CHANGELOG.md` holds what each release changed and measured.
 
 ## Current release and follow-up
 
-**0.6.82** (2026-12-30) is current: on phones and tablets the laptop's OS is
-laid out at the size it's shown, as the Duo's is, without backdrop filters, and
-its first openings are rehearsed; a window keeps a place for each device. It
-was pushed without `qa`, before the check of its four slowest devices on their
-side (iPhone 13, Tab A9+, Galaxy M32, iPad 9th) was done; the full test on real
-phones comes on the live site: `npm run device-profile` and `device-apps`.
-Not fixed: an iPhone SE on iOS 15 sometimes runs out of memory in the first
-glide (2 of 17 fresh visits live, 0 of 15 with `?house=0`: the house's
-preparation is the suspect). Slowest sideways, in `0.6.80`'s run of every app
-on real devices (before `0.6.82`): Moto G71, Galaxy M32, Tab A9+, iPhone 13
-(its page died at the Browser's first project) and the 9th and 10th iPads, with
-single frames held up to 1 s.
+**0.6.83** (2026-12-30) is current: a phone or tablet that struggles holds the
+view behind its OS for 2.5 s after a touch (one that's only a little late,
+250 ms), which took the iPad 9th from 8–18 fps in the apps to 44–49, and the
+laptop's dock clears an iPhone's home bar. Pushed without `qa`.
+Not fixed: the iPhone 13 on its side can lose its 3D scene while the apps are
+used (1 of 3 visits on `0.6.82`, 1 of 4 on `0.6.83`; the stills cover and the
+apps go on), probably memory, not confirmed; a page that stops answering on
+BrowserStack (iPad 9th on both versions, iPhone 13 once on `0.6.82`; the page
+or the connection, not known); an iPhone SE on iOS 15 that sometimes runs out
+of memory in the first glide (2 of 17 fresh visits live, 0 of 15 with
+`?house=0`: the house's preparation is the suspect). The first glide on the
+iPad 9th is still 10–15 fps.
 From `0.6.80`, not settled: the Browser's posters doubled for a moment as they
 slid in the owner's Safari; they were rebuilt so that nothing changes size, but
 Playwright's WebKit recordings still showed leftovers now and then on the tilted
@@ -179,7 +179,8 @@ Things the code relies on that are easy to break:
   the windows' area: never `scrollIntoView` in the OS, which moves the page.
 - **The scene is `lvh` tall, so the browser's bar covers its foot** (`0.6.81`):
   on a phone on its side that's the bottom of the laptop's screen. What sits
-  there adds `var(--foot)` (`readBar` in `keyboard.js`), as the dock does.
+  there adds `var(--foot)` (`readBar` in `keyboard.js`), as the dock does. It also
+  counts an iPhone's home bar (`safe-area-inset-bottom`, `0.6.83`).
 - **`overscroll-behavior` goes on boxes that scroll, never on `*`**
   (2026-12-26): newer Chrome applies it to any `overflow: hidden` box, so a
   swipe starting on a name cut off with "…" went nowhere. Sideways strips
@@ -212,7 +213,7 @@ Things the code relies on that are easy to break:
   listed in `machine.js`'s `KEPT`, so Settings › Privacy shows it and can
   remove it.
 - **Pushes without `qa`** have been the owner's call release by release
-  (`0.6.12`–`0.6.67`, `0.6.69`–`0.6.71`, `0.6.73`–`0.6.74`, `0.6.76`–`0.6.79`, `0.6.82`); ask before each one ("Pre-push checks").
+  (`0.6.12`–`0.6.67`, `0.6.69`–`0.6.71`, `0.6.73`–`0.6.74`, `0.6.76`–`0.6.79`, `0.6.82`–`0.6.83`); ask before each one ("Pre-push checks").
 
 **Next:** the `0.6.x` device screen goes on (`ROADMAP.md`, "The device
 screen"): Photos, the last placeholder. Still open from

@@ -613,8 +613,12 @@ it while there's grass, so `0.2` frames are untouched).
   read made Safari repaint the OS every frame.
 - **The view holds while the OS moves** (2026-12-26, `osHolding`), on a phone
   whose own frames show it can't do both: the wind and the sky's clock wait,
-  and go on 250 ms after. `?oshold=1` always, `0` never;
-  `__debugMotion().osSlow` says whether it's on. The preparation queue waits
+  and go on 250 ms after, or 2.5 s after on one that struggles (0.6.83: 4
+  frames of 40 over 80 ms), where one whole frame between two touches is itself
+  the hitch. Late is told against the learned refresh, capped at 34 ms: a
+  device that's never fast learns 110 ms or more as its own. `?oshold=1`
+  always, `0` never; `__debugMotion()`'s `osSlow` and `osStruggles` say which
+  is on. The preparation queue waits
   for the OS too (`osUsed`): until 2.5 s after the last touch or movement
   there, half a second once that has gone on for 15 s, not at all past 25 s;
   and while the OS is up it builds one program at a time. A program built

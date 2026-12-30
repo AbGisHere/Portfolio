@@ -1760,6 +1760,7 @@ export default function MistCanvas({ recipe, onFail }) {
           // (0.5.33) Release deskFrame and opening-only peaksKept before allocating
           // aoPass.frame so budget mobile GPUs (Adreno 619) never hold both at once.
           if (deskFrame) {
+            if (keptFrame === deskFrame) keptFrame = null;
             deleteStillBuf(deskFrame);
             deskFrame = null;
           }
@@ -1999,6 +2000,7 @@ export default function MistCanvas({ recipe, onFail }) {
     const deskFrameTarget = () => {
       if (aoPass?.frameOk && aoPass.size[0] === canvas.width && aoPass.size[1] === canvas.height) {
         if (deskFrame) {
+          if (keptFrame === deskFrame) keptFrame = null;
           deleteStillBuf(deskFrame);
           deskFrame = null;
         }
@@ -2024,6 +2026,7 @@ export default function MistCanvas({ recipe, onFail }) {
     };
     // Freed when neither the house nor the desk is in view (and on unmount).
     const freeStill = () => {
+      if (keptFrame === deskFrame) keptFrame = null;
       deleteStillBuf(still);
       deleteStillBuf(stillWorld);
       deleteStillBuf(deskFrame);
@@ -2502,7 +2505,7 @@ export default function MistCanvas({ recipe, onFail }) {
     // whatever happens), then everything down to the desk, then the house,
     // all in the background so nobody waits at any of them.
     const mountedAt = performance.now();
-    const openingFirst = () => peaksShown || !peaksNow || peaksNow.skipGeo || peaksMode === false || performance.now() - mountedAt > 5000;
+    const openingFirst = () => peaksShown || !peaksNow || peaksNow.skipGeo || peaksMode === false || deskSeen || performance.now() - mountedAt > 5000;
     // (2026-12-26) The device's OS touched, moving or scrolled lately, on a
     // phone: what's prepared in the background waits, since a program built
     // between two taps held the next one's frames up for 200-560 ms. Lately is
@@ -3531,6 +3534,7 @@ export default function MistCanvas({ recipe, onFail }) {
           const [stageName, fn] = houseWarmTasks[houseWarmIdx++];
           warmStage = stageName;
           fn();
+          if (keptFrame && aoPass?.frame && keptFrame.fbo === aoPass.frame.fbo) keptFrame = null;
         }
         gl.disable(gl.SCISSOR_TEST);
         gl.disable(gl.BLEND);
@@ -8975,27 +8979,37 @@ export default function MistCanvas({ recipe, onFail }) {
     // redrawn, and all goes on from there 250 ms after. A phone that keeps up
     // never holds: it's told by its own frames (10 late of 40 while the OS
     // moves), once a visit. `?oshold=1` always, `0` never.
+    // (0.6.83) One that struggles (4 frames of 40 over 80 ms) holds 2.5 s
+    // instead: there one whole frame between two touches is itself the hitch.
+    // The refresh is capped at 34 ms: a device that's never fast learns 110 ms
+    // or more as its own, and nothing would count as late.
     let osSlow = osHoldParam === '1';
+    let osStruggles = false;
     let osUpAt = 0;
     let osFrames = 0;
     let osLate = 0;
+    let osSevere = 0;
     function osHolding(now, gap) {
       if (osHoldParam === '0' || !touchDevice) return false;
       const inUse = now - screenBusyAt < 250;
       if (screenUi < 0.99) osUpAt = now; // (its first second and a half, still loading, says nothing)
-      if (!osSlow && inUse && now - osUpAt > 1500 && now - preparedAt > 300 && !woke && !dirty && gap > 0 && gap < 1000 && quality?.refresh > 0) {
+      const ref = Math.min(quality?.refresh > 0 ? quality.refresh : 1000 / 60, 34);
+      if (!osStruggles && (inUse || now - osUsedAt < 1000) && now - osUpAt > 1500 && now - preparedAt > 30 && !woke && !dirty && gap > 0 && gap < 1000) {
         osFrames++;
-        if (gap > quality.refresh * 1.5) osLate++;
-        if (osLate >= 10) osSlow = true;
-        else if (osFrames >= 40) osFrames = osLate = 0;
+        if (gap > Math.max(ref * 2.5, 80)) osSevere++;
+        if (gap > ref * 1.5) osLate++;
+        if (osSevere >= 4) osStruggles = true;
+        if (osStruggles || osLate >= 10) osSlow = true;
+        if (osFrames >= 40) osFrames = osLate = osSevere = 0;
       }
-      return osSlow && (inUse || now - osUsedAt < 250);
+      return osSlow && (inUse || now - osUsedAt < (osStruggles ? 2500 : 250));
     }
     const onOsUse = e => {
       if (e.target?.closest?.('[data-embed-screen]')) osUsedAt = performance.now();
     };
     document.addEventListener('scroll', onOsUse, { capture: true, passive: true });
     document.addEventListener('pointerdown', onOsUse, { capture: true, passive: true });
+    document.addEventListener('click', onOsUse, { capture: true, passive: true });
     function frame(now) {
       raf = 0;
       if (stopped) return;
@@ -9416,7 +9430,7 @@ export default function MistCanvas({ recipe, onFail }) {
     window.__debugDesk = () => ({ loaded: !!D, loading: !!deskSubPromise && !D });
     // (0.6.49) For `device-profile`: the adaptive motion scale (0.6.43) and the
     // intro's GPU drain (0.6.44). Read-only.
-    window.__debugMotion = () => ({ frameScale, peaksMoveScale, motionTier, introBakeMs: Math.round(introBakeMs), introTiltScale, tiltAvg: Math.round(tiltAvg), osSlow, lean: !!peaksLean, leanDraws, parts: !!house?.parts, mirrorParts: !!house?.mirrorParts });
+    window.__debugMotion = () => ({ frameScale, peaksMoveScale, motionTier, introBakeMs: Math.round(introBakeMs), introTiltScale, tiltAvg: Math.round(tiltAvg), osSlow, osStruggles, lean: !!peaksLean, leanDraws, parts: !!house?.parts, mirrorParts: !!house?.mirrorParts });
     window.__debugIntro = () => ({ phase: document.documentElement.dataset.intro ?? null, full: introFull, holdEma: introHoldEma, emaGap: Math.round(emaGap * 10) / 10, touchDevice, scale: peaksGeo?.scale ?? null, refining: !!peaksGeo?.refining, ready: !!peaksGeo?.ready, shown: peaksShown, bakeStep: peaksBake?.step ?? 0, outerReady: !!peaksBake?.outerReady });
     window.__warmAllProbes = () => {
       buildHouse();
@@ -9445,6 +9459,7 @@ export default function MistCanvas({ recipe, onFail }) {
       stopped = true;
       document.removeEventListener('scroll', onOsUse, { capture: true });
       document.removeEventListener('pointerdown', onOsUse, { capture: true });
+      document.removeEventListener('click', onOsUse, { capture: true });
       endIntro();
       if (themeTimer) { window.clearTimeout(themeTimer); themeTimer = 0; }
       document.documentElement.style.backgroundColor = '';
@@ -9534,6 +9549,7 @@ export default function MistCanvas({ recipe, onFail }) {
       document.removeEventListener('visibilitychange', onVisibility);
       document.removeEventListener('scroll', onOsUse, { capture: true });
       document.removeEventListener('pointerdown', onOsUse, { capture: true });
+      document.removeEventListener('click', onOsUse, { capture: true });
       motion.removeEventListener('change', onMotion);
       unsubscribe();
       unsubscribeLamp();

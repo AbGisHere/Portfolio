@@ -6,6 +6,46 @@ in `CLAUDE.md` and `docs/parts/`. Measurements are production builds on an Apple
 Chromium unless noted. "GPU ms" is `?bench` (median of interleaved runs,
 budget 8.33 ms at 120 Hz); "idle" is main-thread ms per second at rest.
 
+## 0.6.83 — 2026-12-30
+
+The slowest phones and tablets smoother in the apps.
+
+- **A device that struggles holds the view behind the OS for longer.** While
+  the OS is used, a slow phone keeps the finished picture of the desk and
+  redraws only the device's screen. It now does so for 2.5 s after a touch where
+  frames are badly late (4 of 40 over 80 ms), and 250 ms, as before, where
+  they're only a little late. The iPad 9th was never told apart properly: always
+  slow, it took 110 ms a frame for its own normal pace.
+- **The dock clears an iPhone's home bar** when it's held sideways. The bar
+  covered the bottom of its icons.
+- **The background's kept picture is let go** when the frame it's in is deleted
+  or drawn over, so an old one can't show.
+- **The OS starts downloading a little earlier.** No gain measured.
+- **Checks:** `device-apps`' swipes landed 47–70 px too high on iOS 18 and
+  earlier, so nothing scrolled there and the iPhone 13 skipped some steps.
+
+Measured on real devices held sideways, visits from the top of the page, median
+fps while opening and using the apps:
+
+| | 0.6.82 | 0.6.83 |
+|---|---|---|
+| iPad 9th | 8–18 (4 visits) | 44–49 (5) |
+| iPhone 13 | 40 (1) | 40–43 (3) |
+| iPhone 15 | 47 (1) | 56–57 (3) |
+| Pixel 7 | 85 (1) | 83–84 (2) |
+
+What `0.6.82` gained, not known when it shipped, over `0.6.80` (`device-apps`
+sideways; typical fps, longest freeze): iPhone 13 24 → 50.5, 1,039 → 179 ms, and
+it no longer died at the Browser's first project; Galaxy M32 53.5 → 55, 712 →
+414 ms; Tab A9+ 35 → 37, 847 → 535 ms; iPad 9th 19 → 23.5, 489 → 399 ms.
+
+Not fixed: the iPhone 13 lost its 3D scene while the apps were used in 1 of 4
+visits, and in 1 of 3 on `0.6.82`; the stills covered and the apps went on. A
+page stopped answering once on the iPad 9th, as it had on `0.6.82`.
+
+Checked: unit 135/135, adaptive 14/14, hygiene 33/33, screen 7/7, startup. The
+dock looked at on a real iPhone 13. Pushed without `qa`.
+
 ## 0.6.82 — 2026-12-30
 
 A lighter laptop on phones and tablets held sideways.

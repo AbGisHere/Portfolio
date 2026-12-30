@@ -46,15 +46,32 @@ export const useBarCover = () => useSyncExternalStore(subscribe, () => foot, () 
  * (0.6.81) The scene is as tall as the page gets with the browser's bar away
  * (`lvh`), so while the bar shows, its foot is out of view. On a phone on its
  * side that's the bottom of the laptop's screen, with the dock on it: the dock
- * and the windows end above it instead. The Duo's bottom is always in view.
+ * and the windows end above it instead. On Face ID iPhones held sideways, the
+ * white home indicator bar also occupies `env(safe-area-inset-bottom)` inside
+ * `window.innerHeight`, so the dock clears that too. The Duo's bottom is always in view.
  */
+let safeProbe = null;
+function safeBottom() {
+  if (typeof document === 'undefined' || !document.body) return 0;
+  if (!safeProbe || !safeProbe.isConnected) {
+    safeProbe = document.createElement('div');
+    safeProbe.setAttribute('aria-hidden', 'true');
+    safeProbe.style.cssText = 'position:fixed;bottom:0;left:0;width:0;height:env(safe-area-inset-bottom,0px);pointer-events:none;visibility:hidden';
+    document.body.appendChild(safeProbe);
+  }
+  return safeProbe.offsetHeight || 0;
+}
+
 function readBar() {
   if ((window.visualViewport?.scale ?? 1) > 1.01) return; // pinched in: as it was
   const os = document.querySelector('[data-embed-screen] > [data-screen]:not([data-duo])');
   const scene = os?.closest('[data-lift]');
   const box = os?.getBoundingClientRect();
   if (!scene || !box.height) return;
-  const out = Math.min(box.bottom - window.innerHeight, scene.offsetHeight - window.innerHeight);
+  const barOut = Math.min(Math.max(0, box.bottom - window.innerHeight), Math.max(0, scene.offsetHeight - window.innerHeight));
+  const safeB = safeBottom();
+  const homeOut = safeB > 0 ? Math.max(0, box.bottom - (window.innerHeight - safeB)) : 0;
+  const out = Math.max(barOut, homeOut);
   setFoot(out > 2 ? Math.round((out * os.offsetHeight) / box.height) : 0);
 }
 
@@ -197,6 +214,10 @@ export function installKeyboard() {
     v?.removeEventListener('scroll', later);
     clearTimeout(soon);
     clearTimeout(revealId);
+    if (safeProbe) {
+      safeProbe.remove();
+      safeProbe = null;
+    }
     if (lifted) lifted.style.transform = '';
     lifted = null;
     setCover(0);
