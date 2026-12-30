@@ -1,7 +1,5 @@
 'use client';
 
-import dynamic from 'next/dynamic';
-import { loadRetry } from '../loadRetry';
 import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { APPS, DESKTOP_MENUS } from './apps';
 import { closeApp, focusApp, minimiseApp, toggleZoom, overWindow, useWindows } from './windowStore';
@@ -15,7 +13,7 @@ import { batteryNote, batteryPct, POWER_SOURCE, timeText, useBattery, useClock }
 import { addVeil, flipReduceMotion, setSystem, useSystem } from './systemStore';
 import { DUO_MORPH_MS, setPanel } from './panelStore';
 import DynamicIsland from './DynamicIsland';
-import { arrived, PANEL_LOADERS } from './appLoaders';
+import { usePanelPart } from './appLoaders';
 import { openSpotlight, refocusSpotlight, useSpotlight } from './spotlightStore';
 import TapAway from './TapAway';
 import { islandLive } from './islandStore';
@@ -23,16 +21,6 @@ import styles from './MenuBar.module.css';
 
 const DUO_INLINE = 3;
 const PANEL_OUT_MS = 200; // ControlCentre's and Notifications' `away`, in their CSS
-
-const LAZY = {
-  notices: dynamic(loadRetry(PANEL_LOADERS.notices), { ssr: false }),
-  cc: dynamic(loadRetry(PANEL_LOADERS.cc), { ssr: false }),
-};
-/** A panel, drawn straight away once its code is in (appLoaders.js, `arrived`). */
-function Panel({ part, ...rest }) {
-  const [Body] = useState(() => arrived(part) ?? LAZY[part]);
-  return <Body {...rest} />;
-}
 
 /**
  * (0.6.1) The menu bar: no bar at all (the owner's call), just the front
@@ -109,7 +97,7 @@ const DUO_DOTS = (() => {
 /** The Duo's status ring. Its parts carry `data-m` (the Wi-Fi glyph, the
  * ring, the four dots): Control Centre grows out of them and folds back
  * into them, and while it's open (`away`) they're its, so the ring hides. */
-function DuoStatus({ bat, saver, over, away }) {
+function DuoStatus({ bat, saver, over, away, waiting }) {
   const pct = batteryPct(bat, over);
   const low = pct <= 20 && !bat?.charging && !saver;
   const r = 9.4;
@@ -117,7 +105,7 @@ function DuoStatus({ bat, saver, over, away }) {
   const fill = (arc * Math.max(4, Math.min(pct, 100))) / 100;
   const dot = deg => [12 + r * Math.cos((deg * Math.PI) / 180), 12 + r * Math.sin((deg * Math.PI) / 180)];
   return (
-    <svg viewBox="0 0 24 24" className={styles.duoStatus} data-away={away || undefined} aria-hidden="true">
+    <svg viewBox="0 0 24 24" className={styles.duoStatus} data-away={away || undefined} data-waiting={waiting || undefined} aria-hidden="true">
       <circle cx="12" cy="12" r={r} data-m="ring" className={styles.ringTrack} strokeDasharray={`${arc} 999`} transform="rotate(135 12 12)" />
       <circle
         cx="12"
@@ -354,12 +342,18 @@ export default memo(function MenuBar({ embedded = false, onLaunch, duo = false, 
   // never unmounts for a frame first.
   // (0.6.85) Notification Centre, and Control Centre on the laptop, fade out.
   const [leaving, setLeaving] = useState(null);
+  // (2026-12-30) The ring, the dock and the app's blur wait for the panel's code.
+  const ControlCentre = usePanelPart('cc', open === '@cc', () => setOpen(null));
+  const Notices = usePanelPart('notices', open === '@notes', () => setOpen(null));
+  const isIn = id => (id === '@cc' ? !!ControlCentre : id === '@notes' ? !!Notices : true);
+  const shown = isIn(open) ? open : null;
   const ccLeaving = leaving === '@cc';
   const [lastOpen, setLastOpen] = useState(open);
   if (lastOpen !== open) {
     setLastOpen(open);
     const lingers = (duo && lastOpen === '@cc') || (['@cc', '@notes'].includes(lastOpen) && !open);
-    setLeaving(lingers && !saver && !matchMedia('(prefers-reduced-motion: reduce)').matches ? lastOpen : null);
+    const wasIn = isIn(lastOpen);
+    setLeaving(lingers && wasIn && !saver && !matchMedia('(prefers-reduced-motion: reduce)').matches ? lastOpen : null);
   }
   useEffect(() => {
     if (!leaving) return undefined;
@@ -374,9 +368,9 @@ export default memo(function MenuBar({ embedded = false, onLaunch, duo = false, 
   // The dock and the app's blur wait for the fold to finish (the Duo's; on the
   // laptop only the welcome note listens, 2026-12-30).
   useLayoutEffect(() => {
-    setPanel(open ?? (duo && ccLeaving ? '@cc' : spotlight ? '@spotlight' : null));
+    setPanel(shown ?? (duo && ccLeaving ? '@cc' : spotlight ? '@spotlight' : null));
     return () => setPanel(null);
-  }, [open, duo, ccLeaving, spotlight]);
+  }, [shown, duo, ccLeaving, spotlight]);
   // (0.6.4) The screen's veil, which Display dims it with (systemStore.js).
   useEffect(() => addVeil(barRef.current?.closest('[data-screen]')?.querySelector('[data-dim-veil]')), []);
   // Settings, open at one of its panes.
@@ -587,7 +581,7 @@ export default memo(function MenuBar({ embedded = false, onLaunch, duo = false, 
               setOpen(open === '@cc' ? null : '@cc');
             }}
           >
-            <DuoStatus bat={bat} saver={saver} over={over} away={open === '@cc' || ccLeaving} />
+            <DuoStatus bat={bat} saver={saver} over={over} away={shown === '@cc' || ccLeaving} waiting={open === '@cc' && !shown} />
           </GlassButton>
         </div>
       ) : (
@@ -682,9 +676,8 @@ export default memo(function MenuBar({ embedded = false, onLaunch, duo = false, 
         </GlassButton>
       </div>
       )}
-      {(open === '@cc' || ccLeaving) && (
-        <Panel
-          part="cc"
+      {ControlCentre && (open === '@cc' || ccLeaving) && (
+        <ControlCentre
           duo={duo}
           leaving={open !== '@cc'}
           bat={bat}
@@ -693,12 +686,11 @@ export default memo(function MenuBar({ embedded = false, onLaunch, duo = false, 
       )}
       {(rehearse === 'cc' || rehearse === 'notices') && !open && !leaving && (
         <div data-rehearsal inert aria-hidden="true" className={styles.rehearsal}>
-          {rehearse === 'cc' ? <Panel part="cc" duo={duo} bat={bat} onSettings={openSettings} /> : <Panel part="notices" duo={duo} />}
+          {rehearse === 'cc' ? ControlCentre && <ControlCentre duo={duo} bat={bat} onSettings={openSettings} /> : Notices && <Notices duo={duo} />}
         </div>
       )}
-      {(open === '@notes' || leaving === '@notes') && (
-        <Panel
-          part="notices"
+      {Notices && (open === '@notes' || leaving === '@notes') && (
+        <Notices
           duo={duo}
           leaving={open !== '@notes'}
           onClose={() => setOpen(null)}

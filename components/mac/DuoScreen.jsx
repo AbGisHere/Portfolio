@@ -4,6 +4,7 @@ import dynamic from 'next/dynamic';
 import { loadRetry } from '../loadRetry';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { DUO_MM, getDuoRest, getDuoSpot, setDuoLayWidth, subscribeDuoRest, subscribeDuoSpot, subscribeOsPrepaint } from '../gradient/screenSpot';
+import ScrollCue from '../scroll/ScrollCue';
 import { homographyOf, quadMatrix, setQuad } from './quadMatrix';
 import { setOsLive } from './osLive';
 import styles from './LaptopScreen.module.css';
@@ -221,10 +222,13 @@ export default function DuoScreen() {
   }, []);
 
   return (
-    <div ref={wrapRef} className={styles.wrap}>
-      <div ref={ref} className={styles.screen} style={{ width: embed?.w, height: embed?.h, visibility: 'hidden' }}>
-        {seen && embed && <MacDesktop embed={embed} paused={!live} duo />}
+    <>
+      <div ref={wrapRef} className={styles.wrap}>
+        <div ref={ref} className={styles.screen} style={{ width: embed?.w, height: embed?.h, visibility: 'hidden' }}>
+          {seen && embed && <MacDesktop embed={embed} paused={!live} duo />}
+        </div>
       </div>
-    </div>
+      <ScrollCue />
+    </>
   );
 }

@@ -8,7 +8,7 @@ import { osReduceMotion } from './motionStore';
 import { isOsDragging, kickGlass } from './glassStore';
 import { getDuoRest, getLaptopRest, setEmbedScreenEl, setScreenPointer, subscribeDuoRest, subscribeLaptopRest } from '../gradient/screenSpot';
 import { APPS } from './apps';
-import { arrived, loadWindow, PANEL_LOADERS, prefetchAppsIdle, prefetchWindow } from './appLoaders';
+import { arrived, loadWindow, prefetchAppsIdle, prefetchPanels, prefetchWindow } from './appLoaders';
 import { SITES } from './browserSites.mjs';
 import { blurAll, boxIn, layOutAt, openApp, useWindows } from './windowStore';
 import { isTouchScreen } from './touch';
@@ -101,7 +101,7 @@ const LaptopSurface = memo(function LaptopSurface({ area, rehearse }) {
   const rectOf = w => boxIn(w, area);
   const covered = new Set(windows.filter(w => coveredBy(windows, w, rectOf)).map(w => w.app));
   return (
-    <div className={styles.surface} onPointerDown={onSurfaceDown}>
+    <div className={styles.surface} data-home="" onPointerDown={onSurfaceDown}>
       {windows.map(w => (
         <Window
           key={w.app}
@@ -174,7 +174,7 @@ const DuoSurface = memo(function DuoSurface({ area, height, rehearse }) {
   // whole app behind them, as a phone's do (MacDesktop.module.css).
   const behind = panel === '@cc' || panel === '@notes' || panel === '@spotlight';
   return (
-    <div className={styles.surface} data-behind={behind ? '' : undefined} onPointerDown={onSurfaceDown}>
+    <div className={styles.surface} data-home="" data-behind={behind ? '' : undefined} onPointerDown={onSurfaceDown}>
       <DuoWindows area={area} height={height} />
       {rehearse && (
         <div data-rehearsal inert aria-hidden="true" className={styles.rehearsal}>
@@ -336,12 +336,12 @@ export default function MacDesktop({ embed = null, paused = false, duo = false }
   }, [embed, paused]);
 
   // Load the Window shell as soon as MacDesktop mounts (it only mounts once
-  // the laptop/Duo screen wakes), then warm each app one by one in idle time
+  // the laptop/Duo screen wakes) and the bar's panels, then warm each app one by one in idle time
   // so phones never wait on the network for a first tap or parse all seven at once.
   useEffect(() => {
     let stop = null;
     let alive = true;
-    prefetchWindow()
+    Promise.all([prefetchWindow(), prefetchPanels()])
       .then(() => {
         if (alive) stop = prefetchAppsIdle();
       })
@@ -352,16 +352,12 @@ export default function MacDesktop({ embed = null, paused = false, duo = false }
     };
   }, []);
 
-  // In idle time once the OS is up: Control Centre, Notification Centre, Spotlight, and the
-  // Browser's favicons so its start page doesn't open on blank tiles.
+  // In idle time once the OS is up: the Browser's favicons, so its start page doesn't open on blank tiles.
   useEffect(() => {
     let done = false;
     const warm = () => {
       if (done) return;
       done = true;
-      // (0.6.50) Control Centre's chunk (MenuBar loads it lazily), so its
-      // first open doesn't wait on the network: the S21's slower switch.
-      for (const load of Object.values(PANEL_LOADERS)) load().catch(() => {});
       if (!iconsWarmed) {
         iconsWarmed = true;
         for (const { icon } of SITES) {

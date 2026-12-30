@@ -92,7 +92,22 @@ function Project({ site, open, eager = false, x = 0, onOpen, ...rest }) {
       <span className={styles.stage}>
         <span className={styles.panel} aria-hidden="true" />
         <span className={styles.shot} data-shot="" style={{ '--tint': site.tint }} aria-hidden="true">
-          {site.native ? <Badge site={site} className={styles.badgeLarge} /> : <img src={`/browser/previews/${site.id}.jpg`} width={800} height={600} alt="" loading={eager ? 'eager' : 'lazy'} fetchPriority={eager ? 'high' : 'low'} decoding="async" draggable={false} />}
+          {site.native ? (
+            <Badge site={site} className={styles.badgeLarge} />
+          ) : (
+            <img
+              src={`/browser/previews/${site.id}.jpg`}
+              srcSet={`/browser/previews/${site.id}-400.jpg 400w, /browser/previews/${site.id}.jpg 800w`}
+              sizes="(hover: none) and (pointer: coarse) 180px, 320px"
+              width={800}
+              height={600}
+              alt=""
+              loading={eager ? 'eager' : 'lazy'}
+              fetchPriority={eager ? 'high' : 'low'}
+              decoding="async"
+              draggable={false}
+            />
+          )}
         </span>
         <span ref={words} className={styles.words}>
           <span className={styles.name}>
@@ -173,7 +188,21 @@ function Progress({ loading }) {
 /** A live site in a frame, with a loading veil until it has loaded. */
 function Frame({ site, reloads, onLoading }) {
   const [loaded, setLoaded] = useState(false);
-  useEffect(() => setLoaded(false), [site.id, reloads]);
+  // Defer mounting the cross-origin iframe by two animation frames so the tap
+  // and loading veil paint smoothly before the browser spins up an OOPIF.
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => {
+    setLoaded(false);
+    setMounted(false);
+    let inner = 0;
+    const outer = requestAnimationFrame(() => {
+      inner = requestAnimationFrame(() => setMounted(true));
+    });
+    return () => {
+      cancelAnimationFrame(outer);
+      if (inner) cancelAnimationFrame(inner);
+    };
+  }, [site.id, reloads]);
   // (0.6.58) The address field's progress bar (Progress) follows it.
   useEffect(() => {
     onLoading?.(!loaded);
@@ -182,15 +211,17 @@ function Frame({ site, reloads, onLoading }) {
   useEffect(() => () => lockPage(false), []);
   return (
     <div className={styles.frameBox} onPointerEnter={() => lockPage(true)} onPointerLeave={() => lockPage(false)}>
-      <iframe
-        key={`${site.id}-${reloads}`}
-        className={styles.frame}
-        src={site.url}
-        title={site.title}
-        sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox"
-        referrerPolicy="strict-origin-when-cross-origin"
-        onLoad={() => setLoaded(true)}
-      />
+      {mounted && (
+        <iframe
+          key={`${site.id}-${reloads}`}
+          className={styles.frame}
+          src={site.url}
+          title={site.title}
+          sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox"
+          referrerPolicy="strict-origin-when-cross-origin"
+          onLoad={() => setLoaded(true)}
+        />
+      )}
       {!loaded && (
         <div className={styles.loading} role="status">
           <Badge site={site} className={styles.badgeLarge} />

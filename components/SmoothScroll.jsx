@@ -4,6 +4,7 @@ import { useEffect, useRef } from 'react';
 import { usePathname } from 'next/navigation';
 import { isPinned, setDescent, setGliding } from './scroll/descent';
 import { glideEase, glideSeconds, nearestViewpoint, nextViewpoint, viewpointYs } from './scroll/viewpoints';
+import { setStep, tellHeld } from './scroll/cue';
 import { getHouseHold, getHouseReadiness, subscribeHouseReadiness } from './scroll/houseReadiness';
 import { isIntroLocked, subscribeIntro } from './scroll/intro';
 import styles from './SmoothScroll.module.css';
@@ -143,8 +144,21 @@ export default function SmoothScroll() {
       const ys = viewpointYs(tracks);
       const y = window.scrollY;
       const target = to === 'first' ? ys[0] : to === 'last' ? ys[ys.length - 1] : nextViewpoint(ys, y, dir);
-      if (target != null && Math.abs(target - y) > 2) glideTo(target);
+      if (target == null || Math.abs(target - y) <= 2) return;
+      // (2026-12-31) Held for the house where it stands: said so, not silent.
+      const stop = getHouseHold(tracks, getHouseReadiness(), target, isPinned());
+      if (stop != null && Math.abs(stop - y) <= 2) return void tellHeld();
+      glideTo(target);
     };
+    // The cue under the Duo, tapped (scroll/ScrollCue.jsx).
+    setStep(dir => {
+      if (glides()) {
+        lastInput = 0;
+        return void intent(dir);
+      }
+      const target = pinned ? null : nextViewpoint(viewpointYs(tracks), window.scrollY, dir);
+      if (target != null) window.scrollTo(0, target);
+    });
 
     // (0.6.26) What always owns its scroll: a framed site, and anything marked
     // data-owns-scroll (the OS Browser's page). A wheel or swipe there scrolls
@@ -238,11 +252,16 @@ export default function SmoothScroll() {
     // glides the page (to the house). It scrolls the app's own box if that
     // can still scroll that way; otherwise the page holds still. Off the
     // device (the grass, the desk), swipes glide as ever.
+    // (2026-12-31) So do they on its bare wallpaper and its dock
+    // (`[data-home]`), which have no use for one: the Duo fills the frame's
+    // width, and the strips around it were hard to find with a thumb.
+    const HOME_SWIPE = 32; // px, over a tap's or a held icon's drift
     let touchY = null;
     let osY = null;
     let osX = 0;
     let osScrollEl = null;
     let osScrollX = null;
+    let osHome = false;
     let touching = false;
     const onTouchStart = e => {
       touching = true;
@@ -254,6 +273,7 @@ export default function SmoothScroll() {
         osX = e.touches[0].clientX;
         osScrollEl = findScrollable(target, screen);
         osScrollX = findScrollableX(target, screen);
+        osHome = target.matches('[data-home]') || !!target.closest('nav[data-home]');
         touchY = null;
       } else {
         osY = null;
@@ -271,6 +291,15 @@ export default function SmoothScroll() {
         const dx = osX - e.touches[0].clientX;
         const dy = osY - e.touches[0].clientY;
         const scrolls = Math.abs(dx) > Math.abs(dy) ? canScrollX(osScrollX, dx) : canScroll(osScrollEl, dy);
+        if (osHome && !scrolls) {
+          if (!glides()) return; // reduced motion: the page's own scrolling
+          if (e.cancelable) e.preventDefault();
+          if (isIntroLocked() || Math.abs(dy) < HOME_SWIPE || Math.abs(dy) < Math.abs(dx) * 1.2) return;
+          osHome = false;
+          lastInput = 0;
+          intent(Math.sign(dy));
+          return;
+        }
         if (e.cancelable && !scrolls) e.preventDefault();
         return;
       }
@@ -398,6 +427,7 @@ export default function SmoothScroll() {
 
     return () => {
       unsubscribeHouse();
+      setStep(null);
       unsubscribeIntro();
       bindIntroBlock(false);
       setGliding(false);

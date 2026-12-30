@@ -44,9 +44,9 @@ const APP_COMPONENTS = {
 };
 
 /** An app's own part. Chosen once: changing it later would start the app over. */
-function AppBody({ app }) {
+function AppBody({ app, widthPx }) {
   const [Body] = useState(() => arrived(app) ?? APP_COMPONENTS[app] ?? AppPlaceholder);
-  return <Body app={app} />;
+  return <Body app={app} widthPx={widthPx} />;
 }
 
 /** (0.6.20) The visible siblings' layout boxes, read once when a drag
@@ -433,7 +433,7 @@ export default memo(function Window({ win, focused, area, over, slot = null, cov
       </div>
       <div className={styles.body} style={zoom !== 1 ? { zoom, '--zoom': zoom } : undefined}>
         <WindowGlass.Provider value={onGlass}>
-          <AppBody app={app} />
+          <AppBody app={app} widthPx={rect.w / zoom} />
         </WindowGlass.Provider>
       </div>
       {!win.max &&

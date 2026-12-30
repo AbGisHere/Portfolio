@@ -6,6 +6,44 @@ in `CLAUDE.md` and `docs/parts/`. Measurements are production builds on an Apple
 Chromium unless noted. "GPU ms" is `?bench` (median of interleaved runs,
 budget 8.33 ms at 120 Hz); "idle" is main-thread ms per second at rest.
 
+## 0.6.86 — 2026-12-31
+
+The way from the Duo to the house, an empty screen the owner met on their phone, and
+a lighter scene on phones and tablets.
+
+- **The Duo's screen no longer stands empty.** At a tap on the status ring, the ring
+  and the dock left at once, while Control Centre's code was still on its way: on the
+  owner's Redmi, for a couple of seconds. The panels' code now loads with the
+  windows', not in idle time, and nothing steps aside until the panel is there: the
+  ring dims meanwhile. The same for Notification Centre and Spotlight's results.
+- **The house can be reached by a swipe on the Duo itself.** A swipe on its bare
+  wallpaper or its dock now moves the page; before, only the narrow strips
+  beside the device did. Swipes inside an app stay in the app.
+- **It says so.** "Swipe up to the house" shows under the Duo until the
+  house has been seen (it's a button too). When a swipe is held because the house isn't
+  ready, it says "Getting the house ready…".
+- **The day/night switch may draw at a lower resolution** on a GPU that falls behind,
+  as the glides do since `0.6.43`; back to full as it ends. The desk's frame is no
+  longer freed and built again on every frame of a flight at a lower resolution.
+- **Less memory held on phones and tablets.** The house's targets, the glow's and the
+  mountains' are freed after 3.5–4 s at rest on the desk or the device, and the house's
+  full-size ones wait for the climb. The house's data is unpacked a part at a time, and
+  the lightmap after it.
+- **At rest,** the pool by day copies only the part of the frame that changed, and a
+  touch device whose frames take over 48 ms draws the pool and the meadow at 15 Hz.
+- **The apps:** the Browser's posters come at 400 px on touch screens, a project's page
+  is put in two frames after the tap, and About picks its layout before its
+  first paint.
+
+Checked: the full `qa` on the charger: parity 47/47, perf 6/6 (lowest 118.6 fps scrolling), switch
+12/12 (worst step ×2.9, limit ×3), intro 4/4, startup (148.4 KB gz first load),
+screen 7/7. `regress` 38/39: the laptop up close by day, where the Welcome note was
+closing and stands open in the baseline; the picture differs only there and in the menu bar's
+clock and battery. Unit 136/136, adaptive 14/14, hygiene. By emulated touch in Chromium, the
+trip from the Duo to the house and back looked the same as on `0.6.85`, with frames no longer than there.
+Pushed with that failure on the owner's word. Not checked at the time of the push: real phones
+(the same devices are measured before and after it), Safari, a phone on its side for the new hint.
+
 ## 0.6.85 — 2026-12-30
 
 Notification Centre, and two things the owner saw on their phone.

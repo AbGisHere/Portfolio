@@ -1,0 +1,87 @@
+/* (2026-12-31) The cue under the Duo (ScrollCue.jsx): one line, on the desk's
+   wood by day and by night, so it brings its own dark ground. */
+.cue {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: auto;
+  top: 90%;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  height: 0;
+  pointer-events: none;
+}
+
+.wait,
+.go {
+  grid-area: 1 / 1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 22px;
+  background: rgb(18 15 13 / 66%);
+  color: var(--ink);
+  font: 400 13px/1 var(--font-mono), monospace;
+  white-space: nowrap;
+  opacity: 0;
+  transform: translateY(6px);
+  transition:
+    opacity 0.35s ease,
+    transform 0.35s ease;
+}
+
+.go {
+  cursor: pointer;
+}
+
+.go:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
+.cue[data-scroll-cue='wait'] .wait,
+.cue[data-scroll-cue='go'] .go {
+  opacity: 1;
+  transform: none;
+}
+
+.cue[data-scroll-cue='go'] .go {
+  pointer-events: auto;
+}
+
+.go svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* Up twice as it comes, then still. */
+.cue[data-scroll-cue='go'] .go svg {
+  animation: lift 0.9s ease-in-out 0.5s 2;
+}
+
+@keyframes lift {
+  50% {
+    transform: translateY(-4px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wait,
+  .go {
+    transform: none;
+    transition: opacity 0.2s ease;
+  }
+
+  .cue[data-scroll-cue='go'] .go svg {
+    animation: none;
+  }
+}

@@ -535,6 +535,15 @@
   visibility: hidden;
 }
 
+/* (2026-12-30) Tapped, and Control Centre's code isn't in yet: it dims. */
+.duoStatus {
+  transition: opacity 0.2s ease 0.1s;
+}
+
+.duoStatus[data-waiting] {
+  opacity: 0.45;
+}
+
 /* (0.6.46) The CTF's battery line: selectable, with a Copy beside it. */
 .copyLine {
   display: flex;

@@ -1,6 +1,9 @@
 'use client';
 
+import { useEffect, useSyncExternalStore } from 'react';
+import { loadRetry } from '../loadRetry';
 import { SITES } from './browserSites.mjs';
+import { isTouchScreen } from './touch';
 
 /**
  * Lazy loaders for the Window shell and each OS app so Window.jsx does not
@@ -14,9 +17,11 @@ import { SITES } from './browserSites.mjs';
 // a lazy part back about 300 ms even when its code is in, so each app's first
 // window stood empty that long.
 const parts = new Map();
+const waiting = new Set();
 const keep = (name, load) => () =>
   load().then(m => {
     parts.set(name, m.default);
+    for (const fn of waiting) fn();
     return m;
   });
 export const arrived = name => parts.get(name);
@@ -42,6 +47,37 @@ export const PANEL_LOADERS = {
   sheet: keep('sheet', () => import('./SpotlightSheet')),
 };
 
+// (2026-12-30) They load with the window shell, not in idle time, which a busy
+// phone gives only after seconds.
+export const prefetchPanels = () => Promise.all(Object.values(PANEL_LOADERS).map(load => load().catch(() => {})));
+
+const subscribeParts = fn => {
+  waiting.add(fn);
+  return () => waiting.delete(fn);
+};
+/**
+ * (2026-12-30) A panel's component once its code is in, or null; `wanted`
+ * fetches it if need be, `onLost` runs when it never comes. Nothing steps
+ * aside for a panel before this gives one: on the owner's phone the ring and
+ * the dock left at the tap, and the screen stood empty for seconds.
+ */
+export function usePanelPart(name, wanted, onLost) {
+  const Body = useSyncExternalStore(subscribeParts, () => parts.get(name) ?? null, () => null);
+  const missing = wanted && !Body;
+  useEffect(() => {
+    if (!missing) return undefined;
+    let on = true;
+    loadRetry(PANEL_LOADERS[name])().then(() => {
+      if (on && !parts.has(name)) onLost?.();
+    });
+    return () => {
+      on = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [name, missing]);
+  return Body;
+}
+
 const ORDER = Object.keys(APP_LOADERS);
 const loaded = new Set();
 const inFlight = new Map();
@@ -63,15 +99,19 @@ export function prefetchWindow() {
   return windowInFlight;
 }
 
-let previewsWarmed = false;
-export function warmBrowserPreviews() {
-  if (previewsWarmed || typeof Image === 'undefined') return;
-  previewsWarmed = true;
-  for (const s of SITES.filter(x => !x.native).slice(0, 4)) {
+let previewsWarmed = 0;
+export function warmBrowserPreviews(all = false) {
+  if (typeof Image === 'undefined') return;
+  const targets = SITES.filter(x => !x.native);
+  const want = all ? targets.length : Math.min(4, targets.length);
+  if (previewsWarmed >= want) return;
+  const suffix = isTouchScreen() ? '-400.jpg' : '.jpg';
+  for (let i = previewsWarmed; i < want; i++) {
     const img = new Image();
-    img.src = `/browser/previews/${s.id}.jpg`;
+    img.src = `/browser/previews/${targets[i].id}${suffix}`;
     img.decode?.().catch(() => {});
   }
+  previewsWarmed = want;
 }
 
 export function prefetchApp(app) {
@@ -105,7 +145,9 @@ export function prefetchAppsIdle() {
     if (i >= ORDER.length) return;
     const app = ORDER[i++];
     prefetchApp(app).then(() => {
-      if (!cancelled && i < ORDER.length) schedule();
+      if (cancelled) return;
+      if (app === 'browser') warmBrowserPreviews(true);
+      if (i < ORDER.length) schedule();
     });
   };
 

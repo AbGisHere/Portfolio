@@ -208,14 +208,38 @@ export function makeBloom(gl, unit, pre = null, invalidate = true) {
         gl.invalidateFramebuffer(gl.FRAMEBUFFER, DISCARD_COLOR);
       }
     }
+    // Warm the default-framebuffer (`null`) additive PSO with a 1×1 scissored
+    // zero-amount draw so the first night frame over the house never compiles a
+    // Metal/ANGLE BGRA8 pipeline mid-climb (adding 0 is a bit-exact no-op).
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.ONE, gl.ONE);
+    run(progs.add, null, targets[0].tex, p => {
+      gl.uniform1f(u(p, 'uAmount'), 0);
+      gl.uniform1f(u(p, 'uBaseOn'), 0);
+      gl.uniform2f(u(p, 'uScale'), 1, 1);
+      gl.uniform1i(u(p, 'uBase'), unit);
+    });
     gl.disable(gl.BLEND);
     gl.disable(gl.SCISSOR_TEST);
     gl.bindVertexArray(null);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     gl.activeTexture(gl.TEXTURE0);
   };
+  const release = () => {
+    if (!size[0] && !size[1]) return;
+    size[0] = 0;
+    size[1] = 0;
+    hasGlow = false;
+    gl.activeTexture(gl.TEXTURE0 + unit);
+    for (const t of targets) {
+      gl.bindTexture(gl.TEXTURE_2D, t.tex);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+    }
+    gl.activeTexture(gl.TEXTURE0);
+  };
   return {
     prepare,
+    release,
     // (0.4.57) `base`: the frame's texture, to write it and the glow onto
     // the canvas in one pass (blending off); else the glow is added on.
     // `reuse`: at rest when the bright sources haven't changed, reuse the

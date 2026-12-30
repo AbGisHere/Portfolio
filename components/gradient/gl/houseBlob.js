@@ -184,13 +184,20 @@ export async function decodeHouseStream(stream) {
   const reader = stream.getReader();
   let pending = []; // chunks before the header is whole
   let pendingLen = 0;
-  let targets = null; // [absolute start, target bytes, dest typed array, filter]
+  // Each target: [absStart, targetBytes, setterForFiltered, filter, byteLen, Kind, count]
+  // Filtered (`$f`) destination typed arrays are allocated lazily inside
+  // `finishTarget` right before `unfilterInto` instead of upfront on header
+  // arrival, so peak RAM never holds unread destination buffers alongside
+  // scratch bytes (~3–6 MB saved on house.bin decode, iPhone SE iOS 15 OOM).
+  let targets = null;
   let value = null;
   let ti = 0;
   let pos = 0; // the absolute offset of the next chunk's first byte
   const finishTarget = t => {
     if (t[3]) {
-      unfilterInto(t[1] ?? new Uint8Array(0), t[2], t[3][0], t[3][1]);
+      const dest = new t[5](t[6]);
+      unfilterInto(t[1] ?? new Uint8Array(0), dest, t[3][0], t[3][1]);
+      t[2](dest);
       t[1] = null; // release scratch bytes immediately
       t[2] = null;
     }
@@ -237,22 +244,35 @@ export async function decodeHouseStream(stream) {
     if (all.length < start) return false;
     const shape = JSON.parse(new TextDecoder().decode(all.subarray(8, 8 + len)));
     targets = [];
-    const back = v => {
+    const back = (v, assign) => {
       if (v && typeof v === 'object' && '$a' in v) {
         const K = KINDS[v.$a];
+        const byteLen = v.n * K.BYTES_PER_ELEMENT;
+        if (v.$f && assign) {
+          targets.push([start + v.o, null, assign, v.$f, byteLen, K, v.n]);
+          return null;
+        }
         const arr = new K(v.n);
         if (v.$f) {
-          targets.push([start + v.o, null, arr, v.$f, arr.byteLength]);
+          targets.push([start + v.o, null, d => { arr.set(d); }, v.$f, byteLen, K, v.n]);
         } else {
-          targets.push([start + v.o, new Uint8Array(arr.buffer), null, null, arr.byteLength]);
+          targets.push([start + v.o, new Uint8Array(arr.buffer), null, null, byteLen, K, v.n]);
         }
         return arr;
       }
-      if (Array.isArray(v)) return v.map(back);
-      if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, back(x)]));
+      if (Array.isArray(v)) {
+        const out = new Array(v.length);
+        for (let i = 0; i < v.length; i++) out[i] = back(v[i], val => { out[i] = val; });
+        return out;
+      }
+      if (v && typeof v === 'object') {
+        const out = {};
+        for (const [k, x] of Object.entries(v)) out[k] = back(x, val => { out[k] = val; });
+        return out;
+      }
       return v;
     };
-    value = back(shape);
+    value = back(shape, null);
     targets.sort((a, b) => a[0] - b[0]);
     pending = null;
     take(all);

@@ -27,9 +27,12 @@ const shoot = async s => {
     await page.goto(s.url, { waitUntil: 'load', timeout: 45_000 });
     await page.waitForTimeout(5000); // fonts, and what a page loads after it
     const file = `${OUT}${s.id}.jpg`;
+    const small = `${OUT}${s.id}-400.jpg`;
+    const shot = await page.screenshot();
     // JPEG, not WebP: the site's floor is Safari 13.
-    await sharp(await page.screenshot()).resize(800, 600).jpeg({ quality: 74, mozjpeg: true }).toFile(file);
-    console.log(`ok   ${s.id}  ${Math.round(statSync(file).size / 1024)} KB`);
+    await sharp(shot).resize(800, 600).jpeg({ quality: 74, mozjpeg: true }).toFile(file);
+    await sharp(shot).resize(400, 300).jpeg({ quality: 78, mozjpeg: true }).toFile(small);
+    console.log(`ok   ${s.id}  ${Math.round(statSync(file).size / 1024)} KB / ${Math.round(statSync(small).size / 1024)} KB`);
   } catch (err) {
     console.log(`FAIL ${s.id}  ${err.message.split('\n')[0]}`);
     process.exitCode = 1;

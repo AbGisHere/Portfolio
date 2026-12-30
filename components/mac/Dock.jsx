@@ -305,6 +305,7 @@ export default memo(function Dock({ onLaunch, windows, autoHide = false, side = 
     <nav
       className={styles.wrap}
       aria-label="Dock"
+      data-home=""
       data-side={side}
       data-hide={hidden || undefined}
       onPointerLeave={autoHide ? hideSoon : undefined}

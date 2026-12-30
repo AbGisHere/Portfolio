@@ -714,7 +714,7 @@ export default function MistCanvas({ recipe, onFail }) {
     const beforeHouse = () => {
       if (isDirectHouse || houseSeen) return false;
       const d = getDescent();
-      return (d.contact ?? 0) <= 0 && d.desk < 0.85;
+      return (d.contact ?? 0) <= 0 && (touchDevice || d.desk < 0.85);
     };
 
     // (0.6.53) The first glide's programs (the desk, its things, the device
@@ -1314,7 +1314,7 @@ export default function MistCanvas({ recipe, onFail }) {
         }
         const lmb = params.get('lmbaked');
         const wantBaked = useLightmap && !noHouse && indexedHouse && lmb !== '0' && (lmb === '1' || wantsShippedLightmap());
-        houseWorker.postMessage({ cache: params.get('housecache') !== '0', prebuilt: pb !== '0', lights: true, lmContext, wantBaked });
+        houseWorker.postMessage({ cache: params.get('housecache') !== '0', prebuilt: pb !== '0', lights: true, lmContext, wantBaked, lowMem: touchDevice });
       } catch {
         here();
       }
@@ -1738,6 +1738,8 @@ export default function MistCanvas({ recipe, onFail }) {
         if (!aoPass.depth) aoPass.depth = gl.createRenderbuffer();
         if (!aoPass.fbo) aoPass.fbo = gl.createFramebuffer();
         aoPass.size = size;
+        stillFrameKey = null;
+        stillFrameRect = null;
         gl.activeTexture(gl.TEXTURE13);
         gl.bindTexture(gl.TEXTURE_2D, aoPass.tex);
         gl.texImage2D(gl.TEXTURE_2D, 0, gl.R16F, size[0], size[1], 0, gl.RED, gl.HALF_FLOAT, null);
@@ -1900,7 +1902,10 @@ export default function MistCanvas({ recipe, onFail }) {
       const [sw, sh] = [fw(), fh()];
       gl.blitFramebuffer(0, 0, sw, sh, 0, 0, cw, ch, gl.COLOR_BUFFER_BIT, sw === cw && sh === ch ? gl.NEAREST : gl.LINEAR);
       if (keepFrame) keptFrame = ft;
-      else {
+      else if (keepStillColor) {
+        gl.bindFramebuffer(gl.FRAMEBUFFER, ft.fbo);
+        drop(gl.DEPTH_ATTACHMENT);
+      } else {
         gl.bindFramebuffer(gl.FRAMEBUFFER, ft.fbo);
         drop(gl.COLOR_ATTACHMENT0, gl.DEPTH_ATTACHMENT);
       }
@@ -1931,6 +1936,9 @@ export default function MistCanvas({ recipe, onFail }) {
     let stillWorldKey = null;
     let stillWorldHit = false;
     let stillWorldScreenGen = -1;
+    let keepStillColor = false;
+    let stillFrameKey = null;
+    let stillFrameRect = null;
     let deskFrame = null;
     let bloomStillKey = null;
     let glassCopyKey = null;
@@ -1939,6 +1947,7 @@ export default function MistCanvas({ recipe, onFail }) {
     let waterRestDt = 0;
     let lastWaterAt = 0;
     let peaksSkipSince = 0;
+    let peaksOffSince = 0;
     let houseOffSince = 0;
     const bloomScaleScratch = [1, 1];
     // (0.5.19) The mountains behind the house, in the kept frame too (they
@@ -2036,15 +2045,20 @@ export default function MistCanvas({ recipe, onFail }) {
       deskFrame = null;
       stillKey = null;
       stillWorldKey = null;
+      stillFrameKey = null;
+      stillFrameRect = null;
       stillScreenGen = -1;
       stillWorldScreenGen = -1;
       bloomStillKey = null;
       glassCopyKey = null;
     };
     // Release heavy house offscreen targets (keeping compiled shaders) after
-    // resting back on the Opening; recreated lazily when scrolling back down.
+    // resting back on the Opening or Desk/OS; recreated lazily when needed.
     const freeHouseTargets = () => {
+      stillFrameKey = null;
+      stillFrameRect = null;
       if (aoPass && aoPass.size[0] > 0) {
+        if (keptFrame && aoPass.frame && keptFrame.fbo === aoPass.frame.fbo) keptFrame = null;
         if (aoPass.tex) gl.deleteTexture(aoPass.tex);
         if (aoPass.depth) gl.deleteRenderbuffer(aoPass.depth);
         if (aoPass.fbo) gl.deleteFramebuffer(aoPass.fbo);
@@ -2072,6 +2086,10 @@ export default function MistCanvas({ recipe, onFail }) {
         reflect = null;
         reflectKept = false;
       }
+      if (bloom) {
+        bloom.release?.();
+        bloomStillKey = null;
+      }
     };
     const freePeaksGeo = () => {
       if (!peaksGeo) return;
@@ -2085,15 +2103,22 @@ export default function MistCanvas({ recipe, onFail }) {
     };
     // From a kept buffer into the active frame target (or the reverse), colour and depth.
     // When restoring at Pool rest and nothing outside the pool basin tests depth,
-    // `depthRect` blits DEPTH_BUFFER_BIT only over the pool box (nearly halving bandwidth).
-    const copyBuf = (buf, toBuf, depthRect = null) => {
+    // `depthRect` blits DEPTH_BUFFER_BIT only over the pool box (nearly halving bandwidth);
+    // when `colorRect` is also provided (outer colour pixels preserved from the previous
+    // `stillWorldHit` tick), COLOR_BUFFER_BIT blits only the dirty rect as well.
+    const copyBuf = (buf, toBuf, depthRect = null, colorRect = null) => {
       const ft = frameInTarget;
       const [cw, ch] = ft.size;
       gl.disable(gl.SCISSOR_TEST);
       gl.bindFramebuffer(gl.READ_FRAMEBUFFER, toBuf ? ft.fbo : buf.fbo);
       gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, toBuf ? buf.fbo : ft.fbo);
       if (!toBuf && depthRect) {
-        gl.blitFramebuffer(0, 0, cw, ch, 0, 0, cw, ch, gl.COLOR_BUFFER_BIT, gl.NEAREST);
+        if (colorRect) {
+          const [cx, cy, rw, rh] = colorRect;
+          gl.blitFramebuffer(cx, cy, cx + rw, cy + rh, cx, cy, cx + rw, cy + rh, gl.COLOR_BUFFER_BIT, gl.NEAREST);
+        } else {
+          gl.blitFramebuffer(0, 0, cw, ch, 0, 0, cw, ch, gl.COLOR_BUFFER_BIT, gl.NEAREST);
+        }
         const [rx, ry, rw, rh] = depthRect;
         gl.blitFramebuffer(rx, ry, rx + rw, ry + rh, rx, ry, rx + rw, ry + rh, gl.DEPTH_BUFFER_BIT, gl.NEAREST);
       } else {
@@ -2102,7 +2127,7 @@ export default function MistCanvas({ recipe, onFail }) {
       gl.bindFramebuffer(gl.FRAMEBUFFER, ft.fbo);
     };
     const copyStill = toStill => copyBuf(still, toStill);
-    const copyStillWorld = (toWorld, depthRect = null) => copyBuf(stillWorld, toWorld, depthRect);
+    const copyStillWorld = (toWorld, depthRect = null, colorRect = null) => copyBuf(stillWorld, toWorld, depthRect, colorRect);
     // (0.4.2) The pool's mirror image's target: a quarter of the canvas (the
     // water's ripples blur it anyway), its depth.
     let reflect = null;
@@ -3516,6 +3541,23 @@ export default function MistCanvas({ recipe, onFail }) {
                 drop(gl.COLOR_ATTACHMENT0, gl.DEPTH_ATTACHMENT);
               }]);
             }
+            if (P?.behind) {
+              houseWarmTasks.push(['pipe-peaks-behind', () => {
+                gl.bindFramebuffer(gl.FRAMEBUFFER, aoPass.frame.fbo);
+                gl.enable(gl.DEPTH_TEST);
+                gl.disable(gl.BLEND);
+                gl.depthFunc(gl.LEQUAL);
+                gl.depthMask(false);
+                gl.bindVertexArray(null);
+                gl.useProgram(P.behind);
+                if (peaksNow) peaksLight(P.behind, peaksNow, 0, true);
+                peaksFlow(P.behind);
+                gl.drawArrays(gl.TRIANGLES, 0, 3);
+                gl.depthMask(true);
+                gl.depthFunc(gl.LESS);
+                drop(gl.COLOR_ATTACHMENT0, gl.DEPTH_ATTACHMENT);
+              }]);
+            }
           }
         }
         if (shadow?.map) shadow.map.bind();
@@ -3535,6 +3577,8 @@ export default function MistCanvas({ recipe, onFail }) {
           const [stageName, fn] = houseWarmTasks[houseWarmIdx++];
           warmStage = stageName;
           fn();
+          stillFrameKey = null;
+          stillFrameRect = null;
           if (keptFrame && aoPass?.frame && keptFrame.fbo === aoPass.frame.fbo) keptFrame = null;
         }
         gl.disable(gl.SCISSOR_TEST);
@@ -4137,6 +4181,8 @@ export default function MistCanvas({ recipe, onFail }) {
       h = nh;
       dirty = true;
       lastDrawn = null;
+      stillFrameKey = null;
+      stillFrameRect = null;
       if (canvas.parentElement) canvas.parentElement.dataset.quality = String(QUALITY[level()]);
     }
 
@@ -4467,7 +4513,7 @@ export default function MistCanvas({ recipe, onFail }) {
       // A scroll that got through anyway (a scrollbar drag) ends the intro.
       if (introLift && (about > 0 || desk > 0 || contact > 0)) endIntro();
       if (about > 0.35 || desk > 0 || contact > 0) ensureWarmHouse();
-      if ((desk >= 0.85 || contact > 0) && aoPass && aoPass.size[0] < canvas.width) aoTarget(false);
+      if (((!touchDevice && desk >= 0.85) || contact > 0) && aoPass && aoPass.size[0] < canvas.width) aoTarget(false);
       const free = getFreeCam();
       // Mid-switch the palette runs through the target's keyframes (dawn,
       // day…) on the switch's clock, and the ridges are relit from it; at
@@ -8354,7 +8400,7 @@ export default function MistCanvas({ recipe, onFail }) {
       const moving = lastCamAt !== null && at !== lastCamAt;
       lastCamAt = at;
       moveRun = moving ? moveRun + 1 : 0;
-      peaksMoveScale = moving && !noMotionRes && !orbit && !intro && peaksNow && !peaksNow.behind ? MOTION_SCALES[motionTier] : 1;
+      peaksMoveScale = (moving || !!orbit) && !noMotionRes && !intro && peaksNow && !peaksNow.behind ? MOTION_SCALES[motionTier] : 1;
       if (!moving || noMotionRes || noEarlyZ || frozen || orbit || (peaksNow && !peaksNow.behind)) return 1;
       if (climbRes && !noHouse && !noDesk && !noAO && d.contact > 0 && houseSeen
         && !!aoPass?.frameOk && aoPass.size[0] === canvas.width && aoPass.size[1] === canvas.height) {
@@ -8470,7 +8516,7 @@ export default function MistCanvas({ recipe, onFail }) {
         if (frameScale < 1 && peaksNow?.a >= 1 && !peaksNow.behind) {
           frameScale = 1;
           setDs(document.documentElement, 'frameScale', '1');
-          if (!orbit && !intro) peaksMoveScale = MOTION_SCALES[motionTier];
+          if (!intro) peaksMoveScale = MOTION_SCALES[motionTier];
           if (prog) {
             gl.useProgram(prog);
             gl.uniform2f(uniform('uRes'), fw(), fh());
@@ -8480,7 +8526,23 @@ export default function MistCanvas({ recipe, onFail }) {
         gl.viewport(0, 0, fw(), fh());
         // (0.5.3) Over the drop the 3D opening is the whole frame.
         if (peaksNow?.a >= 1 && !peaksNow.behind) {
-          if (!intro && (still || stillWorld || deskFrame)) freeStill();
+          if (!intro) {
+            if (peaksMoveScale >= 1 && (still || stillWorld || deskFrame)) freeStill();
+            else if (still || stillWorld) {
+              deleteStillBuf(still);
+              deleteStillBuf(stillWorld);
+              still = null;
+              stillWorld = null;
+              stillKey = null;
+              stillWorldKey = null;
+              stillFrameKey = null;
+              stillFrameRect = null;
+              stillScreenGen = -1;
+              stillWorldScreenGen = -1;
+              bloomStillKey = null;
+              glassCopyKey = null;
+            }
+          }
           // (0.6.50) Only on touch devices (the memory-tight ones: the M32,
           // the iPhone 13's lost context), and only after 6 s parked at rest,
           // so a quick trip back to the house never pays the rebuild.
@@ -8492,27 +8554,46 @@ export default function MistCanvas({ recipe, onFail }) {
             houseOffSince = 0;
           }
           peaksSkipSince = 0;
+          peaksOffSince = 0;
           gl.disable(gl.DEPTH_TEST);
           if (drawPeaks()) {
             lastDrawn = vs;
             return;
           }
         }
-        houseOffSince = 0;
-        // Release reprojection history off the peaks completely, or after
-        // resting >1.5 s on the straight-down Pool hold (`skipGeo`), and free
-        // the full `peaksGeo` main targets after >2 s parked on Pool.
+        // Release heavy house offscreen targets while parked on the Desk/OS
+        // (`!houseSeen && !lawnSeen`) on touch devices so OS apps & WebGL don't
+        // share peak VRAM (iPhone 13 sideways context loss).
+        if (touchDevice && restFrame && !orbit && !intro && !houseSeen && !lawnSeen && housePipelinesWarmed) {
+          const nowT = performance.now();
+          if (!houseOffSince) houseOffSince = nowT;
+          else if (nowT - houseOffSince > 4000) freeHouseTargets();
+        } else {
+          houseOffSince = 0;
+        }
+        // Release reprojection history & main `peaksGeo` targets only when
+        // parked at rest (never mid-glide across `deskToScreen → climb`, which
+        // previously destroyed and synchronously reallocated `peaksGeo.prev`).
         if (peaksGeo) {
           if (!peaksNow) {
-            if (peaksGeo.prev || peaksGeo.prevHor) {
-              dropTarget(peaksGeo.prev);
-              dropTarget(peaksGeo.prevHor);
-              peaksGeo.prev = null;
-              peaksGeo.prevHor = null;
-              peaksGeo.holdPrev = false;
+            if (restFrame && !orbit && !intro) {
+              const nowT = performance.now();
+              if (!peaksOffSince) peaksOffSince = nowT;
+              else if (touchDevice && nowT - peaksOffSince > 3500) {
+                freePeaksGeo();
+              } else if (nowT - peaksOffSince > 1500 && (peaksGeo.prev || peaksGeo.prevHor)) {
+                dropTarget(peaksGeo.prev);
+                dropTarget(peaksGeo.prevHor);
+                peaksGeo.prev = null;
+                peaksGeo.prevHor = null;
+                peaksGeo.holdPrev = false;
+              }
+            } else {
+              peaksOffSince = 0;
             }
             peaksSkipSince = 0;
           } else if (peaksNow.behind && peaksNow.skipGeo && houseSeen && poolSeen && restFrame && !orbit) {
+            peaksOffSince = 0;
             const nowT = performance.now();
             if (!peaksSkipSince) peaksSkipSince = nowT;
             else if (touchDevice && nowT - peaksSkipSince > 8000) {
@@ -8527,9 +8608,11 @@ export default function MistCanvas({ recipe, onFail }) {
             }
           } else {
             peaksSkipSince = 0;
+            peaksOffSince = 0;
           }
         } else {
           peaksSkipSince = 0;
+          peaksOffSince = 0;
         }
         if (!peaksCovers2D() && ensureMistProg()) {
           gl.useProgram(prog);
@@ -8658,10 +8741,32 @@ export default function MistCanvas({ recipe, onFail }) {
           }
         }
         frameInTarget = houseDepthIn ? { fbo: aoPass.frame.fbo, tex: aoPass.frame.tex, size: aoPass.size } : deskStillTgt;
+        // Determine up front whether this `stillWorldHit` tick only touches the
+        // pool basin (no grass/birds/steam/fireflies/non-pool glass/screen delta)
+        // so we can preserve outer pixels of `aoPass.frame` and restore only the
+        // pool dirty rect instead of a full-screen colour blit.
+        let poolOnlyStill = false;
+        let poolOnlyRect = null;
+        if (stillWorldHit && frameInTarget) {
+          const liveDeviceChanged = deviceScreenDrawn && screenRedraws !== stillWorldScreenGen;
+          const glassMesh = deskOn && !noHouse && !noGlass && houseSeen ? glass?.mesh : null;
+          const nonPoolGlass = !!(glassMesh && (
+            boxSeen(meadowAt.pitch, meadowAt.cm, w, h, glassMesh.windowsBox[0], glassMesh.windowsBox[1]) ||
+            boxSeen(meadowAt.pitch, meadowAt.cm, w, h, glassMesh.railsBox[0], glassMesh.railsBox[1])
+          ));
+          const needFullDepth = liveDeviceChanged || grassOn || (birdWeight > 0 && !!meadowAt) || (deskOn && steamSeen && !noProps) || (!!meadowAt && !motion.matches && houseNight() > 0.05) || nonPoolGlass;
+          if (!needFullDepth && poolSeen) {
+            poolOnlyRect = poolRectPx(0, 8);
+            poolOnlyStill = !!poolOnlyRect;
+          }
+        }
+        const canPartialColor = poolOnlyStill && !!aoPass?.frame && frameInTarget.fbo === aoPass.frame.fbo && stillFrameKey === stillWorldKey && !!stillFrameRect;
+        keepStillColor = poolOnlyStill && !!aoPass?.frame && frameInTarget.fbo === aoPass.frame.fbo;
         if (frameInTarget) {
           gl.bindFramebuffer(gl.FRAMEBUFFER, frameInTarget.fbo);
           // (0.4.57) Invalidate dead attachments before blit or full-screen write.
-          if (stillWorldHit || stillHit) drop(gl.COLOR_ATTACHMENT0, gl.DEPTH_ATTACHMENT);
+          if (canPartialColor) drop(gl.DEPTH_ATTACHMENT);
+          else if (stillWorldHit || stillHit) drop(gl.COLOR_ATTACHMENT0, gl.DEPTH_ATTACHMENT);
           else if (houseDepthIn) {
             if (!skipped.has('scene')) drop(gl.COLOR_ATTACHMENT0);
           } else {
@@ -8746,15 +8851,24 @@ export default function MistCanvas({ recipe, onFail }) {
         };
         peaksIn = false;
         if (stillWorldHit && frameInTarget) {
-          const liveDeviceChanged = deviceScreenDrawn && screenRedraws !== stillWorldScreenGen;
-          const glassMesh = deskOn && !noHouse && !noGlass && houseSeen ? glass?.mesh : null;
-          const nonPoolGlass = !!(glassMesh && (
-            boxSeen(meadowAt.pitch, meadowAt.cm, w, h, glassMesh.windowsBox[0], glassMesh.windowsBox[1]) ||
-            boxSeen(meadowAt.pitch, meadowAt.cm, w, h, glassMesh.railsBox[0], glassMesh.railsBox[1])
-          ));
-          const needFullDepth = liveDeviceChanged || grassOn || (birdWeight > 0 && !!meadowAt) || (deskOn && steamSeen && !noProps) || (!!meadowAt && !motion.matches && houseNight() > 0.05) || nonPoolGlass;
-          const poolDepthRect = !needFullDepth && poolSeen ? poolRectPx(0, 8) : null;
-          copyStillWorld(false, poolDepthRect);
+          let colorRect = null;
+          if (canPartialColor) {
+            const [ax, ay, aw, ah] = stillFrameRect;
+            const [bx, by, bw, bh] = poolOnlyRect;
+            const x0 = Math.min(ax, bx);
+            const y0 = Math.min(ay, by);
+            const x1 = Math.max(ax + aw, bx + bw);
+            const y1 = Math.max(ay + ah, by + bh);
+            colorRect = [x0, y0, x1 - x0, y1 - y0];
+          }
+          copyStillWorld(false, poolOnlyRect, colorRect);
+          if (keepStillColor) {
+            stillFrameKey = stillWorldKey;
+            stillFrameRect = poolOnlyRect;
+          } else {
+            stillFrameKey = null;
+            stillFrameRect = null;
+          }
           peaksIn = stillHasPeaks;
           drawLiveDevice(stillWorldScreenGen);
           if (deskOn && !noHouse && houseSeen && causticsReady && poolSeen) timed('house-under', () => drawHouse(false, false, null, false, true));
@@ -8769,6 +8883,8 @@ export default function MistCanvas({ recipe, onFail }) {
             gl.depthMask(true);
           }
         } else if (stillWorldOk && frameInTarget && stillWorldTarget()) {
+          stillFrameKey = null;
+          stillFrameRect = null;
           if (stillHit) {
             copyStill(false);
             peaksIn = stillHasPeaks;
@@ -8793,6 +8909,8 @@ export default function MistCanvas({ recipe, onFail }) {
             gl.depthMask(true);
           }
         } else {
+          stillFrameKey = null;
+          stillFrameRect = null;
           if (stillHit && frameInTarget) {
             copyStill(false);
             peaksIn = stillHasPeaks;
@@ -8857,6 +8975,7 @@ export default function MistCanvas({ recipe, onFail }) {
         lbShare = 0;
         gl.disable(gl.SCISSOR_TEST);
         showFrame();
+        keepStillColor = false;
         // (0.5.17) A part-size frame is followed by a full one, whether or
         // not the camera moves again.
         if (frameScale < 1) dirty = true;
@@ -9006,18 +9125,30 @@ export default function MistCanvas({ recipe, onFail }) {
     let osFrames = 0;
     let osLate = 0;
     let osSevere = 0;
+    let osStruggleHits = 0;
+    let restDrawEma = 0;
+    let touchRestScale = 1;
+    let wasRestDraw = false;
     function osHolding(now, gap) {
       if (osHoldParam === '0' || !touchDevice) return false;
       const inUse = now - screenBusyAt < 250;
       if (screenUi < 0.99) osUpAt = now; // (its first second and a half, still loading, says nothing)
       const ref = Math.min(quality?.refresh > 0 ? quality.refresh : 1000 / 60, 34);
-      if (!osStruggles && (inUse || now - osUsedAt < 1000) && now - osUpAt > 1500 && now - preparedAt > 30 && !woke && !dirty && gap > 0 && gap < 1000) {
+      if ((inUse || now - osUsedAt < 1000) && now - osUpAt > 1500 && now - preparedAt > 30 && !woke && !dirty && gap > 0 && gap < 1000) {
         osFrames++;
         if (gap > Math.max(ref * 2.5, 80)) osSevere++;
         if (gap > ref * 1.5) osLate++;
-        if (osSevere >= 4) osStruggles = true;
+        if (osSevere >= 8) osStruggles = true;
         if (osStruggles || osLate >= 10) osSlow = true;
-        if (osFrames >= 40) osFrames = osLate = osSevere = 0;
+        if (osFrames >= 40) {
+          if (osSevere >= 4) {
+            if (++osStruggleHits >= 2) osStruggles = true;
+          } else if (osSevere === 0 && osLate <= 2) {
+            osStruggleHits = 0;
+            osStruggles = false;
+          }
+          osFrames = osLate = osSevere = 0;
+        }
       }
       if (now < sceneSlidesTill()) return true; // sliding clear of a keyboard
       return osSlow && (inUse || now - osUsedAt < (osStruggles ? 2500 : 250));
@@ -9197,9 +9328,10 @@ export default function MistCanvas({ recipe, onFail }) {
       const canThrottleRest = restBarScreen && !screenBusy;
       // (0.4.2) The pool's water steps while it's in view (at 30 Hz on touch
       // devices both at rest and during climb scrolls, accumulating dt so wave
-      // physics run at identical speed while halving 448k-tri caustics load).
+      // physics run at identical speed while halving 448k-tri caustics load;
+      // backs off to 15 Hz when rest draws themselves exceed 44 ms, e.g. iPad 9th).
       let waterStepped = false;
-      const poolRestHz = touchDevice ? POOL_REST_TOUCH_HZ : 60;
+      const poolRestHz = touchDevice ? Math.round(POOL_REST_TOUCH_HZ * touchRestScale) : 60;
       const paceWaterTouch = !noRestThrottle && !orbit && poolSeen && touchDevice && causticsReady;
       const skipWaterRest = paceWaterTouch && (now - lastWaterAt < 1000 / poolRestHz - tolAt(poolRestHz));
       if (poolSeen && !motion.matches && !frozen && waterSim()) {
@@ -9251,7 +9383,7 @@ export default function MistCanvas({ recipe, onFail }) {
           slowRest = !waterStepped && !windMoved && (now - lastRestDrawAt < 1000 / poolRestHz - tolAt(poolRestHz));
         } else if (grassAt || meadowShown) {
           // Desk wind ticks at IDLE_HZ (30 Hz); bump to 60 Hz only when birds fly.
-          const restHz = birdWeight > 0 ? 60 : IDLE_HZ;
+          const restHz = birdWeight > 0 ? 60 : touchDevice ? Math.round(IDLE_HZ * touchRestScale) : IDLE_HZ;
           slowRest = !windMoved && (now - lastRestDrawAt < 1000 / restHz - tolAt(restHz));
         }
       }
@@ -9302,6 +9434,16 @@ export default function MistCanvas({ recipe, onFail }) {
         lastRestDrawAt = now;
         draw(vs);
       } else if (!slowRest && (busy || crestMoved || windMoved || living || probing || peaksWork || screenBusy || forFoot || (tick && changed(vs)))) {
+        if (touchDevice && !noRestThrottle && !frozen && !busy && !orbit && !intro && (poolSeen || grassAt || meadowShown)) {
+          if (wasRestDraw && !napWake && gap > 0 && gap < 500) {
+            restDrawEma = restDrawEma ? restDrawEma * 0.8 + gap * 0.2 : gap;
+            if (restDrawEma > 48 && touchRestScale > 0.5) touchRestScale = 0.5;
+            else if (restDrawEma < 26 && touchRestScale < 1) touchRestScale = 1;
+          }
+          wasRestDraw = true;
+        } else {
+          wasRestDraw = false;
+        }
         if (peaksAlone) lastPeaksAt = now;
         lastRestDrawAt = now;
         restFrame = !busy && !frozen;
@@ -9368,10 +9510,11 @@ export default function MistCanvas({ recipe, onFail }) {
         if (peaksCovers2D() && !groundShown) return Math.min(250, due - now + restTol);
       } else if (poolSeen) {
         if (!touchDevice) return 0;
-        if (1000 / POOL_REST_TOUCH_HZ < 2.5 * r) return 0;
-        due = lastRestDrawAt + 1000 / POOL_REST_TOUCH_HZ;
+        const pHz = Math.round(POOL_REST_TOUCH_HZ * touchRestScale);
+        if (1000 / pHz < 2.5 * r) return 0;
+        due = lastRestDrawAt + 1000 / pHz;
       } else if (grassAt || meadowShown) {
-        const hz = birdWeight > 0 ? 60 : IDLE_HZ;
+        const hz = birdWeight > 0 ? 60 : touchDevice ? Math.round(IDLE_HZ * touchRestScale) : IDLE_HZ;
         if (1000 / hz < 2.5 * r) return 0;
         due = lastRestDrawAt + 1000 / hz;
       } else return 0;

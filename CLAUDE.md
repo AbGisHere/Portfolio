@@ -24,19 +24,21 @@ dropped). `CHANGELOG.md` holds what each release changed and measured.
 
 ## Current release and follow-up
 
-**0.6.85** (2026-12-30) is current: Notification Centre opens with its cards and
-clears them with a sweep or a swipe, windows keep their bodies on the way back
-from the house, and the desk goes on under a scene lifted by a phone's keyboard. The full
-`qa` ran: all passed but two of `regress`'s 39 views, accepted by the owner: the
-Welcome note, which comes and goes on a timer, was caught at another moment
-than in the baseline (day and night, the laptop up close). It can fail that way on any run until
+**0.6.86** (2026-12-31) is current: a swipe on the Duo's wallpaper or dock goes to
+the house, with a hint under it; the ring and the dock wait for a panel's code
+before they leave; and a lighter scene on touch devices (memory freed at rest, a lower
+resolution during the switch where the GPU falls behind). The full `qa` ran: all
+passed but one of `regress`'s 39 views, pushed on the owner's word: the
+Welcome note, which comes and goes on a timer, was caught at another moment than in the
+baseline (the laptop up close, by day). It can fail that way on any run until
 the note is kept out of the test's pictures and the baseline retaken.
-Tried on a real Moto G71 and iPhone 15: the trip to the house and back; on the
-G71 only, the strip under the keyboard and Notification Centre's opening. Not on a real phone yet: the
+The same phones are measured before and after this push (`scripts/out/device-ab-0.6.86/`).
+Watch the climb after a rest on the OS, which must now build the freed targets again.
+Not on a real phone yet: the
 keyboard on an iPhone, swiping a notification away, Control Centre folding from
-its Wi-Fi page (`0.6.84`), the film bars (`0.6.84`). One frame of about 130 ms
-remains on the G71 as Notification Centre opens. The two centres' fades on the
-laptop changed after the `qa` run (unit, hygiene and screen since), not yet seen in real Safari. `device-apps` on the live site
+its Wi-Fi page (`0.6.84`), the film bars (`0.6.84`), the new hint. Not seen in real Safari: the two
+centres' fades on the laptop (`0.6.85`). One frame of about 130 ms
+remains on the G71 as Notification Centre opens. `device-apps` on the live site
 (`0.6.83`–`0.6.84`; 39 devices upright, 17 sideways) lost no scene; seven upright steps failed,
 five of them typing in the Terminal: the site or the script, not looked into.
 Not fixed: the iPhone 13 on its side can lose its 3D scene while the apps are
@@ -241,6 +243,15 @@ Things the code relies on that are easy to break:
 - **A new key in the visitor's browser** (`localStorage`, IndexedDB) is
   listed in `machine.js`'s `KEPT`, so Settings › Privacy shows it and can
   remove it.
+- **Nothing steps aside for a panel before its code is in** (`0.6.86`,
+  `usePanelPart` in `appLoaders.js`): the ring and the dock left at the tap, and the
+  Duo stood empty for seconds on a slow phone.
+- **`data-home` marks where a swipe on the OS moves the page** (`0.6.86`,
+  `SmoothScroll.jsx`: the bare wallpaper itself, and anything in the dock): nothing new in
+  the dock may take an up or down drag of its own.
+- **The house's targets may be gone at rest on the desk or the device** (`0.6.86`,
+  `freeHouseTargets`, touch only): what draws the house allocates them again, and
+  never assumes the last frame's are there.
 - **Pushes without `qa`** have been the owner's call release by release
   (`0.6.12`–`0.6.67`, `0.6.69`–`0.6.71`, `0.6.73`–`0.6.74`, `0.6.76`–`0.6.79`, `0.6.82`–`0.6.84`); ask before each one ("Pre-push checks").
 
@@ -271,7 +282,8 @@ checks still frames. Not the whole frame on the desk-to-pool climb, though
 the adaptive motion scale (`0.6.43`, the owner's OK): only on a GPU that falls
 behind vsync while moving, stepping `1.0 → 0.84 → 0.72 → 0.55` (the floor)
 on measured frame times, never by GPU name, and back to `1.0` the moment the
-scroll settles; a GPU that keeps up stays at `1.0`. R4's far-grass LOD stays out. Do not claim the pool jank is fixed.
+scroll settles; a GPU that keeps up stays at `1.0`. From `0.6.86` the same steps
+apply during the day/night switch at the opening. R4's far-grass LOD stays out. Do not claim the pool jank is fixed.
 
 ## Versioning
 
@@ -564,6 +576,7 @@ components/
   scroll/DescentTrack.jsx — an empty block giving a stretch its scroll length (TRACK_LVH)
   scroll/stops.js      — where the scroll comes to rest (the snap targets, inside the camera's holds)
   scroll/viewpoints.js — (0.6.19) the four viewpoints the scroll glides between, at one pace
+  scroll/ScrollCue.jsx, cue.js — (0.6.86) "Swipe up to the house" under the Duo, and what a held swipe says
   scroll/Letterbox.jsx, SpeedLines.jsx — (0.6.19) film bars and speed lines on the two journeys, from scroll alone
   loadRetry.js         — (0.6.64) a lazy part's import, retried, then left out: every `dynamic()` goes through it
   ErrorScreen.jsx      — shared 404/error layout, palette-tinted scrim

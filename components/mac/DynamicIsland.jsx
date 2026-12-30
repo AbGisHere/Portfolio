@@ -1,9 +1,7 @@
 'use client';
 
-import { arrived, PANEL_LOADERS } from './appLoaders';
-import dynamic from 'next/dynamic';
+import { usePanelPart } from './appLoaders';
 import { memo, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { loadRetry } from '../loadRetry';
 import { AppIcon } from './apps';
 import { useArtTint } from './artTint';
 import { glassLiveFor, kickGlass, useGlass } from './glassStore';
@@ -16,13 +14,6 @@ import TapAway from './TapAway';
 import { isTouchScreen } from './touch';
 import { getWindows } from './windowStore';
 import styles from './DynamicIsland.module.css';
-
-const LazySheet = dynamic(loadRetry(PANEL_LOADERS.sheet), { ssr: false });
-/** Drawn straight away once its code is in (appLoaders.js, `arrived`). */
-function SpotlightSheet(props) {
-  const [Sheet] = useState(() => arrived('sheet') ?? LazySheet);
-  return <Sheet {...props} />;
-}
 
 /** How far down a pull on the island opens Spotlight, in the screen's mm. */
 const PULL_MM = 7;
@@ -95,6 +86,7 @@ export default memo(function DynamicIsland({ embedded = false, duo = false }) {
   const searching = spotlight === 'search';
   const field = useLinger(searching);
   const sheet = useLinger(!!spotlight, 240);
+  const SpotlightSheet = usePanelPart('sheet', sheet.show);
   const [under, setUnder] = useState(false);
   useLayoutEffect(() => {
     if (!searching) return;
@@ -377,7 +369,7 @@ export default memo(function DynamicIsland({ embedded = false, duo = false }) {
         }}
       />
     )}
-    {sheet.show && <SpotlightSheet leaving={sheet.leaving} duo={duo} />}
+    {sheet.show && SpotlightSheet && <SpotlightSheet leaving={sheet.leaving} duo={duo} />}
     {bubble.show && (
       <div
         className={`${styles.bubble} ${bubble.leaving ? styles.bubbleOut : ''}`}

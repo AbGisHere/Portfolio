@@ -1,6 +1,6 @@
 'use client';
 
-import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useRef, useState } from 'react';
 import { RESUME, RESUME_SKILLS } from '../../app/resume';
 import { RESUME_PDF, RESUME_SHORT_PDF } from '../../app/resumePdf';
 import { launchApp, setControls } from './appControls';
@@ -90,11 +90,20 @@ function Seal() {
   );
 }
 
-export default memo(function AboutApp() {
+export default memo(function AboutApp({ widthPx = 0 }) {
   const root = useRef(null);
   const scroller = useRef(null);
   const tabs = useRef(null);
-  const [narrow, setNarrow] = useState(false);
+  const sectionsRef = useRef([]);
+  // Compute initial narrow state from Window's known width and the screen's
+  // inline `--mm` before first paint so narrow / large-text opens never mount
+  // the desktop sidebar only to tear it down and reflow synchronously.
+  const [narrow, setNarrow] = useState(() => {
+    if (typeof document === 'undefined' || !widthPx) return false;
+    const screen = document.querySelector('[data-screen]');
+    const mm = parseFloat(screen?.style.getPropertyValue('--mm')) || 0;
+    return mm > 0 ? widthPx / mm < NARROW_MM : false;
+  });
   const [at, setAt] = useState(RESUME.sections[0].id);
   const [skill, setSkill] = useState(null);
   // A section just asked for stays the current one until its glide ends, even
@@ -103,16 +112,31 @@ export default memo(function AboutApp() {
 
   // Narrow is measured in the screen's millimetres, so the laptop and the
   // Duo answer alike at any size, and a zoomed text size counts too.
-  useLayoutEffect(() => {
+  useEffect(() => {
     const el = root.current;
-    const measure = () => {
-      const mm = parseFloat(getComputedStyle(el).getPropertyValue('--mm')) || 1;
-      setNarrow(el.offsetWidth / mm < NARROW_MM);
+    const screen = el?.closest('[data-screen]');
+    const readMm = () => parseFloat(screen?.style.getPropertyValue('--mm')) || parseFloat(getComputedStyle(el).getPropertyValue('--mm')) || 1;
+    const measure = w => {
+      const mm = readMm();
+      const width = typeof w === 'number' && w > 0 ? w : el.offsetWidth;
+      if (width > 0) setNarrow(width / mm < NARROW_MM);
     };
-    measure();
-    const ro = new ResizeObserver(measure);
+    const ro = new ResizeObserver(entries => {
+      measure(entries[0]?.contentRect?.width);
+    });
     ro.observe(el);
     return () => ro.disconnect();
+  }, []);
+
+  useEffect(() => {
+    if (!widthPx) return;
+    const screen = root.current?.closest('[data-screen]');
+    const mm = parseFloat(screen?.style.getPropertyValue('--mm')) || 0;
+    if (mm > 0) setNarrow(widthPx / mm < NARROW_MM);
+  }, [widthPx]);
+
+  useEffect(() => {
+    sectionsRef.current = [...(scroller.current?.querySelectorAll('[data-section]') ?? [])];
   }, []);
 
   const scrollTo = useCallback(top => {
@@ -135,8 +159,9 @@ export default memo(function AboutApp() {
   const onScroll = () => {
     if (performance.now() < held.current) return;
     const box = scroller.current;
+    const all = sectionsRef.current;
+    if (!all.length) return;
     const line = box.scrollTop + box.clientHeight * 0.3;
-    const all = [...box.querySelectorAll('[data-section]')];
     let now = all[0];
     for (const el of all) if (el.offsetTop <= line) now = el;
     if (box.scrollTop + box.clientHeight >= box.scrollHeight - 2) now = all[all.length - 1];

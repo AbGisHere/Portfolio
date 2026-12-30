@@ -162,13 +162,21 @@ if (typeof self !== 'undefined') {
     const key = self.location.href;
     const tryPrebuilt = e.data?.prebuilt !== false && canPrebuilt();
     // Kick off immutable prebuilt house & shipped lightmap fetches immediately
-    // BEFORE CPU light generation or IDB open so network & decode overlap with houseLightData().
+    // BEFORE CPU light generation or IDB open so network & decode overlap with
+    // houseLightData(). On low-memory touch devices (`lowMem`), defer decoding
+    // the shipped lightmap until `prebuiltPromise` finishes so peak RAM never
+    // overlaps house.bin scratch buffers with the 4–6 MB lightmap decode.
+    const lowMem = Boolean(e.data?.lowMem);
     const prebuiltPromise = tryPrebuilt ? prebuilt().catch(() => null) : null;
     let baked = e.data?.baked ?? null;
     const prodBaked = process.env.NODE_ENV === 'production' && e.data?.wantBaked && !baked && LIGHTMAP_BAKED_URL;
     if (prodBaked) baked = LIGHTMAP_BAKED_URL;
     const ac = typeof AbortController !== 'undefined' ? new AbortController() : null;
-    let shippedPromise = baked ? shippedLightmap(baked, ac?.signal) : null;
+    let shippedPromise = baked && !lowMem ? shippedLightmap(baked, ac?.signal) : null;
+    const startShipped = () => {
+      if (!shippedPromise && baked) shippedPromise = shippedLightmap(baked, ac?.signal);
+      return shippedPromise;
+    };
 
     let lights = null;
     let lmKey = e.data?.lightmap ?? null;
@@ -184,6 +192,7 @@ if (typeof self !== 'undefined') {
     // houseLightmap.js / houseShader.js unless the shipped fetch fails or was
     // disabled (`?lmbaked=0` / slow link / dev shader hash check).
     const lightmap = (async () => {
+      if (lowMem && prebuiltPromise) await prebuiltPromise;
       if (!shippedPromise && e.data?.wantBaked && !baked) {
         try {
           const { bakedLightmapUrl } = await import('./lightmapBaked');
@@ -199,10 +208,12 @@ if (typeof self !== 'undefined') {
           ac?.abort();
           return kept;
         }
-        return shippedPromise ? await shippedPromise : null;
+        const sp = startShipped();
+        return sp ? await sp : null;
       }
-      if (shippedPromise) {
-        const shipped = await shippedPromise;
+      const sp = startShipped();
+      if (sp) {
+        const shipped = await sp;
         if (shipped) return shipped;
       }
       if (lights && e.data?.lmContext) {
